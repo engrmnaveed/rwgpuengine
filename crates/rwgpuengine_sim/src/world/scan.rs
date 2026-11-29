@@ -50,6 +50,15 @@ pub(super) fn taking(entities: &[Entity], cell: [i32; 2]) -> Option<EntityId> {
     entities.iter().find(|e| e.takes_space() && e.covers(cell)).map(|e| e.id)
 }
 
+/// The first enabled copy, in id order, of one of `prefabs` that takes up
+/// `cell` for placement.
+pub(super) fn copy_on(entities: &[Entity], cell: [i32; 2], prefabs: &[String]) -> Option<EntityId> {
+    entities
+        .iter()
+        .find(|e| e.takes_space() && e.covers(cell) && e.prefab.as_ref().is_some_and(|p| prefabs.contains(p)))
+        .map(|e| e.id)
+}
+
 /// The enabled copies of `prefab`.
 pub(super) fn copies(entities: &[Entity], prefab: &str) -> usize {
     entities.iter().filter(|x| x.enabled && x.prefab.as_deref() == Some(prefab)).count()

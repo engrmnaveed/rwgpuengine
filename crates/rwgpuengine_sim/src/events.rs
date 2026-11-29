@@ -156,8 +156,9 @@ pub const EVENT_DOCS: &[EventDoc] = &[
                   push (the pushable in the way could not move: `push_blocked` says why). For a `spawn` \
                   (`cause = \"spawn\"`): funds (the payer of its `cost` has too little; checked first, `other` = \
                   the payer, `cost` = what it needed), edge (a cell outside the ground), terrain (a cell whose \
-                  terrain has `build = false`) or occupied (an enabled entity covers a cell); `cell` is the cell \
-                  that failed. \
+                  terrain has `build = false`, or is not one its prefab's `place` lists `on`), occupied (an \
+                  enabled entity covers a cell), each checked cell by cell, then touching (a `place` rule found \
+                  nothing beside it that it names; `cell` = `at`); `cell` is the cell that failed. \
                   When a [[connect]] listens, the source of the spawn's signal (the ground, for ground taps) then \
                   emits `refused` on `at` (`signal = \"refused\"` here).",
     },
@@ -174,8 +175,8 @@ pub const EVENT_DOCS: &[EventDoc] = &[
         other: "—",
         fields: "signal, connections; reason (for `refused`)",
         meaning: "A signal was dispatched to this many `[[connect]]` tables (0 = nothing listens). A `refused` \
-                  signal carries the spawn's `reason` (edge, terrain or occupied), which `when = [{ reason = ... }]` \
-                  tests.",
+                  signal carries the spawn's `reason` (funds, edge, terrain, occupied or touching), which \
+                  `when = [{ reason = ... }]` tests (and `missing`, for touching).",
     },
     EventDoc {
         kind: EventKind::Action,

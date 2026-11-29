@@ -210,11 +210,12 @@ is what is checked against the ground, the terrain and what stands there, and
 
 **Spawning.** `action = "spawn"` with `prefab` places a new copy of the prefab where the signal happened: on
 the tapped cell for `from = "ground"`, else on the emitter's cell (its back corner there). Every covered cell
-must be inside the ground, on terrain with `build = true` and free: no enabled entity that is drawn there,
-solid, an actor or a trigger (data-only entities with just props take no space). A spawn with
+must be inside the ground, on terrain with `build = true` (or one the prefab's `place` lists `on`) and free: no
+enabled entity that is drawn there, solid, an actor or a trigger (data-only entities with just props take no
+space); then each `touching` rule of its `place` must find what it names beside it. A spawn with
 `cost = {{ entity = "town", prop = "coins", amount = 3 }}` also needs that prop to be at least `amount` (checked
 first, before the cell) and pays it only when the copy is placed. Otherwise nothing is placed or paid and a
-`blocked` event (`cause = "spawn"`, reason `funds`, `edge`, `terrain` or `occupied`) says why; then the source
+`blocked` event (`cause = "spawn"`, reason `funds`, `edge`, `terrain`, `occupied` or `touching`) says why; then the source
 of the signal (the ground, for ground taps; else the emitter) emits `refused` on that cell if a connection
 listens, and `when = [{{ reason = "terrain" }}]` picks one reason. A spawn stopped by its own `when` is
 `skipped`, not refused, and emits nothing.
@@ -502,6 +503,14 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   `when = [{{ entity = "town", prop = "tool", equals = "clear" }}]` and
   `actions = [{{ action = "disable", to = "self" }}, {{ action = "add", to = "town", prop = "coins", value = 3 }}]`. A disabled copy takes no space, so its
   cells can be built on again (it stays in `inspect`, disabled).
+- **Build only by a road, or only on some ground.** A prefab's `place` says where a `spawn` may put a copy,
+  checked on its footprint as turned: `place = {{ touching = ["road"] }}` (a cell beside it, up, down, left
+  or right, holds an enabled `road` copy or is a terrain named `road`); `place = {{ on = ["river"], touching
+  = ["road", "bridge"] }}` (every covered cell is river, even with `build = false`, and a road or a bridge
+  is beside it); a list is several rules that must all hold: `place = [{{ touching = ["road"] }},
+  {{ touching = ["river"] }}]`. The cells come first (`edge`, `terrain`, `occupied`), then each rule in
+  order: a refusal for a rule has reason `touching`, and `when = [{{ reason = "touching", missing = "river" }}]`
+  picks the rule that names `river`. `rwgpu inspect --place mill@3,4` says which rule failed.
 - **Count what was built, and say why nothing was.** `counts` keeps a prop equal to the enabled copies of a
   prefab (built, or cleared again), with no `[[connect]]` per build or removal; a refused placement makes
   the ground emit `refused` with its reason:
@@ -534,7 +543,7 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   action = "set"
   prop = "msg"
   value = "Build on grass!"
-  when = [{{ reason = "terrain" }}]            # also "occupied" (a cell is taken), "edge"
+  when = [{{ reason = "terrain" }}]            # also "occupied" (a cell is taken), "edge", "touching"
 
   [[connect]]                                  # act on the count
   from = "job"
@@ -564,7 +573,7 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   pixels x 240–271 and y 112–159, and a tap at y 160 is below it.
 - **Prove a build**: `[[expect]] prefab = "house"` with `count = 2` (enabled copies), optionally `pos = [4, 1]`
   for one spot (`count = 0` there: nothing was built). Prove a refusal with `event = "blocked"` and
-  `reason = "terrain"` / `"occupied"` / `"edge"` / `"funds"` (could not afford it), plus `prefab = "house"`
+  `reason = "terrain"` / `"occupied"` / `"edge"` / `"touching"` / `"funds"` (could not afford it), plus `prefab = "house"`
   to count only house placements: `at_most = 0` at the tap's frame and `at_least = 1` one frame later pins
   it to that tap. Prove a hint with `[[expect]] entity = "hint"` + `text` a frame after
   the tap, and a count with `props = {{ houses = 2 }}`.

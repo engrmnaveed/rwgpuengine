@@ -116,6 +116,8 @@ pub struct World {
     pub shapes: Vec<Arc<[ShapeDef]>>,
     /// The place in `shapes` of each template's list.
     template_shapes: Vec<Option<u32>>,
+    /// Each template's `place` rules, resolved against the ground.
+    template_place: Vec<placement::Placing>,
     pending: VecDeque<Pending>,
     names: BTreeMap<String, EntityId>,
     /// Entities with `counts` props (derived; not hashed).
@@ -154,6 +156,7 @@ impl World {
         let template_shapes = scene.templates.iter().map(|def| lists.place(def)).collect();
         let connections = wiring::resolve(scene, &names);
         let templates = scene.templates.clone();
+        let template_place = templates.iter().map(|t| placement::Placing::of(t, scene.ground.as_ref())).collect();
         let bounds = scene.ground.as_ref().map(|g| g.size);
         let mut world = World {
             frame: 0,
@@ -169,6 +172,7 @@ impl World {
             templates,
             shapes: lists.lists,
             template_shapes,
+            template_place,
             pending: VecDeque::new(),
             names,
             counters: Vec::new(),

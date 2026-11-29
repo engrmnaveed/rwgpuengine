@@ -23,13 +23,22 @@ pub(super) struct Pending {
     pub(super) cell: [i32; 2],
     /// For `refused`: why the spawn could not be placed.
     pub(super) reason: Option<&'static str>,
+    /// For `refused` with reason `touching`: the template and the rule of
+    /// its `place` that failed.
+    pub(super) rule: Option<(u32, u32)>,
 }
 
 impl World {
     /// Queue a signal; it is dispatched at the end of the current step.
     pub fn emit(&mut self, from: EntityId, signal: &str) {
         let cell = self.get(from).map_or([0, 0], Entity::cell);
-        self.pending.push_back(Pending { emitter: Some(from), signal: signal.to_string(), cell, reason: None });
+        self.pending.push_back(Pending {
+            emitter: Some(from),
+            signal: signal.to_string(),
+            cell,
+            reason: None,
+            rule: None,
+        });
     }
 
     /// Is any connection listening to `signal` from `emitter` (`None` = the ground)?
@@ -56,13 +65,22 @@ impl World {
     }
 
     /// Evaluate a condition now: whether it holds, and what was seen.
-    /// `reason` is the refusal reason when the signal is `refused`.
-    pub fn check_condition(&self, c: &Condition, reason: Option<&str>) -> (bool, String) {
-        if let CondTest::Reason(want) = &c.def.test {
-            return match reason {
-                Some(r) => (r == want, format!("the reason is '{r}'")),
-                None => (false, "the signal is not a refusal".into()),
-            };
+    /// `reason` is the refusal reason when the signal is `refused`, and
+    /// `rule` the template and the rule of its `place` that failed.
+    pub fn check_condition(&self, c: &Condition, reason: Option<&str>, rule: Option<(u32, u32)>) -> (bool, String) {
+        match (&c.def.test, reason) {
+            (CondTest::Reason(want), Some(r)) => return (r == want, format!("the reason is '{r}'")),
+            (CondTest::Missing(want), Some(r)) => {
+                let rule = rule.and_then(|(t, k)| self.templates.get(t as usize)?.place.get(k as usize));
+                return match rule {
+                    Some(p) => (p.touching.contains(want), format!("nothing beside it is {}", p.touching.join(" or "))),
+                    None => (false, format!("the reason is '{r}'")),
+                };
+            }
+            (CondTest::Reason(_) | CondTest::Missing(_), None) => {
+                return (false, "the signal is not a refusal".into());
+            }
+            _ => {}
         }
         let Some((id, e)) = c.entity.and_then(|id| Some((id, self.get(id)?))) else {
             return (false, "entity missing".into());
@@ -105,7 +123,7 @@ impl World {
         self.refresh_counts("", Stale::All);
         let mut dispatched = 0;
         while !self.work.cut
-            && let Some(Pending { emitter, signal, cell, reason }) = self.pending.pop_front()
+            && let Some(Pending { emitter, signal, cell, reason, rule }) = self.pending.pop_front()
         {
             dispatched += 1;
             if dispatched > SIGNAL_LIMIT {
@@ -147,7 +165,7 @@ impl World {
                 if self.work.cut {
                     break;
                 }
-                self.run_connection(c, emitter, &signal, cell, reason);
+                self.run_connection(c, emitter, &signal, cell, (reason, rule));
             }
         }
     }
@@ -160,13 +178,13 @@ impl World {
         emitter: Option<EntityId>,
         signal: &str,
         cell: [i32; 2],
-        reason: Option<&'static str>,
+        (reason, rule): (Option<&'static str>, Option<(u32, u32)>),
     ) {
         let results: Vec<(String, bool, String)> = c
             .when
             .iter()
             .map(|w| {
-                let (held, seen) = self.check_condition(w, reason);
+                let (held, seen) = self.check_condition(w, reason, rule);
                 (w.def.describe(), held, seen)
             })
             .collect();

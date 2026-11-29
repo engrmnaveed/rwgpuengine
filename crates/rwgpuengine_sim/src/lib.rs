@@ -29,6 +29,8 @@ mod equivalence;
 #[cfg(test)]
 mod oracle;
 #[cfg(test)]
+mod place_tests;
+#[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
 mod tests;

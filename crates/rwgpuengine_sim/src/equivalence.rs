@@ -150,7 +150,11 @@ action = "toggle"
     );
     let mut vfs = Vfs::new();
     vfs.insert("scenes/main.toml", scene);
-    vfs.insert("prefabs/hut.toml", "footprint = [2, 2]\nblock = {}\nsolid = true\n");
+    // A hut goes up beside another copy of anything here (ADR 0031).
+    vfs.insert(
+        "prefabs/hut.toml",
+        "footprint = [2, 2]\nblock = {}\nsolid = true\nplace = { touching = [\"hut\", \"crate\", \"walker\", \"pad\"] }\n",
+    );
     vfs.insert("prefabs/crate.toml", "block = {}\npushable = true\n");
     vfs.insert("prefabs/walker.toml", "sprite = {}\nwander = { step_frames = 1 }\n");
     vfs.insert("prefabs/pad.toml", "footprint = [2, 1]\ntile = {}\ntrigger = {}\n");
@@ -290,7 +294,7 @@ impl Meddler {
     fn ask(&mut self, world: &mut World) {
         let id = self.rng.below(world.entities.len() as u32);
         let cell = some_cell(&mut self.rng, self.size);
-        match self.rng.below(6) {
+        match self.rng.below(7) {
             0 => {
                 let b = world.blocker_at(cell, id);
                 self.told.u64(b.map_or(u64::MAX, |(id, _)| u64::from(id))).str(b.map_or("", |(_, why)| why));
@@ -317,6 +321,11 @@ impl Meddler {
             4 => {
                 let (dx, dy) = Action::DIRECTIONS[self.rng.below(4) as usize].delta().expect("direction");
                 self.told.bool(world.try_move(id, dx, dy, "shove"));
+            }
+            5 => {
+                let first = self.rng.below(PREFABS.len() as u32) as usize;
+                let asked: Vec<String> = PREFABS[first..].iter().take(2).map(|p| p.to_string()).collect();
+                self.told.u64(world.copy_on(cell, &asked).map_or(u64::MAX, u64::from));
             }
             _ => world.emit(id, ["tapped", "pressed", "released"][self.rng.below(3) as usize]),
         }

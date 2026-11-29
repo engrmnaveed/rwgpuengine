@@ -296,6 +296,20 @@ impl Index {
         })
     }
 
+    /// The first enabled copy, in id order, of one of `prefabs` (their
+    /// numbers, from [`Index::prefab`]) that takes up `cell`.
+    pub fn copy_on(&self, cell: [i32; 2], prefabs: &[u32]) -> Option<EntityId> {
+        self.cells.at(cell).find(|id| {
+            let f = self.facts[*id as usize];
+            f.has(BODY) && f.covers(cell) && prefabs.contains(&f.prefab)
+        })
+    }
+
+    /// The number of a prefab the index has seen a copy of.
+    pub fn prefab(&self, name: &str) -> Option<u32> {
+        self.prefabs.get(name).copied()
+    }
+
     /// Adds to `out`, in id order, the actors and pushables that stand on
     /// `cell`, other than `except`.
     pub fn weights_on(&self, cell: [i32; 2], except: EntityId, out: &mut Vec<EntityId>) {

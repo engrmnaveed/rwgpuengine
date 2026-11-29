@@ -38,7 +38,13 @@ impl World {
                     }
                     msg.push_str("; the ground emits 'tapped'");
                     self.write(EventKind::Tap, None, None, msg, data.with("cell", cell).with("signal", "tapped"));
-                    self.pending.push_back(Pending { emitter: None, signal: "tapped".into(), cell, reason: None });
+                    self.pending.push_back(Pending {
+                        emitter: None,
+                        signal: "tapped".into(),
+                        cell,
+                        reason: None,
+                        rule: None,
+                    });
                 }
                 None => {
                     let mut msg = format!("tap at {at} hit nothing enabled");

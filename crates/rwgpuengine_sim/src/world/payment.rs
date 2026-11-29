@@ -20,7 +20,7 @@ impl World {
         let owner = self.get(k.entity).map_or_else(|| format!("#{}", k.entity), Entity::label);
         let shown = have.map_or("unset".to_string(), |v| v.literal());
         let why = format!("it costs {} and '{owner}'.{} is {shown}", k.amount.display(), k.prop);
-        Err(Refusal { reason: "funds", cell: at, by: Some(k.entity), terrain: None, why })
+        Err(Refusal { reason: "funds", cell: at, by: Some(k.entity), terrain: None, why, rule: None })
     }
 
     /// Take `cost` from the payer. Returns the prop before and after.

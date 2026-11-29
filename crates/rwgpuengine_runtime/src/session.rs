@@ -468,6 +468,12 @@ impl Session {
                     .with("at", cell)
                     .with("ok", false)
                     .with("reason", r.reason)
+                    .with("missing", {
+                        let names = r.rule.and_then(|k| w.template(&q.prefab)?.place.get(k));
+                        Json::Arr(
+                            names.map_or(&[][..], |p| &p.touching).iter().map(|n| Json::from(n.as_str())).collect(),
+                        )
+                    })
                     .with("cell", r.cell)
                     .with("blocked_by", r.by.and_then(|id| w.get(id)).map(rwgpuengine_sim::Entity::label))
                     .with("tap", tap(cell))
