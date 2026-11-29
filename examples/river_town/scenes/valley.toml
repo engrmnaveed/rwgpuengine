@@ -1,5 +1,5 @@
 # River Town (docs/games/river-town.md): lay roads and build a town in a river
-# valley within a budget of coins. Everything needs a road,
+# valley, stage by stage, within a budget of coins. Everything needs a road,
 # the mill needs the river, the far bank needs a bridge, and the hall stands on
 # the far bank's meadow.
 #
@@ -12,7 +12,7 @@
 
 [scene]
 name = "River Town"
-doc = "Reference game 2: build a town in a river valley within a budget of coins."
+doc = "Reference game 2: build a town in a river valley in three stages, the hamlet, the village and the town, within a budget of coins. Each stage's job card pays the next stage's coins and unlocks its tools."
 
 [camera]
 center = [18, 11]
@@ -82,7 +82,7 @@ name = "town"
 screen_pos = [10, 10]
 sprite = { shape = "rect", color = "#00000088", size = [330, 48] }
 label = { text = "Coins: {coins}\nTool: {tool}, facing {facing}", scale = 2, offset = [8, 6] }
-props = { coins = 40, tool = "road", facing = 0 }
+props = { coins = 40, tool = "road", facing = 0, stage = 1 }
 
 [[entity]]
 name = "hint"
@@ -90,7 +90,44 @@ screen_pos = [14, 66]
 label = { text = "{msg}", color = "#ffb070", scale = 2 }
 props = { msg = "" }
 
-# ---- the toolbar: ten tools in two rows, then Turn and Clear. The bar
+# ---- the charter: one job card per stage, the stage's own shown. Each card
+# counts what stands in the valley (the engine keeps each count equal to the
+# enabled copies of the prefab: built, or cleared again), totals as the spec
+# gives them.
+
+[[entity]]
+name = "card_hamlet"
+screen_pos = [774, 10]
+sprite = { shape = "rect", color = "#00000088", size = [176, 88] }
+label = { text = "Hamlet\nHouses {houses}/4\nWell   {wells}/1\nFarm   {farms}/1", scale = 2, offset = [8, 6] }
+counts = { houses = "house", wells = "well", farms = "farm" }
+
+[[entity]]
+name = "card_village"
+screen_pos = [774, 10]
+enabled = false
+sprite = { shape = "rect", color = "#00000088", size = [176, 108] }
+label = { text = "Village\nHouses {houses}/8\nMill   {mills}/1\nMarket {markets}/1\nBridge {bridges}/3", scale = 2, offset = [8, 6] }
+counts = { houses = "house", mills = "mill", markets = "market", bridges = "bridge" }
+
+[[entity]]
+name = "card_town"
+screen_pos = [774, 10]
+enabled = false
+sprite = { shape = "rect", color = "#00000088", size = [176, 128] }
+label = { text = "Town\nHouses {houses}/16\nFarms  {farms}/3\nWorkshops {workshops}/2\nHall   {halls}/1\nTrees  {trees}/6", scale = 2, offset = [8, 6] }
+counts = { houses = "house", farms = "farm", workshops = "workshop", halls = "hall", trees = "tree" }
+
+# ---- the banner: what the first stage asks, then each stage reached
+
+[[entity]]
+name = "banner"
+screen_pos = [20, 418]
+label = { text = "{msg}", color = "#f2e9a0", scale = 2 }
+props = { msg = "Build the hamlet: 4 houses, a well and a farm" }
+
+# ---- the toolbar: ten tools in two rows, then Turn and Clear. The tools of
+# a later stage are hidden (disabled) until the stage is reached. The bar
 # behind them takes the taps that miss a button, so they build nothing.
 
 [[entity]]
@@ -140,30 +177,35 @@ props = { facing = 0 }
 [[entity]]
 name = "btn_mill"
 screen_pos = [12, 496]
+enabled = false
 sprite = { shape = "rect", color = "#8a6d4b", size = [146, 38] }
 label = { text = "Mill 12", scale = 2, offset = [10, 11] }
 
 [[entity]]
 name = "btn_market"
 screen_pos = [169, 496]
+enabled = false
 sprite = { shape = "rect", color = "#b8402f", size = [146, 38] }
 label = { text = "Market 15", scale = 2, offset = [10, 11] }
 
 [[entity]]
 name = "btn_bridge"
 screen_pos = [326, 496]
+enabled = false
 sprite = { shape = "rect", color = "#6b6f7a", size = [146, 38] }
 label = { text = "Bridge 3", scale = 2, offset = [10, 11] }
 
 [[entity]]
 name = "btn_workshop"
 screen_pos = [483, 496]
+enabled = false
 sprite = { shape = "rect", color = "#5d7183", size = [146, 38] }
 label = { text = "Workshop 8", scale = 2, offset = [10, 11] }
 
 [[entity]]
 name = "btn_hall"
 screen_pos = [640, 496]
+enabled = false
 sprite = { shape = "rect", color = "#9a4f8a", size = [146, 38] }
 label = { text = "Hall 25", scale = 2, offset = [10, 11] }
 
@@ -504,7 +546,7 @@ when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "hall" 
 
 # ---- rule 4: a tap on a building says there is no room there; with the
 # Clear tool it disappears instead, its coins come back and the hint is
-# cleared
+# cleared (and the job cards count one less)
 
 [[connect]]
 from_prefab = "road"
@@ -645,3 +687,64 @@ from_prefab = "hall"
 signal = "tapped"
 when = [{ entity = "town", prop = "tool", equals = "clear" }]
 actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 25 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+# ---- rule 5: the charter. When the stage's card is complete, the next
+# stage's coins are paid, its tools appear, its card replaces this one and
+# the banner says so. `stage` only goes up: a stage, once reached, is kept,
+# whatever is cleared later.
+
+[[connect]]
+from = "card_hamlet"
+signal = "changed"
+when = [
+    { entity = "town", prop = "stage", equals = 1 },
+    { entity = "card_hamlet", prop = "houses", at_least = 4 },
+    { entity = "card_hamlet", prop = "wells", at_least = 1 },
+    { entity = "card_hamlet", prop = "farms", at_least = 1 },
+]
+actions = [
+    { action = "set", to = "town", prop = "stage", value = 2 },
+    { action = "add", to = "town", prop = "coins", value = 70 },
+    { action = "enable", to = "btn_mill" },
+    { action = "enable", to = "btn_market" },
+    { action = "enable", to = "btn_bridge" },
+    { action = "disable", to = "card_hamlet" },
+    { action = "enable", to = "card_village" },
+    { action = "set", to = "banner", prop = "msg", value = "The hamlet is ready!" },
+]
+
+[[connect]]
+from = "card_village"
+signal = "changed"
+when = [
+    { entity = "town", prop = "stage", equals = 2 },
+    { entity = "card_village", prop = "houses", at_least = 8 },
+    { entity = "card_village", prop = "mills", at_least = 1 },
+    { entity = "card_village", prop = "markets", at_least = 1 },
+    { entity = "card_village", prop = "bridges", at_least = 3 },
+]
+actions = [
+    { action = "set", to = "town", prop = "stage", value = 3 },
+    { action = "add", to = "town", prop = "coins", value = 110 },
+    { action = "enable", to = "btn_workshop" },
+    { action = "enable", to = "btn_hall" },
+    { action = "disable", to = "card_village" },
+    { action = "enable", to = "card_town" },
+    { action = "set", to = "banner", prop = "msg", value = "River Town is a village!" },
+]
+
+[[connect]]
+from = "card_town"
+signal = "changed"
+when = [
+    { entity = "town", prop = "stage", equals = 3 },
+    { entity = "card_town", prop = "houses", at_least = 16 },
+    { entity = "card_town", prop = "farms", at_least = 3 },
+    { entity = "card_town", prop = "workshops", at_least = 2 },
+    { entity = "card_town", prop = "halls", at_least = 1 },
+    { entity = "card_town", prop = "trees", at_least = 6 },
+]
+actions = [
+    { action = "set", to = "town", prop = "stage", value = 4 },
+    { action = "set", to = "banner", prop = "msg", value = "River Town is a town!" },
+]
