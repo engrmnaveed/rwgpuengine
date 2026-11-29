@@ -1,0 +1,148 @@
+//! Generated worlds: the shapes the benchmarks load, at a thousand entities.
+
+use super::*;
+
+/// The smallest even side whose every other cell holds `n` things.
+pub(super) fn side_for(n: usize) -> usize {
+    let mut side = 2;
+    while (side / 2) * (side / 2) < n {
+        side += 2;
+    }
+    side
+}
+
+/// The 3D study's town: `n` wanderers on every other cell.
+pub(super) fn town(n: usize) -> String {
+    let side = side_for(n);
+    let mut s = format!("[ground]\nsize = [{side}, {side}]\n");
+    for i in 0..n {
+        let (x, y) = (2 * (i % (side / 2)), 2 * (i / (side / 2)));
+        let _ = write!(s, "\n[[entity]]\npos = [{x}, {y}]\nwander = {{ step_frames = 1 }}\n");
+    }
+    s
+}
+
+/// Named plates, each with a wanderer beside it and a [[connect]] of its own.
+pub(super) fn wired(n: usize) -> String {
+    let pairs = n / 2;
+    let side = side_for(pairs);
+    let mut s =
+        format!("[ground]\nsize = [{side}, {side}]\n\n[[entity]]\nname = \"hud\"\nprops = {{ on = 0, off = 0 }}\n");
+    for i in 0..pairs {
+        let (x, y) = (2 * (i % (side / 2)), 2 * (i / (side / 2)));
+        let _ = write!(
+            s,
+            "\n[[entity]]\nname = \"p_{i}\"\nprefab = \"plate\"\npos = [{x}, {y}]\n\n[[entity]]\npos = [{}, {y}]\nwander = {{ step_frames = 1 }}\n",
+            x + 1
+        );
+    }
+    s.push_str("\n[[connect]]\nfrom_prefab = \"plate\"\nsignal = \"released\"\nto = \"hud\"\naction = \"add\"\nprop = \"off\"\n");
+    for i in 0..pairs {
+        let _ = write!(
+            s,
+            "\n[[connect]]\nfrom = \"p_{i}\"\nsignal = \"pressed\"\nto = \"hud\"\naction = \"add\"\nprop = \"on\"\n"
+        );
+    }
+    s
+}
+
+/// Named entities that refer to each other: every [[connect]] names a
+/// source, a target, a payer and a condition by name.
+pub(super) fn linked(n: usize) -> String {
+    let side = side_for(n);
+    let mut s = format!("[ground]\nsize = [{side}, {side}]\n");
+    for i in 0..n {
+        let (x, y) = (2 * (i % (side / 2)), 2 * (i / (side / 2)));
+        let _ = write!(
+            s,
+            "\n[[entity]]\nname = \"a_{i}\"\npos = [{x}, {y}]\ntile = {{}}\nprops = {{ n = 0, coins = 5 }}\nlabel = {{ text = \"{{n}}\" }}\n"
+        );
+    }
+    for i in 0..n {
+        let (to, cond) = ((i + 1) % n, (i + 2) % n);
+        let _ = write!(
+            s,
+            "\n[[connect]]\nfrom = \"a_{i}\"\nsignal = \"tapped\"\nactions = [{{ action = \"add\", to = \"a_{to}\", prop = \"n\" }}, {{ action = \"spawn\", prefab = \"hut\", cost = {{ entity = \"a_{i}\", prop = \"coins\", amount = 1 }} }}]\nwhen = [{{ entity = \"a_{cond}\", prop = \"n\", at_least = 0 }}]\n"
+        );
+    }
+    s
+}
+
+/// A playtest that names `n` entities of [`linked`].
+pub(super) fn linked_test(n: usize) -> String {
+    let mut s = "[test]\nframes = 10\n".to_string();
+    for i in 0..n {
+        let _ = write!(s, "\n[[expect]]\nentity = \"a_{i}\"\nprops = {{ n = 0 }}\n");
+    }
+    s
+}
+
+/// `n` trees, a job that counts them and spawns on the ground with a cost.
+pub(super) fn build(n: usize) -> String {
+    let side = side_for(n);
+    let mut s = format!(
+        "[ground]\nsize = [{side}, {side}]\n\n[[entity]]\nname = \"bank\"\nprops = {{ coins = 1000000000, tries = 0 }}\n\n[[entity]]\nname = \"job\"\ncounts = {{ huts = \"hut\", trees = \"tree\" }}\n"
+    );
+    for i in 0..n {
+        let (x, y) = (2 * (i % (side / 2)), 2 * (i / (side / 2)));
+        let _ = write!(s, "\n[[entity]]\nprefab = \"tree\"\npos = [{x}, {y}]\n");
+    }
+    s.push_str("\n[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"hut\"\ncost = { entity = \"bank\", prop = \"coins\", amount = 1 }\n\n[[connect]]\nfrom = \"ground\"\nsignal = \"refused\"\nto = \"bank\"\naction = \"add\"\nprop = \"tries\"\n");
+    s
+}
+
+/// Every actor starts in a wall, and every [[connect]] names an entity that
+/// does not exist: the slow paths of errors and warnings.
+pub(super) fn crowded(n: usize) -> String {
+    let side = side_for(n);
+    let mut s = format!("[ground]\nsize = [{side}, {side}]\n");
+    for i in 0..n {
+        let (x, y) = (2 * (i % (side / 2)), 2 * (i / (side / 2)));
+        let _ = write!(
+            s,
+            "\n[[entity]]\nname = \"w_{i}\"\nprefab = \"wall\"\npos = [{x}, {y}]\n\n[[entity]]\npos = [{x}, {y}]\nwander = {{}}\nsolid = true\n"
+        );
+    }
+    for i in 0..n {
+        let _ =
+            write!(s, "\n[[connect]]\nfrom = \"w_{i}\"\nsignal = \"tapped\"\nto = \"x_{i}\"\naction = \"disable\"\n");
+    }
+    s
+}
+
+pub(super) fn generated() -> Vec<Case> {
+    let n = 1000;
+    vec![
+        case("generated/town-1000", bare_scene(&town(n))),
+        case(
+            "generated/wired-1000",
+            bare(&[
+                ("rwgpu.toml", PROJECT),
+                ("scenes/main.toml", &wired(n)),
+                ("prefabs/plate.toml", "tile = {}\ntrigger = {}\n"),
+            ]),
+        ),
+        case(
+            "generated/linked-1000",
+            bare(&[
+                ("rwgpu.toml", PROJECT),
+                ("scenes/main.toml", &linked(n)),
+                ("prefabs/hut.toml", HUT),
+                ("tests/t.toml", &linked_test(n)),
+            ]),
+        ),
+        case(
+            "generated/build-1000",
+            bare(&[
+                ("rwgpu.toml", PROJECT),
+                ("scenes/main.toml", &build(n)),
+                ("prefabs/tree.toml", "sprite = {}\nsolid = true\n"),
+                ("prefabs/hut.toml", "block = {}\nsolid = true\n"),
+            ]),
+        ),
+        case(
+            "generated/crowded-300",
+            bare(&[("rwgpu.toml", PROJECT), ("scenes/main.toml", &crowded(300)), ("prefabs/wall.toml", WALL)]),
+        ),
+    ]
+}

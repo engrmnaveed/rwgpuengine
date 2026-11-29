@@ -127,7 +127,7 @@ looked up in one index per scene, cells in maps, never by scanning every entity.
 limits (`rwgpuengine_core::limits`: bytes in a file, entities, a ground's cells, cells covered, prefab bytes
 copied, a name's length, a playtest's tables, the shapes in a list), each reported as E0209 where it is gone
 over, before the work it would cause. An oracle pins everything the loader says
-(`rwgpuengine_data/src/corpus.rs`, 535 cases).
+(`rwgpuengine_data/src/corpus/`, 535 cases).
 
 ## The world
 

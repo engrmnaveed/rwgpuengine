@@ -252,7 +252,7 @@ pub struct EntityDef {
 }
 
 /// As `#[derive(Debug)]` writes it, with the keys that came after the
-/// loader's oracle (`corpus.rs`) only where they are set: the definition of
+/// loader's oracle (`corpus/`) only where they are set: the definition of
 /// a file that does not use them reads as it did, so its pin holds.
 impl std::fmt::Debug for EntityDef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
