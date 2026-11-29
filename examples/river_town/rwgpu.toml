@@ -1,13 +1,14 @@
 # river_town — reference game 2 (docs/games/river-town.md): a planning builder
-# on a river valley. Its buildings are shapes written as text, in prefabs/.
-# So far it is their catalog (every building at every quarter turn, with a
-# playtest that pins the picture in both views) and `scenes/rules.toml`, a
-# small valley where each building goes only where its prefab's `place` says
-# (rule 3), with the playtest `needs`. The game comes next.
+# on a river valley. Lay roads and build a town in three stages, within a
+# budget of coins: everything needs a road, the mill needs the river, the far
+# bank needs a bridge. Its buildings are shapes written as text, in prefabs/.
+# The valley is the main scene; `scenes/catalog.toml` shows every building at
+# every quarter turn, and `scenes/rules.toml` is rule 3 on a small valley
+# (each with its own playtest).
 [project]
 name = "river-town"
 engine = "0.1"
-main_scene = "scenes/catalog.toml"
+main_scene = "scenes/valley.toml"
 
 [display]
 width = 960

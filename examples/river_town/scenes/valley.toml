@@ -1,0 +1,647 @@
+# River Town (docs/games/river-town.md): lay roads and build a town in a river
+# valley within a budget of coins. Everything needs a road,
+# the mill needs the river, the far bank needs a bridge, and the hall stands on
+# the far bank's meadow.
+#
+# Grid: +x runs down-right on screen, +y down-left. The valley is 40 x 28
+# cells: row y, character x. The river runs along x, three cells wide (y = 17
+# to 19); the near bank is grass, the far bank meadow, and rock rings the
+# valley. A building covers its footprint from the tapped cell toward +x and
+# +y, turned by the tool's facing (Turn); where it may stand is its prefab's
+# `place` (prefabs/*.toml).
+
+[scene]
+name = "River Town"
+doc = "Reference game 2: build a town in a river valley within a budget of coins."
+
+[camera]
+center = [18, 11]
+
+[ground]
+map = [
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrggrrrrrrrrgggrrrrrrrrrrrrrrrrrrrr",
+    "rrrrgggggggrrrgggggggggggrrrrggggggrrrrr",
+    "rrgggggggggggggggggggggggggggggggggggrrr",
+    "rggggggggggggggggggggggggggggggggrrggggr",
+    "rgggggggggggggggggggggggggggggggrrrrgggr",
+    "ggggggggggggggggggggggggggggggggrrrgggrr",
+    "gggggggggggggggggggggggggggggggggrgggggr",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrmmm",
+    "mmmrmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrrrmm",
+    "mmrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrrrrrm",
+    "rrrrrrmmmmmmmmrrrmmmmmmmmmmmmmrrrrrrrrrr",
+]
+
+[[terrain]]
+char = "g"
+name = "grass"
+color = "#7fb069"
+alt_color = "#78a862"
+
+[[terrain]]
+char = "w"
+name = "river"
+color = "#3f7fc4"
+alt_color = "#3a78bb"
+build = false          # only a bridge, whose `place` lists it `on`
+
+[[terrain]]
+char = "m"
+name = "meadow"
+color = "#a9c46c"
+alt_color = "#a1bb64"
+
+[[terrain]]
+char = "r"
+name = "rock"
+color = "#8c857a"
+alt_color = "#857e73"
+build = false
+
+# ---- HUD: coins, the tool and its facing, and under them the hint
+
+[[entity]]
+name = "town"
+screen_pos = [10, 10]
+sprite = { shape = "rect", color = "#00000088", size = [330, 48] }
+label = { text = "Coins: {coins}\nTool: {tool}, facing {facing}", scale = 2, offset = [8, 6] }
+props = { coins = 40, tool = "road", facing = 0 }
+
+[[entity]]
+name = "hint"
+screen_pos = [14, 66]
+label = { text = "{msg}", color = "#ffb070", scale = 2 }
+props = { msg = "" }
+
+# ---- the toolbar: ten tools in two rows, then Turn and Clear. The bar
+# behind them takes the taps that miss a button, so they build nothing.
+
+[[entity]]
+name = "toolbar"
+screen_pos = [0, 446]
+sprite = { shape = "rect", color = "#1b2433dd", size = [960, 94] }
+allow = ["W0302"]      # the buttons cover most of it, as they should
+
+[[entity]]
+name = "btn_road"
+screen_pos = [12, 452]
+sprite = { shape = "rect", color = "#8a8478", size = [146, 38] }
+label = { text = "Road 1", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_house"
+screen_pos = [169, 452]
+sprite = { shape = "rect", color = "#c0533a", size = [146, 38] }
+label = { text = "House 4", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_well"
+screen_pos = [326, 452]
+sprite = { shape = "rect", color = "#4f7fb0", size = [146, 38] }
+label = { text = "Well 3", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_farm"
+screen_pos = [483, 452]
+sprite = { shape = "rect", color = "#a07a2e", size = [146, 38] }
+label = { text = "Farm 8", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_tree"
+screen_pos = [640, 452]
+sprite = { shape = "rect", color = "#2f8a3e", size = [146, 38] }
+label = { text = "Tree 1", scale = 2, offset = [10, 11] }
+
+# The Turn button shows the facing too (its own copy of the town's).
+[[entity]]
+name = "btn_turn"
+screen_pos = [797, 452]
+sprite = { shape = "rect", color = "#3d5a40", size = [146, 38] }
+label = { text = "Turn {facing}", scale = 2, offset = [10, 11] }
+props = { facing = 0 }
+
+[[entity]]
+name = "btn_mill"
+screen_pos = [12, 496]
+sprite = { shape = "rect", color = "#8a6d4b", size = [146, 38] }
+label = { text = "Mill 12", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_market"
+screen_pos = [169, 496]
+sprite = { shape = "rect", color = "#b8402f", size = [146, 38] }
+label = { text = "Market 15", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_bridge"
+screen_pos = [326, 496]
+sprite = { shape = "rect", color = "#6b6f7a", size = [146, 38] }
+label = { text = "Bridge 3", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_workshop"
+screen_pos = [483, 496]
+sprite = { shape = "rect", color = "#5d7183", size = [146, 38] }
+label = { text = "Workshop 8", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_hall"
+screen_pos = [640, 496]
+sprite = { shape = "rect", color = "#9a4f8a", size = [146, 38] }
+label = { text = "Hall 25", scale = 2, offset = [10, 11] }
+
+[[entity]]
+name = "btn_clear"
+screen_pos = [797, 496]
+sprite = { shape = "rect", color = "#5a4a42", size = [146, 38] }
+label = { text = "Clear", scale = 2, offset = [10, 11] }
+
+# ---- rule 1: tap a button to choose a tool (and clear the hint)
+
+[[connect]]
+from = "btn_road"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "road" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_house"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "house" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_well"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "well" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_farm"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "farm" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_tree"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "tree" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_mill"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "mill" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_market"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "market" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_bridge"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "bridge" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_workshop"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "workshop" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_hall"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "hall" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_clear"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "clear" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+# `Turn`: a quarter turn more (the spawns read the facing in degrees); past a
+# full turn, back to 0. Both copies of the facing move together.
+[[connect]]
+from = "btn_turn"
+signal = "tapped"
+actions = [{ action = "add", to = "town", prop = "facing", value = 90 }, { action = "add", to = "btn_turn", prop = "facing", value = 90 }]
+
+[[connect]]
+from = "btn_turn"
+signal = "tapped"
+when = [{ entity = "town", prop = "facing", at_least = 360 }]
+actions = [{ action = "add", to = "town", prop = "facing", value = -360 }, { action = "add", to = "btn_turn", prop = "facing", value = -360 }]
+
+# ---- rules 2 and 3: a tap on the ground clears the hint, then builds the
+# chosen tool's building there, turned by the tool's facing. Where it may go
+# is its prefab's `place`; `cost` pays only for a copy that is placed.
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = ""
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "road"
+cost = { entity = "town", prop = "coins", amount = 1 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "road" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "house"
+cost = { entity = "town", prop = "coins", amount = 4 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "house" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "well"
+cost = { entity = "town", prop = "coins", amount = 3 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "well" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "farm"
+cost = { entity = "town", prop = "coins", amount = 8 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "farm" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "tree"
+cost = { entity = "town", prop = "coins", amount = 1 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "tree" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "mill"
+cost = { entity = "town", prop = "coins", amount = 12 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "mill" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "market"
+cost = { entity = "town", prop = "coins", amount = 15 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "market" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "bridge"
+cost = { entity = "town", prop = "coins", amount = 3 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "bridge" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "workshop"
+cost = { entity = "town", prop = "coins", amount = 8 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "workshop" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "hall"
+cost = { entity = "town", prop = "coins", amount = 25 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "hall" }]
+
+# ---- rule 3: why nothing was built. The ground emits `refused` with the
+# reason, and for `touching` the rule that failed (`missing`). Where two
+# connections answer the same refusal, the later one's hint is the one shown.
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Build next to a road!"
+when = [{ reason = "touching", missing = "road" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The mill needs the river!"
+when = [{ reason = "touching", missing = "river" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Not on the water or the rocks!"
+when = [{ reason = "terrain" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A bridge goes on the river!"
+when = [{ reason = "terrain" }, { entity = "town", prop = "tool", equals = "bridge" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall goes on the meadow!"
+when = [{ reason = "terrain" }, { entity = "town", prop = "tool", equals = "hall" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+when = [{ reason = "occupied" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "It does not fit in the valley!"
+when = [{ reason = "edge" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A road needs 1 coin"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "road" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A house needs 4 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "house" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A well needs 3 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "well" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A farm needs 8 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "farm" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A tree needs 1 coin"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "tree" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A mill needs 12 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "mill" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A market needs 15 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "market" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A bridge needs 3 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "bridge" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A workshop needs 8 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "workshop" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall needs 25 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "hall" }]
+
+# ---- rule 4: a tap on a building says there is no room there; with the
+# Clear tool it disappears instead, its coins come back and the hint is
+# cleared
+
+[[connect]]
+from_prefab = "road"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "road"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 1 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "house"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "house"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 4 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "well"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "well"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 3 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "farm"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "farm"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 8 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "tree"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "tree"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 1 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "mill"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "mill"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 12 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "market"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "market"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 15 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "bridge"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "bridge"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 3 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "workshop"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "workshop"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 8 }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from_prefab = "hall"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+
+[[connect]]
+from_prefab = "hall"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "clear" }]
+actions = [{ action = "disable", to = "self" }, { action = "add", to = "town", prop = "coins", value = 25 }, { action = "set", to = "hint", prop = "msg", value = "" }]
