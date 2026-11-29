@@ -94,7 +94,16 @@ decision in [open-questions.md](open-questions.md).
      home, and the page has buttons for the turns, the view and Home. The browser check touches the page and
      `rwgpu run` replays what it recorded to the same state and camera. No example's hash changed. Not tested
      on a real touch screen.
-   - placement by neighbours and terrain, then the game.
+   - ~~placement by neighbours and terrain~~ (piece 6.3): built on 2026-11-29
+     ([ADR 0031](decisions/0031-placement-by-terrain-and-neighbours.md)). A prefab's `place` lists the
+     terrains a copy may stand on (`on`) and what must be beside it (`touching`), as one rule or a list of
+     rules that must all hold; a refusal says `terrain` or `touching`, and `missing` says which rule. In the
+     step it is a question to the cell index, held to a scan. With it: a cap of 300 "did you mean" hints per
+     file (the owner's decision), and the three faults ADR 0028 found, fixed. River Town's prefabs have
+     their rules, and `scenes/rules.toml` with the playtest `needs` proves each refusal of rule 3 and its
+     hint. The piece adds 15,689 bytes to the web module (751,192 of 800,000); every older playtest keeps
+     its hashes.
+   - the game (piece 6.4), then the cold-agent run (6.5).
 11. Then, in the order the proposal gives (its section 7): Rust game code, with people and carts in River
     Town as its test; templates per kind of game. Then demos, the MCP adapter and the desktop app.
 

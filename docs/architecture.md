@@ -162,7 +162,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `cells.rs`, `index.rs` | the cell index |
 | `scan.rs` | every question of the index answered by looking at everything: the definition, used by checks only |
 | `taps.rs`, `movement.rs`, `triggers.rs`, `signals.rs`, `actions.rs` | the parts of a step |
-| `placement.rs`, `payment.rs`, `counting.rs` | `spawn` and `can_place`, a spawn's cost, `counts` props |
+| `placement.rs`, `payment.rs`, `counting.rs` | `spawn` and `can_place` (the cells, then a prefab's `place` rules), a spawn's cost, `counts` props |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -211,11 +211,14 @@ panics where they differ.
    checks the payer's prop first (refusal reason `funds`) and pays only when the copy is placed (ADR 0016). A connection listens
    to one entity, every copy of a prefab (`from_prefab`), or the ground, and `to = "self"` targets the
    emitter. Each queued signal carries a cell (the tapped cell, or the emitter's), which `spawn` builds on
-   after checking placement (inside the ground, buildable terrain, no entity taking up a cell; for a turned
-   copy, the cells its turned footprint covers). A prop that
+   after checking placement: its cost first, then each covered cell (inside the ground, a terrain it may
+   stand on, no entity taking up the cell; for a turned copy, the cells its turned footprint covers), then
+   each rule of its prefab's `place` on the cells beside it (ADR 0031; "an enabled copy of these prefabs on
+   this cell" is a question to the cell index). A prop that
    really changes makes its owner emit `changed`, and a new copy emits `spawned` (queued at the back, same
    step), if a connection listens. A refused placement makes the signal's source (the ground, or the emitter)
-   emit `refused` with the reason, which `when = [{ reason = ... }]` tests. After every spawn, enable,
+   emit `refused` with the reason (and, for `touching`, the rule that failed), which `when = [{ reason =
+   ... }]` and `missing` test. After every spawn, enable,
    disable or toggle (and once before dispatch, for custom systems), `counts` props are brought up to date:
    each change logs `counted` and makes its owner emit `changed` (ADR 0014).
 

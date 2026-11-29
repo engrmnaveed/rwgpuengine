@@ -7,6 +7,45 @@ findings that are not code (experiment results, surprises, things to remember).
 > keep it: read `slate` as `rwgpu` and `slate_*` crates as `rwgpuengine_*`
 > ([ADR 0019](decisions/0019-name-rwgpuengine.md)).
 
+## 2026-11-29 — Step 6, piece 3: placement by terrain and by neighbours
+
+- Built ([ADR 0031](decisions/0031-placement-by-terrain-and-neighbours.md)), on the branch `placement` for
+  `river-town`: a prefab's `place = { on = [...], touching = [...] }`, or a list of such rules that must all
+  hold. `on` is the terrains a copy may stand on (a bridge on the river, though `build = false` there);
+  `touching` is what one of must be beside it, up, down, left or right. Checked funds, then each cell
+  (`edge`, `terrain`, `occupied`), then each rule (`touching`, a new reason), so a bridge on grass says
+  `terrain`. `{ reason = "touching", missing = "river" }` tells the mill's two rules apart: two connections
+  give every tool its `touching` hint. Names are checked where a scene spawns the prefab (E0208, E0201).
+  In the step, "an enabled copy of these prefabs on this cell" is a question to the cell index, held to a
+  scan on 16,000 random steps.
+- **The format's shape was a choice the brief left open.** The spec's `touching = ["road", "bridge"]` is
+  "one of", and the mill needs a road *and* the river: a list of rules keeps the spec's meaning, where nested
+  lists would have changed it and a second key could not say which need failed.
+- **A cap on "did you mean" hints per file**, as the owner decided on 2026-11-28: 300, the least that keeps
+  every record of the loader's oracle; `rwgpu check` of a file of 20,000 unknown names 9.6 s → 0.18 s.
+- **Three faults ADR 0028 found, fixed**, each with its pins named: a map of more than 255 terrains is
+  E0209, not dropped in silence (`files/terrains-256`); nothing covers a cell past 2147483646 in any build,
+  the loader refuses such an entity and a spawn there is refused (three pins, by one line: `pos = [inf, 1]`);
+  every name's hint in file order (`ties/from`).
+- **Proof in River Town's folder:** eight prefabs got their rules (shapes as they were; the catalog keeps its
+  state and pictures), and `scenes/rules.toml` with `tests/needs.toml` refuses a house far from the road, the
+  mill away from the river, a bridge on grass, the hall on the near bank and a turned workshop that misses the
+  street, each with its hint and nothing paid, then builds the turned workshop and a bridge across the river,
+  and refuses the hall for coins.
+- **Found: both web pages played every playtest on the project's main scene** (the page's scene list came
+  before a playtest's `[test] scene`). No example had a playtest on another scene until `needs`; the browser
+  checks reached 12 of 13. Fixed in both pages; 13 of 13 now.
+- **Found: the first version cost the web module 17,444 bytes**, most of it a `Vec` in every queued signal
+  and chains of iterator adapters in the checks; the per-function comparison of two builds showed it. As
+  committed the piece costs 15,689 (751,192 of 800,000; 8,808 under the 760,000 watched for step 7), `rwgpu`
+  2,368,560 → 2,401,872, the players' web download 872,382 → 887,941. No limit moved.
+- **Found, not fixed:** a spawned prefab's footprint has no limit (a template of 100,000 × 100,000 cells
+  makes one placement check walk ten billion); positions are 32-bit floats, so 2147483520 is the last whole
+  number below 2^31 a position holds.
+- The loader's oracle: `corpus.rs` (138,310 bytes, near the 150,000 a tracked file may have) is a folder of
+  eight files first, with every record the same; 535 cases → 584. Every pin that changed is named in its
+  commit and in ADR 0031, each compared line by line against the records of before.
+
 ## 2026-11-28 — Pieces 6.1 and 6.2 are on `river-town`; one fetch failed on the Windows runner
 
 - Reviewed and merged by fast-forward into the step's branch: piece 6.2 (pull request 16, the camera's bound

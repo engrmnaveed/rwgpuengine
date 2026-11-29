@@ -203,11 +203,15 @@ does; the median of 7 runs (`cargo xtask load-check`, which `budgets` runs as a 
 The oracle pins these as they are; changing any of them changes what agents see.
 
 - **Hints for the same misspelled name differ by key.** `from` suggests from the sorted names; `to`,
-  `cost`, `when` and [[expect]] in file order. Two names equally close give different hints.
+  `cost`, `when` and [[expect]] in file order. Two names equally close give different hints. *Fixed in
+  step 6, piece 3 ([ADR 0031](0031-placement-by-terrain-and-neighbours.md)): every name's hint in file
+  order; `ties/from` changed.*
 - **A ground of more than 255 terrains is dropped without a diagnostic**, and the scene loads with no
-  ground.
+  ground. *Fixed in piece 3: the 256th `[[terrain]]` of a map is E0209 (a row of the limits table);
+  `files/terrains-256` changed.*
 - **A position near `i32::MAX` with a footprint** overflows `footprint_cells` in a debug build; a release
-  build wraps.
+  build wraps. *Fixed in piece 3: nothing covers a cell past 2147483646, in any build; the loader refuses
+  such an entity (E0105) and a spawn there is refused (`edge`); three pins changed by one line.*
 - **Memory.** About 95 bytes per byte of a scene at the peak of `rwgpu check`, the same as before: the
   parser's document and the node tree side by side.
 - **Every diagnostic carries its source line.** Many problems on one very long line make a large output;
