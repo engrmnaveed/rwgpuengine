@@ -39,6 +39,9 @@ pub(crate) struct Resolved<'p> {
     pub signals: Signals,
     /// Prefabs that `spawn` places, decoded at [0, 0, 0], in first-use order.
     pub templates: Vec<EntityDef>,
+    /// Every name the templates' `place` rules list in `touching`, gathered
+    /// once (a `missing` condition is looked up in it).
+    pub touching: BTreeSet<String>,
     /// An [[entity]] table would have taken the scene over a limit: the
     /// entities stop before it, and nothing more is resolved or checked.
     pub over_limit: bool,
@@ -249,7 +252,13 @@ pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut 
         connection(loader, &mut c, &entities, &index, src, out, &mut templates);
         connections.push(c);
     }
-    Resolved { ground, entities, tables, index, connections, signals, templates: templates.defs, over_limit }
+    let mut touching = BTreeSet::new();
+    for rule in templates.defs.iter().flat_map(EntityDef::place_rules) {
+        for name in &rule.touching {
+            touching.insert(name.clone());
+        }
+    }
+    Resolved { ground, entities, tables, index, connections, signals, templates: templates.defs, touching, over_limit }
 }
 
 /// What a scene has taken so far of the limits on its size.
@@ -321,7 +330,7 @@ fn entities<'p>(
         let at = |step| At::Entity(item, step);
         let (merged, inherited) = match t.str("prefab") {
             Some(name) if loader.prefab_exists(name) => match loader.prefab_at(name, out, at(EntityStep::Prefab)) {
-                Some(p) => (p.table.merged_with(t), p.shapes.clone()),
+                Some(p) => (p.table.merged_with(t), (p.shapes.clone(), p.place.clone())),
                 None => continue, // prefab file has errors, already reported
             },
             Some(name) => {
@@ -335,9 +344,10 @@ fn entities<'p>(
                 );
                 continue;
             }
-            None => (Table::default().merged_with(t), None),
+            None => (Table::default().merged_with(t), (None, None)),
         };
         // Its own shape list, or the one every copy of its prefab shares.
+        let (inherited, place) = inherited;
         let shapes = match t.get("shape") {
             Some(own) => defs::decode_shapes(own),
             None => inherited,
@@ -369,12 +379,13 @@ fn entities<'p>(
             for (i, c) in cells.into_iter().enumerate() {
                 let span = cells_node.as_array().and_then(|a| a.get(i)).map_or(cells_node.span, |n| n.span);
                 let origin = Origin { span, line: src.locate(span.start).0, ..origin.clone() };
-                entities.push(defs::decode_entity(&merged, [c[0] as f32, c[1] as f32, z], origin, shapes.clone()));
+                let (shapes, place) = (shapes.clone(), place.clone());
+                entities.push(defs::decode_entity(&merged, [c[0] as f32, c[1] as f32, z], origin, shapes, place));
             }
             tables.push(EntityTable { item, node, table: t, checked });
         } else {
             let pos = Fields::new(t, &schema::ENTITY).opt_pos("pos").unwrap_or([0.0, 0.0, 0.0]);
-            let def = defs::decode_entity(&merged, pos, origin, shapes);
+            let def = defs::decode_entity(&merged, pos, origin, shapes, place);
             if let Some(name) = &def.name {
                 if let Some(&first_line) = names.get(name) {
                     out.at(at(EntityStep::Name)).push(

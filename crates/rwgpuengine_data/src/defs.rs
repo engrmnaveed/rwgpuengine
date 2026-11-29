@@ -254,8 +254,8 @@ pub struct EntityDef {
     /// Quarter turns about the vertical, from +x toward +y (0 to 3).
     pub turn: u8,
     /// Its prefab's `place` rules: where a `spawn` may put a copy. Every
-    /// one must hold.
-    pub place: Vec<PlaceDef>,
+    /// one must hold. Decoded once per prefab and shared by its entities.
+    pub place: Option<Arc<[PlaceDef]>>,
 }
 
 /// One rule of a prefab's `place`, its names as written (resolved against
@@ -300,8 +300,8 @@ impl std::fmt::Debug for EntityDef {
         if self.turn != 0 {
             d.field("turn", &self.turn);
         }
-        if !self.place.is_empty() {
-            d.field("place", &self.place);
+        if let Some(place) = &self.place {
+            d.field("place", place);
         }
         d.finish()
     }
@@ -310,6 +310,11 @@ impl std::fmt::Debug for EntityDef {
 impl EntityDef {
     pub fn prop(&self, name: &str) -> Option<&PropValue> {
         self.props.iter().find(|(k, _)| k == name).map(|(_, v)| v)
+    }
+
+    /// Its prefab's `place` rules (none: only the cells are checked).
+    pub fn place_rules(&self) -> &[PlaceDef] {
+        self.place.as_deref().unwrap_or(&[])
     }
 
     /// The prefab a `counts` prop counts, if `name` is one.
@@ -1007,8 +1012,13 @@ pub(crate) fn decode_shapes(n: &Node) -> Option<Arc<[ShapeDef]>> {
     (!shapes.is_empty()).then(|| shapes.into())
 }
 
-/// A prefab's `place`: one table or a list of them.
-fn decode_place(n: Option<&Node>) -> Vec<PlaceDef> {
+/// A prefab's `place`: one table or a list of them; `None` without rules.
+pub(crate) fn decode_place(n: Option<&Node>) -> Option<Arc<[PlaceDef]>> {
+    let rules = place_rules(n);
+    (!rules.is_empty()).then(|| rules.into())
+}
+
+fn place_rules(n: Option<&Node>) -> Vec<PlaceDef> {
     let rule = |t: &Table| {
         let f = Fields::new(t, &schema::PLACE);
         PlaceDef { on: f.strs("on"), touching: f.strs("touching") }
@@ -1023,8 +1033,15 @@ fn decode_place(n: Option<&Node>) -> Vec<PlaceDef> {
 }
 
 /// Decode an entity from its merged (prefab + overrides) table. `shapes` is
-/// its shape list, decoded once for every entity that shares it.
-pub(crate) fn decode_entity(t: &Table, pos: [f32; 3], origin: Origin, shapes: Option<Arc<[ShapeDef]>>) -> EntityDef {
+/// its shape list and `place` its prefab's rules, each decoded once for
+/// every entity that shares it.
+pub(crate) fn decode_entity(
+    t: &Table,
+    pos: [f32; 3],
+    origin: Origin,
+    shapes: Option<Arc<[ShapeDef]>>,
+    place: Option<Arc<[PlaceDef]>>,
+) -> EntityDef {
     let f = Fields::new(t, &schema::ENTITY);
     let comp = |key: &str| f.table(key);
     let counts: Vec<(String, String)> = f
@@ -1101,7 +1118,7 @@ pub(crate) fn decode_entity(t: &Table, pos: [f32; 3], origin: Origin, shapes: Op
         origin,
         shapes,
         turn: quarter_turns(f.int("turn")),
-        place: decode_place(t.get("place")),
+        place,
     }
 }
 

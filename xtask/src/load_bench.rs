@@ -19,6 +19,11 @@
 //! - `crowded`: `n` actors that each start inside a wall, and `n`
 //!   [[connect]]s that each name an entity that does not exist: the paths of
 //!   warnings and errors.
+//! - `missing`: `n` prefabs, each with 16 `place` rules of 16 `touching`
+//!   names (other prefabs), each spawned from the ground, and `n` `refused`
+//!   connections with `{ reason = "touching", missing = ... }` (ADR 0031).
+//! - `places`: a map of 255 terrains and one prefab whose `place` has 16
+//!   rules of 16 `on` and 16 `touching` names, spawned by `n` connections.
 //!
 //! And the sizes the engine's limits are about (`rwgpuengine_core::limits`):
 //!
@@ -42,8 +47,21 @@ use rwgpuengine_sim::{InputFrame, NoSystems, World};
 
 use crate::Result;
 
-pub const KINDS: [&str; 11] =
-    ["town", "plates", "wired", "build", "linked", "crowded", "ground", "footprint", "houses", "copies", "inputs"];
+pub const KINDS: [&str; 13] = [
+    "town",
+    "plates",
+    "wired",
+    "build",
+    "linked",
+    "crowded",
+    "missing",
+    "places",
+    "ground",
+    "footprint",
+    "houses",
+    "copies",
+    "inputs",
+];
 const SIZES: [usize; 4] = [1_000, 5_000, 20_000, 50_000];
 
 /// The smallest even side whose every other cell holds `n` things.
@@ -190,6 +208,50 @@ fn crowded(n: usize) -> Project {
     Project::new(s, &[("wall", "block = {}\nsolid = true\n")], 3)
 }
 
+/// `n` prefabs of 16 rules of 16 `touching` names each, every one spawned,
+/// and a `refused` connection with `missing` for each (ADR 0031).
+fn missing(n: usize) -> Project {
+    let mut s = "[ground]\nsize = [8, 8]\n\n[[entity]]\nname = \"hud\"\nprops = { n = 0 }\n".to_string();
+    let mut prefabs = Vec::new();
+    for i in 0..n {
+        let mut p = String::from("tile = {}\n");
+        for rule in 0..16 {
+            let names: Vec<String> = (0..16).map(|k| format!("\"p{}\"", (i + 1 + rule * 16 + k) % n)).collect();
+            p.push_str(&format!("\n[[place]]\ntouching = [{}]\n", names.join(", ")));
+        }
+        prefabs.push((format!("p{i}"), p));
+        s.push_str(&format!(
+            "\n[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"p{i}\"\n"
+        ));
+    }
+    for i in 0..n {
+        s.push_str(&format!(
+            "\n[[connect]]\nfrom = \"ground\"\nsignal = \"refused\"\nto = \"hud\"\naction = \"add\"\nprop = \"n\"\nwhen = [{{ reason = \"touching\", missing = \"p{i}\" }}]\n"
+        ));
+    }
+    let named: Vec<(&str, &str)> = prefabs.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
+    Project::new(s, &named, 1)
+}
+
+/// A map of 255 terrains and one prefab whose `place` has 16 rules of 16 `on`
+/// and 16 `touching` names (the last 16 terrains), spawned by `n` connections.
+fn places(n: usize) -> Project {
+    let chars: Vec<char> = (0..255u32).filter_map(|i| char::from_u32(0x4e00 + i)).collect();
+    let mut s = format!("[ground]\nmap = [\"{}\"]\n", chars.iter().collect::<String>());
+    for (i, c) in chars.iter().enumerate() {
+        s.push_str(&format!("\n[[terrain]]\nchar = \"{c}\"\nname = \"t{i}\"\n"));
+    }
+    let last: Vec<String> = (239..255).map(|i| format!("\"t{i}\"")).collect();
+    let mut prefab = String::from("tile = {}\n");
+    for _ in 0..16 {
+        prefab.push_str(&format!("\n[[place]]\non = [{0}]\ntouching = [{0}]\n", last.join(", ")));
+    }
+    for _ in 0..n {
+        s.push_str("\n[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"big\"\n");
+    }
+    Project::new(s, &[("big", &prefab)], 1)
+}
+
 /// The smallest side whose square holds `n` cells.
 fn square(n: usize) -> usize {
     let mut side = 1;
@@ -263,6 +325,8 @@ pub fn project(kind: &str, n: usize) -> Result<Project> {
         "build" => build(n),
         "linked" => linked(n),
         "crowded" => crowded(n),
+        "missing" => missing(n),
+        "places" => places(n),
         "ground" => ground(n),
         "footprint" => footprint(n),
         "houses" => houses(n),

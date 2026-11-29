@@ -31,7 +31,10 @@
 /// outside the ground, and is E0105 now, past the last cell an entity can
 /// cover (`entity/pos-not-finite`, `entity/all`, `everything`). One is
 /// newer by its hint, `ties/from`: a `from` hint takes the names in file
-/// order now, as every other name's hint does (`gate_b`, not `gate_a`). The cases
+/// order now, as every other name's hint does (`gate_b`, not `gate_a`).
+/// `place/spawned-twice`, a case of this piece, was recorded again when a
+/// prefab's `place` came to be checked once per scene, at its first spawn:
+/// one diagnostic where there were two. The cases
 /// under `place/`, `hints/`, `limits/place*`, `limits/terrains*` and
 /// `limits/*last-cell*` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
@@ -427,7 +430,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("place/touching-unknown-no-hint", "5dfbfdb8a679e86d"),
     ("place/touching-a-prefab-with-no-copy", "b628f98c7a027fdd"),
     ("place/several-unknown", "fc686d1303372b6a"),
-    ("place/spawned-twice", "d6f61987e63a08ee"),
+    ("place/spawned-twice", "1a4475a8808659f8"),
     ("place/not-spawned", "2c1244b1a73e7592"),
     ("place/from-prefab", "1fc6f623fda17ae8"),
     ("place/empty-lists", "f935788def389879"),
@@ -579,6 +582,8 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("generated/linked-1000", "451002d1099de0e4"),
     ("generated/build-1000", "dd5798c858091d22"),
     ("generated/crowded-300", "ed32465a227fb264"),
+    ("generated/missing-40", "70eb598b4dcdfadd"),
+    ("generated/places-40", "277d47096091d12e"),
     ("hints/one-past", "1e9b2e9add313c11"),
     ("hints/after-the-cap", "f87182efaddbf22b"),
     ("hints/each-file-its-own", "d8a87120cfa1bb48"),

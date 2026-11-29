@@ -80,6 +80,12 @@ impl SourceFile {
         SourceFile { path: path.into(), text, line_starts, hints: std::cell::Cell::new(0) }
     }
 
+    /// Has this file a "did you mean" left ([`crate::limits::HINTS_PER_FILE`])?
+    /// A caller that must gather the names first asks before it does.
+    pub fn hints_left(&self) -> bool {
+        u64::from(self.hints.get()) < crate::limits::HINTS_PER_FILE.value
+    }
+
     /// One more "did you mean" for a problem in this file: is it within
     /// [`crate::limits::HINTS_PER_FILE`]?
     pub fn take_hint(&self) -> bool {

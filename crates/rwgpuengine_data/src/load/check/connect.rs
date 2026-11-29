@@ -1,6 +1,8 @@
 //! The rules on one [[connect]]: its source, its signal, the form of its
 //! actions, and each action against what it acts on.
 
+use std::collections::BTreeSet;
+
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
 use rwgpuengine_core::text::{did_you_mean, did_you_mean_in};
@@ -13,7 +15,14 @@ use super::when;
 use crate::defs::{self, ConnectAction, ConnectDef, ConnectFrom, EntityDef};
 use crate::node::Table;
 
-pub(crate) fn connection(vfs: &Vfs, c: &Connection, r: &Resolved, src: &SourceFile, out: &mut Diags) {
+pub(crate) fn connection(
+    vfs: &Vfs,
+    c: &Connection,
+    r: &Resolved,
+    places: &mut Places,
+    src: &SourceFile,
+    out: &mut Diags,
+) {
     let (t, span, item) = (c.table, c.node.span, c.item);
     let at = |step| At::Connect(item, step);
     source(t, span, src, &mut out.at(at(ConnectStep::Source)));
@@ -22,7 +31,7 @@ pub(crate) fn connection(vfs: &Vfs, c: &Connection, r: &Resolved, src: &SourceFi
     debug_assert_eq!(ok, c.well_formed, "resolve and check read the form of a [[connect]] alike");
     if c.well_formed {
         for (k, (a, ra)) in c.def.actions.iter().zip(&c.actions).enumerate() {
-            action(vfs, a, &c.def.from, ra, r, src, out, item, k);
+            action(vfs, a, &c.def.from, ra, r, places, src, out, item, k);
             let step = At::Connect(item, ConnectStep::Action(k, ActionStep::Logic));
             logic(a, &c.def.from, ra.table, ra.span, r.target(c, ra), src, &mut out.at(step));
         }
@@ -175,6 +184,7 @@ fn action(
     from: &ConnectFrom,
     ra: &Action,
     r: &Resolved,
+    places: &mut Places,
     src: &SourceFile,
     out: &mut Diags,
     item: usize,
@@ -211,7 +221,7 @@ fn action(
                             .at(src, pspan),
                         );
                     }
-                    place(vfs, def, p, r, src, pspan, &mut out.at(at(ActionStep::PrefabPlace)));
+                    place(vfs, def, p, r, places, src, pspan, &mut out.at(at(ActionStep::PrefabPlace)));
                 }
             }
         }
@@ -268,21 +278,55 @@ fn action(
     }
 }
 
+/// What the `place` checks of one scene share: the prefabs checked already,
+/// and the scene's terrain names, made once.
+#[derive(Default)]
+pub(crate) struct Places {
+    checked: BTreeSet<String>,
+    /// The terrains in the ground's order, and as a set.
+    terrains: Option<(Vec<String>, BTreeSet<String>)>,
+}
+
 /// The names in a spawned prefab's `place`: each `on` a terrain of this
 /// scene's ground (E0208), each `touching` a prefab or such a terrain
-/// (E0201). Reported where the scene spawns it: terrains are the scene's.
-fn place(vfs: &Vfs, def: &EntityDef, p: &str, r: &Resolved, src: &SourceFile, span: Span, out: &mut Sink) {
-    let mut terrains: Vec<String> = Vec::new();
-    if let Some(g) = &r.ground {
-        terrains.extend(g.terrains.iter().map(|t| t.name.clone()));
+/// (E0201). Reported where the scene first spawns the prefab, once: the
+/// terrains are the scene's, and one mistake in a prefab is one diagnostic
+/// however often it is spawned (ADR 0031).
+#[allow(clippy::too_many_arguments)]
+fn place(
+    vfs: &Vfs,
+    def: &EntityDef,
+    p: &str,
+    r: &Resolved,
+    places: &mut Places,
+    src: &SourceFile,
+    span: Span,
+    out: &mut Sink,
+) {
+    if def.place.is_none() || !places.checked.insert(p.to_string()) {
+        return;
     }
-    for rule in &def.place {
+    let (terrains, known) = places.terrains.get_or_insert_with(|| {
+        let (mut order, mut set) = (Vec::new(), BTreeSet::new());
+        for t in r.ground.iter().flat_map(|g| &g.terrains) {
+            order.push(t.name.clone());
+            set.insert(t.name.clone());
+        }
+        (order, set)
+    });
+    for rule in def.place_rules() {
         for (n, on) in rule.on.iter().map(|n| (n, true)).chain(rule.touching.iter().map(|n| (n, false))) {
-            if terrains.contains(n) || (!on && super::super::scene::prefab_exists(vfs, n)) {
+            if known.contains(n) || (!on && super::super::scene::prefab_exists(vfs, n)) {
                 continue;
             }
-            let mut names = if on { Vec::new() } else { super::super::scene::prefab_names(vfs) };
-            names.extend(terrains.iter().cloned());
+            // Gathered only for a hint within the cap: prefabs (for `touching`), then terrains.
+            let mut names = Vec::new();
+            if src.hints_left() {
+                if !on {
+                    names = super::super::scene::prefab_names(vfs);
+                }
+                names.extend(terrains.iter().cloned());
+            }
             let (code, what, nor, or) = match on {
                 true => (&codes::UNKNOWN_TERRAIN, "stands `on` terrain", "", ""),
                 false => {

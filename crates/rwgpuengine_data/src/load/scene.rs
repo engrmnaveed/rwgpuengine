@@ -12,7 +12,7 @@ use super::order::{At, Diags};
 use super::parse::{self, Parsed};
 use super::resolve::{self, Resolved};
 use super::vfs::Vfs;
-use crate::defs::{self, EntityDef, Origin, SceneDef, ShapeDef};
+use crate::defs::{self, EntityDef, Origin, PlaceDef, SceneDef, ShapeDef};
 use crate::node::Table;
 use crate::schema::{self, Fields};
 
@@ -22,6 +22,8 @@ use crate::schema::{self, Fields};
 pub(crate) struct Prefab {
     pub table: Table,
     pub shapes: Option<Arc<[ShapeDef]>>,
+    /// Its `place` rules, decoded once.
+    pub place: Option<Arc<[PlaceDef]>>,
 }
 
 /// Loads scenes, resolving prefabs (each prefab file is parsed and reported
@@ -84,7 +86,8 @@ impl<'a> SceneLoader<'a> {
             check::shape::list(shapes, [fw.max(1), fh.max(1)], &w, &mut |d| self.diags.push(d));
         }
         let failed = self.diags[before..].iter().any(Diagnostic::is_error);
-        (!failed).then_some(Prefab { table: root, shapes })
+        let place = defs::decode_place(root.get("place"));
+        (!failed).then_some(Prefab { table: root, shapes, place })
     }
 
     pub fn prefab_exists(&self, name: &str) -> bool {
@@ -154,10 +157,12 @@ impl<'a> SceneLoader<'a> {
             );
             return None;
         }
-        let Prefab { mut table, shapes } = self.prefab_at(name, out, at)?.clone();
-        table.set_str("prefab", name);
         let origin = Origin { file: src.path.clone(), line: src.locate(span.start).0, span };
-        Some(defs::decode_entity(&table, [0.0, 0.0, 0.0], origin, shapes))
+        // Decoded from the cached table, not a copy of it: a scene may spawn one prefab many times.
+        let p = self.prefab_at(name, out, at)?;
+        let mut def = defs::decode_entity(&p.table, [0.0, 0.0, 0.0], origin, p.shapes.clone(), p.place.clone());
+        def.prefab = Some(name.to_string());
+        Some(def)
     }
 }
 

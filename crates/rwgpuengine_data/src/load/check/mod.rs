@@ -34,8 +34,9 @@ pub(crate) fn scene(vfs: &Vfs, parsed: &Parsed, r: &Resolved, out: &mut Diags) {
         entity::rules(def, t.table, span, src, &mut out.at(At::Entity(t.item, EntityStep::Rules)));
         entity::counts(vfs, def, t.table, span, src, &mut out.at(At::Entity(t.item, EntityStep::Counts)));
     }
+    let mut places = connect::Places::default();
     for c in &r.connections {
-        connect::connection(vfs, c, r, src, out);
+        connect::connection(vfs, c, r, &mut places, src, out);
     }
     placement::placement(&r.entities, r.ground.as_ref(), src, out);
 }

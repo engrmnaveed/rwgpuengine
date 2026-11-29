@@ -144,7 +144,51 @@ pub(super) fn generated() -> Vec<Case> {
             "generated/crowded-300",
             bare(&[("rwgpu.toml", PROJECT), ("scenes/main.toml", &crowded(300)), ("prefabs/wall.toml", WALL)]),
         ),
+        case("generated/missing-40", missing_world(40)),
+        case("generated/places-40", places_world(40)),
     ]
+}
+
+/// `cargo xtask load-bench missing` at `n`: prefabs of 16 rules of 16
+/// `touching` names, each spawned, and a `missing` condition for each.
+fn missing_world(n: usize) -> Vfs {
+    let mut vfs = bare(&[("rwgpu.toml", PROJECT)]);
+    let mut s = "[ground]\nsize = [8, 8]\n\n[[entity]]\nname = \"hud\"\nprops = { n = 0 }\n".to_string();
+    for i in 0..n {
+        let mut p = String::from("tile = {}\n");
+        for rule in 0..16 {
+            let names: Vec<String> = (0..16).map(|k| format!("\"p{}\"", (i + 1 + rule * 16 + k) % n)).collect();
+            let _ = write!(p, "\n[[place]]\ntouching = [{}]\n", names.join(", "));
+        }
+        vfs.insert(format!("prefabs/p{i}.toml"), p);
+        let _ =
+            write!(s, "\n[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"p{i}\"\n");
+        let _ = write!(
+            s,
+            "\n[[connect]]\nfrom = \"ground\"\nsignal = \"refused\"\nto = \"hud\"\naction = \"add\"\nprop = \"n\"\nwhen = [{{ reason = \"touching\", missing = \"p{i}\" }}]\n"
+        );
+    }
+    vfs.insert("scenes/main.toml", s);
+    vfs
+}
+
+/// `cargo xtask load-bench places` at `n`: a map of 255 terrains, one prefab
+/// of 16 rules of 16 `on` and `touching` names, spawned `n` times.
+fn places_world(n: usize) -> Vfs {
+    let chars: Vec<char> = (0..255u32).filter_map(|i| char::from_u32(0x4e00 + i)).collect();
+    let mut s = format!("[ground]\nmap = [\"{}\"]\n", chars.iter().collect::<String>());
+    for (i, c) in chars.iter().enumerate() {
+        let _ = write!(s, "\n[[terrain]]\nchar = \"{c}\"\nname = \"t{i}\"\n");
+    }
+    let last: Vec<String> = (239..255).map(|i| format!("\"t{i}\"")).collect();
+    let mut prefab = String::from("tile = {}\n");
+    for _ in 0..16 {
+        let _ = write!(prefab, "\n[[place]]\non = [{0}]\ntouching = [{0}]\n", last.join(", "));
+    }
+    for _ in 0..n {
+        s.push_str("\n[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"big\"\n");
+    }
+    bare(&[("rwgpu.toml", PROJECT), ("scenes/main.toml", &s), ("prefabs/big.toml", &prefab)])
 }
 
 /// Past the cap on "did you mean" hints in a file (`limits::HINTS_PER_FILE`,

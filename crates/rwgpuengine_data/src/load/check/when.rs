@@ -23,11 +23,14 @@ fn missing(w: &Table, item: &Node, r: &Resolved, src: &SourceFile, out: &mut Sin
         );
         return;
     }
-    let mut listed: Vec<String> = Vec::new();
-    for rule in r.templates.iter().flat_map(|t| &t.place) {
-        listed.extend(rule.touching.iter().cloned());
-    }
-    if !listed.iter().any(|n| n == name) {
+    if !r.touching.contains(name) {
+        // In the order the prefabs and rules list them; gathered only for a hint within the cap.
+        let mut listed: Vec<String> = Vec::new();
+        if src.hints_left() {
+            for rule in r.templates.iter().flat_map(defs::EntityDef::place_rules) {
+                listed.extend(rule.touching.iter().cloned());
+            }
+        }
         let hint = did_you_mean_in(src, name, listed.iter().map(String::as_str))
             .unwrap_or_else(|| "name a prefab or terrain that a spawned prefab's `touching` lists".to_string());
         out.push(

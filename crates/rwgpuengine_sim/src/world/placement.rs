@@ -63,7 +63,7 @@ impl Placing {
             s
         };
         let mut p = Placing::default();
-        for (k, rule) in def.place.iter().enumerate() {
+        for (k, rule) in def.place_rules().iter().enumerate() {
             if !rule.on.is_empty() {
                 let s = set(&rule.on);
                 let both = p.on.map_or(s, |o| [o[0] & s[0], o[1] & s[1], o[2] & s[2], o[3] & s[3]]);
@@ -180,7 +180,7 @@ impl World {
             }
         }
         for &(terrains, k) in &place.touching {
-            let names = &self.templates[found.expect("a template")].place[k].touching;
+            let names = &self.templates[found.expect("a template")].place_rules()[k].touching;
             let numbers = self.prefab_numbers(names);
             let beside = |c: [i32; 2]| {
                 let terrain = self.ground.as_ref().and_then(|g| g.terrain_index(c));

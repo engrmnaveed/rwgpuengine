@@ -469,7 +469,7 @@ impl Session {
                     .with("ok", false)
                     .with("reason", r.reason)
                     .with("missing", {
-                        let names = r.rule.and_then(|k| w.template(&q.prefab)?.place.get(k));
+                        let names = r.rule.and_then(|k| w.template(&q.prefab)?.place_rules().get(k));
                         Json::Arr(
                             names.map_or(&[][..], |p| &p.touching).iter().map(|n| Json::from(n.as_str())).collect(),
                         )

@@ -71,7 +71,7 @@ impl World {
         match (&c.def.test, reason) {
             (CondTest::Reason(want), Some(r)) => return (r == want, format!("the reason is '{r}'")),
             (CondTest::Missing(want), Some(r)) => {
-                let rule = rule.and_then(|(t, k)| self.templates.get(t as usize)?.place.get(k as usize));
+                let rule = rule.and_then(|(t, k)| self.templates.get(t as usize)?.place_rules().get(k as usize));
                 return match rule {
                     Some(p) => (p.touching.contains(want), format!("nothing beside it is {}", p.touching.join(" or "))),
                     None => (false, format!("the reason is '{r}'")),

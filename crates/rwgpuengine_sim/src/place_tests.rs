@@ -137,7 +137,7 @@ fn reason(w: &World, prefab: &str, at: [i32; 2], turn: u8) -> (&'static str, Vec
     match w.can_place_turned(prefab, at, turn) {
         Ok(_) => ("placed", Vec::new()),
         Err(r) => {
-            let rule = r.rule.map(|k| w.template(prefab).expect("a template").place[k].touching.clone());
+            let rule = r.rule.map(|k| w.template(prefab).expect("a template").place_rules()[k].touching.clone());
             (r.reason, rule.unwrap_or_default())
         }
     }
