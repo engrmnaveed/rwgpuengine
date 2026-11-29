@@ -101,7 +101,8 @@ decision in [open-questions.md](open-questions.md).
      step it is a question to the cell index, held to a scan. With it: a cap of 300 "did you mean" hints per
      file (the owner's decision), and the three faults ADR 0028 found, fixed. River Town's prefabs have
      their rules, and `scenes/rules.toml` with the playtest `needs` proves each refusal of rule 3 and its
-     hint. The piece adds 15,689 bytes to the web module (751,192 of 800,000); every older playtest keeps
+     hint. After the review, two load checks are linear again and a spawned copy covers at most 256
+     cells. The piece adds 17,850 bytes to the web module (753,353 of 800,000); every older playtest keeps
      its hashes.
    - the game (piece 6.4), then the cold-agent run (6.5).
 11. Then, in the order the proposal gives (its section 7): Rust game code, with people and carts in River

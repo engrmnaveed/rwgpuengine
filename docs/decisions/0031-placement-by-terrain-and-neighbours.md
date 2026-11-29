@@ -8,8 +8,10 @@
   rules apart, the limits) by the comparisons below. The owner decided the cap on "did you mean" hints
   (recorded in [ADR 0028](0028-loader-as-a-pipeline-linear-and-limits-on-sizes.md#decided-after-a-cap-on-did-you-mean-hints-per-file-2026-11-28)).
   Every example playtest that existed keeps its state and image hashes, both oracles of the simulation
-  hold, and no budget limit moved. Two limit rows are new (rules and names in a place, terrains of a
-  ground) and one that is not an error (hints per file).
+  hold, and no budget limit moved. Three limit rows are new (rules and names in a place, terrains of a
+  ground, cells of a spawned copy) and one that is not an error (hints per file). The supervisor's
+  review asked for the last of these and for two load checks to be made linear; both are below
+  ([after the review](#after-the-review-two-load-checks-made-linear-and-a-spawned-copys-cells)).
 - Builds on: [ADR 0013](0013-first-reference-game-isometric-builder.md), [0014](0014-refusal-signal-and-count-props.md)
   and [0016](0016-spawn-costs-and-funds-refusal.md) (the builder kit: `spawn`, `refused` and its reasons,
   `cost`), [ADR 0026](0026-cell-index-and-the-world-in-modules.md) (the cell index),
@@ -52,9 +54,14 @@ place = [{ touching = ["road"] }, { touching = ["river"] }]
   the scene is E0208 (now "Unknown terrain"); a `touching` name that is neither a terrain of the scene nor
   a prefab is E0201. Each at the spawn's `prefab =`, with a "did you mean" over the names there are and a
   note naming the prefab file. Plain ground (`size` alone) is one terrain, `ground`.
+- **Once per prefab and scene**, at the prefab's first spawn: one mistake in a prefab is one diagnostic,
+  however often the scene spawns it. The fix is in the prefab file or in the scene's terrains; the same
+  line at every spawn would say nothing more and bury the next problem.
 - **Limits:** a `place` of more than 16 rules, or an `on` or `touching` of more than 16 names, is E0209
   ("rules and names in a place", one row): each rule and name is looked at for every cell beside a copy
-  at every spawn. River Town needs at most 2 of each.
+  at every spawn. River Town needs at most 2 of each. And a copy that a `spawn` places covers at most
+  256 cells, 16 × 16 ("cells of a spawned copy", E0209 at its first spawn): placing it looks at every
+  cell it covers and at the cells beside it ([measured](#the-cells-of-a-spawned-copy)).
 
 ### 2. The order of the checks, and the reasons
 
@@ -83,7 +90,8 @@ A refusal for `touching` is reported at the tapped cell. `rwgpu inspect --place 
 `when = [{ reason = "touching", missing = "river" }]` holds when the rule that failed names `river`. The
 `refused` signal carries which rule failed (two numbers: the template and the rule, so nothing is
 allocated per signal). `missing` goes only with `reason = "touching"` (E0105 otherwise), and a name no
-spawned prefab's `touching` lists is E0105 ("never holds") with a hint. See [the options](#telling-the-mills-two-rules-apart).
+spawned prefab's `touching` lists is E0105 ("never holds") with a hint: the names the spawned prefabs'
+`touching` lists hold are gathered once per scene, and the check is a lookup. See [the options](#telling-the-mills-two-rules-apart).
 
 ### 4. In the step: a question to the cell index
 
@@ -160,8 +168,10 @@ state `7fbfa1ee06b8ff42` and its pictures.
 by a corner; the mill's two rules and which one it says; a bridge only on the river, beside a road or a
 bridge, and not beside a disabled one; the hall; a turned shed checked by its turned footprint; the hints
 and no payment; funds first; a road moved by game code seen at once; nothing past the largest cell. The
-random worlds of `equivalence.rs` (16,000 steps on 400 worlds) ask the new question on random cells and
-spawn their hut only beside a copy of anything, with the scans on.
+random worlds of `equivalence.rs` (16,000 steps on 400 worlds) ask the new question on random cells, with
+the scans on, and place a shed only beside a copy of anything. Their 2 × 2 hut stays as it was, so the
+older questions see as many 2 × 2 solids as before: over the 400 worlds 1,354 huts are placed (1,452
+before this piece; 401 when the hut itself had the rule) and 1,291 sheds.
 
 ### The oracles
 
@@ -179,10 +189,12 @@ spawn their hut only beside a copy of anything, with the scans on.
 | `entity/pos-not-finite`, `entity/all`, `everything` | the largest cell | `pos = [inf, 1]` (cell 2147483647): W0202 became E0105 |
 | `ties/from` | hint order | `gate_b` (first in the file), not `gate_a` (first sorted) |
 | `examples/river_town` | the proof | its new files listed and decoded; its catalog's entities carry `place` |
+| `place/spawned-twice` (a case of this piece) | after the review | one diagnostic where it had two: a prefab's `place` is checked once per scene |
 
   New cases: `place/` (33), `limits/place-*` (4), `hints/` (4), `limits/terrains-plain-ground`,
-  `limits/*last-cell*` (7). The corpus was split into a folder first (`corpus/`, eight files), with every
-  record the same.
+  `limits/*last-cell*` (7), `generated/missing-40` and `generated/places-40`, `limits/spawned-cells*` (6):
+  592 in all. The corpus was split into a folder first (`corpus/`, eight files), with every record the
+  same.
 
 ### Three faults ADR 0028 found, fixed
 
@@ -206,36 +218,81 @@ no scene was picked, a page passes an empty scene and the engine takes the playt
 plays on its main scene, so each plays as before; with the change both gates reach 13 of 13. It matters for
 the next piece too: the game's playtests will be on a scene that is not the catalog's.
 
+### After the review: two load checks made linear, and a spawned copy's cells
+
+The supervisor's review of pull request 18 found two checks that did not stay linear and asked for the
+limit this record had listed as found and not fixed. `cargo xtask load-bench` has the two projects as
+kinds, `missing` (n prefabs of 16 rules of 16 `touching` names, each spawned, and n `missing`
+conditions) and `places` (a map of 255 terrains, one prefab of 16 rules of 16 `on` and `touching` names,
+spawned by n connections). `rwgpu check`, ms, release, Apple M5 Pro:
+
+| | 250 | 500 | 1,000 | 2,000 | | 2,000 | 20,000 |
+|---|---|---|---|---|---|---|---|
+| `missing`, before | 219 | 868 | 3,977 | 15,502 | `places`, before | 311 | 3,205 |
+| `missing`, after | 18 | 37 | 76 | 154 | `places`, after | 3.9 | 40.3 |
+| the same without `missing` | 18 | 36 | 73 | 152 | the same without `place` | 3.7 | 40.2 |
+
+- `missing` gathered every spawned prefab's `touching` names again for every condition; now they are
+  gathered once per scene (`Resolved::touching`) and the check is a lookup. The names for a hint are
+  gathered only while the file has hints left, so the error path stays bounded by the cap.
+- `place` was checked in full at every spawn; now once per prefab and scene (above). A prefab's `place` is
+  also decoded once with its file and shared (`Arc`), and a spawn's template is decoded from the cached
+  table rather than a copy of it, which is why the project without `place` went from 145 ms to 40.
+- The first version of these two cost the web module 5,755 bytes, most of it two new copies of the
+  generic "did you mean" for two new kinds of iterator. Gathering the names as a `Vec`, which the module
+  has already, brought it to 1,310. One function for every kind of iterator (a `dyn` iterator) was tried
+  and was larger: 759,663 bytes against 756,947.
+
+#### The cells of a spawned copy
+
+A prefab that a scene only spawns had no limit on its footprint: `footprint = [8000, 8000]` checked clean,
+and one placement check of it took 3.1 s. Now a spawned copy covers at most 256 cells (16 × 16), checked
+where a spawn's template is first decoded: E0209 at the spawn, once per prefab, and no spawn of it is a
+template. A prefab placed in the scene stays under the scene's own limit on covered cells. Measured
+(release; a ground twice the side, a wall on the copy's last cell):
+
+| side | cells | one check | refused at the last cell | a step that places it | 10,000 refused in a step |
+|---|---|---|---|---|---|
+| 3 | 9 | 0.2 µs | 0.4 µs | 7.1 µs | 4.2 ms |
+| 16 | 256 | 1.8 µs | 2.1 µs | 12.8 µs | 21.2 ms |
+| 32 | 1,024 | 7.1 µs | 6.6 µs | 30.8 µs | 65.8 ms |
+| 64 | 4,096 | 28 µs | 28 µs | 113 µs | 283 ms |
+| 256 | 65,536 | 359 µs | 324 µs | 1.0 ms | 3.2 s |
+| 1,024 | 1,048,576 | 4.1 ms | 4.4 ms | 13.6 ms | 44 s |
+
+A step can attempt at most 10,000 spawns (the actions limit, ADR 0027). At 256 cells such a step stays
+near 21 ms, the order of the worst steps ADR 0027 allows (7 to 27 ms); at 1,024 it is 66 ms, at 4,096
+283 ms. 256 is 28 times the largest footprint in the repository (3 × 3). No pin changed.
+
 ### Sizes and budgets
 
 Against `river-town` at `b478ff7`:
 
 | | before | after | this piece | limit |
 |---|---|---|---|---|
-| web module | 735,503 | 751,192 | +15,689 | 800,000 |
-| `rwgpu` | 2,368,560 | 2,401,872 | +33,312 | 3,000,000 |
-| players' web download | 872,382 | 887,941 | +15,559 | 1,500,000 |
+| web module | 735,503 | 753,353 | +17,850 | 800,000 |
+| `rwgpu` | 2,368,560 | 2,418,416 | +49,856 | 3,000,000 |
+| players' web download | 872,382 | 889,644 | +17,262 | 1,500,000 |
 
 By part, as each commit was measured:
 
-| | the corpus split | the format | the rule | the cap | terrains | the last cell | hint order | the proof |
-|---|---|---|---|---|---|---|---|---|
-| web module | 0 | +8,151 | +5,880 | +954 | +680 | +1,393 | −1,369 | 0 |
-| players' web download | 0 | +6,806 | +4,281 | +878 | +602 | +3,034 | −345 | +303 (the page) |
+| | the corpus split | the format | the rule | the cap | terrains | the last cell | hint order | the proof | two linear checks | a spawned copy's cells |
+|---|---|---|---|---|---|---|---|---|---|---|
+| web module | 0 | +8,151 | +5,880 | +954 | +680 | +1,393 | −1,369 | 0 | +1,310 | +851 |
+| players' web download | 0 | +6,806 | +4,281 | +878 | +602 | +3,034 | −345 | +303 (the page) | +1,004 | +699 |
 
-The web module stands at 751,192 of 800,000 (93.9 %; 48,808 left, 8,808 under the 760,000 the supervisor
+The web module stands at 753,353 of 800,000 (94.2 %; 46,647 left, 6,647 under the 760,000 the supervisor
 watches).
 
-`rwgpu` moves by up to 16 KB between builds of unrelated changes (2,401,664 to 2,418,352 over these
+`rwgpu` moves by up to 16 KB between builds of unrelated changes (2,401,664 to 2,418,416 over these
 commits), so its column is not split. The time budgets are within run-to-run noise (one run read
 `time.sim_step_us` 2,067 on a busy machine; three alternating runs gave 1,179 to 1,322 µs after and 1,187
 to 1,456 before).
 
 ## What stays undefined, and limits
 
-- **A spawn's own footprint has no limit.** A prefab of `footprint = [100000, 100000]` spawned makes one
-  placement check walk ten billion cells; a scene's entities are bounded (ADR 0028), a spawn's template is
-  not. Found here, not fixed: no game needs it, and the fix is a limit at load.
+- **A step of 10,000 spawns** of a copy of 256 cells, each refused at its last cell, takes about 21 ms:
+  bounded by the actions limit and the limit on a spawned copy's cells together, not by a limit of its own.
 - A copy outside the ground beside a building counts as beside it; the edge rule is about a copy's own
   cells.
 - The names of a `touching` rule are "one of": a rule cannot ask for two things at once; two rules can.
@@ -244,8 +301,8 @@ to 1,456 before).
 
 ## Not done
 
-The game itself (its map, its charter, the HUD), which is the next piece. A limit on a spawned prefab's
-footprint. `place` on entities written in a scene.
+The game itself (its map, its charter, the HUD), which is the next piece. `place` on entities written in a
+scene.
 
 ## Revisit when
 

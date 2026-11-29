@@ -37,13 +37,21 @@ findings that are not code (experiment results, surprises, things to remember).
   checks reached 12 of 13. Fixed in both pages; 13 of 13 now.
 - **Found: the first version cost the web module 17,444 bytes**, most of it a `Vec` in every queued signal
   and chains of iterator adapters in the checks; the per-function comparison of two builds showed it. As
-  committed the piece costs 15,689 (751,192 of 800,000; 8,808 under the 760,000 watched for step 7), `rwgpu`
-  2,368,560 → 2,401,872, the players' web download 872,382 → 887,941. No limit moved.
-- **Found, not fixed:** a spawned prefab's footprint has no limit (a template of 100,000 × 100,000 cells
-  makes one placement check walk ten billion); positions are 32-bit floats, so 2147483520 is the last whole
-  number below 2^31 a position holds.
+  committed the piece costs 17,850 (753,353 of 800,000; 6,647 under the 760,000 watched for step 7), `rwgpu`
+  2,368,560 → 2,418,416, the players' web download 872,382 → 889,644. No limit moved.
+- **After the supervisor's review**, three more commits. The `missing` check gathered every spawned
+  prefab's `touching` names again per condition (15.5 s for 2,000): now once per scene, 154 ms. A prefab's
+  `place` was checked in full at every spawn (3.2 s for 20,000 spawns): now once per prefab and scene, at
+  its first spawn (one mistake, one diagnostic), 40 ms. Both are kinds of `cargo xtask load-bench`
+  (`missing`, `places`). And a spawned copy covers at most 256 cells (E0209): one placement check of a
+  prefab of 8000 × 8000 took 3.1 s; at 16 × 16 a step at the actions limit takes about 21 ms.
+- **Found again: a generic function costs a copy per kind of iterator.** The first version of the two
+  linear checks cost the web module 5,755 bytes, most of it two new copies of "did you mean"; gathering
+  the names as a `Vec` brought it to 1,310. One copy behind a `dyn` iterator was larger still.
+- **Found, not fixed:** positions are 32-bit floats, so 2147483520 is the last whole number below 2^31 a
+  position holds.
 - The loader's oracle: `corpus.rs` (138,310 bytes, near the 150,000 a tracked file may have) is a folder of
-  eight files first, with every record the same; 535 cases → 584. Every pin that changed is named in its
+  eight files first, with every record the same; 535 cases → 592. Every pin that changed is named in its
   commit and in ADR 0031, each compared line by line against the records of before.
 
 ## 2026-11-28 — Pieces 6.1 and 6.2 are on `river-town`; one fetch failed on the Windows runner

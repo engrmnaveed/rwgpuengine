@@ -251,6 +251,9 @@ names?"* and answered *"Yes, cap hints"* (2026-11-28). Built in step 6, piece 3
 
   With 300 the check of 20,000 is 53 times faster, and what is left is linear: the 150,000 problems of the
   50,000 file and their source lines. 300 is also the cheapest of the three.
+- **`SourceFile` is no longer `Sync`.** It holds the count in a `Cell`, so a file and the problems found
+  in it stay on one thread (the oracle records each case on a thread of its own). Step 7, which may load
+  on several threads, would need a count per thread or an atomic.
 - **The oracle.** Every record of the 572 cases is the same before and after (compared line by line). Four
   cases are new and made to pass the cap: `hints/one-past` (301 in one scene), `hints/after-the-cap` (a
   prop, an entity and a key after the 300th: the key keeps its hint), `hints/each-file-its-own` (two scenes
