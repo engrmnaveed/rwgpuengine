@@ -1,0 +1,148 @@
+[test]
+doc = "Stage 1 of River Town's charter, from the first tap until its card is complete: a street, four houses, a well and a farm, each beside the road, for 35 of the 40 coins. The card completed pays the Village's 70 coins, unlocks the mill, the market and the bridge, shows the Village's card and says so on the banner."
+scene = "scenes/valley.toml"
+frames = 71
+
+# ---- the hamlet: a street along y = 12, four houses, a well and a farm
+# (40 coins: 8 + 16 + 3 + 8 = 35). The Road tool is chosen at the start.
+
+[[input]]
+frame = 0
+tap = [320, 222]          # ground (14, 12): the street
+
+[[input]]
+frame = 4
+tap = [352, 238]          # ground (15, 12): the street
+
+[[input]]
+frame = 8
+tap = [384, 254]          # ground (16, 12): the street
+
+[[input]]
+frame = 12
+tap = [416, 270]          # ground (17, 12): the street
+
+[[input]]
+frame = 16
+tap = [448, 286]          # ground (18, 12): the street
+
+[[input]]
+frame = 20
+tap = [480, 302]          # ground (19, 12): the street
+
+[[input]]
+frame = 24
+tap = [512, 318]          # ground (20, 12): the street
+
+[[input]]
+frame = 28
+tap = [544, 334]          # ground (21, 12): the street
+
+[[input]]
+frame = 32
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 36
+tap = [384, 190]          # ground (14, 10): house
+
+[[input]]
+frame = 40
+tap = [448, 222]          # ground (16, 10): house
+
+[[input]]
+frame = 44
+tap = [512, 254]          # ground (18, 10): house
+
+[[input]]
+frame = 48
+tap = [288, 238]          # ground (14, 13): house
+
+[[input]]
+frame = 52
+tap = [399, 471]          # Well button
+
+[[input]]
+frame = 56
+tap = [352, 270]          # ground (16, 13): well
+
+[[input]]
+frame = 60
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 64
+tap = [608, 270]          # ground (20, 9): farm: the hamlet's card is complete
+
+# ---- the hamlet's card fills up; nothing is refused
+
+[[expect]]
+frame = 64
+entity = "card_hamlet"
+text = "Hamlet\nHouses 4/4\nWell   1/1\nFarm   0/1"
+
+[[expect]]
+frame = 64
+entity = "town"
+props = { coins = 13, stage = 1 }
+
+[[expect]]
+frame = 64
+entity = "btn_mill"
+enabled = false
+
+# The farm completes it: the Village's 70 coins, its tools and its card, and the banner.
+
+[[expect]]
+frame = 65
+entity = "town"
+props = { coins = 75, stage = 2 }
+
+[[expect]]
+frame = 65
+entity = "banner"
+text = "The hamlet is ready!"
+
+[[expect]]
+frame = 65
+entity = "card_hamlet"
+enabled = false
+
+[[expect]]
+frame = 65
+entity = "card_village"
+text = "Village\nHouses 4/8\nMill   0/1\nMarket 0/1\nBridge 0/3"
+
+[[expect]]
+frame = 65
+entity = "btn_mill"
+enabled = true
+
+[[expect]]
+frame = 65
+entity = "btn_market"
+enabled = true
+
+[[expect]]
+frame = 65
+entity = "btn_bridge"
+enabled = true
+
+[[expect]]
+frame = 65
+entity = "btn_workshop"
+enabled = false
+
+[[expect]]
+event = "spawned"
+at_least = 14
+at_most = 14
+
+[[expect]]
+event = "blocked"
+at_most = 0
+
+# The hamlet as the player sees it.
+
+[[shot]]
+reference = "tests/refs/hamlet.png"

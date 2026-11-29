@@ -1,0 +1,335 @@
+[test]
+doc = "Stages 1 and 2 of River Town's charter: the hamlet, then the street going on, four more houses, the market, a lane down to the river and the mill beside it turned toward the water. The camera pans half a valley and turns a quarter turn before three bridges cross the river and a road lands on the far bank; the third bridge completes the Village's card. A picture in perspective."
+scene = "scenes/valley.toml"
+frames = 178
+
+# ---- the hamlet: a street along y = 12, four houses, a well and a farm
+# (40 coins: 8 + 16 + 3 + 8 = 35). The Road tool is chosen at the start.
+
+[[input]]
+frame = 0
+tap = [320, 222]          # ground (14, 12): the street
+
+[[input]]
+frame = 4
+tap = [352, 238]          # ground (15, 12): the street
+
+[[input]]
+frame = 8
+tap = [384, 254]          # ground (16, 12): the street
+
+[[input]]
+frame = 12
+tap = [416, 270]          # ground (17, 12): the street
+
+[[input]]
+frame = 16
+tap = [448, 286]          # ground (18, 12): the street
+
+[[input]]
+frame = 20
+tap = [480, 302]          # ground (19, 12): the street
+
+[[input]]
+frame = 24
+tap = [512, 318]          # ground (20, 12): the street
+
+[[input]]
+frame = 28
+tap = [544, 334]          # ground (21, 12): the street
+
+[[input]]
+frame = 32
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 36
+tap = [384, 190]          # ground (14, 10): house
+
+[[input]]
+frame = 40
+tap = [448, 222]          # ground (16, 10): house
+
+[[input]]
+frame = 44
+tap = [512, 254]          # ground (18, 10): house
+
+[[input]]
+frame = 48
+tap = [288, 238]          # ground (14, 13): house
+
+[[input]]
+frame = 52
+tap = [399, 471]          # Well button
+
+[[input]]
+frame = 56
+tap = [352, 270]          # ground (16, 13): well
+
+[[input]]
+frame = 60
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 64
+tap = [608, 270]          # ground (20, 9): farm: the hamlet's card is complete
+
+# ---- the village (5 + 70 coins): the street goes on east, four more houses
+# and the market by it, a lane down to the river and the mill beside it
+
+[[input]]
+frame = 68
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 72
+tap = [576, 350]          # ground (22, 12): the street
+
+[[input]]
+frame = 76
+tap = [608, 366]          # ground (23, 12): the street
+
+[[input]]
+frame = 80
+tap = [640, 382]          # ground (24, 12): the street
+
+[[input]]
+frame = 84
+tap = [672, 398]          # ground (25, 12): the street
+
+[[input]]
+frame = 88
+tap = [704, 414]          # ground (26, 12): the street
+
+[[input]]
+frame = 92
+tap = [480, 334]          # ground (20, 13): the lane to the river
+
+[[input]]
+frame = 96
+tap = [448, 350]          # ground (20, 14): the lane to the river
+
+[[input]]
+frame = 100
+tap = [416, 366]          # ground (20, 15): the lane to the river
+
+[[input]]
+frame = 104
+tap = [384, 382]          # ground (20, 16): the lane to the river
+
+[[input]]
+frame = 108
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 112
+tap = [384, 286]          # ground (17, 13): house
+
+[[input]]
+frame = 116
+tap = [512, 350]          # ground (21, 13): house
+
+[[input]]
+frame = 120
+tap = [672, 334]          # ground (23, 10): house
+
+[[input]]
+frame = 124
+tap = [736, 366]          # ground (25, 10): house
+
+[[input]]
+frame = 128
+tap = [242, 515]          # Market button
+
+[[input]]
+frame = 132
+tap = [576, 382]          # ground (23, 13): market
+
+[[input]]
+frame = 136
+tap = [85, 515]           # Mill button
+
+[[input]]
+frame = 140
+tap = [870, 471]          # Turn: the tool faces 90
+
+[[input]]
+frame = 144
+tap = [352, 334]          # ground (18, 15): mill, turned 90: its tower toward the water
+
+# To the river: the camera moves half a valley down and turns a quarter turn,
+# then three bridges cross it, turned 90 (along y), and a road lands on the
+# far bank. Tap points from `rwgpu inspect --input tests/<this file> --frame N
+# --place <prefab>@x,y,turn`.
+
+[[input]]
+frame = 148
+camera = { pan = [2, 6], turn = 90 }  # the center from (18, 11) to (20, 17)
+
+[[input]]
+frame = 150
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 154
+tap = [480, 270]          # river (20, 17): bridge, beside the lane's end
+
+[[input]]
+frame = 158
+tap = [448, 254]          # river (20, 18): bridge, beside the first
+
+[[input]]
+frame = 162
+tap = [416, 238]          # river (20, 19): bridge, beside the second: the village's card is complete
+
+[[input]]
+frame = 166
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 170
+tap = [384, 222]          # meadow (20, 20): road: the far bank
+
+# The village in perspective, from where the camera stands.
+
+[[input]]
+frame = 174
+camera = { view = "perspective", zoom = 0.75, pan = [0, -2] }  # in perspective, a little further away, over the village
+
+# ---- the hamlet's card fills up; nothing is refused
+
+[[expect]]
+frame = 64
+entity = "card_hamlet"
+text = "Hamlet\nHouses 4/4\nWell   1/1\nFarm   0/1"
+
+[[expect]]
+frame = 64
+entity = "town"
+props = { coins = 13, stage = 1 }
+
+[[expect]]
+frame = 64
+entity = "btn_mill"
+enabled = false
+
+# The farm completes it: the Village's 70 coins, its tools and its card, and the banner.
+
+[[expect]]
+frame = 65
+entity = "town"
+props = { coins = 75, stage = 2 }
+
+[[expect]]
+frame = 65
+entity = "banner"
+text = "The hamlet is ready!"
+
+[[expect]]
+frame = 65
+entity = "card_hamlet"
+enabled = false
+
+[[expect]]
+frame = 65
+entity = "card_village"
+text = "Village\nHouses 4/8\nMill   0/1\nMarket 0/1\nBridge 0/3"
+
+[[expect]]
+frame = 65
+entity = "btn_mill"
+enabled = true
+
+[[expect]]
+frame = 65
+entity = "btn_market"
+enabled = true
+
+[[expect]]
+frame = 65
+entity = "btn_bridge"
+enabled = true
+
+[[expect]]
+frame = 65
+entity = "btn_workshop"
+enabled = false
+
+# ---- the village: the mill turned toward the water, the market, eight houses
+
+[[expect]]
+frame = 150
+entity = "card_village"
+text = "Village\nHouses 8/8\nMill   1/1\nMarket 1/1\nBridge 0/3"
+
+[[expect]]
+frame = 150
+entity = "town"
+props = { coins = 23, stage = 2, facing = 90 }
+
+[[expect]]
+frame = 150
+prefab = "mill"
+pos = [18, 15]
+count = 1
+
+# Three bridges across, each beside the lane's end or the bridge before it; the third
+# completes the card: the Town's 110 coins, its tools and its card.
+
+[[expect]]
+frame = 162
+entity = "card_village"
+text = "Village\nHouses 8/8\nMill   1/1\nMarket 1/1\nBridge 2/3"
+
+[[expect]]
+frame = 163
+prefab = "bridge"
+count = 3
+
+[[expect]]
+frame = 163
+entity = "town"
+props = { coins = 124, stage = 3 }
+
+[[expect]]
+frame = 163
+entity = "banner"
+text = "River Town is a village!"
+
+[[expect]]
+frame = 163
+entity = "card_town"
+text = "Town\nHouses 8/16\nFarms  1/3\nWorkshops 0/2\nHall   0/1\nTrees  0/6"
+
+[[expect]]
+frame = 163
+entity = "btn_workshop"
+enabled = true
+
+[[expect]]
+frame = 163
+entity = "btn_hall"
+enabled = true
+
+# A road on the far bank, tapped after the camera's pan and quarter turn.
+
+[[expect]]
+prefab = "road"
+pos = [20, 20]
+count = 1
+
+[[expect]]
+entity = "town"
+props = { coins = 123 }
+
+[[expect]]
+event = "spawned"
+at_least = 33
+at_most = 33
+
+[[expect]]
+event = "blocked"
+at_most = 0
+
+[[shot]]
+reference = "tests/refs/village_perspective.png"

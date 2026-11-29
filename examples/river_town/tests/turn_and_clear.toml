@@ -1,0 +1,340 @@
+[test]
+doc = "Turn and Clear in the Town stage of River Town (after the hamlet and the village): a workshop built turned 90 by the street; turned 90 again it is refused where it would reach the street's end, and turned 180 it is built there; Clear takes the first one away and gives its 8 coins back, and a house's 4, without losing the stage reached; then the workshop is built again where it stood."
+scene = "scenes/valley.toml"
+frames = 218
+
+# ---- the hamlet: a street along y = 12, four houses, a well and a farm
+# (40 coins: 8 + 16 + 3 + 8 = 35). The Road tool is chosen at the start.
+
+[[input]]
+frame = 0
+tap = [320, 222]          # ground (14, 12): the street
+
+[[input]]
+frame = 4
+tap = [352, 238]          # ground (15, 12): the street
+
+[[input]]
+frame = 8
+tap = [384, 254]          # ground (16, 12): the street
+
+[[input]]
+frame = 12
+tap = [416, 270]          # ground (17, 12): the street
+
+[[input]]
+frame = 16
+tap = [448, 286]          # ground (18, 12): the street
+
+[[input]]
+frame = 20
+tap = [480, 302]          # ground (19, 12): the street
+
+[[input]]
+frame = 24
+tap = [512, 318]          # ground (20, 12): the street
+
+[[input]]
+frame = 28
+tap = [544, 334]          # ground (21, 12): the street
+
+[[input]]
+frame = 32
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 36
+tap = [384, 190]          # ground (14, 10): house
+
+[[input]]
+frame = 40
+tap = [448, 222]          # ground (16, 10): house
+
+[[input]]
+frame = 44
+tap = [512, 254]          # ground (18, 10): house
+
+[[input]]
+frame = 48
+tap = [288, 238]          # ground (14, 13): house
+
+[[input]]
+frame = 52
+tap = [399, 471]          # Well button
+
+[[input]]
+frame = 56
+tap = [352, 270]          # ground (16, 13): well
+
+[[input]]
+frame = 60
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 64
+tap = [608, 270]          # ground (20, 9): farm: the hamlet's card is complete
+
+# ---- the village (5 + 70 coins): the street goes on east, four more houses
+# and the market by it, a lane down to the river and the mill beside it
+
+[[input]]
+frame = 68
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 72
+tap = [576, 350]          # ground (22, 12): the street
+
+[[input]]
+frame = 76
+tap = [608, 366]          # ground (23, 12): the street
+
+[[input]]
+frame = 80
+tap = [640, 382]          # ground (24, 12): the street
+
+[[input]]
+frame = 84
+tap = [672, 398]          # ground (25, 12): the street
+
+[[input]]
+frame = 88
+tap = [704, 414]          # ground (26, 12): the street
+
+[[input]]
+frame = 92
+tap = [480, 334]          # ground (20, 13): the lane to the river
+
+[[input]]
+frame = 96
+tap = [448, 350]          # ground (20, 14): the lane to the river
+
+[[input]]
+frame = 100
+tap = [416, 366]          # ground (20, 15): the lane to the river
+
+[[input]]
+frame = 104
+tap = [384, 382]          # ground (20, 16): the lane to the river
+
+[[input]]
+frame = 108
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 112
+tap = [384, 286]          # ground (17, 13): house
+
+[[input]]
+frame = 116
+tap = [512, 350]          # ground (21, 13): house
+
+[[input]]
+frame = 120
+tap = [672, 334]          # ground (23, 10): house
+
+[[input]]
+frame = 124
+tap = [736, 366]          # ground (25, 10): house
+
+[[input]]
+frame = 128
+tap = [242, 515]          # Market button
+
+[[input]]
+frame = 132
+tap = [576, 382]          # ground (23, 13): market
+
+[[input]]
+frame = 136
+tap = [85, 515]           # Mill button
+
+[[input]]
+frame = 140
+tap = [870, 471]          # Turn: the tool faces 90
+
+[[input]]
+frame = 144
+tap = [352, 334]          # ground (18, 15): mill, turned 90: its tower toward the water
+
+# To the river: the camera moves half a valley down and turns a quarter turn,
+# then three bridges cross it, turned 90 (along y), and a road lands on the
+# far bank. Tap points from `rwgpu inspect --input tests/<this file> --frame N
+# --place <prefab>@x,y,turn`.
+
+[[input]]
+frame = 148
+camera = { pan = [2, 6], turn = 90 }  # the center from (18, 11) to (20, 17)
+
+[[input]]
+frame = 150
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 154
+tap = [480, 270]          # river (20, 17): bridge, beside the lane's end
+
+[[input]]
+frame = 158
+tap = [448, 254]          # river (20, 18): bridge, beside the first
+
+[[input]]
+frame = 162
+tap = [416, 238]          # river (20, 19): bridge, beside the second: the village's card is complete
+
+[[input]]
+frame = 166
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 170
+tap = [384, 222]          # meadow (20, 20): road: the far bank
+
+# ---- turn and clear (123 coins, the tool facing 90 after the bridges)
+
+[[input]]
+frame = 174
+camera = { turn = -90, pan = [-1, -5] }  # back to the first turn; the center to (19, 12)
+
+[[input]]
+frame = 176
+tap = [556, 515]          # Workshop button
+
+[[input]]
+frame = 180
+tap = [672, 398]          # ground (26, 13): workshop, turned 90: three cells along x, by the street
+
+[[input]]
+frame = 184
+tap = [288, 142]          # ground (12, 11): turned 90 it would reach the street's end (14, 12)
+
+[[input]]
+frame = 188
+tap = [870, 471]          # Turn: the tool faces 180
+
+[[input]]
+frame = 192
+tap = [288, 142]          # ground (12, 11): turned 180: two cells along x, beside the street's end
+
+[[input]]
+frame = 196
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 200
+tap = [646, 372]          # the first workshop: cleared, its 8 coins back
+
+[[input]]
+frame = 204
+tap = [702, 267]          # a house: cleared, its 4 coins back; the village stays a village
+
+[[input]]
+frame = 208
+tap = [556, 515]          # Workshop button
+
+[[input]]
+frame = 212
+tap = [672, 398]          # ground (26, 13): the workshop again, where it was, turned 180 now
+
+# ---- the workshop turned 90, then refused turned 90 and built turned 180
+
+[[expect]]
+frame = 181
+prefab = "workshop"
+pos = [26, 13]
+count = 1
+
+[[expect]]
+frame = 181
+entity = "town"
+props = { coins = 115, facing = 90 }
+
+[[expect]]
+frame = 185
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 185
+event = "blocked"
+reason = "occupied"
+prefab = "workshop"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 185
+entity = "town"
+props = { coins = 115 }
+
+[[expect]]
+frame = 193
+prefab = "workshop"
+pos = [12, 11]
+count = 1
+
+[[expect]]
+frame = 193
+entity = "town"
+props = { coins = 107, facing = 180 }
+
+[[expect]]
+frame = 193
+entity = "card_town"
+props = { workshops = 2 }
+
+# Cleared: the workshop is gone and its coins are back; a house too, and the
+# stage reached is kept.
+
+[[expect]]
+frame = 201
+prefab = "workshop"
+pos = [26, 13]
+count = 0
+
+[[expect]]
+frame = 201
+entity = "town"
+props = { coins = 115 }
+
+[[expect]]
+frame = 201
+entity = "card_town"
+props = { workshops = 1 }
+
+[[expect]]
+frame = 205
+entity = "town"
+props = { coins = 119, stage = 3 }
+
+[[expect]]
+frame = 205
+entity = "card_town"
+text = "Town\nHouses 7/16\nFarms  1/3\nWorkshops 1/2\nHall   0/1\nTrees  0/6"
+
+[[expect]]
+frame = 205
+entity = "banner"
+text = "River Town is a village!"
+
+# Built again where it stood.
+
+[[expect]]
+frame = 213
+prefab = "workshop"
+pos = [26, 13]
+count = 1
+
+[[expect]]
+frame = 213
+entity = "town"
+props = { coins = 111 }
+
+[[expect]]
+frame = 213
+entity = "card_town"
+props = { workshops = 2 }
+
+[[expect]]
+prefab = "workshop"
+count = 2
