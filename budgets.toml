@@ -74,6 +74,17 @@ sim_step_us = 2_000
 # Measured 76 to 82 ms on an Apple M5 Pro; before ADR 0028 the loader took
 # 1,635 ms, growing with the square of the town. The limit leaves 3x.
 load_check_ms = 250
+# The finished River Town (docs/games/river-town.md, "Done when"), the town its
+# `town` playtest builds (`cargo xtask river-town-bench`; step 6, piece 4):
+# loading and checking the project as `rwgpu check` does once its files are
+# read (median of 21; measured 1,710 to 1,770 us on an Apple M5 Pro), the
+# slowest step of that playtest, a tap picked against the picture included
+# (median of 5 replays; 133 to 139 us), and a reference frame of the finished
+# town at 960 x 540, the pixels and the frame report (3,440 to 3,470 us). The
+# limits leave about 3.5x, 7x and 3x. New rows on 2026-11-30.
+river_town_check_us = 6_000
+river_town_step_us = 1_000
+river_town_frame_us = 10_000
 
 [tablet]
 # Cold start of the web player on a mid-range tablet. Needs a device to
@@ -124,3 +135,14 @@ pixels_apart = 24
 # are not counted. Approved in the 3D proposal, section 5. Measured 770,648
 # bytes (297,321 gzipped) on 2026-11-26.
 web_download_bytes = 1_500_000
+# The finished River Town on the GPU (docs/games/river-town.md, "Done when"):
+# one frame of its `town` playtest's first picture at 960 x 540, nothing
+# uploaded, until the GPU has finished it. Enforced only on a real GPU and
+# scaled like the other time budgets. Measured 0.30 to 0.31 ms on an Apple M5 Pro.
+# New row on 2026-11-30.
+river_town_gpu_frame_us = 2_000
+# The folder `rwgpu export web examples/river_town` writes with the WebGPU
+# player, what a static host serves: measured 922,054 bytes on 2026-11-30, the
+# player 848,376 (its own budget above) and the game 73,678 (its bundle
+# 73,394). The limit is the player's budget and 100,000 for the game.
+river_town_folder_bytes = 1_600_000

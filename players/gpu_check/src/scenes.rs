@@ -69,6 +69,18 @@ fn town_seen(boxes: usize, cam: Option<Cam>) -> Result<RenderList, String> {
     Ok(s.render_list(false))
 }
 
+/// The finished River Town: its `town` playtest at the frame of its first
+/// picture (the whole town, in the isometric view), at 960 x 540.
+pub fn river_town_list(root: &Path) -> Result<RenderList, String> {
+    let dir = root.join("examples/river_town");
+    let vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut s = session(&vfs, Some("tests/town.toml"))?;
+    let frame =
+        s.playtest.as_ref().and_then(|t| t.shots.first()?.frame).ok_or("river_town/tests/town.toml: no picture")?;
+    s.run_to(frame);
+    Ok(s.render_list(false))
+}
+
 /// The generated town of shapes (`xtask/src/town.rs`): `buildings` copies of
 /// six prefabs of 2 to 9 shapes, at the four turns, as its scene's camera
 /// sees it (in perspective), or through the iso view.

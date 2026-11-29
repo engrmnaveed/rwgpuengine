@@ -26,8 +26,8 @@
 //!                       window.
 //! ```
 //!
-//! `render-bench`, `sim-step` and `load-check` are internal: `budgets` runs
-//! them as release builds.
+//! `render-bench`, `sim-step`, `load-check` and `river-town-bench` are
+//! internal: `budgets` runs them as release builds.
 //! `sim-bench` times one simulation step in generated worlds of 1,000 to
 //! 50,000 entities; run it as a release build
 //! (`cargo run --release -p xtask -- sim-bench`). `load-bench` times loading
@@ -48,6 +48,7 @@ mod cli_texts;
 mod dist;
 mod load_bench;
 mod repo;
+mod river_town;
 mod shape_bench;
 mod sim_bench;
 mod town;
@@ -80,6 +81,7 @@ fn main() -> ExitCode {
         "sim-step" => sim_bench::budget_step_us().map(|us| println!("{us}")),
         "load-bench" => load_bench::run(rest, &root()),
         "load-check" => load_bench::budget_check_ms(&root()).map(|ms| println!("{ms}")),
+        "river-town-bench" => river_town::bench(&root()).map(|(check, step, frame)| println!("{check} {step} {frame}")),
         "shape-bench" => shape_bench::run(rest),
         "gpu" => gpu(rest),
         _ => {
@@ -748,6 +750,26 @@ fn budgets() -> Result {
         text.trim().parse().map_err(|_| format!("load-check: expected a number, got `{}`", text.trim()))?;
     r.add("time.load_check_ms", check_ms, b.time("load_check_ms"));
 
+    step("the finished River Town (release, native)");
+    let out = dist::release_command(
+        &machine,
+        &root(),
+        &["run", "--release", "--quiet", "--package", "xtask", "--", "river-town-bench"],
+    )
+    .output()
+    .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("river-town-bench failed: {}", String::from_utf8_lossy(&out.stderr)));
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let us: Vec<i64> = text.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+    let &[check_us, step_us, frame_us] = us.as_slice() else {
+        return Err(format!("river-town-bench: expected three numbers, got `{}`", text.trim()));
+    };
+    r.add("time.river_town_check_us", check_us, b.time("river_town_check_us"));
+    r.add("time.river_town_step_us", step_us, b.time("river_town_step_us"));
+    r.add("time.river_town_frame_us", frame_us, b.time("river_town_frame_us"));
+
     let smoke_ms = smoke()?;
     r.add("time.smoke_chain_ms", smoke_ms as i64, b.time("smoke_chain_ms"));
 
@@ -841,6 +863,16 @@ fn render_bench() -> Result {
     });
     println!("{render} {paint} {town}");
     Ok(())
+}
+
+/// The bytes of every file in a folder and the folders in it.
+fn folder_bytes(dir: &Path) -> Result<i64> {
+    let mut total = 0;
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        total += if path.is_dir() { folder_bytes(&path)? } else { file_size(&path)? };
+    }
+    Ok(total)
 }
 
 fn file_size(p: &Path) -> Result<i64> {
@@ -1036,6 +1068,10 @@ fn gpu(args: &[String]) -> Result {
         let limit = if measured("real_gpu") == Some(1) { b.scaled("players", "gpu_frame_us") } else { 0 };
         r.add("players.gpu_frame_us", us, limit);
     }
+    if let Some(us) = measured("river_town_gpu_frame_us") {
+        let limit = if measured("real_gpu") == Some(1) { b.scaled("players", "river_town_gpu_frame_us") } else { 0 };
+        r.add("players.river_town_gpu_frame_us", us, limit);
+    }
     let played = player_programs(&built, b.limit("players", "pixels_apart"), window);
 
     // The web player: built, measured, and played in a browser; then every
@@ -1051,7 +1087,9 @@ fn gpu(args: &[String]) -> Result {
                 let rwgpu = root().join("target/debug").join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
                 browser = web::check(&dir, &rwgpu, &exe, expected, px_limit, &web::Served::Serve);
                 let start = Instant::now();
+                let mut river_town = None;
                 exported = export_folders(&rwgpu, &dir, &machine).and_then(|folders| {
+                    river_town = Some(folder_bytes(&folders.join("river_town"))?);
                     let mut all = web::Measured::default();
                     for base in ["/", PAGES_BASE] {
                         let served = web::Served::Export { folders: &folders, base };
@@ -1067,6 +1105,10 @@ fn gpu(args: &[String]) -> Result {
                      {:.1} s",
                     start.elapsed().as_secs_f64()
                 );
+                if let Some(bytes) = river_town {
+                    let limit = b.limit("players", "river_town_folder_bytes");
+                    r.add("players.river_town_folder_bytes", bytes, limit);
+                }
                 let px = [&browser, &exported].iter().filter_map(|m| m.as_ref().ok()?.pixels_apart).max();
                 if let Some(px) = px {
                     r.add("players.web_pixels_apart", px, px_limit);

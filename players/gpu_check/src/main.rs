@@ -456,6 +456,16 @@ fn run() -> Result<bool, String> {
         }
     }
     if a.timing && a.only.is_none() && a.random == 0 {
+        // The finished River Town at 960 x 540, as its `town` playtest's first picture shows it
+        // (docs/games/river-town.md, "Done when"). A budget row, held only on a real GPU.
+        let (still, changed, n) = list_times(&gpu, Options::default(), scenes::river_town_list(&root())?)?;
+        println!(
+            "\nframe time, River Town finished, at 960 x 540: {still:.3} ms with nothing uploaded, {changed:.3} ms \
+             with every instance packed and uploaded again ({n} frames)"
+        );
+        results.push_str(&format!("river_town_gpu_frame_us {}\n", (still * 1e3).round() as u64));
+    }
+    if a.timing && a.only.is_none() && a.random == 0 {
         // A town of shapes (ADR 0029): one mesh for each of its 24 models, an instance a building.
         // Printed, not a budget; a software adapter draws the smaller town only.
         println!("\nframe time, generated town of shapes at 1280 x 720 (median; the GPU has finished the frame)");
