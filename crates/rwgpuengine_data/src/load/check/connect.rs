@@ -211,6 +211,7 @@ fn action(
                             .at(src, pspan),
                         );
                     }
+                    place(vfs, def, p, r, src, pspan, &mut out.at(at(ActionStep::PrefabPlace)));
                 }
             }
         }
@@ -263,6 +264,39 @@ fn action(
             ),
             // Found, or reported unknown by resolve.
             Some(_) => {}
+        }
+    }
+}
+
+/// The names in a spawned prefab's `place`: each `on` a terrain of this
+/// scene's ground (E0208), each `touching` a prefab or such a terrain
+/// (E0201). Reported where the scene spawns it: terrains are the scene's.
+fn place(vfs: &Vfs, def: &EntityDef, p: &str, r: &Resolved, src: &SourceFile, span: Span, out: &mut Sink) {
+    let mut terrains: Vec<String> = Vec::new();
+    if let Some(g) = &r.ground {
+        terrains.extend(g.terrains.iter().map(|t| t.name.clone()));
+    }
+    for rule in &def.place {
+        for (n, on) in rule.on.iter().map(|n| (n, true)).chain(rule.touching.iter().map(|n| (n, false))) {
+            if terrains.contains(n) || (!on && super::super::scene::prefab_exists(vfs, n)) {
+                continue;
+            }
+            let mut names = if on { Vec::new() } else { super::super::scene::prefab_names(vfs) };
+            names.extend(terrains.iter().cloned());
+            let (code, what, nor, or) = match on {
+                true => (&codes::UNKNOWN_TERRAIN, "stands `on` terrain", "", ""),
+                false => {
+                    (&codes::UNKNOWN_PREFAB, "must be `touching`", " and no prefab", ", or create its prefab file")
+                }
+            };
+            let hint = did_you_mean(n, names.iter().map(String::as_str))
+                .unwrap_or_else(|| format!("add a [[terrain]] `name = \"{n}\"` to this scene{or}"));
+            out.push(
+                Diagnostic::new(code, format!("prefab `{p}` {what} `{n}`, which is no terrain of this scene{nor}"))
+                    .at(src, span)
+                    .note(format!("in the `place` of prefabs/{p}.toml"))
+                    .hint(hint),
+            );
         }
     }
 }

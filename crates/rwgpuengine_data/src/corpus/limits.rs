@@ -130,5 +130,21 @@ pub(super) fn limit_cases() -> Vec<Case> {
             ("scenes/main.toml", &format!("{}\n{towers}", base_scene())),
         ]),
     ));
+    // A prefab's `place` (ADR 0031): more rules than the limit, more names in
+    // one list, and exactly the limit of each.
+    let most = rwgpuengine_core::limits::PLACE_RULES.get();
+    let names = |n: usize| (0..n).map(|i| format!("\"house{i}\"")).collect::<Vec<_>>().join(", ");
+    let rules = |n: usize| (0..n).map(|_| "[[place]]\ntouching = [\"house\"]\n\n").collect::<String>();
+    let spawned = format!(
+        "{}\n[[connect]]\nfrom = \"plate\"\nsignal = \"pressed\"\naction = \"spawn\"\nprefab = \"dock\"\n",
+        base_scene()
+    );
+    let dock = |text: String| {
+        with(&[("prefabs/dock.toml", &format!("tile = {{}}\n\n{text}")), ("scenes/main.toml", &spawned)])
+    };
+    v.push(case("limits/place-rules", dock(rules(most + 1))));
+    v.push(case("limits/place-rules-exactly", dock(rules(most))));
+    v.push(case("limits/place-names", dock(format!("place = {{ touching = [{}] }}\n", names(most + 1)))));
+    v.push(case("limits/place-names-exactly", dock(format!("place = {{ on = [{}] }}\n", names(most)))));
     v
 }

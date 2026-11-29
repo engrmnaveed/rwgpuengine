@@ -10,13 +10,47 @@ use super::entity::unknown_prop;
 use crate::defs::{self, CondTest};
 use crate::node::{Node, Table};
 
+/// `missing` goes with `reason = "touching"`, and names what a `touching`
+/// list of a prefab this scene spawns names.
+fn missing(w: &Table, item: &Node, r: &Resolved, src: &SourceFile, out: &mut Sink) {
+    // Not a name: the schema said so.
+    let Some(name) = w.str("missing") else { return };
+    if w.str("reason") != Some("touching") {
+        out.push(
+            Diagnostic::new(&codes::INVALID_VALUE, "`missing` only applies with `reason = \"touching\"`")
+                .at(src, w.key_span("missing", item.span))
+                .hint(format!("write {{ reason = \"touching\", missing = \"{name}\" }}")),
+        );
+        return;
+    }
+    let mut listed: Vec<String> = Vec::new();
+    for rule in r.templates.iter().flat_map(|t| &t.place) {
+        listed.extend(rule.touching.iter().cloned());
+    }
+    if !listed.iter().any(|n| n == name) {
+        let hint = did_you_mean(name, listed.iter().map(String::as_str))
+            .unwrap_or_else(|| "name a prefab or terrain that a spawned prefab's `touching` lists".to_string());
+        out.push(
+            Diagnostic::new(
+                &codes::INVALID_VALUE,
+                format!("`missing = \"{name}\"` never holds: no `touching` of a prefab this scene spawns names it"),
+            )
+            .at(src, w.value_span("missing", item.span))
+            .hint(hint),
+        );
+    }
+}
+
 /// Each `when` item: one test of one named entity's state, or a `reason`
 /// alone on `refused`.
 pub(crate) fn when(c: &defs::ConnectDef, t: &Table, r: &Resolved, src: &SourceFile, out: &mut Sink) {
     for item in t.get("when").and_then(Node::as_array).unwrap_or(&[]) {
         let Some(w) = item.as_table() else { continue };
         let cond = defs::decode_condition(w);
-        if w.has("reason") {
+        if w.has("missing") {
+            missing(w, item, r, src, out);
+        }
+        if w.has("reason") || w.has("missing") {
             let others: Vec<&str> = ["entity", "occupied", "enabled", "prop", "equals", "at_least", "at_most"]
                 .into_iter()
                 .filter(|k| w.has(k))

@@ -149,7 +149,8 @@ pub const EVENT_LOG: Limit = Limit {
 // (215 MB copied) check in 0.38 s and take 2.7 GB. A playtest of 100,000
 // inputs checks in 75 ms. The example games' longest name or key has 15
 // characters and their longest playtest 37 tables. The longest shape list of
-// River Town's ten buildings has 9 shapes (ADR 0029).
+// River Town's ten buildings has 9 shapes (ADR 0029), and its mill the most
+// `place` rules, 2 (ADR 0031).
 
 /// Bytes in one file: a larger one is not parsed.
 pub const FILE_BYTES: Limit = Limit {
@@ -228,6 +229,17 @@ pub const SHAPES_IN_A_LIST: Limit = Limit {
           its schema check.",
 };
 
+/// Rules in one prefab's `place`, and names in one of its lists: every rule
+/// and name is looked at for each cell beside a copy at every spawn.
+pub const PLACE_RULES: Limit = Limit {
+    name: "rules and names in a place",
+    value: 16,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: "Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at \
+          for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check.",
+};
+
 /// Every limit, in the order tables show them: at load, in a step, and the
 /// event log's.
 pub const ALL: &[&Limit] = &[
@@ -239,6 +251,7 @@ pub const ALL: &[&Limit] = &[
     &NAME_CHARS,
     &PLAYTEST_TABLES,
     &SHAPES_IN_A_LIST,
+    &PLACE_RULES,
     &SIGNALS_PER_STEP,
     &ACTIONS_PER_STEP,
     &COUNT_CHANGES_PER_STEP,

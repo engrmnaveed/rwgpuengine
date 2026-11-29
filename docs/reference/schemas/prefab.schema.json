@@ -304,6 +304,69 @@
     "turn": {
       "enum": [0, 90, 180, 270],
       "description": "Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. Default: 0."
+    },
+    "place": {
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "A rule on where a `spawn` may place a copy of the prefab, checked on its footprint as turned. A copy is refused with reason `terrain` when a cell is not of a terrain it may stand on, and `touching` when nothing beside it is what a `touching` list names, after the cells are checked.",
+          "properties": {
+            "on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_/-]+$"
+              },
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "Terrains it may stand on, by name: every covered cell must be one. Without `on`: every terrain with `build = true`. A listed terrain may have `build = false` (a bridge on the river)."
+            },
+            "touching": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_/-]+$"
+              },
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "Prefabs or terrains, by name, one of which must be beside it: a cell next to its footprint (up, down, left or right) that holds an enabled copy of a listed prefab or is of a listed terrain."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A rule on where a `spawn` may place a copy of the prefab, checked on its footprint as turned. A copy is refused with reason `terrain` when a cell is not of a terrain it may stand on, and `touching` when nothing beside it is what a `touching` list names, after the cells are checked.",
+            "properties": {
+              "on": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$"
+                },
+                "minItems": 1,
+                "maxItems": 16,
+                "description": "Terrains it may stand on, by name: every covered cell must be one. Without `on`: every terrain with `build = true`. A listed terrain may have `build = false` (a bridge on the river)."
+              },
+              "touching": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$"
+                },
+                "minItems": 1,
+                "maxItems": 16,
+                "description": "Prefabs or terrains, by name, one of which must be beside it: a cell next to its footprint (up, down, left or right) that holds an enabled copy of a listed prefab or is of a listed terrain."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        }
+      ],
+      "description": "Where a `spawn` may place a copy, besides inside the ground on free cells: `place = { on = [\"river\"], touching = [\"road\", \"bridge\"] }`. A list of such tables is several rules, and every one must hold."
     }
   },
   "additionalProperties": false

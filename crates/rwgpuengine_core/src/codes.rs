@@ -171,6 +171,8 @@ Fix: the message names what is allowed.";
     UNKNOWN_PREFAB = "E0201", "unknown-prefab", Error, "Unknown prefab",
 "An entity names a prefab that has no file. Prefab `wall` lives in
 `prefabs/wall.toml`; prefab `props/tree` lives in `prefabs/props/tree.toml`.
+A prefab's `place` can name prefabs too: each name of a `touching` list must
+be a prefab or a terrain of the scene that spawns it.
 
 Fix: create the prefab file, or use the suggested name.";
 
@@ -217,13 +219,17 @@ need a number prop.
 Fix: change the value, or declare the prop with the type you mean (`0` for a
 count, `0.0` for a decimal, `\"\"` for text, `false` for a flag).";
 
-    UNKNOWN_TERRAIN = "E0208", "unknown-terrain", Error, "Map uses an undeclared terrain character",
+    UNKNOWN_TERRAIN = "E0208", "unknown-terrain", Error, "Unknown terrain",
 "A row of `[ground] map` has a character that no `[[terrain]]` table declares
-with `char`, so rwgpu does not know what that cell is.
+with `char`, so rwgpu does not know what that cell is. Or a scene spawns a
+prefab whose `place` stands `on` a terrain that the scene's ground does not
+have: terrains are a scene's, so each scene that spawns the prefab is checked.
 
 Fix: add a `[[terrain]]` table with `char = \"...\"` for it (with a `name`,
 `color` and `build`), or change the character to a declared one. Every cell
-needs a terrain: write plain ground as a declared character too.";
+needs a terrain: write plain ground as a declared character too (plain ground
+of `size` alone is one terrain, `ground`). For `place`, use a terrain name of
+the scene, or give the scene that terrain.";
 
     TOO_LARGE = "E0209", "too-large", Error, "Larger than the engine allows",
 "A file, a scene or a playtest is larger than this version of rwgpu allows.
@@ -239,7 +245,9 @@ The message says which limit and by how much:
 - a name or a key of more than 128 characters;
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;
-- a list of more than 64 `[[shape]]` tables.
+- a list of more than 64 `[[shape]]` tables;
+- a prefab's `place` of more than 16 rules, or a list of more than 16 names
+  in one of them.
 
 The limits keep `rwgpu check`, loading and the first step of a game short
 whatever a file says. A project over one is refused where it goes over,

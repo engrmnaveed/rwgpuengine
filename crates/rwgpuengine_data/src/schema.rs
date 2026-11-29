@@ -58,6 +58,8 @@ pub enum Ty {
     Codes,
     /// Non-empty list of strings (map rows).
     Strs,
+    /// Non-empty list of names, with a limit on how many (E0209 beyond it).
+    Names(&'static limits::Limit),
     /// Table of prop name -> prefab name (`counts`).
     Counts,
     Table(&'static Spec),
@@ -65,6 +67,8 @@ pub enum Ty {
     Tables(&'static Spec),
     /// Array of tables with a limit on how many (E0209 beyond it).
     TablesUpTo(&'static Spec, &'static limits::Limit),
+    /// One table, or an array of them with a limit on how many.
+    OneOrUpTo(&'static Spec, &'static limits::Limit),
     /// Inline list of tables: `[{ ... }, { ... }]`.
     List(&'static Spec),
 }
@@ -129,9 +133,9 @@ pub const SHAPE_KINDS: &[&str] = &["box", "roof", "wedge", "cylinder", "cone"];
 pub const PATROL_MODES: &[&str] = &["loop", "pingpong"];
 /// Why a move was refused (the `reason` of `blocked` events).
 pub const BLOCK_REASONS: &[&str] =
-    &["solid", "actor", "edge", "area", "cooldown", "push", "terrain", "occupied", "funds"];
+    &["solid", "actor", "edge", "area", "cooldown", "push", "terrain", "occupied", "touching", "funds"];
 /// Why a `spawn` could not be placed (the `reason` of `refused` signals).
-pub const REFUSE_REASONS: &[&str] = &["edge", "terrain", "occupied", "funds"];
+pub const REFUSE_REASONS: &[&str] = &["edge", "terrain", "occupied", "touching", "funds"];
 /// Names that refer to something other than an entity in `[[connect]]`.
 pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
 
@@ -320,7 +324,8 @@ pub static TERRAIN: Spec = Spec {
             "build",
             Ty::Bool,
             Some("true"),
-            "Spawned entities can be placed on it. false for water, rock, roads you must keep clear.",
+            "Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's \
+             `place` can still list it `on`).",
         ),
     ],
 };
@@ -394,6 +399,38 @@ pub static PREFAB_FILE: Spec = Spec {
         F_ALLOW,
         F_SHAPE,
         F_TURN,
+        opt(
+            "place",
+            Ty::OneOrUpTo(&PLACE, &limits::PLACE_RULES),
+            None,
+            "Where a `spawn` may place a copy, besides inside the ground on free cells: \
+             `place = { on = [\"river\"], touching = [\"road\", \"bridge\"] }`. A list of such tables is \
+             several rules, and every one must hold.",
+        ),
+    ],
+};
+
+pub static PLACE: Spec = Spec {
+    id: "place",
+    title: "place",
+    doc: "A rule on where a `spawn` may place a copy of the prefab, checked on its footprint as turned. A copy \
+          is refused with reason `terrain` when a cell is not of a terrain it may stand on, and `touching` when \
+          nothing beside it is what a `touching` list names, after the cells are checked.",
+    fields: &[
+        opt(
+            "on",
+            Ty::Names(&limits::PLACE_RULES),
+            None,
+            "Terrains it may stand on, by name: every covered cell must be one. Without `on`: every terrain with \
+             `build = true`. A listed terrain may have `build = false` (a bridge on the river).",
+        ),
+        opt(
+            "touching",
+            Ty::Names(&limits::PLACE_RULES),
+            None,
+            "Prefabs or terrains, by name, one of which must be beside it: a cell next to its footprint (up, down, \
+             left or right) that holds an enabled copy of a listed prefab or is of a listed terrain.",
+        ),
     ],
 };
 
@@ -728,8 +765,8 @@ const F_CONNECT_PREFAB: Field = opt(
     "With `spawn`: the prefab to place. It goes on the tapped cell (`from = \"ground\"`) or the emitter's cell, \
      with its `footprint` toward +x and +y, if every covered cell is inside the ground, on terrain with \
      `build = true` and free: no enabled entity that is drawn there, solid, an actor or a trigger (data-only \
-     entities with just props take up no space). Otherwise nothing is placed (`blocked`, reason `edge`, \
-     `terrain` or `occupied`) and the source of the signal (the ground, for ground taps) emits `refused` on that \
+     entities with just props take up no space), and as the prefab's `place` says. Otherwise nothing is placed \
+     (`blocked`, reason `edge`, `terrain`, `occupied` or `touching`) and the source of the signal (the ground, for ground taps) emits `refused` on that \
      cell, if a [[connect]] listens.",
 );
 
@@ -806,7 +843,15 @@ pub static CONDITION: Spec = Spec {
             Ty::Enum(REFUSE_REASONS),
             None,
             "Only with `signal = \"refused\"`, and alone: the spawn was refused for this reason (outside the ground, \
-             terrain with `build = false`, a taken cell, or too little to pay its `cost`).",
+             a terrain it may not stand on, a taken cell, nothing beside it that its `place` asks for, or too \
+             little to pay its `cost`).",
+        ),
+        opt(
+            "missing",
+            Ty::Name,
+            None,
+            "With `reason = \"touching\"`: the `touching` list that failed names this prefab or terrain, so \
+             `{ reason = \"touching\", missing = \"river\" }` picks one rule of several.",
         ),
     ],
 };
@@ -988,6 +1033,7 @@ pub static ALL_SPECS: &[&Spec] = &[
     &TURN_FROM,
     &CONDITION,
     &PREFAB_FILE,
+    &PLACE,
     &TILE,
     &BLOCK,
     &SHAPE,
@@ -1051,9 +1097,11 @@ impl Ty {
             Ty::Scalar => "a boolean, number or string".into(),
             Ty::Codes => "a list of warning codes like [\"W0201\"]".into(),
             Ty::Strs => "a list of strings like [\"ggw\", \"gww\"]".into(),
+            Ty::Names(_) => "a list of names like [\"road\", \"bridge\"]".into(),
             Ty::Counts => "a table of prop names to prefab names like { houses = \"house\" }".into(),
             Ty::Table(spec) => format!("a table ({})", spec.title),
             Ty::Tables(spec) | Ty::TablesUpTo(spec, _) => format!("an array of tables ({})", spec.title),
+            Ty::OneOrUpTo(spec, _) => format!("a table or a list of tables ({})", spec.title),
             Ty::List(spec) => format!("a list of inline tables like [{{ ... }}] ({})", spec.title),
         }
     }
@@ -1081,10 +1129,11 @@ impl Ty {
             Ty::Props => "table".into(),
             Ty::Scalar => "bool \\| number \\| string".into(),
             Ty::Codes => "[\"W....\", ...]".into(),
-            Ty::Strs => "[\"...\", ...]".into(),
+            Ty::Strs | Ty::Names(_) => "[\"...\", ...]".into(),
             Ty::Counts => "table: prop = \"prefab\"".into(),
             Ty::Table(spec) => format!("table: {}", spec.id),
             Ty::Tables(spec) | Ty::TablesUpTo(spec, _) => format!("[[{}]]", spec.title.trim_matches(['[', ']'])),
+            Ty::OneOrUpTo(spec, _) => format!("table: {} \\| [{{ {} }}, ...]", spec.id, spec.id),
             Ty::List(spec) => format!("[{{ {} }}, ...]", spec.id),
         }
     }
@@ -1320,11 +1369,23 @@ impl Checker<'_> {
                     ok
                 }
             },
-            Ty::Strs => match node.as_array() {
+            Ty::Names(limit) if node.as_array().is_some_and(|a| a.len() as u64 > limit.value) => {
+                let n = node.as_array().map_or(0, <[Node]>::len);
+                self.error(
+                    Diagnostic::new(
+                        &codes::TOO_LARGE,
+                        format!("this `{label}` list has {n} names, more than one list can have ({})", limit.value),
+                    )
+                    .at(self.src, node.span),
+                );
+                false
+            }
+            Ty::Strs | Ty::Names(_) => match node.as_array() {
                 Some(items) if !items.is_empty() => {
+                    let each = if matches!(ty, Ty::Names(_)) { &Ty::Name } else { &Ty::Str };
                     let mut ok = true;
                     for item in items {
-                        ok &= self.value(item, &Ty::Str, label);
+                        ok &= self.value(item, each, label);
                     }
                     ok
                 }
@@ -1382,39 +1443,46 @@ impl Checker<'_> {
                 None => wrong_type(self),
                 Some(t) => self.table(t, spec, node.span),
             },
-            Ty::Tables(spec) | Ty::List(spec) | Ty::TablesUpTo(spec, _) => match node.as_array() {
-                None => wrong_type(self),
-                Some(items) => {
-                    let mut ok = true;
-                    // Past a limit, nothing more of the list is read.
-                    let most = match ty {
-                        Ty::TablesUpTo(_, limit) => limit.get(),
-                        _ => usize::MAX,
-                    };
-                    if let (Some(over), Ty::TablesUpTo(_, limit)) = (items.get(most), ty) {
-                        ok = false;
-                        self.error(
-                            Diagnostic::new(
-                                &codes::TOO_LARGE,
-                                format!(
-                                    "this `{label}` list has {} tables, more than one list can have ({})",
-                                    items.len(),
-                                    limit.value
-                                ),
-                            )
-                            .at(self.src, over.span)
-                            .hint("use fewer, larger shapes, or give some of them to a second entity"),
-                        );
-                    }
-                    for item in items.iter().take(most) {
-                        match item.as_table() {
-                            Some(t) => ok &= self.table(t, spec, item.span),
-                            None => ok &= self.value(item, &Ty::Table(spec), label),
+            Ty::OneOrUpTo(spec, _) if node.as_table().is_some() => self.value(node, &Ty::Table(spec), label),
+            Ty::Tables(spec) | Ty::List(spec) | Ty::TablesUpTo(spec, _) | Ty::OneOrUpTo(spec, _) => {
+                match node.as_array() {
+                    None => wrong_type(self),
+                    Some(items) => {
+                        let mut ok = true;
+                        // Past a limit, nothing more of the list is read.
+                        let (most, limit) = match ty {
+                            Ty::TablesUpTo(_, limit) | Ty::OneOrUpTo(_, limit) => (limit.get(), Some(limit)),
+                            _ => (usize::MAX, None),
+                        };
+                        if let (Some(over), Some(limit)) = (items.get(most), limit) {
+                            ok = false;
+                            self.error(
+                                Diagnostic::new(
+                                    &codes::TOO_LARGE,
+                                    format!(
+                                        "this `{label}` list has {} tables, more than one list can have ({})",
+                                        items.len(),
+                                        limit.value
+                                    ),
+                                )
+                                .at(self.src, over.span)
+                                .hint(if matches!(ty, Ty::OneOrUpTo(..)) {
+                                    "every rule is checked at each spawn: join the rules that ask the same"
+                                } else {
+                                    "use fewer, larger shapes, or give some of them to a second entity"
+                                }),
+                            );
                         }
+                        for item in items.iter().take(most) {
+                            match item.as_table() {
+                                Some(t) => ok &= self.table(t, spec, item.span),
+                                None => ok &= self.value(item, &Ty::Table(spec), label),
+                            }
+                        }
+                        ok
                     }
-                    ok
                 }
-            },
+            }
         }
     }
 }
@@ -1645,6 +1713,11 @@ fn ty_schema(ty: &Ty) -> Json {
             .with("type", "array")
             .with("items", Json::object().with("type", "string"))
             .with("minItems", 1),
+        Ty::Names(limit) => Json::object()
+            .with("type", "array")
+            .with("items", ty_schema(&Ty::Name))
+            .with("minItems", 1)
+            .with("maxItems", limit.value),
         Ty::Counts => Json::object()
             .with("type", "object")
             .with("additionalProperties", Json::object().with("type", "string").with("pattern", "^[A-Za-z0-9_/-]+$")),
@@ -1658,6 +1731,9 @@ fn ty_schema(ty: &Ty) -> Json {
         Ty::Tables(spec) | Ty::List(spec) => Json::object().with("type", "array").with("items", table_schema(spec)),
         Ty::TablesUpTo(spec, limit) => {
             Json::object().with("type", "array").with("items", table_schema(spec)).with("maxItems", limit.value)
+        }
+        Ty::OneOrUpTo(spec, limit) => {
+            Json::object().with("anyOf", vec![table_schema(spec), ty_schema(&Ty::TablesUpTo(spec, limit))])
         }
     }
 }

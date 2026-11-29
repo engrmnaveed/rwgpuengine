@@ -26,7 +26,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0205](#e0205) | `name-with-cells` | `name` cannot be used with `cells` |
 | [E0206](#e0206) | `unknown-prop` | Unknown prop |
 | [E0207](#e0207) | `prop-type` | Value does not fit the prop's type |
-| [E0208](#e0208) | `unknown-terrain` | Map uses an undeclared terrain character |
+| [E0208](#e0208) | `unknown-terrain` | Unknown terrain |
 | [E0209](#e0209) | `too-large` | Larger than the engine allows |
 | [W0201](#w0201) | `solid-overlap` | Two solid entities share a cell |
 | [W0202](#w0202) | `outside-ground` | Entity is outside the ground |
@@ -229,6 +229,8 @@ Fix: the message names what is allowed.
 
 An entity names a prefab that has no file. Prefab `wall` lives in
 `prefabs/wall.toml`; prefab `props/tree` lives in `prefabs/props/tree.toml`.
+A prefab's `place` can name prefabs too: each name of a `touching` list must
+be a prefab or a terrain of the scene that spawns it.
 
 Fix: create the prefab file, or use the suggested name.
 
@@ -295,14 +297,18 @@ count, `0.0` for a decimal, `""` for text, `false` for a flag).
 
 ## E0208
 
-**Map uses an undeclared terrain character** (`unknown-terrain`, error)
+**Unknown terrain** (`unknown-terrain`, error)
 
 A row of `[ground] map` has a character that no `[[terrain]]` table declares
-with `char`, so rwgpu does not know what that cell is.
+with `char`, so rwgpu does not know what that cell is. Or a scene spawns a
+prefab whose `place` stands `on` a terrain that the scene's ground does not
+have: terrains are a scene's, so each scene that spawns the prefab is checked.
 
 Fix: add a `[[terrain]]` table with `char = "..."` for it (with a `name`,
 `color` and `build`), or change the character to a declared one. Every cell
-needs a terrain: write plain ground as a declared character too.
+needs a terrain: write plain ground as a declared character too (plain ground
+of `size` alone is one terrain, `ground`). For `place`, use a terrain name of
+the scene, or give the scene that terrain.
 
 ## E0209
 
@@ -321,7 +327,9 @@ The message says which limit and by how much:
 - a name or a key of more than 128 characters;
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;
-- a list of more than 64 `[[shape]]` tables.
+- a list of more than 64 `[[shape]]` tables;
+- a prefab's `place` of more than 16 rules, or a list of more than 16 names
+  in one of them.
 
 The limits keep `rwgpu check`, loading and the first step of a game short
 whatever a file says. A project over one is refused where it goes over,

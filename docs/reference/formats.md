@@ -118,7 +118,7 @@ A kind of ground for `[ground] map`: its character, look, and whether things can
 | `name` | name | — | Name used in messages and `inspect`, e.g. `water`. Default: the character. |
 | `color` | color | `"#6fa86a"` | Cell color. |
 | `alt_color` | color | — | Color of every other cell (checkerboard). Default: `color`, slightly darker. |
-| `build` | bool | `true` | Spawned entities can be placed on it. false for water, rock, roads you must keep clear. |
+| `build` | bool | `true` | Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's `place` can still list it `on`). |
 
 ### `entity`
 
@@ -162,7 +162,7 @@ When `from` emits `signal`, apply `action` to `to` (or each of `actions`, in ord
 | `action` | enable \| disable \| toggle \| add \| set \| spawn | — | enable, disable or toggle the target; `add` a number to / `set` one of its props; or `spawn` a new copy of `prefab` where the signal happened. Use exactly one of `action` and `actions`. |
 | `prop` | name | — | With `add`/`set`: the target's prop (declared in its `props`). |
 | `value` | bool \| number \| string | — | With `add`: the number to add (default 1; negative subtracts). With `set`: the new value (required), of the prop's type. |
-| `prefab` | name | — | With `spawn`: the prefab to place. It goes on the tapped cell (`from = "ground"`) or the emitter's cell, with its `footprint` toward +x and +y, if every covered cell is inside the ground, on terrain with `build = true` and free: no enabled entity that is drawn there, solid, an actor or a trigger (data-only entities with just props take up no space). Otherwise nothing is placed (`blocked`, reason `edge`, `terrain` or `occupied`) and the source of the signal (the ground, for ground taps) emits `refused` on that cell, if a [[connect]] listens. |
+| `prefab` | name | — | With `spawn`: the prefab to place. It goes on the tapped cell (`from = "ground"`) or the emitter's cell, with its `footprint` toward +x and +y, if every covered cell is inside the ground, on terrain with `build = true` and free: no enabled entity that is drawn there, solid, an actor or a trigger (data-only entities with just props take up no space), and as the prefab's `place` says. Otherwise nothing is placed (`blocked`, reason `edge`, `terrain`, `occupied` or `touching`) and the source of the signal (the ground, for ground taps) emits `refused` on that cell, if a [[connect]] listens. |
 | `cost` | table: cost | — | With `spawn`: the price, paid from a prop only if the copy is placed: `cost = { entity = "town", prop = "coins", amount = 3 }`. If the prop is below `amount`, nothing is placed or paid (`blocked`, reason `funds`, checked before the cell) and the signal's source emits `refused` with reason `funds`. |
 | `turn` | 0 \| 90 \| 180 \| 270 \| table: turn | — | With `spawn`: the copy's `turn`. A quarter turn (`turn = 90`), or read from a prop when the copy is placed: `turn = { entity = "tool", prop = "facing" }`. Its footprint is turned before the cells are checked. Default: the prefab's own `turn`. |
 | `when` | [{ condition }, ...] | — | Conditions that must all hold when the signal arrives, or the action is skipped (logged as `skipped`). They are checked once, before the first action. For OR, write one `[[connect]]` per alternative. Item keys: `rwgpu explain condition`. |
@@ -178,7 +178,7 @@ One item of a `[[connect]]` `actions` list: the same keys as a single-action [[c
 | `to` | name | — | Name of the target entity, or `self` for the entity that emitted (with `from_prefab`). Required for every action except `spawn`. |
 | `prop` | name | — | With `add`/`set`: the target's prop (declared in its `props`). |
 | `value` | bool \| number \| string | — | With `add`: the number to add (default 1; negative subtracts). With `set`: the new value (required), of the prop's type. |
-| `prefab` | name | — | With `spawn`: the prefab to place. It goes on the tapped cell (`from = "ground"`) or the emitter's cell, with its `footprint` toward +x and +y, if every covered cell is inside the ground, on terrain with `build = true` and free: no enabled entity that is drawn there, solid, an actor or a trigger (data-only entities with just props take up no space). Otherwise nothing is placed (`blocked`, reason `edge`, `terrain` or `occupied`) and the source of the signal (the ground, for ground taps) emits `refused` on that cell, if a [[connect]] listens. |
+| `prefab` | name | — | With `spawn`: the prefab to place. It goes on the tapped cell (`from = "ground"`) or the emitter's cell, with its `footprint` toward +x and +y, if every covered cell is inside the ground, on terrain with `build = true` and free: no enabled entity that is drawn there, solid, an actor or a trigger (data-only entities with just props take up no space), and as the prefab's `place` says. Otherwise nothing is placed (`blocked`, reason `edge`, `terrain`, `occupied` or `touching`) and the source of the signal (the ground, for ground taps) emits `refused` on that cell, if a [[connect]] listens. |
 | `cost` | table: cost | — | With `spawn`: the price, paid from a prop only if the copy is placed: `cost = { entity = "town", prop = "coins", amount = 3 }`. If the prop is below `amount`, nothing is placed or paid (`blocked`, reason `funds`, checked before the cell) and the signal's source emits `refused` with reason `funds`. |
 | `turn` | 0 \| 90 \| 180 \| 270 \| table: turn | — | With `spawn`: the copy's `turn`. A quarter turn (`turn = 90`), or read from a prop when the copy is placed: `turn = { entity = "tool", prop = "facing" }`. Its footprint is turned before the cells are checked. Default: the prefab's own `turn`. |
 
@@ -195,7 +195,8 @@ One item of a `[[connect]]` `when` list, checked against the current state when 
 | `equals` | bool \| number \| string | — | With `prop`: the prop has exactly this value. |
 | `at_least` | number | — | With `prop`: the number prop is ≥ this. |
 | `at_most` | number | — | With `prop`: the number prop is ≤ this. |
-| `reason` | edge \| terrain \| occupied \| funds | — | Only with `signal = "refused"`, and alone: the spawn was refused for this reason (outside the ground, terrain with `build = false`, a taken cell, or too little to pay its `cost`). |
+| `reason` | edge \| terrain \| occupied \| touching \| funds | — | Only with `signal = "refused"`, and alone: the spawn was refused for this reason (outside the ground, a terrain it may not stand on, a taken cell, nothing beside it that its `place` asks for, or too little to pay its `cost`). |
+| `missing` | name | — | With `reason = "touching"`: the `touching` list that failed names this prefab or terrain, so `{ reason = "touching", missing = "river" }` picks one rule of several. |
 
 
 ## Prefabs: prefabs/<name>.toml
@@ -227,6 +228,7 @@ A reusable entity template: prefabs/<name>.toml. Same keys as an entity, minus n
 | `allow` | ["W....", ...] | — | Warning codes that are intended for this entity and should not be reported, e.g. `["W0201"]` for deliberately stacked solids. Errors cannot be allowed. |
 | `shape` | [[shape]] | — | What it is built of: solids with flat colors, one `[[shape]]` table each (in a scene: `[[entity.shape]]`, or `shape = [{ ... }]`). A list here replaces the prefab's. |
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. |
+| `place` | table: place \| [{ place }, ...] | — | Where a `spawn` may place a copy, besides inside the ground on free cells: `place = { on = ["river"], touching = ["road", "bridge"] }`. A list of such tables is several rules, and every one must hold. |
 
 
 ## Components
@@ -391,7 +393,7 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `event` | input \| tap \| tap_miss \| moved \| blocked \| trigger \| signal \| action \| skipped \| spawned \| counted \| error \| custom \| omitted | — | Count events of this kind that happened before `frame`. |
 | `other` | name | — | With `event`: only events whose other party is this entity (the blocker of `blocked`, the actor of `trigger`, the emitter of `action`). |
 | `signal` | name | — | With `event`: only count events about this signal. |
-| `reason` | solid \| actor \| edge \| area \| cooldown \| push \| terrain \| occupied \| funds | — | With `event = "blocked"`: only count refusals for this reason (e.g. `solid`, not `cooldown`; `push` = a pushable could not be pushed; `terrain`/`occupied`/`edge` = a spawn could not be placed; `funds` = it could not be paid for). |
+| `reason` | solid \| actor \| edge \| area \| cooldown \| push \| terrain \| occupied \| touching \| funds | — | With `event = "blocked"`: only count refusals for this reason (e.g. `solid`, not `cooldown`; `push` = a pushable could not be pushed; `terrain`/`occupied`/`edge` = a spawn could not be placed; `funds` = it could not be paid for). |
 | `changed` | bool | — | With `event = "action"`: `true` counts only actions that really changed something (a door that opened, a prop with a new value), `false` only those that changed nothing (`enable` on an enabled entity, `set` to the same value). Without it, every time the connection fired counts. |
 | `at_least` | integer ≥ 0 | `1` | With `event`: minimum number of matching events (0 when only `at_most` is given). |
 | `at_most` | integer ≥ 0 | — | With `event`: maximum number of matching events. `at_most = 0` asserts it never happened. |
@@ -454,6 +456,7 @@ single values are in the tables above.
 | characters in a name | 128 | load | E0209 | Characters in a name or in a key. A file with a longer one is not read past its schema check. |
 | tables in a playtest | 100000 | load | E0209 | `[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run. |
 | shapes in a list | 64 | load | E0209 | `[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past its schema check. |
+| rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
 | signals per step | 1000 | step | E0301 | Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of connections. |
 | actions per step | 10000 | step | E0302 | `[[connect]]` actions run or skipped in one step. The step stops at the next one and drops the signals still queued: one signal can reach many connections with many actions each. |
 | count changes per step | 10000 | step | E0303 | `counts` props changed in one step. The step stops there and drops the signals still queued; the next step brings the remaining counts up to date. |

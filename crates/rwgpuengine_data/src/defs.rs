@@ -192,11 +192,15 @@ impl GroundDef {
 
     /// The terrain of a cell, `None` outside the ground.
     pub fn terrain_at(&self, c: [i32; 2]) -> Option<&TerrainDef> {
+        self.terrains.get(self.terrain_index(c)? as usize)
+    }
+
+    /// The place in `terrains` of a cell's terrain, `None` outside the ground.
+    pub fn terrain_index(&self, c: [i32; 2]) -> Option<u8> {
         if !self.contains(c) {
             return None;
         }
-        let i = c[1] as usize * self.size[0] as usize + c[0] as usize;
-        self.terrains.get(*self.cells.get(i)? as usize)
+        self.cells.get(c[1] as usize * self.size[0] as usize + c[0] as usize).copied()
     }
 
     /// The map rows as text (`inspect`).
@@ -249,6 +253,19 @@ pub struct EntityDef {
     pub shapes: Option<Arc<[ShapeDef]>>,
     /// Quarter turns about the vertical, from +x toward +y (0 to 3).
     pub turn: u8,
+    /// Its prefab's `place` rules: where a `spawn` may put a copy. Every
+    /// one must hold.
+    pub place: Vec<PlaceDef>,
+}
+
+/// One rule of a prefab's `place`, its names as written (resolved against
+/// the scene's ground and prefabs where it is spawned).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlaceDef {
+    /// Terrains every covered cell must be one of; empty: those with `build`.
+    pub on: Vec<String>,
+    /// Prefabs or terrains of which one must be beside it; empty: no rule.
+    pub touching: Vec<String>,
 }
 
 /// As `#[derive(Debug)]` writes it, with the keys that came after the
@@ -282,6 +299,9 @@ impl std::fmt::Debug for EntityDef {
         }
         if self.turn != 0 {
             d.field("turn", &self.turn);
+        }
+        if !self.place.is_empty() {
+            d.field("place", &self.place);
         }
         d.finish()
     }
@@ -792,6 +812,8 @@ pub enum CondTest {
     },
     /// A `refused` signal's reason (no entity).
     Reason(String),
+    /// A refusal for `touching` whose failed rule names this (no entity).
+    Missing(String),
 }
 
 impl ConditionDef {
@@ -804,6 +826,7 @@ impl ConditionDef {
             CondTest::Enabled(true) => format!("'{e}' enabled"),
             CondTest::Enabled(false) => format!("'{e}' disabled"),
             CondTest::Reason(r) => format!("reason '{r}'"),
+            CondTest::Missing(m) => format!("reason 'touching', missing '{m}'"),
             CondTest::Prop { prop, equals, at_least, at_most } => {
                 let mut tests = Vec::new();
                 if let Some(v) = equals {
@@ -972,6 +995,21 @@ pub(crate) fn decode_shapes(n: &Node) -> Option<Arc<[ShapeDef]>> {
     (!shapes.is_empty()).then(|| shapes.into())
 }
 
+/// A prefab's `place`: one table or a list of them.
+fn decode_place(n: Option<&Node>) -> Vec<PlaceDef> {
+    let rule = |t: &Table| {
+        let f = Fields::new(t, &schema::PLACE);
+        PlaceDef { on: f.strs("on"), touching: f.strs("touching") }
+    };
+    match n {
+        Some(n) => match n.as_table() {
+            Some(t) => vec![rule(t)],
+            None => n.as_array().unwrap_or(&[]).iter().filter_map(Node::as_table).map(rule).collect(),
+        },
+        None => Vec::new(),
+    }
+}
+
 /// Decode an entity from its merged (prefab + overrides) table. `shapes` is
 /// its shape list, decoded once for every entity that shares it.
 pub(crate) fn decode_entity(t: &Table, pos: [f32; 3], origin: Origin, shapes: Option<Arc<[ShapeDef]>>) -> EntityDef {
@@ -1051,6 +1089,7 @@ pub(crate) fn decode_entity(t: &Table, pos: [f32; 3], origin: Origin, shapes: Op
         origin,
         shapes,
         turn: quarter_turns(f.int("turn")),
+        place: decode_place(t.get("place")),
     }
 }
 
@@ -1126,6 +1165,8 @@ pub(crate) fn decode_condition(t: &Table) -> ConditionDef {
     let c = Fields::new(t, &schema::CONDITION);
     let test = if let Some(b) = t.bool("occupied") {
         CondTest::Occupied(b)
+    } else if let Some(m) = c.opt_str("missing") {
+        CondTest::Missing(m)
     } else if let Some(r) = c.opt_str("reason") {
         CondTest::Reason(r)
     } else if let Some(b) = t.bool("enabled") {

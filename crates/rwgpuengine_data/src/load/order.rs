@@ -65,7 +65,7 @@ pub(crate) enum ConnectStep {
     When,
 }
 
-/// The steps of one action. A `spawn` has the first seven, every other
+/// The steps of one action. A `spawn` has the first eight, every other
 /// action the next two; both end with `Logic`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum ActionStep {
@@ -79,6 +79,8 @@ pub(crate) enum ActionStep {
     PrefabCounts,
     /// The prefab is drawn on the screen.
     PrefabScreen,
+    /// The names in the prefab's `place`, against this scene.
+    PrefabPlace,
     /// The `spawn`'s `cost`.
     Cost,
     /// The `spawn`'s `turn`, read from a prop.

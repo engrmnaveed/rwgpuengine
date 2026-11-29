@@ -68,7 +68,7 @@ impl World {
             return (false, "entity missing".into());
         };
         match &c.def.test {
-            CondTest::Reason(_) => (false, String::new()),
+            CondTest::Reason(_) | CondTest::Missing(_) => (false, String::new()),
             CondTest::Occupied(want) => {
                 let occ = self.occupants_of(id);
                 let seen = match occ.first() {

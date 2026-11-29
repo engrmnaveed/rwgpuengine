@@ -104,7 +104,7 @@ pub(super) fn resolve(scene: &SceneDef, names: &BTreeMap<String, EntityId>) -> V
                 .iter()
                 .map(|w| {
                     let entity = match w.test {
-                        CondTest::Reason(_) => None,
+                        CondTest::Reason(_) | CondTest::Missing(_) => None,
                         _ => Some(*names.get(&w.entity)?),
                     };
                     Some(Condition { entity, def: w.clone() })
