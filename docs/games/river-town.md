@@ -174,17 +174,25 @@ spec's meaning exactly):
 - **The job card shows `2/4`:** each stage's card is a HUD entity of its own with `counts` for its
   prefabs and the totals written in its label (`Houses {houses}/4`). The card of the stage reached is
   shown; the others are disabled and keep counting.
-- **"A bridge to the far bank"** is `Bridge n/3`: three bridge cells, the river's width. The engine counts
-  copies of a prefab, not where they stand, so three bridge cells side by side along one bank would count
-  too; every playtest builds them straight across. An exact check needs to know that the far bank can be
-  reached along roads and bridges: the path question people walking will ask in step 7.
+- **"A bridge to the far bank"** is `Bridge n/3` on the Village's card: **the job counts bridge cells.**
+  The river is three cells wide wherever a bridge can cross it, measured straight across: it runs
+  straight along x through the whole valley, river on y = 17, 18 and 19 of every column, so 3 is always
+  the length of one crossing. **Three cells along one bank also count;** no playtest does that (`village`
+  and `town` build the three straight across, then build on the far bank beyond them). The card says
+  `Bridge n/3`, and no hint or banner says a crossing was checked. **The exact check, the far bank reached
+  from the near bank along roads and bridges, is step 7's:** the same path question the walkers need (T3:
+  path finding is not a data rule). The spec's rule 3 asks neither that roads connect nor that the far
+  bank be reached. Decided by the supervisor on 2026-11-30, and reversible: one card and one rule change
+  when step 7 can ask the path question.
 - **Tools that come later** start disabled and are enabled when their stage is reached.
 - **The banner** says what the first stage asks ("Build the hamlet: 4 houses, a well and a farm"), then
   each stage reached, as the spec quotes them: "The hamlet is ready!", "River Town is a village!", "River
   Town is a town!". What the next stage asks is on its card.
 - **A stage, once reached, is kept:** a `stage` prop that only goes up, and each card's completion asks for
-  `stage` equal to its own. Clearing a building later takes nothing back (`turn_and_clear` clears a house
-  in the Town stage, below the Village's eight).
+  `stage` equal to its own. Clearing a building later takes nothing back, and reaching the count again
+  gives nothing twice: `turn_and_clear` clears a house in the Town stage (seven, below the Village's eight)
+  and builds it again; the Town's card and tools stay, and only the house's 4 coins are paid, not the
+  Town's 110 again.
 - **Completing a card** pays the next stage's coins, shows its tools and its card and changes the banner,
   in one connection on the card's `changed`. The Town stage pays nothing more: the town is done.
 - **The hints:** rule 3's as `scenes/rules.toml` gives them ("Build next to a road!", "The mill needs the

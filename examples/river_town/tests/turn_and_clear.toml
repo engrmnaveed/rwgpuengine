@@ -1,7 +1,7 @@
 [test]
-doc = "Turn and Clear in the Town stage of River Town (after the hamlet and the village): a workshop built turned 90 by the street; turned 90 again it is refused where it would reach the street's end, and turned 180 it is built there; Clear takes the first one away and gives its 8 coins back, and a house's 4, without losing the stage reached; then the workshop is built again where it stood."
+doc = "Turn and Clear in the Town stage of River Town (after the hamlet and the village): a workshop built turned 90 by the street; turned 90 again it is refused where it would reach the street's end, and turned 180 it is built there; Clear takes the first one away and gives its 8 coins back, and a house's 4, without losing the stage reached; then the workshop is built again where it stood, and the house: the Village's count is reached a second time, and nothing of the stage is given again."
 scene = "scenes/valley.toml"
-frames = 218
+frames = 226
 
 # ---- the hamlet: a street along y = 12, four houses, a well and a farm
 # (40 coins: 8 + 16 + 3 + 8 = 35). The Road tool is chosen at the start.
@@ -236,6 +236,14 @@ tap = [556, 515]          # Workshop button
 frame = 212
 tap = [672, 398]          # ground (26, 13): the workshop again, where it was, turned 180 now
 
+[[input]]
+frame = 216
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 220
+tap = [672, 302]          # ground (23, 10): the house again: eight houses, the Village's count reached a second time
+
 # ---- the workshop turned 90, then refused turned 90 and built turned 180
 
 [[expect]]
@@ -338,3 +346,62 @@ props = { workshops = 2 }
 [[expect]]
 prefab = "workshop"
 count = 2
+
+# The Village's count reached again: the stage stays the Town, its card and tools stay,
+# and the Town's 110 coins are not paid twice (only the house's 4 are paid).
+
+[[expect]]
+frame = 220
+entity = "card_village"
+props = { houses = 7 }
+
+[[expect]]
+frame = 221
+entity = "card_village"
+props = { houses = 8 }
+
+[[expect]]
+frame = 221
+entity = "town"
+props = { coins = 107, stage = 3 }
+
+[[expect]]
+frame = 221
+entity = "card_village"
+enabled = false
+
+[[expect]]
+frame = 221
+entity = "card_town"
+text = "Town\nHouses 8/16\nFarms  1/3\nWorkshops 2/2\nHall   0/1\nTrees  0/6"
+
+[[expect]]
+frame = 221
+entity = "banner"
+text = "River Town is a village!"
+
+[[expect]]
+frame = 221
+entity = "btn_workshop"
+enabled = true
+
+[[expect]]
+frame = 221
+entity = "btn_hall"
+enabled = true
+
+[[expect]]
+frame = 221
+entity = "btn_mill"
+enabled = true
+
+# What the Village's card did to the town, in the whole playtest: the two changes of its
+# completion (the stage and the coins), and nothing when its count was reached again.
+
+[[expect]]
+event = "action"
+entity = "town"
+other = "card_village"
+changed = true
+at_least = 2
+at_most = 2

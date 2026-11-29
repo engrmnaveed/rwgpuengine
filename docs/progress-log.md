@@ -28,7 +28,9 @@ findings that are not code (experiment results, surprises, things to remember).
 - **Read into the spec**, each written under "As built": the job card's `2/4` as a card per stage with its
   own `counts`; tools that appear as buttons that start disabled; a stage kept as a prop that only goes up;
   and **"a bridge to the far bank" as three bridge cells**, the river's width, since `counts` counts copies
-  and not where they stand (the exact check is step 7's path question).
+  and not where they stand. The supervisor accepted that reading; the exact check, the far bank reached
+  along roads and bridges, is step 7's path question, and the roadmap says so under step 7.
+  `turn_and_clear` also proves that a stage's count reached a second time gives nothing twice.
 - **Measured on the finished town** (new budget rows, no limit raised): loading and checking 1.7 ms
   (limit 6), the slowest step 0.14 ms (1), a reference frame at 960 × 540 3.5 ms (10), a GPU frame 0.31
   ms (2), the exported folder 922,054 bytes (1,600,000).

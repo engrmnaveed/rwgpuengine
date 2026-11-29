@@ -115,6 +115,9 @@ decision in [open-questions.md](open-questions.md).
    - the cold-agent run (piece 6.5).
 11. Then, in the order the proposal gives (its section 7): Rust game code, with people and carts in River
     Town as its test; templates per kind of game. Then demos, the MCP adapter and the desktop app.
+   - For step 7, from River Town: the Village's job "a bridge to the far bank" counts bridge cells (three
+     cells along one bank also count; no playtest does that). The exact check, the far bank reached from
+     the near bank along roads and bridges, is step 7's: the same path question the walkers need.
 
 ## Before the direction update: pause, baseline, consolidate (owner's order, 2026-11-25)
 
