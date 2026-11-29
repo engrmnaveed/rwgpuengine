@@ -18,7 +18,8 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > as text. The agent's loop stays free of the GPU. Read the
 > [direction](docs/vision.md#direction-update--2026-11-25-owner) and the
 > [3D architecture proposal](docs/proposals/3d-architecture.md), which has the measurements behind it; its
-> next step is shapes as text and the second reference game, [River Town](docs/games/river-town.md).
+> step 6 is shapes as text and the second reference game, [River Town](docs/games/river-town.md), playable
+> in `examples/river_town`.
 >
 > Until 2026-11-25 the engine had the working codename "slate"; older records still use it
 > ([ADR 0019](docs/decisions/0019-name-rwgpuengine.md)). Nothing is published on crates.io yet.
@@ -140,6 +141,7 @@ taps and swipes and two fingers pinch.
 | `players/gpu_check` | holds that renderer to the CPU reference renderer, scene by scene, and replays every example playtest with the player |
 | `examples/iso_garden` | reference example: plate opens gate, goal raises flag; 2 playtests |
 | `examples/coin_vault` | reference example for data logic: coin counter on a HUD, vault opens at 3, AND lock held by a pushed crate; 4 playtests |
+| `examples/river_town` | **reference game 2** ([spec](docs/games/river-town.md)): a planning builder on a river valley of 40 × 28 cells larger than the screen, built of shapes written as text — roads, houses, a well, farms, a mill on the river, a market, bridges, workshops and a hall on the far bank's meadow, each turned in quarter turns and placed by what is beside it, in three stages paid by a charter; 6 playtests (the whole charter, rule 3's refusals, Turn and Clear, every building at every turn), pictures in both views |
 | `examples/tiny_town` | **reference game 1** ([spec](docs/games/tiny-town.md)): a builder — terrain map, tap to build 2 × 2 houses, trees and a well within a coin budget, clear with refund, a job card that counts copies, hints that say why nothing was built; 4 playtests, one of which turns the camera and builds in perspective |
 | `xtask` | `cargo xtask ci | repo-check | dist | web | web-player | smoke | budgets | docs | wasm-check | export-check | pages | gpu` |
 | `web/` | the CPU player's page and glue; `check.mjs`, which holds its wasm module to the native command; `export-check.mjs` and `static-host.mjs`, which play an exported folder from a plain static host |

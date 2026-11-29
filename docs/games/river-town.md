@@ -1,8 +1,10 @@
 # River Town — reference game 2 (spec)
 
-> **Status: approved by the owner on 2026-11-28**, with the four choices below as recommended. Step 6 of the
+> **Status: approved by the owner on 2026-11-28**, with the four choices below as recommended. **Built** as
+> `examples/river_town` on 2026-11-30 (piece 6.4): what was read into this page is under
+> [As built](#as-built-step-6-piece-4-2026-11-30). Step 6 of the
 > [3D proposal](../proposals/3d-architecture.md#7-order-of-work): "shapes as text and the town reference
-> game". Source of truth for what the game is; `examples/river_town` will be the build. Original design.
+> game". Source of truth for what the game is; `examples/river_town` is the build. Original design.
 > [Tiny Town](tiny-town.md) stays as it is.
 
 ## Decided by the owner
@@ -144,3 +146,75 @@ import, sound, saving a town, income over time (a timer is outside the data rule
 | 6.3 | placement by neighbours and terrain | Opus 5.5 Extra, after 6.1 (turned footprints) |
 | 6.4 | the game, its map, its five playtests, the measurements | Opus 5.5 Extra |
 | 6.5 | cold-agent run 10 and what it found | Opus 5.5 Extra |
+
+## As built (step 6, piece 4, 2026-11-30)
+
+The game is `examples/river_town`: the valley is its main scene, `scenes/valley.toml`, with no Rust code.
+The catalog (`scenes/catalog.toml`) and the rule-3 valley (`scenes/rules.toml`) stay, each with its own
+playtest. The playtests: `hamlet`, `needs`, `village`, `turn_and_clear`, `town`, and `catalog`.
+
+**The map**, 40 × 28 cells (row y, cell x). The river runs along x, three cells wide (y = 17 to 19), right
+across the valley. The near bank (y up to 16) is grass, with rock along the north edge and a rocky knoll
+toward the east; the far bank (y from 20) is meadow, with rock in its far corners. Rock is a fourth
+terrain, `build = false`: nothing stands on it. The camera starts over the near bank at (18, 11), so the
+valley is larger than the screen in both views and the river and the far bank are reached by panning.
+
+**The player's view**, at 960 × 540:
+
+| where | as built |
+|---|---|
+| top left | `Coins: 40` and `Tool: road, facing 0`; under it the hint |
+| top right | the job card of the stage reached: `Hamlet` / `Houses 0/4` / `Well   0/1` / `Farm   0/1`, then the Village's and the Town's |
+| above the toolbar | the banner |
+| bottom | the toolbar in two rows of six: `Road 1`, `House 4`, `Well 3`, `Farm 8`, `Tree 1`, `Turn 0` / `Mill 12`, `Market 15`, `Bridge 3`, `Workshop 8`, `Hall 25`, `Clear`. The Turn button shows the facing too. A later stage's tools are not shown until the stage is reached. The bar behind the buttons takes a tap that misses them, so it builds nothing |
+
+**What was read into the spec** (none needs anything new from the engine; all but the bridge keep the
+spec's meaning exactly):
+
+- **The job card shows `2/4`:** each stage's card is a HUD entity of its own with `counts` for its
+  prefabs and the totals written in its label (`Houses {houses}/4`). The card of the stage reached is
+  shown; the others are disabled and keep counting.
+- **"A bridge to the far bank"** is `Bridge n/3`: three bridge cells, the river's width. The engine counts
+  copies of a prefab, not where they stand, so three bridge cells side by side along one bank would count
+  too; every playtest builds them straight across. An exact check needs to know that the far bank can be
+  reached along roads and bridges: the path question people walking will ask in step 7.
+- **Tools that come later** start disabled and are enabled when their stage is reached.
+- **The banner** says what the first stage asks ("Build the hamlet: 4 houses, a well and a farm"), then
+  each stage reached, as the spec quotes them: "The hamlet is ready!", "River Town is a village!", "River
+  Town is a town!". What the next stage asks is on its card.
+- **A stage, once reached, is kept:** a `stage` prop that only goes up, and each card's completion asks for
+  `stage` equal to its own. Clearing a building later takes nothing back (`turn_and_clear` clears a house
+  in the Town stage, below the Village's eight).
+- **Completing a card** pays the next stage's coins, shows its tools and its card and changes the banner,
+  in one connection on the card's `changed`. The Town stage pays nothing more: the town is done.
+- **The hints:** rule 3's as `scenes/rules.toml` gives them ("Build next to a road!", "The mill needs the
+  river!", "A bridge goes on the river!", "The hall goes on the meadow!", "No room there!", "The hall needs
+  25 coins"), and for the rest: "Not on the water or the rocks!" for any other building on a terrain it
+  may not stand on, "It does not fit in the valley!" past the edge, "A market needs 15 coins" for every
+  tool's price, and "No room there!" for a tap on a building with any tool but Clear. A bridge that touches
+  neither a road nor a bridge says "Build next to a road!", as in `rules.toml`.
+- **The facing** is 0, 90, 180 or 270: after 270 a tap of Turn goes back to 0.
+- **The Road tool is chosen at the start**, since everything else needs a road beside it.
+
+**Prices and coins: the spec's starting values, unchanged.** The `town` playtest's plan pays 35 of the
+hamlet's 40 coins (5 left), 62 of the village's 75 (13 left) and 107 of the town's 123, and ends with
+**16 of 220 coins to spare**: 174 for the buildings, 30 for roads. The plan is careful but not the
+cheapest; a player who lays half again as many roads still finishes, and Clear gives every coin back, so a
+mistake costs nothing. Less pay per stage would leave a first plan short in the Town stage; more would make
+the coins not matter.
+
+**Measured on the finished town** (the `town` playtest; an Apple M5 Pro; rows of `cargo xtask budgets` and
+`cargo xtask gpu`):
+
+| what | measured | budget row (limit) |
+|---|---|---|
+| loading and checking, as `rwgpu check` does once the files are read | 1.7 ms | `time.river_town_check_us` (6,000 µs) |
+| one step: the slowest of the `town` playtest, a tap picked against the picture included | 0.14 ms | `time.river_town_step_us` (1,000 µs) |
+| a reference frame at 960 × 540, the pixels and the frame report | 3.5 ms | `time.river_town_frame_us` (10,000 µs) |
+| a GPU frame at 960 × 540, until the GPU has finished it | 0.31 ms | `players.river_town_gpu_frame_us` (2,000 µs, on a real GPU) |
+| the folder `rwgpu export web` writes, with the WebGPU player | 922,054 bytes: the player 848,376, the game 73,678 | `players.river_town_folder_bytes` (1,600,000) |
+
+Both players show the town within the pixel limit: of River Town's pictures, the GPU draws one a pixel
+apart from the reference and the rest the same (the limit is 24); the native player replays its six
+playtests to the engine's state, 0 pixels apart; and a headless Chrome plays all 17 example playtests, River
+Town's six among them, to the engine's state on WebGPU and on the CPU. No budget limit was raised.

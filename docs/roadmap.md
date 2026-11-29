@@ -104,7 +104,15 @@ decision in [open-questions.md](open-questions.md).
      hint. After the review, two load checks are linear again and a spawned copy covers at most 256
      cells. The piece adds 17,850 bytes to the web module (753,353 of 800,000); every older playtest keeps
      its hashes.
-   - the game (piece 6.4), then the cold-agent run (6.5).
+   - ~~the game~~ (piece 6.4): built on 2026-11-30, as data in `examples/river_town` with no engine
+     change: a valley of 40 × 28 cells (the main scene), the HUD and the toolbar, rules 1 to 5 with a job
+     card per stage, and the playtests `hamlet`, `village`, `turn_and_clear` and `town` beside `needs`; the
+     whole charter ends with 16 of 220 coins to spare at the spec's prices. "A bridge to the far bank" is
+     read as three bridge cells (the spec's "As built"). Measured on the finished town, in new budget rows:
+     loading and checking, a step, a reference frame, a GPU frame, the exported folder. Before it, the texts
+     no page shows left the web builds ([ADR 0032](decisions/0032-texts-no-page-shows-leave-the-web-builds.md)):
+     the web module 754,801 → 691,697 bytes, the players' web download 889,568 → 848,376.
+   - the cold-agent run (piece 6.5).
 11. Then, in the order the proposal gives (its section 7): Rust game code, with people and carts in River
     Town as its test; templates per kind of game. Then demos, the MCP adapter and the desktop app.
 

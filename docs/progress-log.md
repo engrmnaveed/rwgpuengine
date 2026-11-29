@@ -7,6 +7,37 @@ findings that are not code (experiment results, surprises, things to remember).
 > keep it: read `slate` as `rwgpu` and `slate_*` crates as `rwgpuengine_*`
 > ([ADR 0019](decisions/0019-name-rwgpuengine.md)).
 
+## 2026-11-30 — Step 6, piece 4: River Town, the game
+
+- **First, the texts no page shows left the web builds** ([ADR 0032](decisions/0032-texts-no-page-shows-leave-the-web-builds.md)):
+  the codes' explanations, the optional keys' and the tables' docs and the limits' docs are empty in a
+  wasm build, through one `const fn` (`rwgpuengine_core::cli_text`); a required key keeps its doc, which
+  the hint of a missing key says. The web module 754,801 → 691,697 bytes (gzip 277,787 → 253,999); the
+  players' web download 889,568 → 848,376. `cargo xtask budgets` fails if one of the 245 texts comes back.
+  Nothing an agent or a page sees changed.
+- **River Town is playable** (`examples/river_town`, [spec](games/river-town.md#as-built-step-6-piece-4-2026-11-30)),
+  as data with no engine change: a valley of 40 × 28 cells with a river three cells wide, the near bank's
+  grass, the far bank's meadow and rock round it; coins, tool and facing, the hint, a job card per stage,
+  the banner, and a toolbar of ten tools with Turn and Clear; rules 1 to 5. The valley is the main scene;
+  the catalog and the rule-3 valley keep their playtests.
+- **Four playtests beside `needs`:** `hamlet`, `village` (a pan and a quarter turn before the far bank; a
+  picture in perspective), `turn_and_clear` (a workshop turned 90 and 180, cleared, built again; a house
+  cleared without losing the stage), and `town`, the whole charter in 84 taps with 16 of 220 coins to
+  spare, pictures in both views. The spec's prices and coins are unchanged: the plan leaves 5, 13 and 16
+  coins at the stages' ends.
+- **Read into the spec**, each written under "As built": the job card's `2/4` as a card per stage with its
+  own `counts`; tools that appear as buttons that start disabled; a stage kept as a prop that only goes up;
+  and **"a bridge to the far bank" as three bridge cells**, the river's width, since `counts` counts copies
+  and not where they stand (the exact check is step 7's path question).
+- **Measured on the finished town** (new budget rows, no limit raised): loading and checking 1.7 ms
+  (limit 6), the slowest step 0.14 ms (1), a reference frame at 960 × 540 3.5 ms (10), a GPU frame 0.31
+  ms (2), the exported folder 922,054 bytes (1,600,000).
+- **Found: files put back from an archive keep their old times, and cargo then takes them for unchanged.**
+  Building this piece commit by commit, one GPU timing did not run until the files were touched; the
+  presenter test was run again after a forced rebuild.
+- **Found:** a ground cell behind a tall house cannot be tapped from the start's side; the playtests turn
+  the camera a half turn to build the street's far side. `inspect --place` says so (`tap: null`).
+
 ## 2026-11-29 — Step 6, piece 3: placement by terrain and by neighbours
 
 - Built ([ADR 0031](decisions/0031-placement-by-terrain-and-neighbours.md)), on the branch `placement` for
