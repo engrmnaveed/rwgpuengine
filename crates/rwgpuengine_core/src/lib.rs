@@ -32,3 +32,11 @@ pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 ///
 /// 2: the first key, which names the tool, is `rwgpu` (it was `slate`; ADR 0019).
 pub const JSON_FORMAT_VERSION: u32 = 2;
+
+/// A text only the `rwgpu` command prints (`rwgpu explain`, the generated
+/// reference, the JSON schemas): empty in a wasm build, where no page shows
+/// it (ADR 0032). Evaluated where a constant is made, so the text is not in
+/// the web module at all.
+pub const fn cli_text(text: &'static str) -> &'static str {
+    if cfg!(target_arch = "wasm32") { "" } else { text }
+}

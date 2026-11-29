@@ -44,6 +44,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::Instant;
 
+mod cli_texts;
 mod dist;
 mod load_bench;
 mod repo;
@@ -680,6 +681,7 @@ fn budgets() -> Result {
 
     let wasm = web()?;
     r.add("web.wasm_bytes", file_size(&wasm)?, b.limit("web", "wasm_bytes"));
+    cli_texts::check(&wasm)?;
 
     let cli = release_cli()?;
     r.add("cli.binary_bytes", file_size(&cli)?, b.limit("cli", "binary_bytes"));
@@ -1044,6 +1046,7 @@ fn gpu(args: &[String]) -> Result {
     match web::build(&machine) {
         Ok(dir) => {
             r.add("players.web_download_bytes", web::download_bytes(&dir)?, b.limit("players", "web_download_bytes"));
+            cli_texts::check(&dir.join("rwgpu_web_bg.wasm"))?;
             if let Ok(expected) = &played {
                 let rwgpu = root().join("target/debug").join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
                 browser = web::check(&dir, &rwgpu, &exe, expected, px_limit, &web::Served::Serve);

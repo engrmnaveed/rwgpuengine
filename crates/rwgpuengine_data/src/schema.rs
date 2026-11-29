@@ -5,6 +5,7 @@
 //! Adding a key to a format means adding one [`Field`] here and reading it in
 //! `defs.rs`; validation, docs and schemas follow automatically.
 
+use rwgpuengine_core::cli_text;
 use rwgpuengine_core::codes;
 use rwgpuengine_core::color::Rgba;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
@@ -102,10 +103,14 @@ impl Spec {
     }
 }
 
+/// An optional key. Its doc is printed only by the `rwgpu` command (the
+/// reference, `rwgpu explain`, the JSON schemas): empty in a wasm build.
 const fn opt(name: &'static str, ty: Ty, default: Option<&'static str>, doc: &'static str) -> Field {
-    Field { name, ty, required: false, default, doc }
+    Field { name, ty, required: false, default, doc: cli_text(doc) }
 }
 
+/// A required key. Its doc stays in every build: the hint of a missing key
+/// says it.
 const fn req(name: &'static str, ty: Ty, doc: &'static str) -> Field {
     Field { name, ty, required: true, default: None, doc }
 }
@@ -145,7 +150,7 @@ pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
 pub static PROJECT_FILE: Spec = Spec {
     id: "project",
     title: "rwgpu.toml",
-    doc: "Project settings. Its folder is the project root; every path in the project is relative to it.",
+    doc: cli_text("Project settings. Its folder is the project root; every path in the project is relative to it."),
     fields: &[
         req("project", Ty::Table(&PROJECT), "Name and entry scene."),
         opt("display", Ty::Table(&DISPLAY), None, "Output size and background."),
@@ -157,7 +162,7 @@ pub static PROJECT_FILE: Spec = Spec {
 pub static PROJECT: Spec = Spec {
     id: "project.project",
     title: "[project]",
-    doc: "Project identity.",
+    doc: cli_text("Project identity."),
     fields: &[
         req("name", Ty::Str, "Project name."),
         opt(
@@ -173,7 +178,7 @@ pub static PROJECT: Spec = Spec {
 pub static DISPLAY: Spec = Spec {
     id: "project.display",
     title: "[display]",
-    doc: "The rendered frame. Screenshots and the web player use exactly this size.",
+    doc: cli_text("The rendered frame. Screenshots and the web player use exactly this size."),
     fields: &[
         opt("width", U16, Some("640"), "Frame width in pixels."),
         opt("height", U16, Some("480"), "Frame height in pixels."),
@@ -184,7 +189,9 @@ pub static DISPLAY: Spec = Spec {
 pub static ISO: Spec = Spec {
     id: "project.iso",
     title: "[iso]",
-    doc: "Isometric projection. A cell's diamond is tile_width × tile_height pixels; one unit of height is z_height pixels.",
+    doc: cli_text(
+        "Isometric projection. A cell's diamond is tile_width × tile_height pixels; one unit of height is z_height pixels.",
+    ),
     fields: &[
         opt(
             "tile_width",
@@ -200,7 +207,7 @@ pub static ISO: Spec = Spec {
 pub static SIM: Spec = Spec {
     id: "project.sim",
     title: "[sim]",
-    doc: "The fixed-step simulation. A frame is one simulation step.",
+    doc: cli_text("The fixed-step simulation. A frame is one simulation step."),
     fields: &[
         opt("tick_rate", Ty::Int { min: 1, max: 1000 }, Some("60"), "Steps per second."),
         opt("seed", SEED, Some("1"), "Seed for all randomness. Playtests and `--seed` can override it."),
@@ -213,7 +220,7 @@ pub static SIM: Spec = Spec {
 pub static SCENE_FILE: Spec = Spec {
     id: "scene",
     title: "scene file",
-    doc: "A level: ground, entities and the connections between their signals.",
+    doc: cli_text("A level: ground, entities and the connections between their signals."),
     fields: &[
         opt("scene", Ty::Table(&SCENE), None, "Scene metadata."),
         opt("camera", Ty::Table(&CAMERA), None, "What part of the world is on screen."),
@@ -232,7 +239,7 @@ pub static SCENE_FILE: Spec = Spec {
 pub static SCENE: Spec = Spec {
     id: "scene.scene",
     title: "[scene]",
-    doc: "Scene metadata.",
+    doc: cli_text("Scene metadata."),
     fields: &[
         opt("name", Ty::Str, None, "Display name. Default: the file name."),
         opt("doc", Ty::Str, None, "What the scene is for."),
@@ -243,10 +250,12 @@ pub static SCENE: Spec = Spec {
 pub static CAMERA: Spec = Spec {
     id: "scene.camera",
     title: "[camera]",
-    doc: "Where the picture is taken from when the scene starts. The camera looks at `center` on the ground; it \
+    doc: cli_text(
+        "Where the picture is taken from when the scene starts. The camera looks at `center` on the ground; it \
           can turn about the vertical line through that point and zoom. A playtest's `[[input]] camera` moves it \
           while the game runs, and however it moves, its center stays over the ground. With no keys set, the view \
           is the isometric one of `[iso]`.",
+    ),
     fields: &[
         opt(
             "center",
@@ -282,10 +291,12 @@ pub static CAMERA: Spec = Spec {
 pub static GROUND: Spec = Spec {
     id: "scene.ground",
     title: "[ground]",
-    doc: "Floor cells from [0, 0] to [size_x - 1, size_y - 1], drawn as a checkerboard. Give `size` for plain \
+    doc: cli_text(
+        "Floor cells from [0, 0] to [size_x - 1, size_y - 1], drawn as a checkerboard. Give `size` for plain \
           ground, or `map` for ground made of terrains: one string per row (y = 0 first), one character per cell \
           (x = 0 first), each character declared by a `[[terrain]]` table. `map = [\"ggw\", \"gww\"]` is 3 x 2 cells \
           with water on the right.",
+    ),
     fields: &[
         opt(
             "size",
@@ -308,8 +319,10 @@ pub static GROUND: Spec = Spec {
 pub static TERRAIN: Spec = Spec {
     id: "scene.terrain",
     title: "[[terrain]]",
-    doc: "A kind of ground for `[ground] map`: its character, look, and whether things can be built on it. Spawned \
+    doc: cli_text(
+        "A kind of ground for `[ground] map`: its character, look, and whether things can be built on it. Spawned \
           entities (`action = \"spawn\"`) can only be placed where every cell of their footprint is buildable.",
+    ),
     fields: &[
         req("char", Ty::Str, "The single character that marks this terrain in `[ground] map`, e.g. \"g\" or \"~\"."),
         opt("name", Ty::Name, None, "Name used in messages and `inspect`, e.g. `water`. Default: the character."),
@@ -333,7 +346,9 @@ pub static TERRAIN: Spec = Spec {
 pub static ENTITY: Spec = Spec {
     id: "entity",
     title: "entity",
-    doc: "A thing in the world. Starts from an optional prefab; keys here override it (component tables merge key by key).",
+    doc: cli_text(
+        "A thing in the world. Starts from an optional prefab; keys here override it (component tables merge key by key).",
+    ),
     fields: &[
         opt(
             "name",
@@ -378,7 +393,9 @@ pub static ENTITY: Spec = Spec {
 pub static PREFAB_FILE: Spec = Spec {
     id: "prefab",
     title: "prefab file",
-    doc: "A reusable entity template: prefabs/<name>.toml. Same keys as an entity, minus name/prefab/pos/cells.",
+    doc: cli_text(
+        "A reusable entity template: prefabs/<name>.toml. Same keys as an entity, minus name/prefab/pos/cells.",
+    ),
     fields: &[
         opt("doc", Ty::Str, None, "What the prefab is."),
         F_FOOTPRINT,
@@ -413,9 +430,11 @@ pub static PREFAB_FILE: Spec = Spec {
 pub static PLACE: Spec = Spec {
     id: "place",
     title: "place",
-    doc: "A rule on where a `spawn` may place a copy of the prefab, checked on its footprint as turned. A copy \
+    doc: cli_text(
+        "A rule on where a `spawn` may place a copy of the prefab, checked on its footprint as turned. A copy \
           is refused with reason `terrain` when a cell is not of a terrain it may stand on, and `touching` when \
           nothing beside it is what a `touching` list names, after the cells are checked.",
+    ),
     fields: &[
         opt(
             "on",
@@ -524,15 +543,17 @@ const F_TURN: Field = opt(
 pub static TILE: Spec = Spec {
     id: "tile",
     title: "tile",
-    doc: "A flat diamond drawn on the floor at the entity's cell, above the ground.",
+    doc: cli_text("A flat diamond drawn on the floor at the entity's cell, above the ground."),
     fields: &[opt("color", Ty::Color, Some("\"#c9b26b\""), "Fill color.")],
 };
 
 pub static BLOCK: Spec = Spec {
     id: "block",
     title: "block",
-    doc: "An isometric box filling the entity's cell (or its whole `footprint`). Left and right faces are shaded \
+    doc: cli_text(
+        "An isometric box filling the entity's cell (or its whole `footprint`). Left and right faces are shaded \
           automatically.",
+    ),
     fields: &[
         opt("color", Ty::Color, Some("\"#9aa0a6\""), "Wall color; the top face too unless `top` is given."),
         opt("top", Ty::Color, None, "Top face color (a roof, the water in a well). Default: `color`."),
@@ -543,11 +564,13 @@ pub static BLOCK: Spec = Spec {
 pub static SHAPE: Spec = Spec {
     id: "shape",
     title: "[[shape]]",
-    doc: "One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat \
+    doc: cli_text(
+        "One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat \
           color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner \
           (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof \
           on a 2 x 2 house 1.5 high. Shapes are drawn in list order and stay inside the footprint (W0208). Two \
           shapes must not have upright sides in one plane that overlap (W0209).",
+    ),
     fields: &[
         req(
             "kind",
@@ -571,7 +594,7 @@ pub static SHAPE: Spec = Spec {
 pub static SPRITE: Spec = Spec {
     id: "sprite",
     title: "sprite",
-    doc: "An upright shape whose bottom edge stands on the middle of the entity's cell.",
+    doc: cli_text("An upright shape whose bottom edge stands on the middle of the entity's cell."),
     fields: &[
         opt("shape", Ty::Enum(SPRITE_SHAPES), Some("\"circle\""), "circle (ellipse filling size), rect or diamond."),
         opt("color", Ty::Color, Some("\"#ffffff\""), "Fill color."),
@@ -583,13 +606,15 @@ pub static SPRITE: Spec = Spec {
 pub static MOVER: Spec = Spec {
     id: "mover",
     title: "mover",
-    doc: "Moves one cell per `up`/`down`/`left`/`right` input: up = -y, down = +y, left = -x, right = +x. \
+    doc: cli_text(
+        "Moves one cell per `up`/`down`/`left`/`right` input: up = -y, down = +y, left = -x, right = +x. \
           Every enabled mover responds to the same input. \
           A press or hold moves on its first frame if the mover is ready, then every `step_frames` while held. \
           Input during the wait is not queued: a press is dropped (logged as `blocked`, reason `cooldown`); a hold \
           moves as soon as the wait ends. A refused move also starts the wait, so a held direction retries every \
           `step_frames`. Solids, other actors and the ground's edge also block, each logged as \
           a `blocked` event with its reason.",
+    ),
     fields: &[opt(
         "step_frames",
         Ty::Int { min: 1, max: 600 },
@@ -601,9 +626,11 @@ pub static MOVER: Spec = Spec {
 pub static PATROL: Spec = Spec {
     id: "patrol",
     title: "patrol",
-    doc: "Walks `path` one cell at a time (x first, then y), starting from its `pos` toward `path[0]` (or \
+    doc: cli_text(
+        "Walks `path` one cell at a time (x first, then y), starting from its `pos` toward `path[0]` (or \
           `path[1]` if it starts on `path[0]`). The k-th step attempt happens in step k × step_frames − 1, so it is \
           visible from frame k × step_frames. A blocked attempt is retried at the next attempt time.",
+    ),
     fields: &[
         req("path", Ty::Cells, "Cells to visit, in order."),
         opt("step_frames", Ty::Int { min: 1, max: 6000 }, Some("30"), "Frames between step attempts."),
@@ -619,8 +646,10 @@ pub static PATROL: Spec = Spec {
 pub static WANDER: Spec = Spec {
     id: "wander",
     title: "wander",
-    doc: "Every `step_frames` (attempt k in step k × step_frames − 1, like patrol), draws one number from the \
+    doc: cli_text(
+        "Every `step_frames` (attempt k in step k × step_frames − 1, like patrol), draws one number from the \
           world's seeded RNG: stay, or try one step up/down/left/right. Runs with the same seed repeat exactly.",
+    ),
     fields: &[
         opt("step_frames", Ty::Int { min: 1, max: 6000 }, Some("45"), "Frames between steps."),
         opt(
@@ -635,8 +664,10 @@ pub static WANDER: Spec = Spec {
 pub static TRIGGER: Spec = Spec {
     id: "trigger",
     title: "trigger",
-    doc: "Watches its own cell. Emits `on_enter` when the first actor (an entity with mover, patrol or wander) or \
+    doc: cli_text(
+        "Watches its own cell. Emits `on_enter` when the first actor (an entity with mover, patrol or wander) or \
           pushable arrives and `on_exit` when the last one leaves.",
+    ),
     fields: &[
         opt("on_enter", Ty::Name, Some("\"pressed\""), "Signal emitted when the cell becomes occupied."),
         opt("on_exit", Ty::Name, Some("\"released\""), "Signal emitted when the cell becomes empty."),
@@ -647,12 +678,14 @@ pub static TRIGGER: Spec = Spec {
 pub static LABEL: Spec = Spec {
     id: "label",
     title: "label",
-    doc: "Text drawn with rwgpu's built-in pixel font (printable ASCII; `\\n` starts a new line). `{name}` is \
+    doc: cli_text(
+        "Text drawn with rwgpu's built-in pixel font (printable ASCII; `\\n` starts a new line). `{name}` is \
           replaced by the entity's prop `name` every frame, so `text = \"Coins: {coins}/3\"` shows the current \
           count; `{{` and `}}` print braces. Each character is 6 × `scale` pixels wide (5 + 1 space) and lines are \
           10 × `scale` pixels apart; the text box is (6 × characters − 1) × scale wide and (10 × lines − 2) × scale \
           tall. In the world the box's bottom edge is centered on the entity's cell, like a sprite; with \
           `screen_pos` its top-left corner is at `screen_pos`. `offset` shifts it either way.",
+    ),
     fields: &[
         req("text", Ty::Str, "The text, with `{prop}` placeholders."),
         opt("color", Ty::Color, Some("\"#ffffff\""), "Text color."),
@@ -664,13 +697,15 @@ pub static LABEL: Spec = Spec {
 pub static CONNECT: Spec = Spec {
     id: "connect",
     title: "[[connect]]",
-    doc: "When `from` emits `signal`, apply `action` to `to` (or each of `actions`, in order), if every `when` \
+    doc: cli_text(
+        "When `from` emits `signal`, apply `action` to `to` (or each of `actions`, in order), if every `when` \
           condition holds. Every entity emits `tapped` when tapped; triggers emit `on_enter`/`on_exit`; an entity \
           whose prop is changed by `add`/`set` (or whose `counts` change) emits `changed`; a spawned entity emits \
           `spawned`; when a `spawn` cannot be placed, the source of its signal emits `refused`. \
           `from = \"ground\"` listens to taps on ground cells that hit no entity (and to their refused spawns); \
           `from_prefab` listens to every entity made from a prefab, and `to = \"self\"` then targets the one \
           that emitted.",
+    ),
     fields: &[
         opt(
             "from",
@@ -724,11 +759,13 @@ pub static CONNECT: Spec = Spec {
 pub static ACTION: Spec = Spec {
     id: "action",
     title: "connect action",
-    doc: "One item of a `[[connect]]` `actions` list: the same keys as a single-action [[connect]]. Items run in \
+    doc: cli_text(
+        "One item of a `[[connect]]` `actions` list: the same keys as a single-action [[connect]]. Items run in \
           order after the connection's `when` held (checked once, before the first). A `spawn` that cannot be \
           placed stops the rest of the list (logged as `skipped`), so \
           `[{ action = \"spawn\", prefab = \"house\" }, { action = \"add\", to = \"town\", prop = \"coins\", \
           value = -3 }]` pays only for a house that was placed.",
+    ),
     fields: &[
         req("action", Ty::Enum(CONNECT_ACTIONS), ACTION_DOC),
         F_CONNECT_TO,
@@ -792,9 +829,11 @@ const F_CONNECT_TURN: Field = opt(
 pub static TURN_FROM: Spec = Spec {
     id: "turn",
     title: "spawn turn",
-    doc: "Where a `spawn` reads its copy's turn: the integer prop `prop` of `entity`, in degrees. Whole quarter \
+    doc: cli_text(
+        "Where a `spawn` reads its copy's turn: the integer prop `prop` of `entity`, in degrees. Whole quarter \
           turns count and the number wraps: 90 to 179 is 90, 360 is 0, -90 is 270. So a Turn button is one \
           `add` of 90 to that prop.",
+    ),
     fields: &[
         req("entity", Ty::Name, "The entity that holds the turn, by name (the chosen tool, a HUD)."),
         req("prop", Ty::Name, "Its integer prop, in degrees."),
@@ -804,10 +843,12 @@ pub static TURN_FROM: Spec = Spec {
 pub static COST: Spec = Spec {
     id: "cost",
     title: "spawn cost",
-    doc: "The price of a `spawn`: `amount` is taken from `entity`'s number prop `prop` when the copy is placed. \
+    doc: cli_text(
+        "The price of a `spawn`: `amount` is taken from `entity`'s number prop `prop` when the copy is placed. \
           Too little there and the spawn is refused with reason `funds` before the cell is checked; nothing is \
           paid for a placement that is refused for any reason. Paying changes the prop, so its owner emits \
           `changed`. Refunds are an `add` in the removal's `actions`.",
+    ),
     fields: &[
         req("entity", Ty::Name, "The entity that pays, by name (a HUD or a hidden data entity)."),
         req("prop", Ty::Name, "Its number prop to pay from (not a `counts` prop)."),
@@ -818,12 +859,14 @@ pub static COST: Spec = Spec {
 pub static CONDITION: Spec = Spec {
     id: "condition",
     title: "when condition",
-    doc: "One item of a `[[connect]]` `when` list, checked against the current state when the signal arrives. \
+    doc: cli_text(
+        "One item of a `[[connect]]` `when` list, checked against the current state when the signal arrives. \
           Names an `entity` and exactly one of `occupied`, `enabled` or `prop`: \
           `{ entity = \"plate_b\", occupied = true }`, `{ entity = \"gate\", enabled = false }`, \
           `{ entity = \"hud\", prop = \"coins\", at_least = 3 }` (a `counts` prop counts copies: \
           `{ entity = \"job\", prop = \"houses\", at_least = 2 }`). On `signal = \"refused\"` only, \
           `{ reason = \"terrain\" }` (no entity) picks one reason.",
+    ),
     fields: &[
         opt("entity", Ty::Name, None, "The entity to look at, by name. Required, except in a `reason` condition."),
         opt(
@@ -862,7 +905,9 @@ pub static CONDITION: Spec = Spec {
 pub static PLAYTEST_FILE: Spec = Spec {
     id: "playtest",
     title: "playtest file",
-    doc: "Scripted input plus expectations, run by `rwgpu test`. `run`, `shot` and `inspect` accept it as `--input`.",
+    doc: cli_text(
+        "Scripted input plus expectations, run by `rwgpu test`. `run`, `shot` and `inspect` accept it as `--input`.",
+    ),
     fields: &[
         opt("test", Ty::Table(&TEST), None, "Which scene, how long, which seed."),
         opt("input", Ty::Tables(&INPUT), None, "Scripted input, one `[[input]]` per event."),
@@ -874,7 +919,7 @@ pub static PLAYTEST_FILE: Spec = Spec {
 pub static TEST: Spec = Spec {
     id: "playtest.test",
     title: "[test]",
-    doc: "Playtest settings.",
+    doc: cli_text("Playtest settings."),
     fields: &[
         opt("doc", Ty::Str, None, "What the playtest checks."),
         opt("scene", Ty::Path, None, "Scene to run. Default: the project's main_scene."),
@@ -886,8 +931,10 @@ pub static TEST: Spec = Spec {
 pub static INPUT: Spec = Spec {
     id: "playtest.input",
     title: "[[input]]",
-    doc: "One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at frame N is applied by \
+    doc: cli_text(
+        "One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at frame N is applied by \
           step N (the step from frame N to N+1). A `camera` move at frame N happens before that frame's taps.",
+    ),
     fields: &[
         req("frame", FRAME, "Frame at which the input happens."),
         opt("press", Ty::Enum(ACTIONS), None, "Press and release an action within the frame."),
@@ -907,7 +954,7 @@ pub static INPUT: Spec = Spec {
 pub static INPUT_CAMERA: Spec = Spec {
     id: "playtest.input.camera",
     title: "camera",
-    doc: "One move of the camera, as a player would make it. The parts given are applied together.",
+    doc: cli_text("One move of the camera, as a player would make it. The parts given are applied together."),
     fields: &[
         opt("view", Ty::Enum(CAMERA_VIEWS), None, "Switch to this view (`iso` or `perspective`)."),
         opt(
@@ -935,11 +982,13 @@ pub static INPUT_CAMERA: Spec = Spec {
 pub static EXPECT: Spec = Spec {
     id: "playtest.expect",
     title: "[[expect]]",
-    doc: "A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of \
+    doc: cli_text(
+        "A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of \
           entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, filtered by `entity`, `other`, `signal`, `reason`, counted with `at_least`/`at_most`). Events \
           are counted if they happened *before* `frame`: an event logged as `[N]` happened in step N and counts \
           from `frame = N + 1`. `entity` matches the event's subject and `other` its other party \
           (`rwgpu explain events` lists both for every kind).",
+    ),
     fields: &[
         opt("frame", FRAME, None, "When to check. Default: the last frame."),
         opt("entity", Ty::Name, None, "Entity to check, by name."),
@@ -1006,7 +1055,9 @@ pub static EXPECT: Spec = Spec {
 pub static SHOT: Spec = Spec {
     id: "playtest.shot",
     title: "[[shot]]",
-    doc: "Render a frame and compare it with a reference PNG. Create or refresh references with `rwgpu test --update-refs`.",
+    doc: cli_text(
+        "Render a frame and compare it with a reference PNG. Create or refresh references with `rwgpu test --update-refs`.",
+    ),
     fields: &[
         opt("frame", FRAME, None, "Frame to render. Default: the last frame."),
         req("reference", Ty::Path, "Reference PNG, relative to the project root (e.g. tests/refs/smoke.png)."),

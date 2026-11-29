@@ -50,7 +50,8 @@ pub struct Limit {
     /// The diagnostic when a game reaches it; `None` when reaching it is not
     /// an error.
     pub code: Option<&'static CodeInfo>,
-    /// What it bounds and what happens at it, in one or two sentences.
+    /// What it bounds and what happens at it, in one or two sentences. Only
+    /// the `rwgpu` command prints it (the reference): empty in a wasm build.
     pub doc: &'static str,
 }
 
@@ -73,8 +74,10 @@ pub const SIGNALS_PER_STEP: Limit = Limit {
     value: 1_000,
     applies: Applies::Step,
     code: Some(&codes::SIGNAL_LIMIT),
-    doc: "Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of \
+    doc: crate::cli_text(
+        "Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of \
           connections.",
+    ),
 };
 
 /// Actions run or skipped in one step.
@@ -83,8 +86,10 @@ pub const ACTIONS_PER_STEP: Limit = Limit {
     value: 10_000,
     applies: Applies::Step,
     code: Some(&codes::ACTION_LIMIT),
-    doc: "`[[connect]]` actions run or skipped in one step. The step stops at the next one and drops the signals \
+    doc: crate::cli_text(
+        "`[[connect]]` actions run or skipped in one step. The step stops at the next one and drops the signals \
           still queued: one signal can reach many connections with many actions each.",
+    ),
 };
 
 /// `counts` props changed in one step.
@@ -93,8 +98,10 @@ pub const COUNT_CHANGES_PER_STEP: Limit = Limit {
     value: 10_000,
     applies: Applies::Step,
     code: Some(&codes::COUNT_LIMIT),
-    doc: "`counts` props changed in one step. The step stops there and drops the signals still queued; the next \
+    doc: crate::cli_text(
+        "`counts` props changed in one step. The step stops there and drops the signals still queued; the next \
           step brings the remaining counts up to date.",
+    ),
 };
 
 /// Entities a world may hold: a spawn beyond it is not placed.
@@ -103,8 +110,10 @@ pub const ENTITIES: Limit = Limit {
     value: 1_000_000,
     applies: Applies::Step,
     code: Some(&codes::ENTITY_LIMIT),
-    doc: "Entities a world may hold, spawned ones included (no entity is ever removed). A spawn beyond it is not \
+    doc: crate::cli_text(
+        "Entities a world may hold, spawned ones included (no entity is ever removed). A spawn beyond it is not \
           placed; the step stops there and drops the signals still queued.",
+    ),
 };
 
 /// Taps applied in one step.
@@ -113,8 +122,10 @@ pub const TAPS_PER_STEP: Limit = Limit {
     value: 256,
     applies: Applies::Step,
     code: Some(&codes::TAP_LIMIT),
-    doc: "Taps applied in one step, from a playtest or a player. The first ones are applied in order; the rest \
+    doc: crate::cli_text(
+        "Taps applied in one step, from a playtest or a player. The first ones are applied in order; the rest \
           are not looked at.",
+    ),
 };
 
 /// Events of one per-actor kind written in one step; the rest are counted.
@@ -123,10 +134,12 @@ pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     value: 256,
     applies: Applies::Events,
     code: None,
-    doc: "`moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest \
+    doc: crate::cli_text(
+        "`moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest \
           are counted, one `omitted` event per kind says how many, and the entities a run watches \
           (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and \
           always written.",
+    ),
 };
 
 /// Events the log keeps.
@@ -135,8 +148,10 @@ pub const EVENT_LOG: Limit = Limit {
     value: 100_000,
     applies: Applies::Events,
     code: None,
-    doc: "Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask \
+    doc: crate::cli_text(
+        "Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask \
           for an earlier frame (`--frame`, `--since`) to see them.",
+    ),
 };
 
 // The limits checked at load. Measured on an Apple M5 Pro (ADR 0028): `rwgpu
@@ -160,7 +175,7 @@ pub const FILE_BYTES: Limit = Limit {
     value: 64 << 20,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Bytes in one file of a project (64 MiB). A larger file is not read.",
+    doc: crate::cli_text("Bytes in one file of a project (64 MiB). A larger file is not read."),
 };
 
 /// Entities in one scene, each cell of a `cells` list counted: no more than
@@ -170,8 +185,10 @@ pub const SCENE_ENTITIES: Limit = Limit {
     value: ENTITIES.value,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Entities in one scene; each cell of a `cells` list is one. The scene is read up to the [[entity]] table \
+    doc: crate::cli_text(
+        "Entities in one scene; each cell of a `cells` list is one. The scene is read up to the [[entity]] table \
           that goes over.",
+    ),
 };
 
 /// Cells of a ground: a ground is a byte per cell.
@@ -180,7 +197,7 @@ pub const GROUND_CELLS: Limit = Limit {
     value: 4096 * 4096,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Cells of a ground, `size` x by y or the map's (4096 x 4096). A larger ground is not made.",
+    doc: crate::cli_text("Cells of a ground, `size` x by y or the map's (4096 x 4096). A larger ground is not made."),
 };
 
 /// `[[terrain]]` tables of one ground: a ground keeps a cell's terrain in a byte.
@@ -189,8 +206,10 @@ pub const TERRAINS: Limit = Limit {
     value: 255,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "`[[terrain]]` tables of one scene: a ground keeps each cell's terrain in a byte. A ground with more is \
+    doc: crate::cli_text(
+        "`[[terrain]]` tables of one scene: a ground keeps each cell's terrain in a byte. A ground with more is \
           not made.",
+    ),
 };
 
 /// Cells the entities of one scene cover, every footprint counted in full.
@@ -199,8 +218,10 @@ pub const COVERED_CELLS: Limit = Limit {
     value: 2048 * 2048,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Cells the entities of one scene cover, each `footprint` counted in full (2048 x 2048). The scene is read \
+    doc: crate::cli_text(
+        "Cells the entities of one scene cover, each `footprint` counted in full (2048 x 2048). The scene is read \
           up to the [[entity]] table that goes over.",
+    ),
 };
 
 /// Bytes of prefab files copied into the entities of one scene.
@@ -209,8 +230,10 @@ pub const PREFAB_BYTES_COPIED: Limit = Limit {
     value: 128 << 20,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Bytes of prefab files copied into the entities of one scene: each prefab's size, once for every entity \
+    doc: crate::cli_text(
+        "Bytes of prefab files copied into the entities of one scene: each prefab's size, once for every entity \
           made from it (128 MiB). The scene is read up to the [[entity]] table that goes over.",
+    ),
 };
 
 /// Cells a copy that a `spawn` places may cover: placing it looks at each.
@@ -219,8 +242,10 @@ pub const SPAWNED_CELLS: Limit = Limit {
     value: 256,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Cells that a prefab a `spawn` places may cover, its `footprint` x by y (16 x 16): placing a copy looks at \
+    doc: crate::cli_text(
+        "Cells that a prefab a `spawn` places may cover, its `footprint` x by y (16 x 16): placing a copy looks at \
           each one. A scene that spawns a larger one is refused at the spawn.",
+    ),
 };
 
 /// Characters in a name or a key.
@@ -229,7 +254,9 @@ pub const NAME_CHARS: Limit = Limit {
     value: 128,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Characters in a name or in a key. A file with a longer one is not read past its schema check.",
+    doc: crate::cli_text(
+        "Characters in a name or in a key. A file with a longer one is not read past its schema check.",
+    ),
 };
 
 /// [[input]], [[expect]] and [[shot]] tables in one playtest.
@@ -238,7 +265,9 @@ pub const PLAYTEST_TABLES: Limit = Limit {
     value: 100_000,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "`[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run.",
+    doc: crate::cli_text(
+        "`[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run.",
+    ),
 };
 
 /// `[[shape]]` tables in one list: what one entity is drawn with.
@@ -247,8 +276,10 @@ pub const SHAPES_IN_A_LIST: Limit = Limit {
     value: 64,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "`[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past \
+    doc: crate::cli_text(
+        "`[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past \
           its schema check.",
+    ),
 };
 
 /// Rules in one prefab's `place`, and names in one of its lists: every rule
@@ -258,8 +289,10 @@ pub const PLACE_RULES: Limit = Limit {
     value: 16,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
-    doc: "Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at \
+    doc: crate::cli_text(
+        "Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at \
           for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check.",
+    ),
 };
 
 /// "Did you mean" hints for unknown names in one file; past them, a hint
@@ -269,8 +302,10 @@ pub const HINTS_PER_FILE: Limit = Limit {
     value: 300,
     applies: Applies::Load,
     code: None,
-    doc: "Unknown names in one file (an entity, prefab, prop or terrain) that get a \"did you mean\": each is \
+    doc: crate::cli_text(
+        "Unknown names in one file (an entity, prefab, prop or terrain) that get a \"did you mean\": each is \
           compared with every name there is. Past them, the hint says where the names are. Not an error.",
+    ),
 };
 
 /// Every limit, in the order tables show them: at load, in a step, and the

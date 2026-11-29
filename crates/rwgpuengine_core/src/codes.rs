@@ -18,7 +18,8 @@ pub struct CodeInfo {
     pub slug: &'static str,
     pub severity: Severity,
     pub title: &'static str,
-    /// Markdown explanation: what it means, common causes, how to fix.
+    /// Markdown explanation: what it means, common causes, how to fix. Only
+    /// `rwgpu explain` and the reference print it: empty in a wasm build.
     pub explain: &'static str,
 }
 
@@ -30,7 +31,7 @@ macro_rules! codes {
                 slug: $slug,
                 severity: Severity::$sev,
                 title: $title,
-                explain: $explain,
+                explain: crate::cli_text($explain),
             };
         )*
         /// Every registered code, in numeric order.
