@@ -14,6 +14,15 @@
 /// `everything`). Every other line of every record of before is the same
 /// byte for byte. The cases under `shape/`, `turn/` and `limits/shapes*`
 /// came with shapes and turns.
+///
+/// Step 6, piece 3 (ADR 0031): six pins are newer by one name each, which a
+/// hint or a message lists: `place` among a prefab file's keys
+/// (`files/prefab-unused-invalid`, `files/prefab-invalid-from-prefab`) and
+/// the reason `touching` among the reasons (`when/reason-unknown`,
+/// `when/all`, `tests/refused-3`, `everything`). `files/terrains-256` is
+/// newer by its diagnostic: a map of more than 255 terrains was dropped
+/// without one (ADR 0028, found), and is E0209 now. The cases under
+/// `place/`, `hints/` and `limits/place*`, `limits/terrains*` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -338,7 +347,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("files/scene-meta-bad", "1cc9e6766a3e1f3c"),
     ("files/camera-bad", "888a9213d3b229d2"),
     ("files/terrains-255", "48a2e42d10397921"),
-    ("files/terrains-256", "6dbe71d9849c8d1c"),
+    ("files/terrains-256", "07bdc2842866ed47"),
     ("shape/house", "9ebc5342405f8016"),
     ("shape/every-kind", "b149217cef8c9aaa"),
     ("shape/empty-list", "8e05c39ccbfe292d"),
@@ -587,6 +596,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/shapes", "2db1382040eda821"),
     ("limits/shapes-exactly", "0a53ccaba8860449"),
     ("limits/shapes-prefab", "3e63199cb3978abd"),
+    ("limits/terrains-plain-ground", "b7f987a07e10186d"),
     ("limits/place-rules", "7ea62c9ec95df848"),
     ("limits/place-rules-exactly", "d64395415c4f2e76"),
     ("limits/place-names", "d98c7791e2d63d2d"),

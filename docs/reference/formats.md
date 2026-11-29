@@ -451,6 +451,7 @@ single values are in the tables above.
 | bytes in a file | 67108864 | load | E0209 | Bytes in one file of a project (64 MiB). A larger file is not read. |
 | entities in a scene | 1000000 | load | E0209 | Entities in one scene; each cell of a `cells` list is one. The scene is read up to the [[entity]] table that goes over. |
 | cells of a ground | 16777216 | load | E0209 | Cells of a ground, `size` x by y or the map's (4096 x 4096). A larger ground is not made. |
+| terrains of a ground | 255 | load | E0209 | `[[terrain]]` tables of one scene: a ground keeps each cell's terrain in a byte. A ground with more is not made. |
 | cells covered in a scene | 4194304 | load | E0209 | Cells the entities of one scene cover, each `footprint` counted in full (2048 x 2048). The scene is read up to the [[entity]] table that goes over. |
 | prefab bytes copied in a scene | 134217728 | load | E0209 | Bytes of prefab files copied into the entities of one scene: each prefab's size, once for every entity made from it (128 MiB). The scene is read up to the [[entity]] table that goes over. |
 | characters in a name | 128 | load | E0209 | Characters in a name or in a key. A file with a longer one is not read past its schema check. |

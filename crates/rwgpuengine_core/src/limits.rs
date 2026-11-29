@@ -181,6 +181,16 @@ pub const GROUND_CELLS: Limit = Limit {
     doc: "Cells of a ground, `size` x by y or the map's (4096 x 4096). A larger ground is not made.",
 };
 
+/// `[[terrain]]` tables of one ground: a ground keeps a cell's terrain in a byte.
+pub const TERRAINS: Limit = Limit {
+    name: "terrains of a ground",
+    value: 255,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: "`[[terrain]]` tables of one scene: a ground keeps each cell's terrain in a byte. A ground with more is \
+          not made.",
+};
+
 /// Cells the entities of one scene cover, every footprint counted in full.
 pub const COVERED_CELLS: Limit = Limit {
     name: "cells covered in a scene",
@@ -257,6 +267,7 @@ pub const ALL: &[&Limit] = &[
     &FILE_BYTES,
     &SCENE_ENTITIES,
     &GROUND_CELLS,
+    &TERRAINS,
     &COVERED_CELLS,
     &PREFAB_BYTES_COPIED,
     &NAME_CHARS,

@@ -3,7 +3,8 @@
 //! Part of stage 2. A map's cells are its terrains' characters, so the
 //! ground is decoded and checked in one pass, in the order of its parts:
 //! the terrains, then `size` or the rows of `map`, then the keys that do not
-//! go with a map. A ground of more cells than the limit is not made (E0209).
+//! go with a map. A ground of more cells than the limit, or a map of more
+//! terrains, is not made (E0209).
 
 use std::collections::BTreeMap;
 
@@ -29,6 +30,22 @@ pub(crate) fn ground(root: &Table, src: &SourceFile, out: &mut Sink) -> Option<G
     let mut key = [0u8; 4];
     for node in root.array("terrain").unwrap_or(&[]) {
         let Some(t) = node.as_table() else { continue };
+        // A cell of a map keeps its terrain's place in the list in a byte.
+        if terrains.len() as u64 == limits::TERRAINS.value && g.has("map") {
+            out.push(
+                Diagnostic::new(
+                    &codes::TOO_LARGE,
+                    format!(
+                        "this is [[terrain]] number {}, more than a ground can have ({})",
+                        terrains.len() + 1,
+                        limits::TERRAINS.value
+                    ),
+                )
+                .at(src, node.span)
+                .hint("give the ground fewer kinds of cell: terrains that look and build alike can be one"),
+            );
+            return None;
+        }
         let raw = t.str("char").unwrap_or_default();
         let at = t.value_span("char", node.span);
         if raw.chars().count() != 1 || raw.chars().all(char::is_whitespace) {
@@ -162,7 +179,7 @@ pub(crate) fn ground(root: &Table, src: &SourceFile, out: &mut Sink) -> Option<G
             );
         }
     }
-    if !ok || terrains.len() > 255 {
+    if !ok {
         return None;
     }
     Some(GroundDef { size, terrains, cells, has_map: true })

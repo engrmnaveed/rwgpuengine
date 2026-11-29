@@ -130,6 +130,10 @@ pub(super) fn limit_cases() -> Vec<Case> {
             ("scenes/main.toml", &format!("{}\n{towers}", base_scene())),
         ]),
     ));
+    // Terrains: a map of 256 is `files/terrains-256`, of 255 `files/terrains-255`.
+    // Plain ground makes no use of its [[terrain]] tables and loads as before.
+    let plain = many_terrains(256).replacen("map = [", "size = [2, 2]\n# map = [", 1);
+    v.push(case("limits/terrains-plain-ground", bare_scene(&plain)));
     // A prefab's `place` (ADR 0031): more rules than the limit, more names in
     // one list, and exactly the limit of each.
     let most = rwgpuengine_core::limits::PLACE_RULES.get();

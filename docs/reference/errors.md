@@ -319,7 +319,8 @@ The message says which limit and by how much:
 
 - a file of more than 67108864 bytes (64 MiB);
 - a scene of more than 1000000 entities (each cell of `cells` is one);
-- a ground of more than 16777216 cells (4096 x 4096);
+- a ground of more than 16777216 cells (4096 x 4096), or of more than 255
+  `[[terrain]]` tables;
 - a scene whose entities cover more than 4194304 cells (2048 x 2048), every
   `footprint` counted in full;
 - a scene that copies more than 134217728 bytes (128 MiB) of prefab files into
