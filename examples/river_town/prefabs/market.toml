@@ -1,5 +1,7 @@
 doc = "A market, 3 x 3 cells: a paved floor, four posts and striped awnings."
 footprint = [3, 3]
+# Where a spawn may build it (rule 3 of docs/games/river-town.md): beside a road.
+place = { touching = ["road"] }
 
 [[shape]]
 kind = "box"

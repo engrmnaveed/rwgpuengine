@@ -1,4 +1,6 @@
 doc = "A well: a round wall with water in it, under a small roof on two posts."
+# Where a spawn may build it (rule 3 of docs/games/river-town.md): beside a road.
+place = { touching = ["road"] }
 
 [[shape]]
 kind = "cylinder"

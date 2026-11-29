@@ -1,5 +1,7 @@
 doc = "The town hall, 3 x 3 cells: the hall under a gable roof, and a tower with a spire at its +y side."
 footprint = [3, 3]
+# Where a spawn may build it (rule 3 of docs/games/river-town.md): only on the meadow, beside a road.
+place = [{ on = ["meadow"] }, { touching = ["road"] }]
 
 [[shape]]
 kind = "box"

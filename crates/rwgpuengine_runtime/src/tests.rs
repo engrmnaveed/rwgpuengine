@@ -186,8 +186,9 @@ fn a_presenter_shows_the_reference_pixels_and_repaints_only_on_change() {
             assert!(presenter.present(&session) && presenter.pixels() == once);
         }
     }
-    // 12 playtests, 1,724 frames (the catalog of River Town has 3); a frame in ten changes the picture.
-    assert_eq!(frames, 1724);
+    // 13 playtests, 1,895 frames (the catalog of River Town has 3, its `needs` 171); a frame in ten
+    // changes the picture.
+    assert_eq!(frames, 1895);
     assert!(repaints >= 9 && repaints * 8 < frames, "{repaints} repaints in {frames} frames");
 }
 

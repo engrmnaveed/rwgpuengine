@@ -15,6 +15,11 @@
 /// byte for byte. The cases under `shape/`, `turn/` and `limits/shapes*`
 /// came with shapes and turns.
 ///
+/// `examples/river_town` was recorded again when its prefabs got `place` and
+/// the example a scene and a playtest (ADR 0031): its record differs by the
+/// lines that list and decode those files, and by the catalog's definition,
+/// whose entities carry their prefab's `place`; no diagnostic.
+///
 /// Step 6, piece 3 (ADR 0031): six pins are newer by one name each, which a
 /// hint or a message lists: `place` among a prefab file's keys
 /// (`files/prefab-unused-invalid`, `files/prefab-invalid-from-prefab`) and
@@ -33,7 +38,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
     ("examples/tiny_town", "bd8547dbcbc2557a"),
-    ("examples/river_town", "45216ec91e3b7e56"),
+    ("examples/river_town", "1637260568a0946a"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

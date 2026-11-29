@@ -1,5 +1,7 @@
 doc = "A mill, 2 x 2 cells: the mill house and a round tower, which stands toward +x (toward the water)."
 footprint = [2, 2]
+# Where a spawn may build it (rule 3 of docs/games/river-town.md): beside a road and beside the river.
+place = [{ touching = ["road"] }, { touching = ["river"] }]
 
 [[shape]]
 kind = "box"

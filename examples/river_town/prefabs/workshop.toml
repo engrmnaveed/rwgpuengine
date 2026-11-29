@@ -1,5 +1,7 @@
 doc = "A workshop, 2 x 3 cells: walls, a lean-to roof that rises toward +x, and a chimney."
 footprint = [2, 3]
+# Where a spawn may build it (rule 3 of docs/games/river-town.md): beside a road.
+place = { touching = ["road"] }
 
 [[shape]]
 kind = "box"

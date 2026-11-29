@@ -1,0 +1,195 @@
+[test]
+doc = "Rule 3 of River Town, one refusal at a time, each with its hint: no road beside it, the mill away from the river, a bridge on grass, the hall on the near bank, too few coins; nothing is built or paid for them. A workshop turned a quarter turn is refused where it would not touch the road (unturned it would) and built where it does; then bridges cross the river, each beside the road or the bridge before it."
+scene = "scenes/rules.toml"
+frames = 170
+
+# The House tool is chosen at the start.
+[[input]]
+frame = 0
+tap = [724, 270]          # ground (12, 1): a house far from the street
+
+[[input]]
+frame = 10
+tap = [210, 506]          # Mill button
+
+[[input]]
+frame = 20
+tap = [588, 175]          # ground (6, 0): by the street, two cells of grass from the river
+
+[[input]]
+frame = 30
+tap = [345, 506]          # Bridge button
+
+[[input]]
+frame = 40
+tap = [616, 297]          # ground (11, 4): grass
+
+[[input]]
+frame = 50
+tap = [650, 506]          # Hall button
+
+[[input]]
+frame = 60
+tap = [480, 202]          # ground (5, 3): the near bank, by the lane and the street
+
+[[input]]
+frame = 70
+tap = [500, 506]          # Workshop button
+
+[[input]]
+frame = 80
+tap = [885, 506]          # Turn: the tool faces 90
+
+[[input]]
+frame = 90
+tap = [697, 229]          # ground (10, 0): turned, it lies along x and misses the street's end
+
+[[input]]
+frame = 100
+tap = [561, 161]          # ground (5, 0): turned, over the street; built, 32 coins left
+
+[[input]]
+frame = 110
+tap = [345, 506]          # Bridge button (still facing 90: across the river)
+
+[[input]]
+frame = 120
+tap = [371, 229]          # river (4, 6): at the lane's end; built, 29 left
+
+[[input]]
+frame = 130
+tap = [344, 243]          # river (4, 7): beside the first bridge; built, 26 left
+
+[[input]]
+frame = 140
+tap = [316, 256]          # river (4, 8): beside the second; built, 23 left
+
+[[input]]
+frame = 150
+tap = [650, 506]          # Hall button
+
+[[input]]
+frame = 160
+tap = [316, 284]          # meadow (5, 9): the hall costs 25, and 23 are left
+
+# Each refusal and its hint, a frame after the tap.
+[[expect]]
+frame = 1
+entity = "hint"
+text = "Build next to a road!"
+
+[[expect]]
+frame = 21
+entity = "hint"
+text = "The mill needs the river!"
+
+[[expect]]
+frame = 41
+entity = "hint"
+text = "A bridge goes on the river!"
+
+[[expect]]
+frame = 61
+entity = "hint"
+text = "The hall goes on the meadow!"
+
+[[expect]]
+frame = 91
+entity = "hint"
+text = "Build next to a road!"
+
+[[expect]]
+frame = 161
+entity = "hint"
+text = "The hall needs 25 coins"
+
+# Why, as the event log has it: three for `touching` (the house, the mill and
+# the turned workshop) and two for `terrain` (the bridge and the hall).
+[[expect]]
+frame = 91
+event = "blocked"
+reason = "touching"
+at_least = 3
+at_most = 3
+
+[[expect]]
+frame = 91
+event = "blocked"
+reason = "terrain"
+at_least = 2
+at_most = 2
+
+# Nothing was built or paid for those five.
+[[expect]]
+frame = 91
+event = "spawned"
+at_most = 0
+
+[[expect]]
+frame = 91
+entity = "town"
+props = { coins = 40 }
+
+# The turned workshop where it touches the street.
+[[expect]]
+frame = 101
+prefab = "workshop"
+pos = [5, 0]
+count = 1
+
+[[expect]]
+frame = 101
+entity = "town"
+props = { coins = 32, facing = 90 }
+
+[[expect]]
+frame = 101
+prefab = "workshop"
+pos = [10, 0]
+count = 0
+
+# Three bridges across the river.
+[[expect]]
+frame = 141
+prefab = "bridge"
+count = 3
+
+[[expect]]
+frame = 141
+entity = "town"
+props = { coins = 23 }
+
+# Too few coins comes first, wherever the tap is: refused for `funds`, nothing built or paid.
+[[expect]]
+frame = 160
+event = "blocked"
+reason = "funds"
+at_most = 0
+
+[[expect]]
+event = "blocked"
+reason = "funds"
+prefab = "hall"
+at_least = 1
+at_most = 1
+
+[[expect]]
+prefab = "hall"
+count = 0
+
+[[expect]]
+entity = "town"
+props = { coins = 23 }
+
+[[expect]]
+event = "spawned"
+at_least = 4
+at_most = 4
+
+[[expect]]
+prefab = "house"
+count = 0
+
+[[expect]]
+prefab = "mill"
+count = 0

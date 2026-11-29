@@ -68,9 +68,13 @@ async function loadBundle() {
   return true;
 }
 
+// A playtest plays on its own scene (its `[test] scene`), unless a scene was
+// chosen (`?scene=` or the list): an empty scene lets the engine pick (ADR 0031).
+let sceneChosen = false;
+
 function start() {
-  const scene = $('scene').value;
   const input = $('input').value;
+  const scene = sceneChosen || !input ? $('scene').value : '';
   const status = withStr(scene, (sp, sn) => withStr(input, (ip, il) => w.rwgpu_start(sp, sn, ip, il)));
   showProblems(out());
   $('events').innerHTML = '';
@@ -165,11 +169,12 @@ async function main() {
   if (project.name) document.title = project.name;
   $('reloads').style.display = project.reload ? '' : 'none';
   fill($('scene'), project.scenes, params.get('scene') || project.main_scene);
+  sceneChosen = !!params.get('scene');
   fill($('input'), project.tests, params.get('input') || '');
   if (project.reload) bundleHash = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
   if (await loadBundle()) await restart(true);
 
-  $('scene').onchange = () => restart(false);
+  $('scene').onchange = () => { sceneChosen = true; restart(false); };
   $('input').onchange = () => restart(false);
   $('play').onclick = () => setPaused(!paused);
   $('step').onclick = () => { setPaused(true); step(); draw(); };

@@ -1,0 +1,258 @@
+[scene]
+name = "rules"
+doc = "River Town's rule 3 on a small valley: a street, a lane down to the river, the river three cells wide and the meadow of the far bank. Each building says in its prefab where it may go (`place`); a tap on the ground builds the chosen tool's building there, or the hint says why not."
+
+[camera]
+zoom = 0.85
+
+[ground]
+map = [
+    "gggggggggggggggg",
+    "gggggggggggggggg",
+    "gggggggggggggggg",
+    "gggggggggggggggg",
+    "gggggggggggggggg",
+    "gggggggggggggggg",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "mmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmm",
+]
+
+[[terrain]]
+char = "g"
+name = "grass"
+color = "#7fb069"
+alt_color = "#78a862"
+
+[[terrain]]
+char = "w"
+name = "river"
+color = "#3f7fc4"
+alt_color = "#3a78bb"
+build = false
+
+[[terrain]]
+char = "m"
+name = "meadow"
+color = "#a9c46c"
+alt_color = "#a1bb64"
+
+# A street along y = 2, and a lane from it down to the river bank at (4, 5).
+[[entity]]
+prefab = "road"
+cells = [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 2], [4, 3], [4, 4], [4, 5]]
+
+# ---- HUD
+
+[[entity]]
+name = "town"
+screen_pos = [10, 10]
+sprite = { shape = "rect", color = "#00000088", size = [300, 48] }
+label = { text = "Coins: {coins}\nTool: {tool} {facing}", scale = 2, offset = [8, 6] }
+props = { coins = 40, tool = "house", facing = 0 }
+
+[[entity]]
+name = "hint"
+screen_pos = [14, 66]
+label = { text = "{msg}", color = "#ffb070", scale = 2 }
+props = { msg = "" }
+
+# ---- toolbar
+
+[[entity]]
+name = "btn_house"
+screen_pos = [20, 488]
+sprite = { shape = "rect", color = "#c0533a", size = [120, 36] }
+label = { text = "House 4", scale = 2, offset = [10, 10] }
+
+[[entity]]
+name = "btn_mill"
+screen_pos = [150, 488]
+sprite = { shape = "rect", color = "#8a6d4b", size = [120, 36] }
+label = { text = "Mill 12", scale = 2, offset = [10, 10] }
+
+[[entity]]
+name = "btn_bridge"
+screen_pos = [280, 488]
+sprite = { shape = "rect", color = "#6b6f7a", size = [130, 36] }
+label = { text = "Bridge 3", scale = 2, offset = [10, 10] }
+
+[[entity]]
+name = "btn_workshop"
+screen_pos = [420, 488]
+sprite = { shape = "rect", color = "#4f7fb0", size = [160, 36] }
+label = { text = "Workshop 8", scale = 2, offset = [10, 10] }
+
+[[entity]]
+name = "btn_hall"
+screen_pos = [590, 488]
+sprite = { shape = "rect", color = "#9a4f8a", size = [120, 36] }
+label = { text = "Hall 25", scale = 2, offset = [10, 10] }
+
+[[entity]]
+name = "btn_turn"
+screen_pos = [830, 488]
+sprite = { shape = "rect", color = "#3d5a40", size = [110, 36] }
+label = { text = "Turn", scale = 2, offset = [10, 10] }
+
+# ---- choosing a tool (and clearing the hint), and turning it
+
+[[connect]]
+from = "btn_house"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "house" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_mill"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "mill" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_bridge"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "bridge" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_workshop"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "workshop" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+[[connect]]
+from = "btn_hall"
+signal = "tapped"
+actions = [{ action = "set", to = "town", prop = "tool", value = "hall" }, { action = "set", to = "hint", prop = "msg", value = "" }]
+
+# The tool's facing: a quarter turn more on each tap (the spawn reads it in degrees).
+[[connect]]
+from = "btn_turn"
+signal = "tapped"
+to = "town"
+action = "add"
+prop = "facing"
+value = 90
+
+# ---- a tap on the ground: clear the hint, then build the chosen tool's
+# building there, turned by the tool's facing. Where it may go is its
+# prefab's `place`; `cost` pays only for a copy that is placed.
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = ""
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "house"
+cost = { entity = "town", prop = "coins", amount = 4 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "house" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "mill"
+cost = { entity = "town", prop = "coins", amount = 12 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "mill" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "bridge"
+cost = { entity = "town", prop = "coins", amount = 3 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "bridge" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "workshop"
+cost = { entity = "town", prop = "coins", amount = 8 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "workshop" }]
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "hall"
+cost = { entity = "town", prop = "coins", amount = 25 }
+turn = { entity = "town", prop = "facing" }
+when = [{ entity = "town", prop = "tool", equals = "hall" }]
+
+# ---- why nothing was built: the ground emits `refused` with the reason, and
+# for `touching` the rule that failed (`missing`)
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Build next to a road!"
+when = [{ reason = "touching", missing = "road" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The mill needs the river!"
+when = [{ reason = "touching", missing = "river" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A bridge goes on the river!"
+when = [{ reason = "terrain" }, { entity = "town", prop = "tool", equals = "bridge" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall goes on the meadow!"
+when = [{ reason = "terrain" }, { entity = "town", prop = "tool", equals = "hall" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Not on the river!"
+when = [{ reason = "terrain" }, { entity = "town", prop = "tool", equals = "house" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "No room there!"
+when = [{ reason = "occupied" }]
+
+[[connect]]
+from = "ground"
+signal = "refused"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall needs 25 coins"
+when = [{ reason = "funds" }, { entity = "town", prop = "tool", equals = "hall" }]
