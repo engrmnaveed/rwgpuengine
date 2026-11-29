@@ -22,7 +22,7 @@ use crate::input::InputFrame;
 use crate::oracle::Driver;
 use crate::world::{Systems, World};
 
-const PREFABS: [&str; 4] = ["hut", "crate", "walker", "pad"];
+const PREFABS: [&str; 5] = ["hut", "crate", "walker", "pad", "shed"];
 const NAMES: [&str; 5] = ["hud", "a", "b", "c", "d"];
 
 /// A scene through the loader, for its parts: one entity with each component,
@@ -146,14 +146,22 @@ from_prefab = "hut"
 signal = "tapped"
 to = "self"
 action = "toggle"
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "shed"
 "#
     );
     let mut vfs = Vfs::new();
     vfs.insert("scenes/main.toml", scene);
-    // A hut goes up beside another copy of anything here (ADR 0031).
+    vfs.insert("prefabs/hut.toml", "footprint = [2, 2]\nblock = {}\nsolid = true\n");
+    // A shed goes up only beside a copy of anything here (ADR 0031): the hut
+    // stays as it was, so the older questions see as many 2 x 2 solids.
     vfs.insert(
-        "prefabs/hut.toml",
-        "footprint = [2, 2]\nblock = {}\nsolid = true\nplace = { touching = [\"hut\", \"crate\", \"walker\", \"pad\"] }\n",
+        "prefabs/shed.toml",
+        "block = {}\nsolid = true\nplace = { touching = [\"hut\", \"crate\", \"walker\", \"pad\", \"shed\"] }\n",
     );
     vfs.insert("prefabs/crate.toml", "block = {}\npushable = true\n");
     vfs.insert("prefabs/walker.toml", "sprite = {}\nwander = { step_frames = 1 }\n");
