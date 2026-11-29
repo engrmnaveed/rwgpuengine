@@ -225,7 +225,7 @@ impl Signals {
 pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut Diags) -> Resolved<'p> {
     let (src, root) = (&parsed.src, &parsed.root);
     let ground = ground::ground(root, src, &mut out.at(At::Ground));
-    let (entities, tables, names, over_limit) = entities(loader, parsed, out);
+    let (entities, tables, over_limit) = entities(loader, parsed, out);
     let mut index: BTreeMap<String, usize> = BTreeMap::new();
     for (i, e) in entities.iter().enumerate() {
         if let Some(n) = &e.name {
@@ -246,7 +246,7 @@ pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut 
     let mut connections = Vec::new();
     for ((item, node, t), def) in connect_nodes.into_iter().zip(decoded) {
         let mut c = Connection { item, node, table: t, def, source: None, well_formed: false, actions: Vec::new() };
-        connection(loader, &mut c, &entities, &index, &names, src, out, &mut templates);
+        connection(loader, &mut c, &entities, &index, src, out, &mut templates);
         connections.push(c);
     }
     Resolved { ground, entities, tables, index, connections, signals, templates: templates.defs, over_limit }
@@ -304,12 +304,12 @@ fn too_large(limit: &Limit, total: u64, t: &Table, src: &SourceFile, span: Span)
 }
 
 /// Every [[entity]] merged onto its prefab and decoded, the tables that gave
-/// them, the names they give, and whether one took the scene over a limit.
+/// them, and whether one took the scene over a limit.
 fn entities<'p>(
     loader: &mut SceneLoader,
     parsed: &'p Parsed,
     out: &mut Diags,
-) -> (Vec<EntityDef>, Vec<EntityTable<'p>>, BTreeMap<String, usize>, bool) {
+) -> (Vec<EntityDef>, Vec<EntityTable<'p>>, bool) {
     let (src, root) = (&parsed.src, &parsed.root);
     let path = src.path.as_str();
     let mut entities = Vec::new();
@@ -362,7 +362,7 @@ fn entities<'p>(
         let prefab = t.str("prefab").map_or(0, |p| loader.prefab_bytes(p));
         if let Some((limit, total)) = sizes.add(count, area, prefab) {
             out.at(at(EntityStep::Size)).push(too_large(limit, total, t, src, node.span));
-            return (entities, tables, names, true);
+            return (entities, tables, true);
         }
         if let Some((cells_node, cells)) = cells {
             let checked = (!cells.is_empty()).then_some(entities.len());
@@ -391,7 +391,7 @@ fn entities<'p>(
             entities.push(def);
         }
     }
-    (entities, tables, names, false)
+    (entities, tables, false)
 }
 
 /// `action`, or a non-empty `actions` with no key of an action beside it.
@@ -421,7 +421,6 @@ fn connection(
     c: &mut Connection,
     entities: &[EntityDef],
     index: &BTreeMap<String, usize>,
-    names: &BTreeMap<String, usize>,
     src: &SourceFile,
     out: &mut Diags,
     templates: &mut Templates,
@@ -438,7 +437,9 @@ fn connection(
             ConnectFrom::Entity(name) => match index.get(name) {
                 Some(&i) => Some(Source::Entity(i)),
                 None => {
-                    let hint = did_you_mean_in(src, name, names.keys().map(String::as_str))
+                    // In file order, as every other name's hint (ADR 0031).
+                    let names = entities.iter().filter_map(|e| e.name.as_deref());
+                    let hint = did_you_mean_in(src, name, names)
                         .unwrap_or_else(|| format!("give an entity `name = \"{name}\"`"));
                     out.at(at(ConnectStep::Source)).push(
                         Diagnostic::new(

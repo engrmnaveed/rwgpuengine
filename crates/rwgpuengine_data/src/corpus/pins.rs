@@ -24,7 +24,9 @@
 /// without one (ADR 0028, found), and is E0209 now. Three are newer by one
 /// line, the entity at `pos = [inf, 1]` (cell 2147483647): it was W0202,
 /// outside the ground, and is E0105 now, past the last cell an entity can
-/// cover (`entity/pos-not-finite`, `entity/all`, `everything`). The cases
+/// cover (`entity/pos-not-finite`, `entity/all`, `everything`). One is
+/// newer by its hint, `ties/from`: a `from` hint takes the names in file
+/// order now, as every other name's hint does (`gate_b`, not `gate_a`). The cases
 /// under `place/`, `hints/`, `limits/place*`, `limits/terrains*` and
 /// `limits/*last-cell*` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
@@ -315,7 +317,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("playtest/test-frames-huge", "a68750cf0872aaae"),
     ("playtest/expect-everything", "fbc2d12ed72aa270"),
     ("playtest/all", "93461b546e0a4d51"),
-    ("ties/from", "d9612d8d46ee3c46"),
+    ("ties/from", "a14d0619d050f9a2"),
     ("ties/to", "209f65595295e0e2"),
     ("ties/cost", "5b9be1e9c8923829"),
     ("ties/when", "9dda23db1b401ea9"),
