@@ -33,7 +33,12 @@ findings that are not code (experiment results, surprises, things to remember).
   `turn_and_clear` also proves that a stage's count reached a second time gives nothing twice.
 - **Measured on the finished town** (new budget rows, no limit raised): loading and checking 1.7 ms
   (limit 6), the slowest step 0.14 ms (1), a reference frame at 960 × 540 3.5 ms (10), a GPU frame 0.31
-  ms (2), the exported folder 922,054 bytes (1,600,000).
+  ms (2), the exported folder 951,355 bytes (1,600,000).
+- **The playtests pin the rules, measured.** After the supervisor's review (17 of 28 changes to the scene
+  passed every playtest), a seventh playtest, `charter`, reads each rule one at a time: every stage's card
+  completed from "all but this one" with Clear, every refund, rule 3's refusals on the valley, Turn's wrap,
+  and every price with the coins spent to 0. Of 133 changes to the scene, one at a time, every one fails a
+  playtest now. The game's own files in the exported folder are 102,979 bytes with it.
 - **Found: files put back from an archive keep their old times, and cargo then takes them for unchanged.**
   Building this piece commit by commit, one GPU timing did not run until the files were touched; the
   presenter test was run again after a forced rebuild.

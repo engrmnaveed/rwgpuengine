@@ -151,7 +151,9 @@ import, sound, saving a town, income over time (a timer is outside the data rule
 
 The game is `examples/river_town`: the valley is its main scene, `scenes/valley.toml`, with no Rust code.
 The catalog (`scenes/catalog.toml`) and the rule-3 valley (`scenes/rules.toml`) stay, each with its own
-playtest. The playtests: `hamlet`, `needs`, `village`, `turn_and_clear`, `town`, and `catalog`.
+playtest. The playtests: `hamlet`, `needs`, `village`, `turn_and_clear`, `town`, `charter` and `catalog`.
+`town` is the clean playthrough the budgets measure (every tap builds); `charter` reads the rules one at a
+time (see "What the playtests pin" below).
 
 **The map**, 40 × 28 cells (row y, cell x). The river runs along x, three cells wide (y = 17 to 19), right
 across the valley. The near bank (y up to 16) is grass, with rock along the north edge and a rocky knoll
@@ -192,7 +194,7 @@ spec's meaning exactly):
   `stage` equal to its own. Clearing a building later takes nothing back, and reaching the count again
   gives nothing twice: `turn_and_clear` clears a house in the Town stage (seven, below the Village's eight)
   and builds it again; the Town's card and tools stay, and only the house's 4 coins are paid, not the
-  Town's 110 again.
+  Town's 110 again. `charter` clears and builds again in every stage, and a stage is never given twice.
 - **Completing a card** pays the next stage's coins, shows its tools and its card and changes the banner,
   in one connection on the card's `changed`. The Town stage pays nothing more: the town is done.
 - **The hints:** rule 3's as `scenes/rules.toml` gives them ("Build next to a road!", "The mill needs the
@@ -220,9 +222,19 @@ the coins not matter.
 | one step: the slowest of the `town` playtest, a tap picked against the picture included | 0.14 ms | `time.river_town_step_us` (1,000 µs) |
 | a reference frame at 960 × 540, the pixels and the frame report | 3.5 ms | `time.river_town_frame_us` (10,000 µs) |
 | a GPU frame at 960 × 540, until the GPU has finished it | 0.31 ms | `players.river_town_gpu_frame_us` (2,000 µs, on a real GPU) |
-| the folder `rwgpu export web` writes, with the WebGPU player | 922,054 bytes: the player 848,376, the game 73,678 | `players.river_town_folder_bytes` (1,600,000) |
+| the folder `rwgpu export web` writes, with the WebGPU player | 951,355 bytes: the player 848,376, the game 102,979 | `players.river_town_folder_bytes` (1,600,000) |
 
 Both players show the town within the pixel limit: of River Town's pictures, the GPU draws one a pixel
 apart from the reference and the rest the same (the limit is 24); the native player replays its six
 playtests to the engine's state, 0 pixels apart; and a headless Chrome plays all 17 example playtests, River
 Town's six among them, to the engine's state on WebGPU and on the CPU. No budget limit was raised.
+
+**What the playtests pin.** Each rule above was changed in a copy of `scenes/valley.toml`, one change at a
+time, and the playtests run: 133 changes (every hint, every price and its hint, every refund, every job's
+total one lower and left out, each stage's test, each tool and card shown, the banner, Turn, the hint
+cleared, the start), and each one fails at least one playtest. `charter` does most of it: each stage's
+card completed one job at a time from "all but this one" (Clear one copy of a job, build the missing one,
+the stage stays), so every total is read just below itself; every refund in coins; rule 3's refusals and
+hints on the valley; and, with the coins spent to 0, every tool's price and its hint. **Unguarded:** what
+the pictures alone pin (the HUD's places and colors, the camera's start) and the HUD's panels taking a tap
+(no playtest taps them; the bar behind the toolbar is pinned).

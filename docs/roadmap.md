@@ -106,8 +106,9 @@ decision in [open-questions.md](open-questions.md).
      its hashes.
    - ~~the game~~ (piece 6.4): built on 2026-11-30, as data in `examples/river_town` with no engine
      change: a valley of 40 × 28 cells (the main scene), the HUD and the toolbar, rules 1 to 5 with a job
-     card per stage, and the playtests `hamlet`, `village`, `turn_and_clear` and `town` beside `needs`; the
-     whole charter ends with 16 of 220 coins to spare at the spec's prices. "A bridge to the far bank" is
+     card per stage, and the playtests `hamlet`, `village`, `turn_and_clear`, `town` and `charter` beside
+     `needs` (each of 133 changes to the scene, made one at a time, fails one); the whole charter ends with
+     16 of 220 coins to spare at the spec's prices. "A bridge to the far bank" is
      read as three bridge cells (the spec's "As built"). Measured on the finished town, in new budget rows:
      loading and checking, a step, a reference frame, a GPU frame, the exported folder. Before it, the texts
      no page shows left the web builds ([ADR 0032](decisions/0032-texts-no-page-shows-leave-the-web-builds.md)):

@@ -1,0 +1,1552 @@
+[test]
+doc = "River Town's rules on the valley that the playthroughs do not read: the view at the start; Turn back to 0 after 270; a tap between two buttons builds nothing; each refusal of rule 3 with its hint (no road beside it, the rock, the river, the mill away from the river, a bridge on grass, the hall on the near bank, past the valley's edge), nothing built or paid; each stage's card completed one job at a time from 'all but this one' (Clear one copy, build the missing one, the stage stays), so every total is read just below itself; every Clear refund, in coins; and, the town done and its coins spent to 0, for every kind of building and every tool: a tap on the building says 'No room there!', the tool's button clears the hint, and the tool is refused for funds with its price."
+scene = "scenes/valley.toml"
+frames = 800
+
+# ---- Turn: a quarter turn a tap, and after 270 back to 0 (both copies of the facing)
+
+[[input]]
+frame = 0
+tap = [870, 471]          # Turn: the tool faces 90
+
+[[input]]
+frame = 4
+tap = [870, 471]          # Turn: the tool faces 180
+
+[[input]]
+frame = 8
+tap = [870, 471]          # Turn: the tool faces 270
+
+[[input]]
+frame = 12
+tap = [870, 471]          # Turn: the tool faces 0
+
+# A tap between two buttons hits the bar behind them, not the meadow under it: nothing is built
+
+[[input]]
+frame = 16
+tap = [163, 471]          # between the Road and House buttons
+
+# ---- rule 3 on the valley, with the hamlet's tools: a road on the rock is refused, and the next
+# road, built, clears the hint; then a house with no road beside it and a house on the river.
+# Nothing refused is built or paid
+
+[[input]]
+frame = 20
+tap = [576, 30]           # rock (12, 2): road: rock
+
+[[input]]
+frame = 24
+tap = [320, 222]          # ground (14, 12): the street's first cell
+
+[[input]]
+frame = 28
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 32
+tap = [448, 222]          # ground (16, 10): house: no road beside it
+
+[[input]]
+frame = 36
+tap = [320, 350]          # ground (18, 16): house: two cells on the river
+
+# ---- the hamlet, each of its three jobs completed last in turn: the street, four houses
+# and the well, then (no farm yet: stage 1) ...
+
+[[input]]
+frame = 40
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 44
+tap = [352, 238]          # ground (15, 12): the street
+
+[[input]]
+frame = 48
+tap = [384, 254]          # ground (16, 12): the street
+
+[[input]]
+frame = 52
+tap = [416, 270]          # ground (17, 12): the street
+
+[[input]]
+frame = 56
+tap = [448, 286]          # ground (18, 12): the street
+
+[[input]]
+frame = 60
+tap = [480, 302]          # ground (19, 12): the street
+
+[[input]]
+frame = 64
+tap = [512, 318]          # ground (20, 12): the street
+
+[[input]]
+frame = 68
+tap = [544, 334]          # ground (21, 12): the street
+
+[[input]]
+frame = 72
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 76
+tap = [384, 190]          # ground (14, 10): house
+
+[[input]]
+frame = 80
+tap = [448, 222]          # ground (16, 10): house
+
+[[input]]
+frame = 84
+tap = [512, 254]          # ground (18, 10): house
+
+[[input]]
+frame = 88
+tap = [288, 238]          # ground (14, 13): house
+
+[[input]]
+frame = 92
+tap = [399, 471]          # Well button
+
+[[input]]
+frame = 96
+tap = [352, 270]          # ground (16, 13): well
+
+# ... one house cleared and the farm built (three houses: stage 1) ...
+
+[[input]]
+frame = 100
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 104
+tap = [318, 203]          # house: cleared, 4 coins back
+
+[[input]]
+frame = 108
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 112
+tap = [608, 270]          # ground (20, 9): farm
+
+# ... the well cleared and the house built again (no well: stage 1) ...
+
+[[input]]
+frame = 116
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 120
+tap = [352, 237]          # well: cleared, 3 coins back
+
+[[input]]
+frame = 124
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 128
+tap = [288, 238]          # ground (14, 13): house
+
+# ... and the well built again: the hamlet is complete
+
+[[input]]
+frame = 132
+tap = [399, 471]          # Well button
+
+[[input]]
+frame = 136
+tap = [352, 270]          # ground (16, 13): well
+
+# ---- rule 3 with the village's tools: the mill by the street but away from the river, a
+# bridge on grass; nothing is built or paid
+
+[[input]]
+frame = 140
+tap = [85, 515]           # Mill button
+
+[[input]]
+frame = 144
+tap = [249, 187]          # ground (12, 12): mill: by the street's end, no river
+
+[[input]]
+frame = 148
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 152
+tap = [233, 222]          # ground (13, 13): bridge: grass
+
+# ---- the village, each of its four jobs completed last in turn: the street on, the lane, four
+# houses, the market, the mill and two bridge cells (two: stage 2) ...
+
+[[input]]
+frame = 156
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 160
+tap = [576, 350]          # ground (22, 12): the street
+
+[[input]]
+frame = 164
+tap = [608, 366]          # ground (23, 12): the street
+
+[[input]]
+frame = 168
+tap = [640, 382]          # ground (24, 12): the street
+
+[[input]]
+frame = 172
+tap = [672, 398]          # ground (25, 12): the street
+
+[[input]]
+frame = 176
+tap = [704, 414]          # ground (26, 12): the street
+
+[[input]]
+frame = 180
+tap = [480, 334]          # ground (20, 13): the lane to the river
+
+[[input]]
+frame = 184
+tap = [448, 350]          # ground (20, 14): the lane to the river
+
+[[input]]
+frame = 188
+tap = [416, 366]          # ground (20, 15): the lane to the river
+
+[[input]]
+frame = 192
+tap = [384, 382]          # ground (20, 16): the lane to the river
+
+[[input]]
+frame = 196
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 200
+tap = [384, 286]          # ground (17, 13): house
+
+[[input]]
+frame = 204
+tap = [512, 350]          # ground (21, 13): house
+
+[[input]]
+frame = 208
+tap = [672, 334]          # ground (23, 10): house
+
+[[input]]
+frame = 212
+tap = [736, 366]          # ground (25, 10): house
+
+[[input]]
+frame = 216
+tap = [242, 515]          # Market button
+
+[[input]]
+frame = 220
+tap = [576, 382]          # ground (23, 13): market
+
+[[input]]
+frame = 224
+tap = [85, 515]           # Mill button
+
+[[input]]
+frame = 228
+tap = [870, 471]          # Turn: the tool faces 90
+
+[[input]]
+frame = 232
+tap = [352, 334]          # ground (18, 15): mill, turned 90
+
+[[input]]
+frame = 236
+camera = { pan = [2, 6], turn = 90 }  # the center to (20, 17)
+
+[[input]]
+frame = 238
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 242
+tap = [480, 270]          # river (20, 17): bridge, beside the lane's end
+
+[[input]]
+frame = 246
+tap = [448, 254]          # river (20, 18): bridge, beside the first
+
+[[input]]
+frame = 250
+camera = { turn = -90, pan = [3, -6] }  # back to the first turn; the center to (23, 11)
+
+# ... a house cleared and the third bridge cell built (seven houses: stage 2) ...
+
+[[input]]
+frame = 252
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 256
+tap = [606, 251]          # house: cleared, 4 coins back
+
+[[input]]
+frame = 260
+camera = { turn = 90, pan = [-3, 6] }  # the river again
+
+[[input]]
+frame = 262
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 266
+tap = [416, 238]          # river (20, 19): bridge, the third: across
+
+[[input]]
+frame = 270
+camera = { turn = -90, pan = [3, -6] }  # the street again
+
+# ... the market cleared and the house built again (no market: stage 2) ...
+
+[[input]]
+frame = 272
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 276
+tap = [416, 312]          # market: cleared, 15 coins back
+
+[[input]]
+frame = 280
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 284
+tap = [576, 286]          # ground (25, 10): house
+
+# ... the mill cleared and the market built again (no mill: stage 2) ...
+
+[[input]]
+frame = 288
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 292
+tap = [177, 210]          # mill: cleared, 12 coins back
+
+[[input]]
+frame = 296
+tap = [242, 515]          # Market button
+
+[[input]]
+frame = 300
+tap = [416, 302]          # ground (23, 13): market
+
+# ... and the mill built again: the village is complete
+
+[[input]]
+frame = 304
+tap = [85, 515]           # Mill button
+
+[[input]]
+frame = 308
+tap = [192, 254]          # ground (18, 15): mill
+
+[[input]]
+frame = 312
+camera = { turn = 180, pan = [-11, 1] }  # a half turn; the center to (12, 12)
+
+# ---- rule 3 with the town's tools: the hall on the near bank; nothing is built or paid
+
+[[input]]
+frame = 314
+tap = [713, 515]          # Hall button
+
+[[input]]
+frame = 318
+tap = [576, 286]          # ground (10, 13): hall: the near bank
+
+# ---- the town, each of its five jobs completed last in turn: the street's west and east ends
+# with eight houses and two farms ...
+
+[[input]]
+frame = 322
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 326
+tap = [448, 254]          # ground (13, 12): the street, west
+
+[[input]]
+frame = 330
+tap = [480, 270]          # ground (12, 12): the street, west
+
+[[input]]
+frame = 334
+tap = [512, 286]          # ground (11, 12): the street, west
+
+[[input]]
+frame = 338
+tap = [544, 302]          # ground (10, 12): the street, west
+
+[[input]]
+frame = 342
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 346
+tap = [416, 302]          # ground (12, 10): house
+
+[[input]]
+frame = 350
+tap = [480, 334]          # ground (10, 10): house
+
+[[input]]
+frame = 354
+tap = [518, 251]          # ground (12, 13): house
+
+[[input]]
+frame = 358
+tap = [576, 286]          # ground (10, 13): house
+
+[[input]]
+frame = 362
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 366
+tap = [608, 366]          # ground (7, 11): farm
+
+[[input]]
+frame = 370
+camera = { turn = 180, pan = [16, 0] }  # back to the start's side; the center to (28, 12)
+
+[[input]]
+frame = 372
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 376
+tap = [448, 254]          # ground (27, 12): the street, east
+
+[[input]]
+frame = 380
+tap = [480, 270]          # ground (28, 12): the street, east
+
+[[input]]
+frame = 384
+tap = [512, 286]          # ground (29, 12): the street, east
+
+[[input]]
+frame = 388
+tap = [544, 302]          # ground (30, 12): the street, east
+
+[[input]]
+frame = 392
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 396
+tap = [512, 222]          # ground (27, 10): house
+
+[[input]]
+frame = 400
+tap = [576, 254]          # ground (29, 10): house
+
+[[input]]
+frame = 404
+tap = [384, 254]          # ground (26, 13): house
+
+[[input]]
+frame = 408
+tap = [448, 286]          # ground (28, 13): house
+
+[[input]]
+frame = 412
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 416
+tap = [608, 302]          # ground (31, 11): farm
+
+# ... over the river: the lane, a house past the valley's edge (refused), two workshops, the
+# hall and five trees (five: stage 3) ...
+
+[[input]]
+frame = 420
+camera = { turn = 180, pan = [-7, 9] }  # the center to (21, 21), seen from across the river
+
+[[input]]
+frame = 422
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 426
+tap = [512, 286]          # meadow (20, 21): the lane on the meadow
+
+[[input]]
+frame = 430
+tap = [544, 270]          # meadow (20, 22): the lane on the meadow
+
+[[input]]
+frame = 434
+tap = [576, 254]          # meadow (20, 23): the lane on the meadow
+
+[[input]]
+frame = 438
+tap = [608, 238]          # meadow (20, 24): the lane on the meadow
+
+[[input]]
+frame = 442
+tap = [640, 222]          # meadow (20, 25): the lane on the meadow
+
+[[input]]
+frame = 446
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 450
+tap = [640, 158]          # meadow (22, 27): house: its second row past the edge
+
+[[input]]
+frame = 454
+tap = [556, 515]          # Workshop button
+
+[[input]]
+frame = 458
+tap = [704, 286]          # meadow (17, 24): workshop, turned 90
+
+[[input]]
+frame = 462
+tap = [870, 471]          # Turn: the tool faces 180
+
+[[input]]
+frame = 466
+tap = [544, 334]          # meadow (18, 20): workshop, turned 180
+
+[[input]]
+frame = 470
+tap = [713, 471]          # Tree button
+
+[[input]]
+frame = 474
+tap = [416, 206]          # meadow (24, 22): tree
+
+[[input]]
+frame = 478
+tap = [384, 222]          # meadow (24, 21): tree
+
+[[input]]
+frame = 482
+tap = [352, 238]          # meadow (24, 20): tree
+
+[[input]]
+frame = 486
+tap = [480, 206]          # meadow (23, 23): tree
+
+[[input]]
+frame = 490
+tap = [512, 222]          # meadow (22, 23): tree
+
+[[input]]
+frame = 494
+tap = [713, 515]          # Hall button
+
+[[input]]
+frame = 498
+tap = [448, 286]          # meadow (21, 20): hall, turned 180
+
+# ... a house cleared and the sixth tree planted (fifteen houses: stage 3) ...
+
+[[input]]
+frame = 502
+camera = { turn = 180, pan = [7, -9] }  # the start's side; the center to (28, 12)
+
+[[input]]
+frame = 504
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 508
+tap = [448, 266]          # house: cleared, 4 coins back
+
+[[input]]
+frame = 512
+camera = { turn = 180, pan = [-7, 9] }  # across the river again
+
+[[input]]
+frame = 514
+tap = [713, 471]          # Tree button
+
+[[input]]
+frame = 518
+tap = [544, 238]          # meadow (21, 23): tree
+
+# ... a workshop cleared and the house built again (one workshop: stage 3) ...
+
+[[input]]
+frame = 522
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 526
+tap = [729, 224]          # workshop: cleared, 8 coins back
+
+[[input]]
+frame = 530
+camera = { turn = 180, pan = [7, -9] }  # the start's side; the center to (28, 12)
+
+[[input]]
+frame = 532
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 536
+tap = [448, 286]          # ground (28, 13): house
+
+# ... a farm cleared and the workshop built again (two farms: stage 3) ...
+
+[[input]]
+frame = 540
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 544
+tap = [570, 312]          # farm: cleared, 8 coins back
+
+[[input]]
+frame = 548
+camera = { turn = 180, pan = [-7, 9] }  # across the river again
+
+[[input]]
+frame = 550
+tap = [556, 515]          # Workshop button
+
+[[input]]
+frame = 554
+tap = [870, 471]          # Turn: the tool faces 270
+
+[[input]]
+frame = 558
+tap = [870, 471]          # Turn: the tool faces 0
+
+[[input]]
+frame = 562
+tap = [870, 471]          # Turn: the tool faces 90
+
+[[input]]
+frame = 566
+tap = [704, 286]          # meadow (17, 24): workshop
+
+# ... the hall cleared and the farm built again (no hall: stage 3) ...
+
+[[input]]
+frame = 570
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 574
+tap = [417, 174]          # hall: cleared, 25 coins back
+
+[[input]]
+frame = 578
+camera = { turn = 180, pan = [7, -9] }  # the start's side; the center to (28, 12)
+
+[[input]]
+frame = 580
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 584
+tap = [608, 302]          # ground (31, 11): farm
+
+# ... and the hall built again: the town is complete
+
+[[input]]
+frame = 588
+camera = { turn = 180, pan = [-7, 9] }  # across the river again
+
+[[input]]
+frame = 590
+tap = [713, 515]          # Hall button
+
+[[input]]
+frame = 594
+tap = [870, 471]          # Turn: the tool faces 180
+
+[[input]]
+frame = 598
+tap = [448, 286]          # meadow (21, 20): hall
+
+# ---- the three refunds not read yet, each built again: a tree, a road, a bridge cell; the
+# town stays a town
+
+[[input]]
+frame = 602
+tap = [870, 515]          # Clear button
+
+[[input]]
+frame = 606
+tap = [544, 210]          # tree: cleared, 1 coin back
+
+[[input]]
+frame = 610
+tap = [621, 213]          # road: cleared, 1 coin back
+
+[[input]]
+frame = 614
+tap = [459, 314]          # bridge: cleared, 3 coins back
+
+[[input]]
+frame = 618
+tap = [713, 471]          # Tree button
+
+[[input]]
+frame = 622
+tap = [544, 238]          # meadow (21, 23): tree
+
+[[input]]
+frame = 626
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 630
+tap = [870, 471]          # Turn: the tool faces 270
+
+[[input]]
+frame = 634
+tap = [870, 471]          # Turn: the tool faces 0
+
+[[input]]
+frame = 638
+tap = [870, 471]          # Turn: the tool faces 90
+
+[[input]]
+frame = 642
+tap = [448, 318]          # river (20, 19): bridge, the third again
+
+[[input]]
+frame = 646
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 650
+tap = [613, 219]          # meadow (20, 25): the lane's end again
+
+# ---- the last coins: a market at the lane's end and a tree ...
+
+[[input]]
+frame = 654
+tap = [242, 515]          # Market button
+
+[[input]]
+frame = 658
+tap = [608, 206]          # meadow (21, 25): market, beside the lane's end
+
+[[input]]
+frame = 662
+tap = [713, 471]          # Tree button
+
+[[input]]
+frame = 666
+tap = [672, 334]          # meadow (16, 22): tree
+
+# ... then, for each kind of building and each tool: a tap on the building says there is no
+# room there; the tool's button clears the hint; and the tool on the ground is refused for funds,
+# with its price. Nothing is built or paid
+
+[[input]]
+frame = 670
+tap = [539, 257]          # the road: no room there
+
+[[input]]
+frame = 674
+tap = [85, 471]           # Road button
+
+[[input]]
+frame = 678
+tap = [640, 350]          # meadow (16, 21): road: no coins
+
+[[input]]
+frame = 682
+tap = [193, 331]          # the house: no room there
+
+[[input]]
+frame = 686
+tap = [242, 471]          # House button
+
+[[input]]
+frame = 690
+tap = [640, 350]          # meadow (16, 21): house: no coins
+
+[[input]]
+frame = 694
+tap = [384, 445]          # the well: no room there
+
+[[input]]
+frame = 698
+tap = [399, 471]          # Well button
+
+[[input]]
+frame = 702
+tap = [640, 350]          # meadow (16, 21): well: no coins
+
+[[input]]
+frame = 706
+tap = [166, 424]          # the farm: no room there
+
+[[input]]
+frame = 710
+tap = [556, 471]          # Farm button
+
+[[input]]
+frame = 714
+tap = [640, 350]          # meadow (16, 21): farm: no coins
+
+[[input]]
+frame = 718
+tap = [382, 192]          # the tree: no room there
+
+[[input]]
+frame = 722
+tap = [713, 471]          # Tree button
+
+[[input]]
+frame = 726
+tap = [640, 350]          # meadow (16, 21): tree: no coins
+
+[[input]]
+frame = 730
+tap = [398, 322]          # the mill: no room there
+
+[[input]]
+frame = 734
+tap = [85, 515]           # Mill button
+
+[[input]]
+frame = 738
+tap = [640, 350]          # meadow (16, 21): mill: no coins
+
+[[input]]
+frame = 742
+tap = [650, 139]          # the market: no room there
+
+[[input]]
+frame = 746
+tap = [242, 515]          # Market button
+
+[[input]]
+frame = 750
+tap = [640, 350]          # meadow (16, 21): market: no coins
+
+[[input]]
+frame = 754
+tap = [427, 330]          # the bridge: no room there
+
+[[input]]
+frame = 758
+tap = [399, 515]          # Bridge button
+
+[[input]]
+frame = 762
+tap = [640, 350]          # meadow (16, 21): bridge: no coins
+
+[[input]]
+frame = 766
+tap = [548, 286]          # the workshop: no room there
+
+[[input]]
+frame = 770
+tap = [556, 515]          # Workshop button
+
+[[input]]
+frame = 774
+tap = [640, 350]          # meadow (16, 21): workshop: no coins
+
+[[input]]
+frame = 778
+tap = [417, 174]          # the hall: no room there
+
+[[input]]
+frame = 782
+tap = [713, 515]          # Hall button
+
+[[input]]
+frame = 786
+tap = [640, 350]          # meadow (16, 21): hall: no coins
+
+[[input]]
+frame = 790
+tap = [417, 174]          # the hall: no room there
+
+[[input]]
+frame = 794
+tap = [870, 515]          # Clear button
+
+# The Town's card did its two things once: the stage and the banner, at its completion (a tree
+# cleared and planted again after it changed nothing).
+
+# ---- the view at the start
+
+[[expect]]
+frame = 0
+entity = "town"
+text = "Coins: 40\nTool: road, facing 0"
+
+[[expect]]
+frame = 0
+entity = "card_hamlet"
+text = "Hamlet\nHouses 0/4\nWell   0/1\nFarm   0/1"
+
+[[expect]]
+frame = 0
+entity = "banner"
+text = "Build the hamlet: 4 houses, a well and a farm"
+
+[[expect]]
+frame = 0
+entity = "btn_market"
+enabled = false
+
+[[expect]]
+frame = 0
+entity = "btn_bridge"
+enabled = false
+
+[[expect]]
+frame = 0
+entity = "btn_workshop"
+enabled = false
+
+[[expect]]
+frame = 0
+entity = "btn_hall"
+enabled = false
+
+[[expect]]
+frame = 0
+entity = "card_village"
+enabled = false
+
+[[expect]]
+frame = 0
+entity = "card_town"
+enabled = false
+
+[[expect]]
+frame = 9
+entity = "town"
+props = { facing = 270 }
+
+[[expect]]
+frame = 13
+entity = "town"
+props = { facing = 0 }
+
+[[expect]]
+frame = 13
+entity = "btn_turn"
+text = "Turn 0"
+
+[[expect]]
+frame = 17
+event = "spawned"
+at_most = 0
+
+[[expect]]
+frame = 21
+entity = "hint"
+text = "Not on the water or the rocks!"
+
+[[expect]]
+frame = 21
+event = "blocked"
+reason = "terrain"
+prefab = "road"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 25
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 33
+entity = "hint"
+text = "Build next to a road!"
+
+[[expect]]
+frame = 33
+event = "blocked"
+reason = "touching"
+prefab = "house"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 37
+entity = "hint"
+text = "Not on the water or the rocks!"
+
+[[expect]]
+frame = 37
+event = "blocked"
+reason = "terrain"
+prefab = "house"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 37
+entity = "town"
+props = { coins = 39 }
+
+[[expect]]
+frame = 37
+event = "spawned"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 97
+entity = "town"
+props = { coins = 13, stage = 1 }
+
+[[expect]]
+frame = 105
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 105
+entity = "town"
+props = { coins = 17, stage = 1 }
+
+[[expect]]
+frame = 113
+entity = "town"
+props = { coins = 9, stage = 1 }
+
+[[expect]]
+frame = 121
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 121
+entity = "town"
+props = { coins = 12, stage = 1 }
+
+[[expect]]
+frame = 129
+entity = "town"
+props = { coins = 8, stage = 1 }
+
+[[expect]]
+frame = 137
+entity = "town"
+props = { coins = 75, stage = 2 }
+
+[[expect]]
+frame = 137
+entity = "banner"
+text = "The hamlet is ready!"
+
+[[expect]]
+frame = 145
+entity = "hint"
+text = "The mill needs the river!"
+
+[[expect]]
+frame = 145
+event = "blocked"
+reason = "touching"
+prefab = "mill"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 153
+entity = "hint"
+text = "A bridge goes on the river!"
+
+[[expect]]
+frame = 153
+event = "blocked"
+reason = "terrain"
+prefab = "bridge"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 153
+entity = "town"
+props = { coins = 75, stage = 2 }
+
+[[expect]]
+frame = 247
+entity = "town"
+props = { coins = 17, stage = 2 }
+
+[[expect]]
+frame = 257
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 257
+entity = "town"
+props = { coins = 21, stage = 2 }
+
+[[expect]]
+frame = 267
+entity = "town"
+props = { coins = 18, stage = 2 }
+
+[[expect]]
+frame = 277
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 277
+entity = "town"
+props = { coins = 33, stage = 2 }
+
+[[expect]]
+frame = 285
+entity = "town"
+props = { coins = 29, stage = 2 }
+
+[[expect]]
+frame = 293
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 293
+entity = "town"
+props = { coins = 41, stage = 2 }
+
+[[expect]]
+frame = 301
+entity = "town"
+props = { coins = 26, stage = 2 }
+
+[[expect]]
+frame = 309
+entity = "town"
+props = { coins = 124, stage = 3 }
+
+[[expect]]
+frame = 309
+entity = "banner"
+text = "River Town is a village!"
+
+[[expect]]
+frame = 319
+entity = "hint"
+text = "The hall goes on the meadow!"
+
+[[expect]]
+frame = 319
+event = "blocked"
+reason = "terrain"
+prefab = "hall"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 319
+entity = "town"
+props = { coins = 124, stage = 3 }
+
+[[expect]]
+frame = 451
+entity = "hint"
+text = "It does not fit in the valley!"
+
+[[expect]]
+frame = 451
+event = "blocked"
+reason = "edge"
+prefab = "house"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 499
+entity = "town"
+props = { coins = 17, stage = 3 }
+
+[[expect]]
+frame = 509
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 509
+entity = "town"
+props = { coins = 21, stage = 3 }
+
+[[expect]]
+frame = 519
+entity = "town"
+props = { coins = 20, stage = 3 }
+
+[[expect]]
+frame = 527
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 527
+entity = "town"
+props = { coins = 28, stage = 3 }
+
+[[expect]]
+frame = 537
+entity = "town"
+props = { coins = 24, stage = 3 }
+
+[[expect]]
+frame = 545
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 545
+entity = "town"
+props = { coins = 32, stage = 3 }
+
+[[expect]]
+frame = 567
+entity = "town"
+props = { coins = 24, stage = 3 }
+
+[[expect]]
+frame = 575
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 575
+entity = "town"
+props = { coins = 49, stage = 3 }
+
+[[expect]]
+frame = 585
+entity = "town"
+props = { coins = 41, stage = 3 }
+
+[[expect]]
+frame = 599
+entity = "town"
+props = { coins = 16, stage = 4 }
+
+[[expect]]
+frame = 599
+entity = "banner"
+text = "River Town is a town!"
+
+[[expect]]
+frame = 607
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 607
+entity = "town"
+props = { coins = 17, stage = 4 }
+
+[[expect]]
+frame = 611
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 611
+entity = "town"
+props = { coins = 18, stage = 4 }
+
+[[expect]]
+frame = 615
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 615
+entity = "town"
+props = { coins = 21, stage = 4 }
+
+[[expect]]
+frame = 615
+entity = "banner"
+text = "River Town is a town!"
+
+[[expect]]
+frame = 651
+entity = "town"
+props = { coins = 16, stage = 4 }
+
+[[expect]]
+frame = 667
+entity = "town"
+props = { coins = 0, stage = 4 }
+
+[[expect]]
+frame = 671
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 675
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 679
+entity = "hint"
+text = "A road needs 1 coin"
+
+[[expect]]
+frame = 679
+event = "blocked"
+reason = "funds"
+prefab = "road"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 683
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 687
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 691
+entity = "hint"
+text = "A house needs 4 coins"
+
+[[expect]]
+frame = 691
+event = "blocked"
+reason = "funds"
+prefab = "house"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 695
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 699
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 703
+entity = "hint"
+text = "A well needs 3 coins"
+
+[[expect]]
+frame = 703
+event = "blocked"
+reason = "funds"
+prefab = "well"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 707
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 711
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 715
+entity = "hint"
+text = "A farm needs 8 coins"
+
+[[expect]]
+frame = 715
+event = "blocked"
+reason = "funds"
+prefab = "farm"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 719
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 723
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 727
+entity = "hint"
+text = "A tree needs 1 coin"
+
+[[expect]]
+frame = 727
+event = "blocked"
+reason = "funds"
+prefab = "tree"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 731
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 735
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 739
+entity = "hint"
+text = "A mill needs 12 coins"
+
+[[expect]]
+frame = 739
+event = "blocked"
+reason = "funds"
+prefab = "mill"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 743
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 747
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 751
+entity = "hint"
+text = "A market needs 15 coins"
+
+[[expect]]
+frame = 751
+event = "blocked"
+reason = "funds"
+prefab = "market"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 755
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 759
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 763
+entity = "hint"
+text = "A bridge needs 3 coins"
+
+[[expect]]
+frame = 763
+event = "blocked"
+reason = "funds"
+prefab = "bridge"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 767
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 771
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 775
+entity = "hint"
+text = "A workshop needs 8 coins"
+
+[[expect]]
+frame = 775
+event = "blocked"
+reason = "funds"
+prefab = "workshop"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 779
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 783
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 787
+entity = "hint"
+text = "The hall needs 25 coins"
+
+[[expect]]
+frame = 787
+event = "blocked"
+reason = "funds"
+prefab = "hall"
+at_least = 1
+at_most = 2
+
+[[expect]]
+frame = 787
+entity = "town"
+props = { coins = 0, stage = 4 }
+
+[[expect]]
+frame = 795
+entity = "hint"
+text = ""
+
+[[expect]]
+event = "action"
+other = "card_town"
+at_least = 2
+at_most = 2
+
+[[expect]]
+prefab = "hall"
+count = 1
+
+[[expect]]
+prefab = "market"
+count = 2

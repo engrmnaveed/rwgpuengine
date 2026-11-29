@@ -44,7 +44,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
     ("examples/tiny_town", "bd8547dbcbc2557a"),
-    ("examples/river_town", "c4d9d6ceeae44792"),
+    ("examples/river_town", "32b49c9fd4499b40"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

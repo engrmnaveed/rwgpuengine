@@ -186,12 +186,12 @@ fn a_presenter_shows_the_reference_pixels_and_repaints_only_on_change() {
             assert!(presenter.present(&session) && presenter.pixels() == once);
         }
     }
-    // 17 playtests, 2,723 frames (River Town's catalog has 3, `needs` 171, `hamlet` 72, `village`
-    // 179, `turn_and_clear` 227 and `town` 350). A frame in seven changes the picture (392): River
-    // Town's playtests build on every fourth frame; a presenter that repainted every frame would
-    // repaint 2,723 times.
-    assert_eq!(frames, 2723);
-    assert!(repaints >= 9 && repaints * 6 < frames, "{repaints} repaints in {frames} frames");
+    // 18 playtests, 3,524 frames (River Town's catalog has 3, `needs` 171, `hamlet` 72, `village`
+    // 179, `turn_and_clear` 227, `town` 350 and `charter` 801). A frame in six changes the picture
+    // (598): River Town's playtests tap every fourth frame, and nearly every tap changes what is
+    // shown; a presenter that repainted every frame would repaint 3,524 times.
+    assert_eq!(frames, 3524);
+    assert!(repaints >= 9 && repaints * 5 < frames, "{repaints} repaints in {frames} frames");
 }
 
 /// A 6 x 6 floor where a tap on the ground builds a post on that cell.

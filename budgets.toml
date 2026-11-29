@@ -142,7 +142,9 @@ web_download_bytes = 1_500_000
 # New row on 2026-11-30.
 river_town_gpu_frame_us = 2_000
 # The folder `rwgpu export web examples/river_town` writes with the WebGPU
-# player, what a static host serves: measured 922,054 bytes on 2026-11-30, the
-# player 848,376 (its own budget above) and the game 73,678 (its bundle
-# 73,394). The limit is the player's budget and 100,000 for the game.
+# player, what a static host serves: measured 951,355 bytes on 2026-11-30, the
+# player 848,376 (its own budget above) and the game 102,979 (its bundle
+# 102,674, seven playtests most of it). The limit is the player's budget and
+# 100,000 for the game: the game's files passed that share when the playtest
+# `charter` came (they were 73,678 before it), within the folder's limit.
 river_town_folder_bytes = 1_600_000
