@@ -144,6 +144,10 @@ impl World {
         let size = turned_footprint(footprint, turn);
         let cells = footprint_cells(at, size);
         let refuse = |reason, cell, by, terrain, why| Refusal { reason, cell, by, terrain, why, rule: None };
+        if cells.is_empty() {
+            let why = format!("from {} its cells would pass the last cell an entity can cover", fmt_cell(at));
+            return Err(refuse("edge", at, None, None, why));
+        }
         for &c in &cells {
             match &self.ground {
                 Some(g) if !g.contains(c) => {

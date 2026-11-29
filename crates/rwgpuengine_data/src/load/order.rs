@@ -96,6 +96,8 @@ pub(crate) enum ActionStep {
 /// The steps of where one entity stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum PlacementStep {
+    /// Its cells would pass the last cell an entity can cover (E0105).
+    Past,
     /// On a cell of another solid (W0201).
     Overlap,
     /// An actor inside a solid (W0206).

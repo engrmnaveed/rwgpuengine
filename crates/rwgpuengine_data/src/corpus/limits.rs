@@ -130,6 +130,26 @@ pub(super) fn limit_cases() -> Vec<Case> {
             ("scenes/main.toml", &format!("{}\n{towers}", base_scene())),
         ]),
     ));
+    // The last cell an entity can cover (ADR 0031): a footprint's far edge,
+    // its cell plus its footprint, is at most the largest integer.
+    let at = |text: &str| scene_with(&format!("[[entity]]\nname = \"far\"\n{text}\n"));
+    // Positions are 32-bit floats: 2147483520 is the last whole number below 2^31 they hold.
+    v.push(case("limits/last-cell", at("pos = [2147483520, 3]\nfootprint = [127, 1]\ntile = {}")));
+    v.push(case("limits/past-the-last-cell", at("pos = [2147483647, 3]\ntile = {}")));
+    v.push(case(
+        "limits/past-the-last-cell-footprint",
+        at("pos = [2147483645, 2147483640]\nfootprint = [2, 8]\nblock = {}\nsolid = true"),
+    ));
+    v.push(case(
+        "limits/past-the-last-cell-turned",
+        at("pos = [2147483640, 3]\nfootprint = [1, 8]\nturn = 90\ntile = {}"),
+    ));
+    v.push(case("limits/past-the-last-cell-far-away", at("pos = [1e30, -1e30]\nsprite = {}\nmover = {}")));
+    v.push(case(
+        "limits/past-the-last-cell-cells",
+        scene_with("[[entity]]\nprefab = \"house\"\ncells = [[1, 4], [2147483647, 0], [2147483646, 2147483646]]\n"),
+    ));
+    v.push(case("limits/past-the-last-cell-data", at("pos = [2147483647, 2147483647]\nprops = { n = 1 }")));
     // Terrains: a map of 256 is `files/terrains-256`, of 255 `files/terrains-255`.
     // Plain ground makes no use of its [[terrain]] tables and loads as before.
     let plain = many_terrains(256).replacen("map = [", "size = [2, 2]\n# map = [", 1);

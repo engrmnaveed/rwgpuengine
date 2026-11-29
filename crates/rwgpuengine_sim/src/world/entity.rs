@@ -109,10 +109,12 @@ impl Entity {
         footprint_cells(self.cell(), self.footprint)
     }
 
-    /// Does the entity cover `c`?
+    /// Does the entity cover `c`? A footprint whose far edge would pass the
+    /// largest integer covers nothing, in every build (as the cell index has
+    /// it); the loader refuses such an entity.
     pub fn covers(&self, c: [i32; 2]) -> bool {
         let [x, y] = self.cell();
-        c[0] >= x && c[1] >= y && c[0] < x + self.footprint[0] && c[1] < y + self.footprint[1]
+        c[0] >= x && c[1] >= y && c[0] < x.wrapping_add(self.footprint[0]) && c[1] < y.wrapping_add(self.footprint[1])
     }
 
     /// Is the entity in the world (not a screen/HUD entity)?

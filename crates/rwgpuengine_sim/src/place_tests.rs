@@ -290,3 +290,40 @@ fn a_spawned_road_is_beside_what_comes_next() {
     assert_eq!(reason(&w, "house", [5, 1], 0).0, "placed");
     assert!(w.verify_index().is_ok());
 }
+
+/// A copy whose cells would pass the largest integer is refused at the edge,
+/// and an entity there covers nothing, in a debug build as in a release one.
+#[test]
+fn nothing_passes_the_largest_cell() {
+    let mut vfs = Vfs::new();
+    let scene = "[[entity]]\nname = \"far\"\ntile = {}\n\n[[connect]]\nfrom = \"far\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"house\"\n";
+    vfs.insert("scenes/main.toml", scene);
+    vfs.insert("prefabs/house.toml", "footprint = [2, 2]\nblock = {}\n");
+    let def = SceneLoader::new(&vfs).load_scene("scenes/main.toml").expect("the scene");
+    let mut w = World::new(&def, 1);
+    assert!(w.check_against_scans(true));
+    let last = rwgpuengine_data::LAST_CELL;
+    assert!(w.can_place("house", [last - 1, 0]).is_ok());
+    for at in [[last, 0], [i32::MAX, 0], [0, last], [i32::MAX, i32::MAX]] {
+        let r = w.can_place("house", at).unwrap_err();
+        assert_eq!((r.reason, r.cell), ("edge", at), "{at:?}");
+        assert!(r.why.contains("would pass the last cell"), "{}", r.why);
+    }
+    // Game code moves the entity to the largest cell: it covers nothing there.
+    let far = w.find("far").unwrap();
+    w.get_mut(far).unwrap().pos = [i32::MAX as f32, 0.0, 0.0];
+    let e = w.by_name("far").unwrap();
+    assert_eq!(e.cell(), [i32::MAX, 0]);
+    assert!(!e.covers([i32::MAX, 0]) && e.cells().is_empty());
+    // A tap on it spawns there: refused at the edge, with nothing placed.
+    let before = w.entities.len();
+    w.tick(
+        &InputFrame {
+            taps: vec![Tap { x: 0.0, y: 0.0, hit: Some(far), under_disabled: vec![], ground: None }],
+            ..Default::default()
+        },
+        &mut NoSystems,
+    );
+    assert_eq!(w.entities.len(), before);
+    assert!(w.verify_index().is_ok());
+}

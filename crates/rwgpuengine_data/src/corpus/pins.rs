@@ -21,8 +21,12 @@
 /// the reason `touching` among the reasons (`when/reason-unknown`,
 /// `when/all`, `tests/refused-3`, `everything`). `files/terrains-256` is
 /// newer by its diagnostic: a map of more than 255 terrains was dropped
-/// without one (ADR 0028, found), and is E0209 now. The cases under
-/// `place/`, `hints/` and `limits/place*`, `limits/terrains*` came with it.
+/// without one (ADR 0028, found), and is E0209 now. Three are newer by one
+/// line, the entity at `pos = [inf, 1]` (cell 2147483647): it was W0202,
+/// outside the ground, and is E0105 now, past the last cell an entity can
+/// cover (`entity/pos-not-finite`, `entity/all`, `everything`). The cases
+/// under `place/`, `hints/`, `limits/place*`, `limits/terrains*` and
+/// `limits/*last-cell*` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -83,7 +87,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("entity/cells-bad-item", "e3b5d587ff85a7cb"),
     ("entity/cells-empty", "5860dfe29aa7b812"),
     ("entity/pos-wrong", "09d8509276adb928"),
-    ("entity/pos-not-finite", "1f044fee5b29ac2e"),
+    ("entity/pos-not-finite", "2452c336c936cb2d"),
     ("entity/pos-rounding", "4adc243c50151f39"),
     ("entity/name-invalid", "8439275b913f98c1"),
     ("entity/name-wrong-type", "829f302ac8eae24a"),
@@ -102,7 +106,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("entity/allow-wrong-type", "1a73634911bc1125"),
     ("entity/missing-required", "df6e472e0ecbc578"),
     ("entity/bool-wrong-type", "ef392472d4c1c046"),
-    ("entity/all", "6c8aa4daba506d0d"),
+    ("entity/all", "650ba243d47cd63c"),
     ("placement/solid-overlap", "5445844e40504593"),
     ("placement/solid-overlap-allowed-first", "a7bc67f6acfacf26"),
     ("placement/solid-overlap-footprint", "0215b0a7bc1b465f"),
@@ -438,7 +442,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("place/all", "5705b43fb0b689f9"),
     ("place/terrains-of-each-scene", "ebdd5a9a53223744"),
     ("place/plain-ground", "e92dd5ac30203712"),
-    ("everything", "a232367fa57e0cff"),
+    ("everything", "5d7d3a675fb81e30"),
     ("tests/a-valid-project", "ee60916e978d9580"),
     ("tests/missing-prefab", "63bab07b03a580ed"),
     ("tests/reference-errors", "828b83965df45d91"),
@@ -596,6 +600,13 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/shapes", "2db1382040eda821"),
     ("limits/shapes-exactly", "0a53ccaba8860449"),
     ("limits/shapes-prefab", "3e63199cb3978abd"),
+    ("limits/last-cell", "0816c49125881cf5"),
+    ("limits/past-the-last-cell", "8cf3266f3d22f06d"),
+    ("limits/past-the-last-cell-footprint", "e392b6c705c87961"),
+    ("limits/past-the-last-cell-turned", "aaf90c6cb4e6d88d"),
+    ("limits/past-the-last-cell-far-away", "f92705adb5b14485"),
+    ("limits/past-the-last-cell-cells", "010aadbd3c1ba3fd"),
+    ("limits/past-the-last-cell-data", "9be44c1d30227f51"),
     ("limits/terrains-plain-ground", "b7f987a07e10186d"),
     ("limits/place-rules", "7ea62c9ec95df848"),
     ("limits/place-rules-exactly", "d64395415c4f2e76"),

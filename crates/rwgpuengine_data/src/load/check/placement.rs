@@ -1,6 +1,7 @@
-//! Where the entities stand when the scene starts: solids on one cell
-//! (W0201), actors inside solids (W0206), entities outside the ground
-//! (W0202). Warnings an entity's `allow` names are not reported.
+//! Where the entities stand when the scene starts: cells past the last cell
+//! an entity can cover (E0105), solids on one cell (W0201), actors inside
+//! solids (W0206), entities outside the ground (W0202). Warnings an
+//! entity's `allow` names are not reported.
 
 use std::collections::BTreeMap;
 
@@ -8,7 +9,7 @@ use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile};
 
 use super::super::order::{At, Diags, PlacementStep};
-use crate::defs::{EntityDef, GroundDef};
+use crate::defs::{EntityDef, GroundDef, LAST_CELL};
 
 fn allows(e: &EntityDef, code: &str) -> bool {
     e.allow.iter().any(|a| a.eq_ignore_ascii_case(code))
@@ -29,6 +30,23 @@ pub(crate) fn placement(entities: &[EntityDef], ground: Option<&GroundDef>, src:
     let mut solid_cells: BTreeMap<[i32; 2], usize> = BTreeMap::new();
     for (i, e) in entities.iter().enumerate() {
         let cells = e.cells();
+        // No cells: its far edge would pass the largest integer (`footprint_cells`).
+        if cells.is_empty() {
+            let [w, h] = e.covered();
+            out.at(at(i, PlacementStep::Past)).push(
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!(
+                        "{} at {:?} covers {w} x {h} cells, past {LAST_CELL}, the last cell an entity can cover",
+                        e.name.as_deref().map_or("an entity".to_string(), |n| format!("`{n}`")),
+                        e.cell()
+                    ),
+                )
+                .at(src, e.origin.span)
+                .hint(format!("move it: its cell plus its footprint must be at most {}", i32::MAX)),
+            );
+            continue;
+        }
         // Two enabled solids on one cell: the later one is reported, once.
         if e.enabled && e.blocks() {
             for &cell in &cells {

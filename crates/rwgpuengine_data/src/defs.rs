@@ -351,16 +351,28 @@ pub fn turned_footprint(footprint: [i32; 2], turn: u8) -> [i32; 2] {
     if turn.is_multiple_of(2) { footprint } else { [footprint[1], footprint[0]] }
 }
 
-/// The cells of a `footprint` whose back corner (lowest x and y) is `at`.
+/// The cells of a `footprint` whose back corner (lowest x and y) is `at`;
+/// none when its far edge, `at + footprint`, would pass the largest integer:
+/// the last cell an entity can cover is [`LAST_CELL`] (the cell index's rule,
+/// ADR 0026). The loader refuses such an entity and a spawn there is
+/// refused, alike in every build (ADR 0031).
 pub fn footprint_cells(at: [i32; 2], footprint: [i32; 2]) -> Vec<[i32; 2]> {
-    let mut out = Vec::with_capacity((footprint[0].max(1) * footprint[1].max(1)) as usize);
-    for dy in 0..footprint[1].max(1) {
-        for dx in 0..footprint[0].max(1) {
+    let [w, h] = [footprint[0].max(1), footprint[1].max(1)];
+    if at[0].checked_add(w).is_none() || at[1].checked_add(h).is_none() {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(w as usize * h as usize);
+    for dy in 0..h {
+        for dx in 0..w {
             out.push([at[0] + dx, at[1] + dy]);
         }
     }
     out
 }
+
+/// The last cell, along x or y, that an entity can cover: a footprint's far
+/// edge is one past it.
+pub const LAST_CELL: i32 = i32::MAX - 1;
 
 /// Round half up with exact float ops (deterministic on every platform).
 pub fn round_cell(v: f32) -> i32 {
