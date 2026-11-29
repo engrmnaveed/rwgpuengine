@@ -454,6 +454,7 @@ single values are in the tables above.
 | terrains of a ground | 255 | load | E0209 | `[[terrain]]` tables of one scene: a ground keeps each cell's terrain in a byte. A ground with more is not made. |
 | cells covered in a scene | 4194304 | load | E0209 | Cells the entities of one scene cover, each `footprint` counted in full (2048 x 2048). The scene is read up to the [[entity]] table that goes over. |
 | prefab bytes copied in a scene | 134217728 | load | E0209 | Bytes of prefab files copied into the entities of one scene: each prefab's size, once for every entity made from it (128 MiB). The scene is read up to the [[entity]] table that goes over. |
+| cells of a spawned copy | 256 | load | E0209 | Cells that a prefab a `spawn` places may cover, its `footprint` x by y (16 x 16): placing a copy looks at each one. A scene that spawns a larger one is refused at the spawn. |
 | characters in a name | 128 | load | E0209 | Characters in a name or in a key. A file with a longer one is not read past its schema check. |
 | tables in a playtest | 100000 | load | E0209 | `[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run. |
 | shapes in a list | 64 | load | E0209 | `[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past its schema check. |

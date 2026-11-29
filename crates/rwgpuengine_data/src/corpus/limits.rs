@@ -150,6 +150,22 @@ pub(super) fn limit_cases() -> Vec<Case> {
         scene_with("[[entity]]\nprefab = \"house\"\ncells = [[1, 4], [2147483647, 0], [2147483646, 2147483646]]\n"),
     ));
     v.push(case("limits/past-the-last-cell-data", at("pos = [2147483647, 2147483647]\nprops = { n = 1 }")));
+    // A spawned copy's cells (ADR 0031): over the limit, at it, long and thin, spawned
+    // twice (one diagnostic), the review's 8000 x 8000, and a large prefab only placed.
+    let spawns = |n: usize| {
+        let one = "[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"big\"\n\n";
+        format!("{}\n{}", base_scene(), one.repeat(n))
+    };
+    let big = |w: u32, h: u32, scene: &str| {
+        with(&[("prefabs/big.toml", &format!("footprint = [{w}, {h}]\nblock = {{}}\n")), ("scenes/main.toml", scene)])
+    };
+    v.push(case("limits/spawned-cells", big(17, 16, &spawns(1))));
+    v.push(case("limits/spawned-cells-exactly", big(16, 16, &spawns(1))));
+    v.push(case("limits/spawned-cells-long", big(257, 1, &spawns(1))));
+    v.push(case("limits/spawned-cells-twice", big(17, 17, &spawns(2))));
+    v.push(case("limits/spawned-cells-huge", big(8000, 8000, &spawns(1))));
+    let placed = format!("{}\n[[entity]]\nprefab = \"big\"\npos = [0, 9]\n", base_scene());
+    v.push(case("limits/spawned-cells-only-placed", big(100, 100, &placed)));
     // Terrains: a map of 256 is `files/terrains-256`, of 255 `files/terrains-255`.
     // Plain ground makes no use of its [[terrain]] tables and loads as before.
     let plain = many_terrains(256).replacen("map = [", "size = [2, 2]\n# map = [", 1);

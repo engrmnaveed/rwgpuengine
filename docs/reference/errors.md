@@ -325,6 +325,8 @@ The message says which limit and by how much:
   `footprint` counted in full;
 - a scene that copies more than 134217728 bytes (128 MiB) of prefab files into
   its entities: each prefab's size, once for every entity made from it;
+- a prefab that a `spawn` places covering more than 256 cells (its
+  `footprint`, x by y);
 - a name or a key of more than 128 characters;
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;

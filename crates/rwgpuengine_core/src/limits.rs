@@ -150,7 +150,9 @@ pub const EVENT_LOG: Limit = Limit {
 // inputs checks in 75 ms. The example games' longest name or key has 15
 // characters and their longest playtest 37 tables. The longest shape list of
 // River Town's ten buildings has 9 shapes (ADR 0029), and its mill the most
-// `place` rules, 2 (ADR 0031).
+// `place` rules, 2 (ADR 0031). A spawned copy of 16 x 16 cells takes 2 us to
+// check and 13 us to place, and a step at the actions limit that checks
+// 10,000 of them 21 ms; the largest footprint in the repository is 3 x 3.
 
 /// Bytes in one file: a larger one is not parsed.
 pub const FILE_BYTES: Limit = Limit {
@@ -209,6 +211,16 @@ pub const PREFAB_BYTES_COPIED: Limit = Limit {
     code: Some(&codes::TOO_LARGE),
     doc: "Bytes of prefab files copied into the entities of one scene: each prefab's size, once for every entity \
           made from it (128 MiB). The scene is read up to the [[entity]] table that goes over.",
+};
+
+/// Cells a copy that a `spawn` places may cover: placing it looks at each.
+pub const SPAWNED_CELLS: Limit = Limit {
+    name: "cells of a spawned copy",
+    value: 256,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: "Cells that a prefab a `spawn` places may cover, its `footprint` x by y (16 x 16): placing a copy looks at \
+          each one. A scene that spawns a larger one is refused at the spawn.",
 };
 
 /// Characters in a name or a key.
@@ -270,6 +282,7 @@ pub const ALL: &[&Limit] = &[
     &TERRAINS,
     &COVERED_CELLS,
     &PREFAB_BYTES_COPIED,
+    &SPAWNED_CELLS,
     &NAME_CHARS,
     &PLAYTEST_TABLES,
     &SHAPES_IN_A_LIST,

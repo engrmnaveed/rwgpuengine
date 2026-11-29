@@ -35,8 +35,8 @@
 /// `place/spawned-twice`, a case of this piece, was recorded again when a
 /// prefab's `place` came to be checked once per scene, at its first spawn:
 /// one diagnostic where there were two. The cases
-/// under `place/`, `hints/`, `limits/place*`, `limits/terrains*` and
-/// `limits/*last-cell*` came with it.
+/// under `place/`, `hints/`, `limits/place*`, `limits/terrains*`,
+/// `limits/*last-cell*` and `limits/spawned-cells*` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -619,6 +619,12 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/past-the-last-cell-far-away", "f92705adb5b14485"),
     ("limits/past-the-last-cell-cells", "010aadbd3c1ba3fd"),
     ("limits/past-the-last-cell-data", "9be44c1d30227f51"),
+    ("limits/spawned-cells", "0bbcbab982f768cc"),
+    ("limits/spawned-cells-exactly", "3295665438a87c07"),
+    ("limits/spawned-cells-long", "95d4789d55c366ae"),
+    ("limits/spawned-cells-twice", "65d0b02986438c16"),
+    ("limits/spawned-cells-huge", "1b83fd95f77a6372"),
+    ("limits/spawned-cells-only-placed", "c775275457a725a1"),
     ("limits/terrains-plain-ground", "b7f987a07e10186d"),
     ("limits/place-rules", "7ea62c9ec95df848"),
     ("limits/place-rules-exactly", "d64395415c4f2e76"),

@@ -480,10 +480,29 @@ fn connection(
                 && let Some(def) =
                     loader.prefab_def(p, src, table.value_span("prefab", aspan), out, step(ActionStep::Prefab))
             {
-                if templates.seen.insert(p.clone()) {
-                    templates.defs.push(def.clone());
+                // Placing a copy looks at every cell it covers (ADR 0031): a larger one is
+                // reported at its first spawn, and no spawn of it is a template.
+                let first = templates.seen.insert(p.clone());
+                let [w, h] = def.footprint;
+                let cells = w.max(1) as u64 * h.max(1) as u64;
+                if cells > limits::SPAWNED_CELLS.value {
+                    if first {
+                        let max = limits::SPAWNED_CELLS.value;
+                        out.at(step(ActionStep::Prefab)).push(
+                            Diagnostic::new(
+                                &codes::TOO_LARGE,
+                                format!("prefab `{p}` covers {w} x {h} = {cells} cells, more than a spawned copy may ({max})"),
+                            )
+                            .at(src, table.value_span("prefab", aspan))
+                            .hint("place a larger one in the scene as an [[entity]], or give the prefab a smaller `footprint`"),
+                        );
+                    }
+                } else {
+                    if first {
+                        templates.defs.push(def.clone());
+                    }
+                    action.template = Some(def);
                 }
-                action.template = Some(def);
             }
             if let Some(cost) = &a.cost {
                 let who = ("cost", cost.entity.as_str(), "the paying entity");
