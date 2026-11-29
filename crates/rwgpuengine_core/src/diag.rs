@@ -45,12 +45,27 @@ impl From<std::ops::Range<usize>> for Span {
 }
 
 /// A text file with a line index, used to turn byte spans into line/column.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SourceFile {
     /// Project-relative path with `/` separators, e.g. `scenes/main.toml`.
     pub path: String,
     pub text: String,
     line_starts: Vec<usize>,
+    /// The "did you mean" hints asked for in this file so far
+    /// ([`crate::text::did_you_mean_in`]).
+    hints: std::cell::Cell<u32>,
+}
+
+/// As `#[derive(Debug)]` wrote it before the hints were counted: what a file
+/// is, not how many hints it has had.
+impl std::fmt::Debug for SourceFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SourceFile")
+            .field("path", &self.path)
+            .field("text", &self.text)
+            .field("line_starts", &self.line_starts)
+            .finish()
+    }
 }
 
 impl SourceFile {
@@ -62,7 +77,15 @@ impl SourceFile {
                 line_starts.push(i + 1);
             }
         }
-        SourceFile { path: path.into(), text, line_starts }
+        SourceFile { path: path.into(), text, line_starts, hints: std::cell::Cell::new(0) }
+    }
+
+    /// One more "did you mean" for a problem in this file: is it within
+    /// [`crate::limits::HINTS_PER_FILE`]?
+    pub fn take_hint(&self) -> bool {
+        let n = self.hints.get();
+        self.hints.set(n.saturating_add(1));
+        u64::from(n) < crate::limits::HINTS_PER_FILE.value
     }
 
     /// 1-based (line, column). Column counts characters, not bytes.

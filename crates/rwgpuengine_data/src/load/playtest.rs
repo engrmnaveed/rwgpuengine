@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, Span};
 use rwgpuengine_core::limits;
-use rwgpuengine_core::text::did_you_mean;
+use rwgpuengine_core::text::did_you_mean_in;
 
 use super::check::unknown_prop;
 use super::parse::{Parsed, parse_checked};
@@ -280,7 +280,7 @@ pub(crate) fn expectations(
             && !prefab_exists(vfs, p)
         {
             let all = prefab_names(vfs);
-            let hint = did_you_mean(p, all.iter().map(String::as_str))
+            let hint = did_you_mean_in(&def.src, p, all.iter().map(String::as_str))
                 .unwrap_or_else(|| format!("there is no prefabs/{p}.toml"));
             diagnostics.push(
                 Diagnostic::new(&codes::UNKNOWN_PREFAB, format!("[[expect]] counts unknown prefab `{p}`"))
@@ -291,7 +291,7 @@ pub(crate) fn expectations(
         if let Some(name) = &exp.other
             && !names.contains(name)
         {
-            let hint = did_you_mean(name, names.iter())
+            let hint = did_you_mean_in(&def.src, name, names.iter())
                 .unwrap_or_else(|| format!("{scene_path} has no entity named `{name}`"));
             diagnostics.push(
                 Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("[[expect]] `other` names unknown entity `{name}`"))
@@ -302,7 +302,7 @@ pub(crate) fn expectations(
         if let Some(name) = &exp.entity
             && !names.contains(name)
         {
-            let hint = did_you_mean(name, names.iter())
+            let hint = did_you_mean_in(&def.src, name, names.iter())
                 .unwrap_or_else(|| format!("{scene_path} has no entity named `{name}`"));
             diagnostics.push(
                 Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("[[expect]] names unknown entity `{name}`"))

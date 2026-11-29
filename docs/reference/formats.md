@@ -457,6 +457,7 @@ single values are in the tables above.
 | tables in a playtest | 100000 | load | E0209 | `[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run. |
 | shapes in a list | 64 | load | E0209 | `[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past its schema check. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
+| "did you mean" hints per file | 300 | load | — | Unknown names in one file (an entity, prefab, prop or terrain) that get a "did you mean": each is compared with every name there is. Past them, the hint says where the names are. Not an error. |
 | signals per step | 1000 | step | E0301 | Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of connections. |
 | actions per step | 10000 | step | E0302 | `[[connect]]` actions run or skipped in one step. The step stops at the next one and drops the signals still queued: one signal can reach many connections with many actions each. |
 | count changes per step | 10000 | step | E0303 | `counts` props changed in one step. The step stops there and drops the signals still queued; the next step brings the remaining counts up to date. |

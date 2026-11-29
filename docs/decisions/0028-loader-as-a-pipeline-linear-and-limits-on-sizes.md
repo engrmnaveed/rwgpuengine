@@ -6,7 +6,8 @@
   Every choice below was measured; the tables are here. No diagnostic of a file that loads or fails
   without reaching a limit changed, in content or order; no state hash, no reference image and no file
   format changed. One code is new (E0209). One budget row is new (`time.load_check_ms`); no limit was
-  raised. Proposals for the owner: [Open](#open-for-the-owner).
+  raised. The one proposal for the owner, a cap on "did you mean" hints, was decided on 2026-11-28 and
+  built in step 6 ([below](#decided-after-a-cap-on-did-you-mean-hints-per-file-2026-11-28)).
 - Builds on: [ADR 0003](0003-toml-and-schema-registry.md) (one registry of formats),
   [ADR 0005](0005-determinism-model.md) (determinism, the order of diagnostics),
   [ADR 0009](0009-stable-diagnostics.md) (stable codes).
@@ -142,7 +143,7 @@ the new loader again gave records identical byte for byte.
 - **"Did you mean" on the error path.** Exact and faster: `crowded` at 5,000 went from 7,755 ms to 542.
   It still compares every unknown name with every name: 20,000 takes about 10 s. A bound that keeps the
   hints means a different structure for names (an index of near words); what is cheap changes what agents
-  see. See [Open](#open-for-the-owner).
+  see. See [the cap, decided after](#decided-after-a-cap-on-did-you-mean-hints-per-file-2026-11-28).
 
 ## Evidence
 
@@ -212,16 +213,48 @@ The oracle pins these as they are; changing any of them changes what agents see.
 - **Every diagnostic carries its source line.** Many problems on one very long line make a large output;
   the work is the output's size.
 
-## Open, for the owner
+## Decided after: a cap on "did you mean" hints per file (2026-11-28)
 
-- **"Did you mean" with many unknown names.** Hints are exact and 10 to 14 times faster, but a file with N
-  unknown names in a scene of N names is still N² comparisons (20,000: about 10 s). Either an index of near
-  words that gives the same hints (more code), or a bound on how many hints one file gets (the rest say how
-  to add the name): the second changes the output of such files.
+This was open for the owner: hints are exact and 10 to 14 times faster, but a file with N unknown names in
+a scene of N names is still N² comparisons (20,000: about 10 s). Either an index of near words that gives
+the same hints (more code), or a bound on how many hints one file gets, which changes the output of such
+files. The owner was asked *"Cap 'did you mean' hints per file, instead of building an index of near
+names?"* and answered *"Yes, cap hints"* (2026-11-28). Built in step 6, piece 3
+([ADR 0031](0031-placement-by-terrain-and-neighbours.md)).
+
+- **What counts.** Each unknown name the loader looks up among the names a project gives: entities (`from`,
+  `to`, a `cost`'s or `turn`'s entity, a `when` entity, a playtest's `[[expect]]`), prefabs (an entity's,
+  a `spawn`'s, `counts`, `from_prefab`), props, and the names of a prefab's `place`. Hints from the schema's
+  own short lists (keys, the values of an enum, warning codes, signals) do not count: each compares with
+  at most a few dozen fixed words. The count is per file (`SourceFile`), in the order the loader looks the
+  names up: names are resolved for the whole scene before its rules are checked.
+- **Past the cap** the hint says where the names are instead of a "did you mean": *no "did you mean" past
+  the first 300 unknown names of a file: look it up in the scene's `name` and `props` keys and in
+  prefabs/*. No command lists the names of a scene that does not load, so the hint names where they are
+  written.
+- **The number: 300**, a row of `rwgpuengine_core::limits` (`"did you mean" hints per file`, not an error).
+  The oracle's `generated/crowded-300` has exactly 300 in one file, the most of any case and more than
+  anything in the repository, so a smaller cap would change an existing record. `cargo xtask load-bench
+  crowded`, the `rwgpu check` stage, ms, Apple M5 Pro, release:
+
+  | unknown names | no cap | cap 300 | cap 500 | cap 1,000 |
+  |---|---|---|---|---|
+  | 300 | 3.5 | 3.6 | 3.9 | 3.6 |
+  | 1,000 | 26.1 | 8.4 | 12.0 | 26.4 |
+  | 5,000 | 553 | 41.5 | 47.2 | 71.6 |
+  | 20,000 | 9,550 | 179 | 200 | 285 |
+  | 50,000 | — | 548 | 631 | 1,685 |
+
+  With 300 the check of 20,000 is 53 times faster, and what is left is linear: the 150,000 problems of the
+  50,000 file and their source lines. 300 is also the cheapest of the three.
+- **The oracle.** Every record of the 572 cases is the same before and after (compared line by line). Four
+  cases are new and made to pass the cap: `hints/one-past` (301 in one scene), `hints/after-the-cap` (a
+  prop, an entity and a key after the 300th: the key keeps its hint), `hints/each-file-its-own` (two scenes
+  of 300 each, every one hinted) and `hints/playtest` (301 `[[expect]]` names).
 
 ## Not done
 
-- The error path above. The parser's memory. A shared index of names between scenes.
+- The parser's memory. A shared index of names between scenes. (The error path: a cap, decided after, above.)
 - The render side at scale (not this step).
 
 ## Revisit when

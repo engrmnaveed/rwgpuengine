@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
 use rwgpuengine_core::limits::{self, Limit};
-use rwgpuengine_core::text::did_you_mean;
+use rwgpuengine_core::text::did_you_mean_in;
 
 use super::ground;
 use super::order::{ActionStep, At, ConnectStep, Diags, EntityStep};
@@ -326,7 +326,7 @@ fn entities<'p>(
             },
             Some(name) => {
                 let names = loader.prefab_names();
-                let hint = did_you_mean(name, names.iter().map(String::as_str))
+                let hint = did_you_mean_in(src, name, names.iter().map(String::as_str))
                     .unwrap_or_else(|| format!("create prefabs/{name}.toml, or remove `prefab`"));
                 out.at(at(EntityStep::Prefab)).push(
                     Diagnostic::new(&codes::UNKNOWN_PREFAB, format!("unknown prefab `{name}`"))
@@ -438,7 +438,7 @@ fn connection(
             ConnectFrom::Entity(name) => match index.get(name) {
                 Some(&i) => Some(Source::Entity(i)),
                 None => {
-                    let hint = did_you_mean(name, names.keys().map(String::as_str))
+                    let hint = did_you_mean_in(src, name, names.keys().map(String::as_str))
                         .unwrap_or_else(|| format!("give an entity `name = \"{name}\"`"));
                     out.at(at(ConnectStep::Source)).push(
                         Diagnostic::new(
@@ -491,8 +491,8 @@ fn connection(
                     Some(&i) => action.target = Some(Target::Entity(i)),
                     None => {
                         let names = entities.iter().filter_map(|e| e.name.as_deref());
-                        let hint =
-                            did_you_mean(name, names).unwrap_or_else(|| format!("give an entity `name = \"{name}\"`"));
+                        let hint = did_you_mean_in(src, name, names)
+                            .unwrap_or_else(|| format!("give an entity `name = \"{name}\"`"));
                         out.at(step(ActionStep::Target)).push(
                             Diagnostic::new(
                                 &codes::UNKNOWN_ENTITY,
@@ -525,7 +525,7 @@ fn named(
     }
     let at = t.table(key).map_or(span, |c| c.value_span("entity", t.value_span(key, span)));
     let names = entities.iter().filter_map(|e| e.name.as_deref());
-    let hint = did_you_mean(name, names).unwrap_or_else(|| format!("give {what} `name = \"{name}\"`"));
+    let hint = did_you_mean_in(src, name, names).unwrap_or_else(|| format!("give {what} `name = \"{name}\"`"));
     out.push(
         Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("`{key}` names unknown entity `{name}`"))
             .at(src, at)

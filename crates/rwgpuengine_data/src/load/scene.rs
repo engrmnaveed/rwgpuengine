@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
-use rwgpuengine_core::text::did_you_mean;
+use rwgpuengine_core::text::did_you_mean_in;
 
 use super::check;
 use super::order::{At, Diags};
@@ -147,7 +147,7 @@ impl<'a> SceneLoader<'a> {
     ) -> Option<EntityDef> {
         if !self.prefab_exists(name) {
             let names = self.prefab_names();
-            let hint = did_you_mean(name, names.iter().map(String::as_str))
+            let hint = did_you_mean_in(src, name, names.iter().map(String::as_str))
                 .unwrap_or_else(|| format!("create prefabs/{name}.toml"));
             out.at(at).push(
                 Diagnostic::new(&codes::UNKNOWN_PREFAB, format!("unknown prefab `{name}`")).at(src, span).hint(hint),

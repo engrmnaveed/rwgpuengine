@@ -240,6 +240,17 @@ pub const PLACE_RULES: Limit = Limit {
           for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check.",
 };
 
+/// "Did you mean" hints for unknown names in one file; past them, a hint
+/// says where the names are (decided by the owner on 2026-11-28, ADR 0028).
+pub const HINTS_PER_FILE: Limit = Limit {
+    name: "\"did you mean\" hints per file",
+    value: 300,
+    applies: Applies::Load,
+    code: None,
+    doc: "Unknown names in one file (an entity, prefab, prop or terrain) that get a \"did you mean\": each is \
+          compared with every name there is. Past them, the hint says where the names are. Not an error.",
+};
+
 /// Every limit, in the order tables show them: at load, in a step, and the
 /// event log's.
 pub const ALL: &[&Limit] = &[
@@ -252,6 +263,7 @@ pub const ALL: &[&Limit] = &[
     &PLAYTEST_TABLES,
     &SHAPES_IN_A_LIST,
     &PLACE_RULES,
+    &HINTS_PER_FILE,
     &SIGNALS_PER_STEP,
     &ACTIONS_PER_STEP,
     &COUNT_CHANGES_PER_STEP,

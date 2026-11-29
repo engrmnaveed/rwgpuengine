@@ -223,6 +223,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());
+    v.extend(hint_cases());
     v.extend(limit_cases());
     v
 }

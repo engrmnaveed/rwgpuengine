@@ -2,7 +2,7 @@
 
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile};
-use rwgpuengine_core::text::did_you_mean;
+use rwgpuengine_core::text::did_you_mean_in;
 
 use super::super::order::Sink;
 use super::super::resolve::Resolved;
@@ -28,7 +28,7 @@ fn missing(w: &Table, item: &Node, r: &Resolved, src: &SourceFile, out: &mut Sin
         listed.extend(rule.touching.iter().cloned());
     }
     if !listed.iter().any(|n| n == name) {
-        let hint = did_you_mean(name, listed.iter().map(String::as_str))
+        let hint = did_you_mean_in(src, name, listed.iter().map(String::as_str))
             .unwrap_or_else(|| "name a prefab or terrain that a spawned prefab's `touching` lists".to_string());
         out.push(
             Diagnostic::new(
@@ -91,7 +91,7 @@ pub(crate) fn when(c: &defs::ConnectDef, t: &Table, r: &Resolved, src: &SourceFi
         let Some(target) = r.named(&cond.entity) else {
             if !cond.entity.is_empty() {
                 let names = r.entities.iter().filter_map(|e| e.name.as_deref());
-                let hint = did_you_mean(&cond.entity, names)
+                let hint = did_you_mean_in(src, &cond.entity, names)
                     .unwrap_or_else(|| format!("give an entity `name = \"{}\"`", cond.entity));
                 out.push(
                     Diagnostic::new(

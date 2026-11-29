@@ -1,5 +1,8 @@
 //! "Did you mean ...?" suggestions.
 
+use crate::diag::SourceFile;
+use crate::limits;
+
 /// Edit distance with adjacent transpositions counted as one edit
 /// (optimal string alignment), case-insensitive. `rnu` -> `run` is 1.
 pub fn edit_distance(a: &str, b: &str) -> usize {
@@ -111,6 +114,26 @@ fn distance_within(a: &[char], b: &[char], cap: usize, rows: &mut [Vec<usize>; 3
     }
     let d = last[m];
     (d <= cap).then_some(d)
+}
+
+/// [`did_you_mean`] for a problem in `src`, for names a project gives
+/// (entities, prefabs, props, terrains): each is compared with all of them,
+/// so a file of N unknown names among N names would cost N x N. The first
+/// [`limits::HINTS_PER_FILE`] of a file are worked out as by
+/// `did_you_mean`; past them the hint says where the names are instead
+/// (ADR 0028).
+pub fn did_you_mean_in<'a, I>(src: &SourceFile, word: &str, candidates: I) -> Option<String>
+where
+    I: IntoIterator<Item = &'a str>,
+{
+    if src.take_hint() {
+        return did_you_mean(word, candidates);
+    }
+    Some(format!(
+        "no \"did you mean\" past the first {} unknown names of a file: look it up in the scene's `name` and \
+         `props` keys and in prefabs/",
+        limits::HINTS_PER_FILE.value
+    ))
 }
 
 /// A ready-made hint: "did you mean `x`?".

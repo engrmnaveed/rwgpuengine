@@ -2,7 +2,7 @@
 
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
-use rwgpuengine_core::text::did_you_mean;
+use rwgpuengine_core::text::did_you_mean_in;
 
 use super::super::order::Sink;
 use super::super::scene::{prefab_exists, prefab_names};
@@ -178,7 +178,7 @@ pub(crate) fn counts(vfs: &Vfs, def: &EntityDef, t: &Table, span: Span, src: &So
         }
         let at = t.table("counts").map_or(span, |c| c.value_span(prop, t.value_span("counts", span)));
         let names = prefab_names(vfs);
-        let hint = did_you_mean(prefab, names.iter().map(String::as_str))
+        let hint = did_you_mean_in(src, prefab, names.iter().map(String::as_str))
             .unwrap_or_else(|| format!("create prefabs/{prefab}.toml"));
         out.push(
             Diagnostic::new(&codes::UNKNOWN_PREFAB, format!("`counts.{prop}` counts unknown prefab `{prefab}`"))
@@ -191,7 +191,7 @@ pub(crate) fn counts(vfs: &Vfs, def: &EntityDef, t: &Table, span: Span, src: &So
 /// E0206 for `name` on `def`, suggesting a close prop or how to declare it.
 pub(crate) fn unknown_prop(def: &EntityDef, name: &str, what: &str, src: &SourceFile, at: Span) -> Diagnostic {
     let who = def.name.as_deref().unwrap_or("the entity");
-    let hint = did_you_mean(name, def.props.iter().map(|(k, _)| k.as_str()))
+    let hint = did_you_mean_in(src, name, def.props.iter().map(|(k, _)| k.as_str()))
         .unwrap_or_else(|| format!("declare it with a starting value on `{who}`: `props = {{ {name} = 0 }}`"));
     Diagnostic::new(&codes::UNKNOWN_PROP, format!("{what} names prop `{name}`, but `{who}` has no such prop"))
         .at(src, at)

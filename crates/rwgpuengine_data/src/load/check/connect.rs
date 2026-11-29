@@ -3,7 +3,7 @@
 
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
-use rwgpuengine_core::text::did_you_mean;
+use rwgpuengine_core::text::{did_you_mean, did_you_mean_in};
 
 use super::super::order::{ActionStep, At, ConnectStep, Diags, Sink};
 use super::super::resolve::{ACTION_KEYS, Action, Connection, Resolved};
@@ -289,7 +289,7 @@ fn place(vfs: &Vfs, def: &EntityDef, p: &str, r: &Resolved, src: &SourceFile, sp
                     (&codes::UNKNOWN_PREFAB, "must be `touching`", " and no prefab", ", or create its prefab file")
                 }
             };
-            let hint = did_you_mean(n, names.iter().map(String::as_str))
+            let hint = did_you_mean_in(src, n, names.iter().map(String::as_str))
                 .unwrap_or_else(|| format!("add a [[terrain]] `name = \"{n}\"` to this scene{or}"));
             out.push(
                 Diagnostic::new(code, format!("prefab `{p}` {what} `{n}`, which is no terrain of this scene{nor}"))

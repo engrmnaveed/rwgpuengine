@@ -146,3 +146,38 @@ pub(super) fn generated() -> Vec<Case> {
         ),
     ]
 }
+
+/// Past the cap on "did you mean" hints in a file (`limits::HINTS_PER_FILE`,
+/// ADR 0028): made to pass it.
+pub(super) fn hint_cases() -> Vec<Case> {
+    let most = rwgpuengine_core::limits::HINTS_PER_FILE.get();
+    let crowded_with = |n: usize, extra: &str| format!("{}{extra}", crowded(n));
+    // An unknown key, an unknown `when` entity and an unknown prop after the cap:
+    // keys are hinted from the schema and do not count; names do.
+    let after = "\n[[entity]]\nname = \"sign\"\nlabel = { text = \"{coins}\" }\nfrom = 1\n\n[[connect]]\nfrom = \"w_0\"\nsignal = \"tapped\"\nto = \"w_1\"\naction = \"enable\"\nwhen = [{ entity = \"w_2x\", enabled = true }]\n";
+    let expects: String =
+        (0..most + 1).map(|i| format!("[[expect]]\nentity = \"w_{i}x\"\nenabled = true\n\n")).collect();
+    let named: String = (0..10).map(|i| format!("[[entity]]\nname = \"w_{i}\"\npos = [{i}, 0]\n\n")).collect();
+    let mut two = bare(&[("rwgpu.toml", PROJECT), ("prefabs/wall.toml", WALL)]);
+    two.insert("scenes/main.toml", crowded(most));
+    two.insert("scenes/other.toml", crowded(most));
+    vec![
+        case(
+            "hints/one-past",
+            bare(&[("rwgpu.toml", PROJECT), ("scenes/main.toml", &crowded(most + 1)), ("prefabs/wall.toml", WALL)]),
+        ),
+        case(
+            "hints/after-the-cap",
+            bare(&[
+                ("rwgpu.toml", PROJECT),
+                ("scenes/main.toml", &crowded_with(most, after)),
+                ("prefabs/wall.toml", WALL),
+            ]),
+        ),
+        case("hints/each-file-its-own", two),
+        case(
+            "hints/playtest",
+            bare(&[("rwgpu.toml", PROJECT), ("scenes/main.toml", &named), ("tests/t.toml", &expects)]),
+        ),
+    ]
+}
