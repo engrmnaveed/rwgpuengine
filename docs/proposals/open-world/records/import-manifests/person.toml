@@ -1,0 +1,9 @@
+# Kenney "Blocky Characters" 2.0, character-a, fetched from OpenGameArt.
+[model]
+name = "person"
+file = "character-a.glb"           # with Textures/texture-a.png beside it
+scale = 0.6481                     # 2.70 units tall in the file -> 1.75 m
+turn = [0, 0, 0]                   # the file's face looks toward glTF's +z, which ow turns to +x
+at = [0, 0, 0]                     # the feet already stand on z = 0
+source = "https://opengameart.org/content/blocky-characters"
+licence = "CC0-1.0"

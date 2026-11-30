@@ -1,0 +1,384 @@
+# A two-floor town house, 8 m wide (y), 9 m deep (x), its front toward +x.
+# The ridge runs along y, so the street sees the roof's slope and the sides are gables.
+# Windows and the door are boxes pushed right through the house: one shape serves two opposite walls.
+[model]
+name = "town house"
+
+[[shape]]            # plinth
+kind = "box"
+at = [-4.54, -4.04, 0]
+size = [9.08, 8.08, 0.3]
+color = "#8d8a84"
+texture = "concrete"
+
+[[shape]]            # walls, two floors of 3 m
+kind = "box"
+at = [-4.5, -4, 0]
+size = [9, 8, 6]
+color = "#b0624a"
+texture = "brick"
+
+[[shape]]            # the gable walls under the roof
+kind = "prism"
+at = [-4.5, -4, 6]
+size = [9, 8, 2.8]
+outline = [[0,0],[1,0],[0.5,1]]
+color = "#b0624a"
+texture = "brick"
+
+[[shape]]            # the pitched roof: a chevron seen from the side, overhanging 0.4 m in front and 0.3 m at the gables
+kind = "prism"
+at = [-4.9, -4.3, 5.75]
+size = [9.8, 8.6, 3.25]
+outline = [[0,0],[0.5,0.9385],[1,0],[1,0.0615],[0.5,1],[0,0.0615]]
+color = "#4b5058"
+texture = "tiles"
+
+[[shape]]            # stone band between the floors
+kind = "box"
+at = [-4.54, -4.04, 3.0]
+size = [9.08, 8.08, 0.12]
+color = "#cfc8b8"
+texture = "concrete"
+
+# ---- chimney
+[[shape]]
+kind = "box"
+at = [-1.7, 2.3, 7.2]
+size = [0.8, 0.9, 2.6]
+color = "#9a5440"
+texture = "brick"
+
+[[shape]]            # its cap
+kind = "box"
+at = [-1.78, 2.22, 9.8]
+size = [0.96, 1.06, 0.12]
+color = "#8d8a84"
+texture = "concrete"
+
+[[shape]]            # its pot
+kind = "cylinder"
+at = [-1.45, 2.6, 9.92]
+size = [0.3, 0.3, 0.4]
+color = "#b5553a"
+sides = 10
+
+# ---- the door (front, and the same at the back)
+[[shape]]            # frame
+kind = "box"
+at = [-4.56, -3.25, 0.3]
+size = [9.12, 1.3, 2.3]
+color = "#f1eee6"
+
+[[shape]]            # leaf
+kind = "box"
+at = [-4.59, -3.1, 0.3]
+size = [9.18, 1.0, 2.1]
+color = "#234e3c"
+texture = "planks"
+
+[[shape]]            # knob
+kind = "sphere"
+at = [4.58, -2.3, 1.28]
+size = [0.07, 0.08, 0.08]
+color = "#c9a24a"
+texture = "metal"
+rough = 0.3
+
+[[shape]]            # lower step
+kind = "box"
+at = [4.5, -3.4, 0]
+size = [0.7, 1.6, 0.15]
+color = "#a9a59c"
+texture = "concrete"
+
+[[shape]]            # upper step
+kind = "box"
+at = [4.5, -3.3, 0.15]
+size = [0.4, 1.4, 0.15]
+color = "#a9a59c"
+texture = "concrete"
+
+[[shape]]            # canopy over the door
+kind = "box"
+at = [4.5, -3.4, 2.7]
+size = [0.7, 1.6, 0.08]
+color = "#4b5058"
+
+[[shape]]            # porch lamp
+kind = "box"
+at = [4.5, -1.85, 2.0]
+size = [0.12, 0.14, 0.22]
+color = "#ffe2a8"
+glow = 6
+
+# ---- front and back windows, ground floor (centres y = 0 and 2.6, z 1.0..2.5)
+[[shape]]            # frame
+kind = "box"
+at = [-4.56, -0.68, 0.92]
+size = [9.12, 1.36, 1.66]
+color = "#f1eee6"
+[[shape]]            # glass
+kind = "box"
+at = [-4.58, -0.6, 1.0]
+size = [9.16, 1.2, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]            # upright bar
+kind = "box"
+at = [-4.6, -0.03, 1.0]
+size = [9.2, 0.06, 1.5]
+color = "#f1eee6"
+[[shape]]            # cross bar
+kind = "box"
+at = [-4.6, -0.6, 1.72]
+size = [9.2, 1.2, 0.06]
+color = "#f1eee6"
+[[shape]]            # sill
+kind = "box"
+at = [-4.68, -0.75, 0.82]
+size = [9.36, 1.5, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+[[shape]]
+kind = "box"
+at = [-4.56, 1.92, 0.92]
+size = [9.12, 1.36, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.58, 2.0, 1.0]
+size = [9.16, 1.2, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [-4.6, 2.57, 1.0]
+size = [9.2, 0.06, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.6, 2.0, 1.72]
+size = [9.2, 1.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.68, 1.85, 0.82]
+size = [9.36, 1.5, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+# ---- front and back windows, upper floor (centres y = -2.6, 0, 2.6, z 3.8..5.3)
+[[shape]]
+kind = "box"
+at = [-4.56, -3.28, 3.72]
+size = [9.12, 1.36, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.58, -3.2, 3.8]
+size = [9.16, 1.2, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [-4.6, -2.63, 3.8]
+size = [9.2, 0.06, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.6, -3.2, 4.52]
+size = [9.2, 1.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.68, -3.35, 3.62]
+size = [9.36, 1.5, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+[[shape]]
+kind = "box"
+at = [-4.56, -0.68, 3.72]
+size = [9.12, 1.36, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.58, -0.6, 3.8]
+size = [9.16, 1.2, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [-4.6, -0.03, 3.8]
+size = [9.2, 0.06, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.6, -0.6, 4.52]
+size = [9.2, 1.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.68, -0.75, 3.62]
+size = [9.36, 1.5, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+[[shape]]            # this one is lit: curtains drawn, a warm light behind
+kind = "box"
+at = [-4.56, 1.92, 3.72]
+size = [9.12, 1.36, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.58, 2.0, 3.8]
+size = [9.16, 1.2, 1.5]
+color = "#d9c49a"
+rough = 0.6
+glow = 1.2
+[[shape]]
+kind = "box"
+at = [-4.6, 2.57, 3.8]
+size = [9.2, 0.06, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.6, 2.0, 4.52]
+size = [9.2, 1.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-4.68, 1.85, 3.62]
+size = [9.36, 1.5, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+# ---- side windows, both gable walls at once (centres x = -2.2 and 2.2; ground z 1.0..2.5, upper z 3.8..5.3)
+[[shape]]
+kind = "box"
+at = [-2.88, -4.06, 0.92]
+size = [1.36, 8.12, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-2.8, -4.08, 1.0]
+size = [1.2, 8.16, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [-2.23, -4.1, 1.0]
+size = [0.06, 8.2, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-2.8, -4.1, 1.72]
+size = [1.2, 8.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-2.95, -4.18, 0.82]
+size = [1.5, 8.36, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+[[shape]]
+kind = "box"
+at = [1.52, -4.06, 0.92]
+size = [1.36, 8.12, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [1.6, -4.08, 1.0]
+size = [1.2, 8.16, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [2.17, -4.1, 1.0]
+size = [0.06, 8.2, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [1.6, -4.1, 1.72]
+size = [1.2, 8.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [1.45, -4.18, 0.82]
+size = [1.5, 8.36, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+[[shape]]
+kind = "box"
+at = [-2.88, -4.06, 3.72]
+size = [1.36, 8.12, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-2.8, -4.08, 3.8]
+size = [1.2, 8.16, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [-2.23, -4.1, 3.8]
+size = [0.06, 8.2, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-2.8, -4.1, 4.52]
+size = [1.2, 8.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [-2.95, -4.18, 3.62]
+size = [1.5, 8.36, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+[[shape]]
+kind = "box"
+at = [1.52, -4.06, 3.72]
+size = [1.36, 8.12, 1.66]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [1.6, -4.08, 3.8]
+size = [1.2, 8.16, 1.5]
+color = "#27384a"
+rough = 0.1
+[[shape]]
+kind = "box"
+at = [2.17, -4.1, 3.8]
+size = [0.06, 8.2, 1.5]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [1.6, -4.1, 4.52]
+size = [1.2, 8.2, 0.06]
+color = "#f1eee6"
+[[shape]]
+kind = "box"
+at = [1.45, -4.18, 3.62]
+size = [1.5, 8.36, 0.1]
+color = "#cfc8b8"
+texture = "concrete"
+
+# ---- a round attic window in each gable: cylinders laid along y
+[[shape]]            # frame
+kind = "cylinder"
+at = [-0.5, -0.5, 3.27]
+size = [1.0, 1.0, 8.06]
+turn = [0, 0, 90]
+color = "#f1eee6"
+[[shape]]            # glass
+kind = "cylinder"
+at = [-0.4, -0.4, 3.25]
+size = [0.8, 0.8, 8.1]
+turn = [0, 0, 90]
+color = "#27384a"
+rough = 0.1

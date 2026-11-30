@@ -9,6 +9,29 @@ use ow_shared::scene::{CASCADE_REACH, Camera, Env, SHADOW, SHADOW_SIZE, Scene, c
 pub mod web;
 
 pub const SHADER: &str = include_str!("shader.wgsl");
+/// Variants for finding out what an adapter gets wrong: materials and owners sent as floats in
+/// place of whole numbers; depth the usual way round (0 near) in place of reversed.
+pub const FLOAT_IDS: u32 = 1;
+pub const FORWARD_DEPTH: u32 = 2;
+
+fn shader_source(variant: u32) -> String {
+    let mut s = SHADER.to_string();
+    let mut swap = |from: &str, to: &str| {
+        assert!(s.contains(from), "the shader no longer has `{from}`");
+        s = s.replace(from, to);
+    };
+    if variant & FLOAT_IDS != 0 {
+        swap("  @location(3) mat: u32,\n  @location(4) owner: u32,", "  @location(3) mat: f32,\n  @location(4) owner: f32,");
+        swap("  @location(8) inst_owner: u32,", "  @location(8) inst_owner: f32,");
+        swap("  o.mat = i.mat;", "  o.mat = u32(i.mat + 0.5);");
+        swap("  o.owner = select(i.inst_owner, i.owner, i.inst_owner == 0xffffffffu) + 1u;", "  o.owner = u32(select(i.inst_owner, i.owner, i.inst_owner < 0.0) + 1.5);");
+    }
+    if variant & FORWARD_DEPTH != 0 {
+        swap("  o.clip = g.view_proj * vec4<f32>(wp, 1.0);", "  o.clip = g.view_proj * vec4<f32>(wp, 1.0);\n  o.clip.z = o.clip.w - o.clip.z;");
+        swap("f32(i32(vi >> 1u) * 4 - 1), 0.0, 1.0);", "f32(i32(vi >> 1u) * 4 - 1), 1.0, 1.0);");
+    }
+    s
+}
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const IDS: wgpu::TextureFormat = wgpu::TextureFormat::R32Uint;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -50,6 +73,7 @@ pub struct Gpu {
     ib: wgpu::Buffer,
     inst: wgpu::Buffer,
     draws: Vec<Draw>,
+    variant: u32,
     /// The lamp grid's corner, its cell and its cells along x and y.
     grid: ([f32; 2], f32, [u32; 2]),
     /// Bytes held on the GPU: meshes, textures, shadow maps, the frame's own targets.
@@ -95,11 +119,47 @@ fn target(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat, sa
     })
 }
 
+/// The instance buffer: first "the still world" (no move; each vertex keeps its own owner), then
+/// every copy, model by model: three rows of its move and its owner, 52 bytes.
+fn instance_bytes(scene: &Scene, variant: u32) -> Vec<u8> {
+    let id = |v: u32| if variant & FLOAT_IDS != 0 { (if v == u32::MAX { -1.0 } else { v as f32 }).to_le_bytes() } else { v.to_le_bytes() };
+    let mut inst: Vec<u8> = Vec::with_capacity(52 * (scene.insts.len() + 1));
+    inst.extend(f32s(&[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]));
+    inst.extend(id(u32::MAX));
+    for k in 0..scene.models.len() {
+        for i in scene.insts.iter().filter(|i| i.model as usize == k) {
+            for r in 0..3 {
+                for v in [i.xf.m[r][0], i.xf.m[r][1], i.xf.m[r][2], i.xf.t[r]] {
+                    inst.extend(v.to_le_bytes());
+                }
+            }
+            inst.extend(id(i.owner));
+        }
+    }
+    inst
+}
+
 impl Gpu {
+    /// Sends every copy's place again, as a frame does when things have moved. The scene must
+    /// have the copies it had when the renderer was made. Returns the bytes sent.
+    pub fn move_instances(&self, queue: &wgpu::Queue, scene: &Scene) -> usize {
+        let bytes = instance_bytes(scene, self.variant);
+        queue.write_buffer(&self.inst, 0, &bytes);
+        bytes.len()
+    }
+
     /// `samples` is 1 (a color and an owner for every pixel) or 4 (anti-aliased color only).
     /// `aniso` is how far the texture filter may stretch along a slanted surface (1: not at all).
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, textures: &Textures, w: u32, h: u32, samples: u32, aniso: u16) -> Gpu {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
+        Gpu::with_variant(device, queue, scene, textures, w, h, samples, aniso, 0)
+    }
+
+    /// [`Gpu::new`] with one or both of [`FLOAT_IDS`] and [`FORWARD_DEPTH`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_variant(device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, textures: &Textures, w: u32, h: u32, samples: u32, aniso: u16, variant: u32) -> Gpu {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(shader_source(variant).into()) });
+        let float_ids = variant & FLOAT_IDS != 0;
+        let forward = variant & FORWARD_DEPTH != 0;
 
         // Meshes: every chunk and every model in one vertex buffer and one index buffer.
         let (mut verts, mut idx, mut draws) = (Vec::new(), Vec::new(), Vec::new());
@@ -110,16 +170,19 @@ impl Gpu {
                 verts.extend(f32s(&v.p));
                 verts.extend(f32s(&v.n));
                 verts.extend(f32s(&v.uv));
-                verts.extend(v.mat.to_le_bytes());
-                verts.extend(v.owner.to_le_bytes());
+                if float_ids {
+                    verts.extend((v.mat as f32).to_le_bytes());
+                    verts.extend((v.owner as f32).to_le_bytes());
+                } else {
+                    verts.extend(v.mat.to_le_bytes());
+                    verts.extend(v.owner.to_le_bytes());
+                }
             }
             idx.extend(m.i.iter().flat_map(|i| i.to_le_bytes()));
             vcount += m.v.len() as u32;
             (first..first + m.i.len() as u32, base)
         };
-        // Instance 0 stands for "the still world": no move, and each vertex keeps its own owner.
-        let mut inst: Vec<u8> = f32s(&[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
-        inst.extend(u32::MAX.to_le_bytes());
+        let inst = instance_bytes(scene, variant);
         for c in &scene.chunks {
             let (indices, base_vertex) = add(&c.mesh, &mut verts, &mut idx);
             draws.push(Draw { indices, base_vertex, instances: 0..1, bounds: Some(c.mesh.bounds()) });
@@ -128,13 +191,7 @@ impl Gpu {
         for (k, m) in scene.models.iter().enumerate() {
             let (indices, base_vertex) = add(m, &mut verts, &mut idx);
             let first = n_inst;
-            for i in scene.insts.iter().filter(|i| i.model as usize == k) {
-                for r in 0..3 {
-                    inst.extend(f32s(&[i.xf.m[r][0], i.xf.m[r][1], i.xf.m[r][2], i.xf.t[r]]));
-                }
-                inst.extend(i.owner.to_le_bytes());
-                n_inst += 1;
-            }
+            n_inst += scene.insts.iter().filter(|i| i.model as usize == k).count() as u32;
             if n_inst > first {
                 draws.push(Draw { indices, base_vertex, instances: first..n_inst, bounds: None });
             }
@@ -240,18 +297,19 @@ impl Gpu {
         let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0)], immediate_size: 0 });
         let main_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), Some(&layout1)], immediate_size: 0 });
 
+        let id_format = if float_ids { wgpu::VertexFormat::Float32 } else { wgpu::VertexFormat::Uint32 };
         let vattrs = [
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 12, shader_location: 1 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 24, shader_location: 2 },
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 32, shader_location: 3 },
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 36, shader_location: 4 },
+            wgpu::VertexAttribute { format: id_format, offset: 32, shader_location: 3 },
+            wgpu::VertexAttribute { format: id_format, offset: 36, shader_location: 4 },
         ];
         let iattrs = [
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 0, shader_location: 5 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 16, shader_location: 6 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 32, shader_location: 7 },
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 48, shader_location: 8 },
+            wgpu::VertexAttribute { format: id_format, offset: 48, shader_location: 8 },
         ];
         let buffers = [
             Some(wgpu::VertexBufferLayout { array_stride: 40, step_mode: wgpu::VertexStepMode::Vertex, attributes: &vattrs }),
@@ -292,8 +350,9 @@ impl Gpu {
                 cache: None,
             })
         };
-        let main_pipe = pipe("vs", if samples == 1 { "fs" } else { "fs_color" }, Some(wgpu::Face::Back), depth_state(wgpu::CompareFunction::Greater, true), &buffers);
-        let sky_pipe = pipe("vs_sky", if samples == 1 { "fs_sky" } else { "fs_sky_color" }, None, depth_state(wgpu::CompareFunction::GreaterEqual, false), &[]);
+        let (nearer, at_the_back) = if forward { (wgpu::CompareFunction::Less, wgpu::CompareFunction::LessEqual) } else { (wgpu::CompareFunction::Greater, wgpu::CompareFunction::GreaterEqual) };
+        let main_pipe = pipe("vs", if samples == 1 { "fs" } else { "fs_color" }, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers);
+        let sky_pipe = pipe("vs_sky", if samples == 1 { "fs_sky" } else { "fs_sky_color" }, None, depth_state(at_the_back, false), &[]);
 
         let color = target(device, w, h, COLOR, 1, true);
         let ids = (samples == 1).then(|| target(device, w, h, IDS, 1, true));
@@ -321,6 +380,7 @@ impl Gpu {
             ib,
             inst,
             draws,
+            variant,
             grid: (scene.grid.origin, scene.grid.cell.max(1.0), [scene.grid.nx.max(1), scene.grid.ny.max(1)]),
             mesh_bytes,
             texture_bytes: textures.bytes() as u64,
@@ -427,7 +487,7 @@ impl Gpu {
                 color_attachments: &attachments,
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(if self.variant & FORWARD_DEPTH != 0 { 1.0 } else { 0.0 }), store: wgpu::StoreOp::Discard }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,

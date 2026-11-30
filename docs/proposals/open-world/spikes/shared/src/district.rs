@@ -194,6 +194,16 @@ impl Kit {
         let m = |t: &str| Model::parse(t).expect("the spike's own model");
         Kit { lamp: m(LAMP), tree: m(TREE), car: m(CAR), person: m(PERSON) }
     }
+    /// The four models from a folder that holds `car.toml`, `lamp.toml`, `tree.toml` and
+    /// `person.toml` (the person with parts leg_l, leg_r, arm_l, arm_r, in that order).
+    pub fn from_dir(dir: &str) -> Result<Kit, String> {
+        let m = |name: &str| {
+            let path = format!("{dir}/{name}.toml");
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+            Model::parse(&text).map_err(|p| format!("{path}:{}: {}", p.line, p.message))
+        };
+        Ok(Kit { lamp: m("lamp")?, tree: m("tree")?, car: m("car")?, person: m("person")? })
+    }
 }
 
 /// A model's mesh with its materials entered in the scene's list.
@@ -505,6 +515,11 @@ pub fn person(kit: &Installed, at: [f32; 3], yaw: f32, phase: f32, owner: u32) -
 
 /// The whole district as a scene: every block, the roads, parked cars and people.
 pub fn build(plan: &Plan, kit: &Kit, detail: u32) -> Scene {
+    build_with(plan, kit, detail).0
+}
+
+/// [`build`], and the kit as entered in the scene (to pose more people later).
+pub fn build_with(plan: &Plan, kit: &Kit, detail: u32) -> (Scene, Installed) {
     let mut scene = Scene::default();
     let installed = install_kit(&mut scene, kit);
     let mut lamps = Vec::new();
@@ -540,7 +555,7 @@ pub fn build(plan: &Plan, kit: &Kit, detail: u32) -> Scene {
     let [sx, sy] = plan.size();
     scene.grid = LampGrid::build(&lamps, [0.0, 0.0], [sx, sy], 16.0);
     scene.lamps = lamps;
-    scene
+    (scene, installed)
 }
 
 /// The cameras the spikes look through.

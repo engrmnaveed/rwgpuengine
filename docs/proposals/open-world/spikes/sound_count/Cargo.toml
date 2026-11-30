@@ -1,0 +1,21 @@
+# Study spike (not engine code): nothing is built here. It only lets `cargo tree` count what
+# each way of playing sound would add to the players' half:
+#   cargo tree -e normal --prefix none --features cpal  | sort -u | wc -l     (minus this crate)
+#   the same with rodio, kira; add --target wasm32-unknown-unknown or x86_64-unknown-linux-gnu
+[package]
+name = "sound_count"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+cpal = ["dep:cpal"]
+rodio = ["dep:rodio"]
+kira = ["dep:kira"]
+
+[dependencies]
+cpal = { version = "*", optional = true }
+rodio = { version = "*", optional = true, default-features = false, features = ["playback", "vorbis"] }
+kira = { version = "*", optional = true, default-features = false, features = ["cpal", "ogg"] }
+
+[workspace]

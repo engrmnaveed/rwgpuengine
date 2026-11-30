@@ -116,7 +116,12 @@ fn main() {
     let city: Option<[u32; 2]> = std::env::var("SPIKE_BLOCKS").ok().and_then(|v| v.split_once('x').and_then(|(a, b)| Some([a.parse().ok()?, b.parse().ok()?])));
     let plan = city.map_or_else(Plan::standard, Plan::city);
     let t = Instant::now();
-    let scene: Scene = district::build(&plan, &Kit::standard(), 0);
+    // SPIKE_KIT=FOLDER: the car, lamp, tree and person from that folder's text in place of the spike's own.
+    let kit = match std::env::var("SPIKE_KIT") {
+        Ok(dir) => Kit::from_dir(&dir).unwrap_or_else(|e| panic!("{e}")),
+        Err(_) => Kit::standard(),
+    };
+    let (mut scene, installed): (Scene, _) = district::build_with(&plan, &kit, 0);
     let build_ms = t.elapsed().as_secs_f64() * 1e3;
     let t = Instant::now();
     let textures = Textures::procedural();
@@ -133,6 +138,45 @@ fn main() {
         textures.layers.len()
     );
     let run = Run { device: &device, queue: &queue, quick };
+
+    // SPIKE_PEOPLE=100,1000,10000: that many more walking people, posed again every frame.
+    if let Ok(list) = std::env::var("SPIKE_PEOPLE") {
+        let (w, h) = sizes[0];
+        let cam = district::camera(&plan, "roof", w, h).unwrap();
+        let env = Env::day();
+        let base = scene.insts.len();
+        let [sx, sy] = plan.size();
+        println!("\n## Walking people at {w} x {h} (roof camera, day): each is 5 parts that swing, {} triangles", (0..5).map(|k| scene.models[installed.person0 as usize + k].tris()).sum::<usize>());
+        println!("| people | parts | triangles in the scene | posing them (CPU) | bytes sent | frame with nothing sent | frame with every copy sent again |");
+        println!("|---|---|---|---|---|---|---|");
+        for n in list.split(',').filter_map(|v| v.parse::<usize>().ok()) {
+            scene.insts.truncate(base);
+            let side = (n as f32).sqrt().ceil() as usize;
+            let place = |k: usize| [(k % side) as f32 / side as f32 * sx, (k / side) as f32 / side as f32 * sy, 0.2];
+            let pose = |scene: &mut Scene, t: f32| {
+                scene.insts.truncate(base);
+                for k in 0..n {
+                    scene.insts.extend(district::person(&installed, place(k), (k * 37 % 360) as f32, t + k as f32 * 0.137, 0));
+                }
+            };
+            pose(&mut scene, 0.0);
+            let gpu = Gpu::new(&device, &queue, &scene, &textures, w, h, 4, 8);
+            let still = run.timed(&gpu, &cam, &env).0;
+            let (mut posing, mut moving, mut bytes) = (Vec::new(), Vec::new(), 0);
+            for f in 0..40 {
+                let t = Instant::now();
+                pose(&mut scene, f as f32 / 60.0);
+                posing.push(t.elapsed().as_secs_f64() * 1e3);
+                let t = Instant::now();
+                bytes = gpu.move_instances(&queue, &scene);
+                let (idx, _) = gpu.frame(&device, &queue, &cam, &env);
+                device.poll(wgpu::PollType::Wait { submission_index: Some(idx), timeout: None }).expect("poll");
+                moving.push(t.elapsed().as_secs_f64() * 1e3);
+            }
+            println!("| {n} | {} | {} | {:.3} ms | {bytes} | {still:.2} ms | {:.2} ms |", n * 5, scene.tris(), median(posing), median(moving));
+        }
+        return;
+    }
 
     // 1. What a frame costs.
     for &(w, h) in &sizes {
@@ -208,6 +252,20 @@ fn main() {
                     }
                 }
             }
+        }
+    }
+
+    // 2b. Two variants of how the frame is sent and drawn, to find out what an adapter gets wrong.
+    println!("\n## Variants at {w} x {h} (street, day, bare): the GPU's owners against the CPU reference's");
+    {
+        let cam = district::camera(&plan, "street", w, h).unwrap();
+        let env = Env { flags: 0, ..Env::day() };
+        let reference = refcpu::Reference::structure(&flat, cam).owners();
+        for (label, variant) in [("as proposed", 0), ("materials and owners sent as floats", frame::FLOAT_IDS), ("depth the usual way round", frame::FORWARD_DEPTH), ("both", frame::FLOAT_IDS | frame::FORWARD_DEPTH)] {
+            let g = Gpu::with_variant(&device, &queue, &scene, &textures, w, h, 1, 1, variant);
+            let (_, owners) = run.pixels(&g, &cam, &env);
+            let (apart, inside) = compare::structure(&reference, &owners, w as usize, h as usize);
+            println!("{label}: {apart} owners apart, {inside} of them not on an edge");
         }
     }
 

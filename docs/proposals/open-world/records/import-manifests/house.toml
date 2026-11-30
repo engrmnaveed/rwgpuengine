@@ -1,0 +1,9 @@
+# Kenney "City Kit (Suburban)" 2.0, building-type-e, fetched from OpenGameArt.
+[model]
+name = "house"
+file = "building-type-e.glb"       # with Textures/colormap.png beside it
+scale = 6.154                      # 1.30 units wide in the file -> 8.00 m
+turn = [0, 0, 0]                   # the file's door faces glTF's +z, which ow turns to +x
+at = [0, 0, 0]                     # centred, and its floor is already on z = 0
+source = "https://opengameart.org/content/city-kit-suburban"
+licence = "CC0-1.0"

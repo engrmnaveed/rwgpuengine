@@ -1,0 +1,9 @@
+# Kenney "Survival Kit" 2.0, tree, fetched from OpenGameArt.
+[model]
+name = "tree"
+file = "tree.glb"                  # with Textures/colormap.png beside it
+scale = 4.961                      # 1.411 units tall in the file -> 7.00 m
+turn = [0, 0, 0]                   # a tree has no front
+at = [0, 0, 0]                     # the trunk already stands on z = 0
+source = "https://opengameart.org/content/survival-kit"
+licence = "CC0-1.0"

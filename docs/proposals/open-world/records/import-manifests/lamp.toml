@@ -1,0 +1,9 @@
+# Kenney "City Kit (Roads)" 2.2, light-curved, fetched from OpenGameArt.
+[model]
+name = "street lamp"
+file = "light-curved.glb"          # with Textures/colormap.png beside it
+scale = 8.889                      # 0.675 units tall in the file -> 6.00 m
+turn = [180, 0, 0]                 # the file's arm reaches toward glTF's -z; turned so it reaches +x
+at = [0, 0, 0]                     # the pole's foot is at the origin, on z = 0
+source = "https://opengameart.org/content/city-kit-roads"
+licence = "CC0-1.0"

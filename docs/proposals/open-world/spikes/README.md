@@ -14,6 +14,8 @@ target folder outside the repository (`CARGO_TARGET_DIR=/some/scratch/target`). 
 | `frame/` | The district on wgpu 30.0.2 with the proposed look, natively and in a browser from one code path: what a frame costs feature by feature, the frame's structure against the CPU reference, the look against the CPU reference's and against itself. | native: `cargo run --release -- OUT_DIR`; browser: below |
 | `motion/` | Movement off the grid with collisions, owned and simple, on fixed point, `f32` and `f64`; traffic and people on the road network. State hashes and step times. | `cargo run --release` (`--hashes`: only the lines that must be equal everywhere) |
 | `motion_rapier/` | The same scenes in a rented library, Rapier 0.36.1 with `enhanced-determinism`. | `cargo run --release` |
+| `game_code/` | The smallest game with Rust code on the engine's `Game` trait: how long an edit takes to show, natively and for wasm32. | `./time.sh` |
+| `sound_count/` | Nothing to build: the crates three audio libraries would add, counted by `cargo tree`. | see its `Cargo.toml` |
 
 ## The frame in a browser
 
@@ -42,6 +44,8 @@ docker run --rm --network none --platform linux/amd64 -v "$CARGO_TARGET_DIR/x86_
 | `SPIKE_SIZES` | `frame`, `frame/web/run.mjs` | frame sizes; default `1280x720,1920x1080` |
 | `SPIKE_QUICK=1` | `frame` | one camera in the cost table and few timed frames: for software adapters |
 | `SPIKE_BLOCKS=12x10` | `frame` | a city of that many blocks in place of the district of 6 by 5 |
+| `SPIKE_PEOPLE=100,1000,10000` | `frame` | that many more walking people, posed again every frame: the cost table of people only |
+| `SPIKE_KIT=FOLDER` | `frame` | the car, lamp, tree and person from that folder's text (`../records/text-models` are a cold agent's) |
 | `RWGPU_BROWSER`, `SPIKE_FLAGS` | `frame/web/run.mjs` | the browser and its flags |
 
 ## On GitHub's runners
@@ -52,6 +56,18 @@ x86-64 hardware, the CPU reference's picture hashes (the same bytes on every sys
 frame on the runner's adapter (Mesa lavapipe, WARP, Apple's virtual GPU) against the CPU reference. It
 uploads the GPU frames as raw RGBA so the adapters' pictures can be compared (`ow diff`). It runs on pull
 requests that touch this folder or the workflow.
+
+## Results
+
+The numbers, with the time each was taken, are in section 3 of [the proposal](../../open-world.md). The
+probe's run 46432244441 (2026-11-30) is where the runners' numbers come from: the state hashes of
+`motion` and `motion_rapier` and the CPU reference's picture hashes were equal to this Mac's on all three
+runners. On the macOS runner's Apple Paravirtual device the GPU's frame was wrong (two thirds of the
+owners differ from the reference); the frame spike prints a section "Variants" that draws it two more ways
+to narrow that down.
+
+`ow city 60x50` prints what a city holds and a drive across it. `ow diff A.rgba B.rgba 1280x720` compares
+two frames; `ow sheet` puts pictures side by side.
 
 ## Assets
 

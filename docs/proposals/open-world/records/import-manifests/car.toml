@@ -1,0 +1,9 @@
+# Kenney "Car Kit" 3.1, hatchback-sports, fetched from OpenGameArt.
+[model]
+name = "car"
+file = "hatchback-sports.glb"      # with Textures/colormap.png beside it
+scale = 1.5439                     # 2.85 units long in the file -> 4.40 m
+turn = [0, 0, 0]                   # the file's front is glTF's +z, which ow turns to +x
+at = [0.0386, 0, 0]                # centred along x; the wheels already stand on z = 0
+source = "https://opengameart.org/content/car-kit"
+licence = "CC0-1.0"

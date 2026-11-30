@@ -27,6 +27,8 @@ const HELP: &str = r##"ow: check, measure and draw a model, with no GPU
   ow diff A.rgba B.rgba WxH            how far apart two pictures are
         --faces F.u32                  the first picture's map of faces, to tell edges from insides
   ow district facts                    what the district is made of
+  ow city 60x50                        a city of that many blocks: what it holds, and a drive across it
+                                       with blocks made as they come near and dropped behind
   ow textures OUT.png                  the textures made by rule, side by side
   ow sheet OUT.png IN.png...           pictures side by side (--cols N, --size WxH of a cell)
 
@@ -267,6 +269,111 @@ fn flags(args: &[String]) -> Result<u32, String> {
     Ok(f)
 }
 
+/// A city by the district's rules: what its simulation holds whole, what its pictures cost block
+/// by block, and a drive across it at 30 m/s with blocks made as they come near.
+fn city(blocks: [u32; 2]) -> Result<(), String> {
+    let plan = Plan::city(blocks);
+    let [sx, sy] = plan.size();
+    println!("city of {} x {} blocks: {:.2} x {:.2} km, {:.1} square km", blocks[0], blocks[1], sx / 1000.0, sy / 1000.0, sx * sy / 1e6);
+    // What the simulation holds, whole, whatever is drawn: a box per building, a lane per side of a street.
+    let t = Instant::now();
+    let mut buildings = 0usize;
+    for by in 0..blocks[1] {
+        for bx in 0..blocks[0] {
+            buildings += district::lots(&plan, bx, by).len();
+        }
+    }
+    let lanes = 2 * (blocks[0] * (blocks[1] + 1) + blocks[1] * (blocks[0] + 1));
+    println!(
+        "  simulation, held whole: {buildings} buildings as boxes ({} bytes at 16 each), {lanes} lanes ({} bytes at 48 each), listed in {:.1} ms",
+        buildings * 16,
+        lanes * 48,
+        t.elapsed().as_secs_f64() * 1e3
+    );
+    // One block's pictures at two details.
+    let mut scene = Scene::default();
+    let kit = district::install_kit(&mut scene, &Kit::standard());
+    let mut lamps = Vec::new();
+    let sample = blocks[0].min(12) * blocks[1].min(10);
+    for detail in [0, 1] {
+        let t = Instant::now();
+        let (mut tris, mut bytes) = (0, 0);
+        for by in 0..blocks[1].min(10) {
+            for bx in 0..blocks[0].min(12) {
+                let c = district::block(&plan, &mut scene, &kit, bx, by, detail, &mut lamps);
+                tris += c.mesh.tris();
+                bytes += c.mesh.bytes();
+            }
+        }
+        let ms = t.elapsed().as_secs_f64() * 1e3 / sample as f64;
+        let all = (blocks[0] * blocks[1]) as usize;
+        println!(
+            "  a block at detail {detail}: {} triangles, {} bytes of mesh, made in {ms:.3} ms (mean of {sample}); the whole city would be {:.1} million triangles, {:.0} MB",
+            tris / sample as usize,
+            bytes / sample as usize,
+            (tris / sample as usize * all) as f64 / 1e6,
+            (bytes / sample as usize * all) as f64 / 1e6
+        );
+    }
+    // The drive: along the middle street. Blocks within 300 m are held in full, within 900 m bare.
+    let (near, far, speed, seconds) = (300.0f32, 900.0f32, 30.0f32, 120.0f32);
+    let [px, py] = plan.pitch();
+    let y = (blocks[1] / 2) as f32 * py;
+    let mut held: std::collections::BTreeMap<(u32, u32), (u32, usize)> = std::collections::BTreeMap::new();
+    let (mut made, mut worst, mut total_ms, mut peak, mut dropped) = (0usize, 0.0f64, 0.0f64, 0usize, 0usize);
+    let frames = (seconds * 60.0) as u32;
+    let mut worst_backlog = 0usize;
+    for f in 0..frames {
+        let x = (f as f32 / 60.0 * speed).min(sx - 1.0);
+        let want = |bx: u32, by: u32| {
+            let c = [bx as f32 * px + px / 2.0, by as f32 * py + py / 2.0];
+            let d = ((c[0] - x) * (c[0] - x) + (c[1] - y) * (c[1] - y)).sqrt();
+            if d < near { Some(0) } else if d < far { Some(1) } else { None }
+        };
+        let (b0, b1) = (((x - far) / px).floor().max(0.0) as u32, (((x + far) / px).ceil() as u32).min(blocks[0]));
+        let (c0, c1) = (((y - far) / py).floor().max(0.0) as u32, (((y + far) / py).ceil() as u32).min(blocks[1]));
+        let before = held.len();
+        held.retain(|&(bx, by), _| want(bx, by).is_some());
+        dropped += before - held.len();
+        // At most two blocks made in one frame; the rest wait for the next.
+        let t = Instant::now();
+        let (mut built, mut waiting) = (0, 0usize);
+        for by in c0..c1 {
+            for bx in b0..b1 {
+                let Some(detail) = want(bx, by) else { continue };
+                if held.get(&(bx, by)).is_some_and(|h| h.0 == detail) {
+                    continue;
+                }
+                if built == 2 && f > 0 {
+                    waiting += 1;
+                    continue;
+                }
+                let c = district::block(&plan, &mut scene, &kit, bx, by, detail, &mut lamps);
+                held.insert((bx, by), (detail, c.mesh.bytes()));
+                built += 1;
+                made += 1;
+            }
+        }
+        let ms = t.elapsed().as_secs_f64() * 1e3;
+        if f > 0 {
+            worst = worst.max(ms);
+            total_ms += ms;
+            worst_backlog = worst_backlog.max(waiting);
+        } else {
+            println!("  the drive starts: {} blocks made at once in {ms:.1} ms", held.len());
+        }
+        peak = peak.max(held.values().map(|h| h.1).sum());
+    }
+    println!(
+        "  a drive of {:.1} km at {speed} m/s ({frames} frames): {made} blocks made, {dropped} dropped; making took {:.3} ms a frame on average and {worst:.2} ms in the worst frame; at most {worst_backlog} blocks waited; at most {:.1} MB of mesh held ({} blocks)",
+        (seconds * speed).min(sx) / 1000.0,
+        total_ms / frames as f64,
+        peak as f64 / 1e6,
+        held.len()
+    );
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words.as_slice() {
@@ -347,6 +454,10 @@ fn run(args: &[String]) -> Result<(), String> {
                 None => None,
             };
             println!("{}", ow_shared::compare::look(&pa, &pb, w, h, faces.as_deref()).row());
+        }
+        ["city", dims, ..] => {
+            let blocks = dims.split_once('x').and_then(|(a, b)| Some([a.parse::<u32>().ok()?, b.parse::<u32>().ok()?])).ok_or("the size is BLOCKSxBLOCKS, for example 60x50")?;
+            city(blocks)?;
         }
         ["sheet", out, rest @ ..] => {
             // Pictures side by side, each scaled to fit a cell: for the proposal's small pictures.

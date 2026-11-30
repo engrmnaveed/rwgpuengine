@@ -1,0 +1,19 @@
+# Study spike (not engine code): the smallest game with Rust code on today's `Game` trait, to
+# measure how long an edit to game code takes to show, natively and for the web.
+[package]
+name = "game_code"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rwgpuengine_sim = { path = "../../../../../crates/rwgpuengine_sim" }
+rwgpuengine_runtime = { path = "../../../../../crates/rwgpuengine_runtime" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rwgpuengine_cli = { path = "../../../../../crates/rwgpuengine_cli" }
+
+[workspace]

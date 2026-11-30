@@ -1,0 +1,253 @@
+# A four-door saloon car, 4.4 m long, 1.8 m wide, 1.45 m tall. Nose toward +x, standing on z = 0.
+[model]
+name = "car"
+
+[[shape]]            # the lower body: side view with two wheel arches
+kind = "prism"
+at = [-2.2, -0.9, 0.22]
+size = [4.4, 1.8, 0.7]
+outline = [[0.01136,0.1143],[0.1045,0],[0.1114,0.3571],[0.1432,0.6],[0.1932,0.6857],[0.2432,0.6],[0.275,0.3571],[0.2818,0],[0.7182,0],[0.725,0.3571],[0.7568,0.6],[0.8068,0.6857],[0.8568,0.6],[0.8886,0.3571],[0.8955,0],[0.9773,0.02857],[1,0.2286],[1,0.5714],[0.9818,0.7714],[0.6818,1],[0.1591,1],[0.02727,0.9714],[0,0.8286],[0,0.2571]]
+color = "#2f5fa8"
+rough = 0.3
+
+[[shape]]            # the cabin, a little narrower than the body
+kind = "prism"
+at = [-1.5, -0.78, 0.92]
+size = [2.3, 1.56, 0.5]
+outline = [[0,0],[1,0],[0.7609,1],[0.2391,1]]
+color = "#2f5fa8"
+rough = 0.3
+
+[[shape]]            # the dark inside of the wheel arches and the floor
+kind = "box"
+at = [-1.95, -0.7, 0.2]
+size = [3.9, 1.4, 0.48]
+color = "#0e0f11"
+rough = 1.0
+
+# ---- glass
+[[shape]]            # windscreen
+kind = "prism"
+at = [0.274, -0.68, 0.96]
+size = [0.497, 1.36, 0.42]
+outline = [[0.9296,0],[1,0],[0.07042,1],[0,1]]
+color = "#1b2733"
+rough = 0.1
+
+[[shape]]            # rear window
+kind = "prism"
+at = [-1.471, -0.68, 0.96]
+size = [0.497, 1.36, 0.42]
+outline = [[0,0],[0.07042,0],[1,1],[0.9296,1]]
+color = "#1b2733"
+rough = 0.1
+
+[[shape]]            # front door window, left (+y)
+kind = "prism"
+at = [-0.22, 0.775, 0.95]
+size = [0.92, 0.015, 0.41]
+outline = [[0,0],[1,0],[0.5,1],[0,1]]
+color = "#1b2733"
+rough = 0.1
+
+[[shape]]            # rear door window, left
+kind = "prism"
+at = [-1.38, 0.775, 0.95]
+size = [1.06, 0.015, 0.41]
+outline = [[0,0],[1,0],[1,1],[0.4245,1]]
+color = "#1b2733"
+rough = 0.1
+
+[[shape]]            # front door window, right (-y)
+kind = "prism"
+at = [-0.22, -0.79, 0.95]
+size = [0.92, 0.015, 0.41]
+outline = [[0,0],[1,0],[0.5,1],[0,1]]
+color = "#1b2733"
+rough = 0.1
+
+[[shape]]            # rear door window, right
+kind = "prism"
+at = [-1.38, -0.79, 0.95]
+size = [1.06, 0.015, 0.41]
+outline = [[0,0],[1,0],[1,1],[0.4245,1]]
+color = "#1b2733"
+rough = 0.1
+
+# ---- wheels: cylinders laid down along y (turned 90 degrees about x)
+[[shape]]            # front left tyre
+kind = "cylinder"
+at = [1.03, 0.46, 0.21]
+size = [0.64, 0.64, 0.22]
+turn = [0, 0, 90]
+color = "#17181a"
+rough = 0.95
+
+[[shape]]            # front right tyre
+kind = "cylinder"
+at = [1.03, -1.10, 0.21]
+size = [0.64, 0.64, 0.22]
+turn = [0, 0, 90]
+color = "#17181a"
+rough = 0.95
+
+[[shape]]            # rear left tyre
+kind = "cylinder"
+at = [-1.67, 0.46, 0.21]
+size = [0.64, 0.64, 0.22]
+turn = [0, 0, 90]
+color = "#17181a"
+rough = 0.95
+
+[[shape]]            # rear right tyre
+kind = "cylinder"
+at = [-1.67, -1.10, 0.21]
+size = [0.64, 0.64, 0.22]
+turn = [0, 0, 90]
+color = "#17181a"
+rough = 0.95
+
+[[shape]]            # front left hub
+kind = "cylinder"
+at = [1.15, 0.58, 0.20]
+size = [0.40, 0.40, 0.24]
+turn = [0, 0, 90]
+color = "#c3c7cc"
+texture = "metal"
+rough = 0.3
+
+[[shape]]            # front right hub
+kind = "cylinder"
+at = [1.15, -0.98, 0.20]
+size = [0.40, 0.40, 0.24]
+turn = [0, 0, 90]
+color = "#c3c7cc"
+texture = "metal"
+rough = 0.3
+
+[[shape]]            # rear left hub
+kind = "cylinder"
+at = [-1.55, 0.58, 0.20]
+size = [0.40, 0.40, 0.24]
+turn = [0, 0, 90]
+color = "#c3c7cc"
+texture = "metal"
+rough = 0.3
+
+[[shape]]            # rear right hub
+kind = "cylinder"
+at = [-1.55, -0.98, 0.20]
+size = [0.40, 0.40, 0.24]
+turn = [0, 0, 90]
+color = "#c3c7cc"
+texture = "metal"
+rough = 0.3
+
+# ---- lamps
+[[shape]]            # head lamp, left
+kind = "box"
+at = [2.14, 0.48, 0.52]
+size = [0.07, 0.36, 0.13]
+color = "#fff4d0"
+rough = 0.2
+glow = 8
+
+[[shape]]            # head lamp, right
+kind = "box"
+at = [2.14, -0.84, 0.52]
+size = [0.07, 0.36, 0.13]
+color = "#fff4d0"
+rough = 0.2
+glow = 8
+
+[[shape]]            # tail lamp, left
+kind = "box"
+at = [-2.215, 0.46, 0.64]
+size = [0.05, 0.40, 0.14]
+color = "#d21a1a"
+rough = 0.3
+glow = 3
+
+[[shape]]            # tail lamp, right
+kind = "box"
+at = [-2.215, -0.86, 0.64]
+size = [0.05, 0.40, 0.14]
+color = "#d21a1a"
+rough = 0.3
+glow = 3
+
+# ---- trim
+[[shape]]            # grille
+kind = "box"
+at = [2.17, -0.42, 0.44]
+size = [0.04, 0.84, 0.18]
+color = "#15171a"
+rough = 0.6
+
+[[shape]]            # front bumper strip
+kind = "box"
+at = [2.13, -0.88, 0.26]
+size = [0.09, 1.76, 0.12]
+color = "#22252a"
+rough = 0.7
+
+[[shape]]            # rear bumper strip
+kind = "box"
+at = [-2.22, -0.88, 0.30]
+size = [0.06, 1.76, 0.14]
+color = "#22252a"
+rough = 0.7
+
+[[shape]]            # rear number plate
+kind = "box"
+at = [-2.225, -0.26, 0.50]
+size = [0.03, 0.52, 0.12]
+color = "#f2efe2"
+
+[[shape]]            # door seam: front of the front doors (both sides at once)
+kind = "box"
+at = [0.74, -0.905, 0.30]
+size = [0.015, 1.81, 0.60]
+color = "#1b3a6b"
+
+[[shape]]            # door seam between the doors
+kind = "box"
+at = [-0.28, -0.905, 0.30]
+size = [0.015, 1.81, 0.62]
+color = "#1b3a6b"
+
+[[shape]]            # door seam: back of the rear doors
+kind = "box"
+at = [-0.98, -0.905, 0.52]
+size = [0.015, 1.81, 0.40]
+color = "#1b3a6b"
+
+[[shape]]            # door handles, front
+kind = "box"
+at = [-0.20, -0.915, 0.80]
+size = [0.14, 1.83, 0.03]
+color = "#c3c7cc"
+texture = "metal"
+rough = 0.3
+
+[[shape]]            # door handles, rear
+kind = "box"
+at = [-0.92, -0.915, 0.80]
+size = [0.14, 1.83, 0.03]
+color = "#c3c7cc"
+texture = "metal"
+rough = 0.3
+
+[[shape]]            # mirror, left
+kind = "box"
+at = [0.62, 0.78, 0.93]
+size = [0.10, 0.20, 0.10]
+color = "#2f5fa8"
+rough = 0.3
+
+[[shape]]            # mirror, right
+kind = "box"
+at = [0.62, -0.98, 0.93]
+size = [0.10, 0.20, 0.10]
+color = "#2f5fa8"
+rough = 0.3

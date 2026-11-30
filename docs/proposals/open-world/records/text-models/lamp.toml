@@ -1,0 +1,92 @@
+# A street lamp, about 6 m tall, its arm reaching 2 m over the road (+x).
+[model]
+name = "street lamp"
+
+[[shape]]            # the foot plate
+kind = "cylinder"
+at = [-0.24, -0.24, 0]
+size = [0.48, 0.48, 0.06]
+color = "#2b3437"
+texture = "metal"
+rough = 0.5
+sides = 12
+
+[[shape]]            # the base, where the door for the wiring is
+kind = "cylinder"
+at = [-0.15, -0.15, 0]
+size = [0.30, 0.30, 1.1]
+color = "#2f3a3d"
+texture = "metal"
+rough = 0.4
+sides = 12
+
+[[shape]]            # the base's shoulder
+kind = "cone"
+at = [-0.15, -0.15, 1.1]
+size = [0.30, 0.30, 0.5]
+color = "#2f3a3d"
+texture = "metal"
+rough = 0.4
+sides = 12
+
+[[shape]]            # the pole
+kind = "cylinder"
+at = [-0.075, -0.075, 0]
+size = [0.15, 0.15, 5.6]
+color = "#2f3a3d"
+texture = "metal"
+rough = 0.4
+sides = 12
+
+[[shape]]            # the pole's cap
+kind = "sphere"
+at = [-0.09, -0.09, 5.5]
+size = [0.18, 0.18, 0.18]
+color = "#2f3a3d"
+texture = "metal"
+rough = 0.4
+sides = 10
+
+[[shape]]            # the arm, first rising at 60 degrees from upright toward +x
+kind = "cylinder"
+at = [0.383, -0.05, 5.30]
+size = [0.10, 0.10, 1.0]
+turn = [0, 60, 0]
+color = "#2f3a3d"
+texture = "metal"
+rough = 0.4
+sides = 10
+
+[[shape]]            # then level, out to the lamp head
+kind = "cylinder"
+at = [1.10, -0.05, 5.67]
+size = [0.10, 0.10, 0.72]
+turn = [0, 90, 0]
+color = "#2f3a3d"
+texture = "metal"
+rough = 0.4
+sides = 10
+
+[[shape]]            # the lamp head's housing
+kind = "sphere"
+at = [1.25, -0.19, 5.92]
+size = [0.82, 0.38, 0.20]
+color = "#2b3437"
+texture = "metal"
+rough = 0.4
+sides = 12
+
+[[shape]]            # the glass under it
+kind = "sphere"
+at = [1.40, -0.14, 5.87]
+size = [0.58, 0.28, 0.13]
+color = "#fff1c4"
+rough = 0.2
+glow = 14
+sides = 12
+
+[light]
+at = [1.69, 0, 5.85]
+radius = 17
+color = "#ffd28a"
+strength = 5.5
