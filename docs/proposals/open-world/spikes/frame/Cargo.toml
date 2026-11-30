@@ -1,0 +1,39 @@
+# Study spike (not engine code): a frame of the district on wgpu, natively and in a browser.
+[package]
+name = "frame"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ow_shared = { path = "../shared" }
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = "30.0.2"
+pollster = "1.0.3"
+png = "0.18"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "30.0.2", default-features = false, features = ["std", "webgpu", "wgsl"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Performance"] }
+
+[profile.release]
+debug = false
+strip = true
+
+# The browser build, size first, as the engine's web player is built.
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

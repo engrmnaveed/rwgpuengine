@@ -1,0 +1,19 @@
+# Study spike (not engine code): `ow`, the command the asset runs and the pictures used.
+[package]
+name = "ow"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ow_shared = { path = "../shared" }
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+png = "0.18"
+zune-jpeg = "0.5"
+zune-core = "0.5"
+
+[profile.release]
+debug = false
+strip = true
+
+[workspace]

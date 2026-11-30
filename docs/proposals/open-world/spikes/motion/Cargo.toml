@@ -1,0 +1,21 @@
+# Study spike (not engine code): a car and a walker off the grid, with collisions, on three
+# kinds of number. No dependency but the spikes' shared code.
+[package]
+name = "motion"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ow_shared = { path = "../shared" }
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+
+[profile.release]
+debug = false
+strip = true
+panic = "abort"
+
+[workspace]

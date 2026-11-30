@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>open-world frame spike</title>
+<pre id="out">starting</pre>
+<script type="module">
+import init, { run, pixels } from './pkg/frame.js';
+const out = document.getElementById('out');
+window.results = [];
+try {
+  out.textContent += '\nnavigator.gpu: ' + (navigator.gpu ? 'present' : 'MISSING');
+  await init();
+  const sizes = (new URLSearchParams(location.search).get('sizes') || '1280x720,1920x1080').split(',');
+  for (const s of sizes) {
+    const [w, h] = s.split('x').map(Number);
+    const r = await run(w, h, 40);
+    window.results.push(r);
+    out.textContent += '\n' + r;
+    if (w === 1280) {
+      // The street by day, for the driver to save: base64 in pieces, since a page cannot write files.
+      const px = pixels();
+      let bin = '';
+      for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
+      window.frame = btoa(bin);
+    }
+  }
+  window.done = true;
+} catch (e) {
+  window.error = String(e && e.stack || e);
+  out.textContent += '\nERROR ' + window.error;
+  window.done = true;
+}
+</script>

@@ -1,0 +1,105 @@
+# A measurement, not a gate: the spikes of the open-world study on GitHub's hosted runners,
+# which have no real graphics card. It answers three things the study's machine cannot:
+# whether the movement spike reaches the same state hashes on real x86-64 hardware, whether the
+# CPU reference's picture (structure and look) is the same bytes on every system, and how far
+# the software adapters' pictures are from it and from each other.
+# Results and how to read them: docs/proposals/open-world/spikes/README.md.
+name: open-world-probe
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/proposals/open-world/spikes/**
+      - .github/workflows/open-world-probe.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-world-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: ${{ matrix.os }} / ${{ matrix.backend }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux has no GPU: Mesa's software Vulkan driver, lavapipe.
+          - { os: ubuntu-latest, backend: vulkan, packages: "mesa-vulkan-drivers libvulkan1" }
+          # Windows: Direct3D 12; without a GPU that is WARP, Microsoft's software adapter.
+          - { os: windows-latest, backend: dx12, packages: "" }
+          # macOS: Metal on the runner's virtual GPU.
+          - { os: macos-latest, backend: metal, packages: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      SPIKES: docs/proposals/open-world/spikes
+      WGPU_BACKEND: ${{ matrix.backend }}
+      LABEL: ${{ matrix.os }} / ${{ matrix.backend }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/spike-target
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: open-world-${{ matrix.backend }}
+          workspaces: |
+            docs/proposals/open-world/spikes/frame -> ../../../../../spike-target
+      - name: Install drivers
+        if: matrix.packages != ''
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          sudo apt-get install -y --no-install-recommends $PACKAGES \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $PACKAGES; }
+      - name: Build spikes
+        run: |
+          for s in motion motion_rapier tool frame; do (cd "$SPIKES/$s" && cargo build --release); done
+      - name: Movement and traffic (state hashes, step times)
+        run: |
+          mkdir -p probe-out
+          exe=""; [ "$RUNNER_OS" = Windows ] && exe=".exe"
+          cpus=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")
+          echo "runner: $ImageOS $ImageVersion, $RUNNER_ARCH, $cpus CPUs; WGPU_BACKEND=$WGPU_BACKEND" | tee probe-out/runner.txt
+          "$CARGO_TARGET_DIR/release/motion$exe" 2>&1 | tee probe-out/motion.txt
+          "$CARGO_TARGET_DIR/release/motion_rapier$exe" 2>&1 | tee probe-out/motion_rapier.txt
+      - name: The CPU reference (the same bytes everywhere?)
+        run: |
+          exe=""; [ "$RUNNER_OS" = Windows ] && exe=".exe"
+          for cam in street corner roof; do for time in day night; do
+            "$CARGO_TARGET_DIR/release/ow$exe" district shot "probe-out/cpu-$cam-$time.png" --cam $cam --time $time 2>&1 | sed 's/^wrote [^:]*:/cpu reference '"$cam $time"':/' | tee -a probe-out/cpu.txt
+          done; done
+      - name: The frame on this runner's adapter
+        env:
+          SPIKE_QUICK: "1"
+          SPIKE_SIZES: "1280x720"
+        run: |
+          exe=""; [ "$RUNNER_OS" = Windows ] && exe=".exe"
+          "$CARGO_TARGET_DIR/release/frame$exe" probe-out 2>&1 | tee probe-out/frame.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### $LABEL"
+            echo
+            echo '```text'
+            cat probe-out/runner.txt probe-out/motion.txt probe-out/motion_rapier.txt probe-out/cpu.txt probe-out/frame.txt 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The GPU's frames (raw RGBA, 1280 x 720), so the adapters' pictures can be compared pixel by pixel.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: open-world-probe-${{ matrix.os }}-${{ matrix.backend }}
+          path: |
+            probe-out/gpu-*.rgba
+            probe-out/*.txt
+          retention-days: 14
+          if-no-files-found: warn

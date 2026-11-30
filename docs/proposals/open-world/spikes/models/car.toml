@@ -1,0 +1,104 @@
+# A four-door car, 4.4 m long, nose toward +x, standing on z = 0 with its middle at x = 0, y = 0.
+[model]
+name = "car"
+
+[[shape]]            # the body: a side outline pushed through the car's width
+kind = "prism"
+at = [-2.2, -0.85, 0.28]
+size = [4.4, 1.7, 0.62]
+color = "#b3272d"
+texture = "metal"
+rough = 0.25
+outline = [[0.0, 0.1], [0.03, 0.0], [0.97, 0.0], [1.0, 0.15], [1.0, 0.72], [0.9, 0.95], [0.72, 1.0], [0.1, 1.0], [0.0, 0.8]]
+
+[[shape]]            # the cabin: glass all round
+kind = "prism"
+at = [-1.55, -0.78, 0.9]
+size = [2.5, 1.56, 0.52]
+color = "#1b2630"
+rough = 0.1
+outline = [[0.0, 0.0], [1.0, 0.0], [0.74, 1.0], [0.16, 1.0]]
+
+[[shape]]            # the roof
+kind = "box"
+at = [-1.17, -0.74, 1.4]
+size = [1.5, 1.48, 0.05]
+color = "#b3272d"
+texture = "metal"
+rough = 0.25
+
+[[shape]]            # wheels: cylinders turned onto their side (a turn is about the middle of the shape's box)
+kind = "cylinder"
+at = [1.02, -1.07, 0.2]
+size = [0.64, 0.64, 0.24]
+turn = [0, 0, 90]
+color = "#18181a"
+sides = 12
+rough = 0.9
+
+[[shape]]
+kind = "cylinder"
+at = [1.02, 0.43, 0.2]
+size = [0.64, 0.64, 0.24]
+turn = [0, 0, 90]
+color = "#18181a"
+sides = 12
+rough = 0.9
+
+[[shape]]
+kind = "cylinder"
+at = [-1.66, -1.07, 0.2]
+size = [0.64, 0.64, 0.24]
+turn = [0, 0, 90]
+color = "#18181a"
+sides = 12
+rough = 0.9
+
+[[shape]]
+kind = "cylinder"
+at = [-1.66, 0.43, 0.2]
+size = [0.64, 0.64, 0.24]
+turn = [0, 0, 90]
+color = "#18181a"
+sides = 12
+rough = 0.9
+
+[[shape]]            # head lamps
+kind = "box"
+at = [2.17, -0.74, 0.62]
+size = [0.05, 0.36, 0.14]
+color = "#fff6d8"
+glow = 8
+
+[[shape]]
+kind = "box"
+at = [2.17, 0.38, 0.62]
+size = [0.05, 0.36, 0.14]
+color = "#fff6d8"
+glow = 8
+
+[[shape]]            # tail lamps
+kind = "box"
+at = [-2.22, -0.74, 0.66]
+size = [0.05, 0.3, 0.12]
+color = "#e02a20"
+glow = 5
+
+[[shape]]
+kind = "box"
+at = [-2.22, 0.44, 0.66]
+size = [0.05, 0.3, 0.12]
+color = "#e02a20"
+glow = 5
+
+[[shape]]            # bumpers
+kind = "box"
+at = [2.12, -0.8, 0.3]
+size = [0.12, 1.6, 0.16]
+color = "#2a2c30"
+
+[[shape]]
+kind = "box"
+at = [-2.24, -0.8, 0.3]
+size = [0.12, 1.6, 0.16]
+color = "#2a2c30"

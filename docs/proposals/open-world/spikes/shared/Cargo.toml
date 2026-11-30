@@ -1,0 +1,12 @@
+# Study spike (not engine code): what the open-world spikes share.
+[package]
+name = "ow_shared"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The engine's own exact sine and cosine, its RNG and its hash, unchanged.
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+
+[workspace]

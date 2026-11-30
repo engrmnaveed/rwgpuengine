@@ -1,0 +1,27 @@
+# A district, as text. Lengths are metres.
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]        # along x and along y
+block = [76.8, 57.6]   # a block of lots
+street = 14            # between two blocks: 8 m of road, 3 m of pavement on each side
+
+[[zone]]               # what stands on which blocks; a later zone wins
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 2]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [4, 3]
+to = [4, 3]

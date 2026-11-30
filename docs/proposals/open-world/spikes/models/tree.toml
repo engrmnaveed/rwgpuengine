@@ -1,0 +1,35 @@
+# A street tree, about 7 m.
+[model]
+name = "tree"
+
+[[shape]]
+kind = "cylinder"
+at = [-0.17, -0.17, 0]
+size = [0.34, 0.34, 3.0]
+color = "#6b5038"
+texture = "bark"
+sides = 8
+
+[[shape]]
+kind = "sphere"
+at = [-1.9, -1.9, 2.4]
+size = [3.8, 3.8, 3.4]
+color = "#4f8a3a"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-1.2, -0.4, 4.1]
+size = [2.6, 2.4, 2.6]
+color = "#5c9a42"
+texture = "leaves"
+sides = 10
+
+[[shape]]
+kind = "sphere"
+at = [-0.9, -2.0, 3.3]
+size = [2.4, 2.4, 2.2]
+color = "#457c34"
+texture = "leaves"
+sides = 10

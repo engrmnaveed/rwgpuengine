@@ -1,0 +1,22 @@
+# Study spike (not engine code): the same kind of scene in a rented physics library, to weigh
+# against the owned one: Rapier in 3D with its cross-platform determinism feature.
+[package]
+name = "motion_rapier"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rapier3d = { version = "=0.36.1", features = ["enhanced-determinism"] }
+ow_shared = { path = "../shared" }
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+
+[profile.release]
+debug = false
+strip = true
+panic = "abort"
+
+[workspace]
