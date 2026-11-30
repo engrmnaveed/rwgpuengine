@@ -58,8 +58,11 @@ every problem a diagnostic with a code, and the limits on the work of one step
 
 | piece | what | done when | runs on | waits for | state |
 |---|---|---|---|---|---|
-| **D1** | **One home per fact, views generated.** See below. | A person who directs agents opens one page and sees the vision, the plan, decisions waiting and made, and what is open on GitHub, and can act from it. No sentence about the project's state is kept in two files. | Opus | the owner's yes to publish it (Q24) | in progress |
+| **D1** | **One home per fact, views generated.** See below. | A person who directs agents opens one page and sees the vision, the plan, decisions waiting and made, and what is open on GitHub, and can act from it. No sentence about the project's state is kept in two files. | Opus |  | done |
 | **D2** | **The architecture for people who contribute by hand.** `architecture.md` stays complete and current, with drawings. A change to the architecture changes that page in the same pull request. | with every piece | every piece | none | ongoing |
+
+The audit of 2026-11-25 numbered its decisions D1 to D10, and records of that week use those numbers for
+decisions. In the plan, D1 and D2 are these two pieces.
 
 ### D1 in detail
 
@@ -80,9 +83,9 @@ With it: the pages that repeat each other are merged or retired (`mvp-plan.md`, 
 the README, the "built so far" sentences of the open questions, the progress log's summaries of commits),
 and the handover's PDFs come from the same renderer.
 
-## Track A: the desktop app
+## Track A: the game studio, GameStudio16x
 
-A game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
+GameStudio16x, a game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
 repository, led by its own agent, with Claude Code and Codex built in. This repository holds only its
 [handover](handoff/desktop-app/README.md) and the engine's side of the channel between the two (E3, E4).
 The two agents do not share a session: they meet on GitHub, in issues and releases.
@@ -91,21 +94,19 @@ The two agents do not share a session: they meet on GitHub, in issues and releas
 
 One sub-session at a time, and the open-world study (E5) beside them.
 
-1. **D1**, the documents and the project view. It makes every later piece cheaper to follow.
-2. **E1**, the replay link, then the two playtest aids.
-3. **E2**, templates and their budgets.
-4. **E3**, versions and releases. The app's update flow needs it.
-5. **E5**, the open-world study: started on 2026-11-30 on the owner's yes (Q20), and running beside the pieces above. Everything in full 3D waits for it.
-6. **E4**, **E6**, then **E7** and **E8** as the owner orders them.
+1. **E1**, the replay link, then the two playtest aids.
+2. **E2**, templates and their budgets.
+3. **E3**, versions and releases. The studio's update flow needs it.
+4. **E5**, the open-world study: started on 2026-11-30 on the owner's yes (Q20), and running beside the pieces above. Everything in full 3D waits for it.
+5. **E4**, **E6**, then **E7** and **E8** as the owner orders them.
 
 ## Waiting for the owner
 
 | | question | recommendation |
 |---|---|---|
 | [Q21](open-questions.md#q21-what-stays-pixel-exact-in-a-template-with-textures-and-lighting) | What stays pixel-exact in a template with textures and lighting? | Decide with the study's numbers (E5). |
-| [Q22](open-questions.md#q22-how-a-report-from-the-desktop-app-proves-the-channel-it-came-through) | How a report from the desktop app proves the channel it came through. | A GitHub App of the project, and reproduce before trust |
-| [Q23](open-questions.md#q23-the-studios-name-in-the-family-of-the-firms-diskuse16x) | The studio's name, in the family of the firm's DiskUse16x. | GameStudio16x |
-| [Q24](open-questions.md#q24-publish-the-project-view-on-the-pages-site) | Publish the project view on the Pages site? | Yes, when D1 is built, under `/rwgpuengine/project/` beside the games. |
+| [Q22](open-questions.md#q22-how-a-report-from-the-studio-proves-the-channel-it-came-through) | How a report from the studio proves the channel it came through. | A GitHub App of the project, and reproduce before trust |
+| [Q24](open-questions.md#q24-publish-the-project-view-on-the-pages-site) | Publish the project view on the Pages site? | Yes |
 | [Q25](open-questions.md#q25-a-first-tagged-release-on-github-when-e3-is-built) | A first tagged release on GitHub when E3 is built? | Yes: `0.2.0`, built by `cargo xtask dist` for three systems, with notes a program can read. |
 | [Q19](open-questions.md#q19-publish-river-town-on-the-pages-site-next-to-tiny-town) | Publish River Town on the Pages site next to Tiny Town? | Yes, with the replay fix (E1). |
 | [Q18](open-questions.md#q18-what-river-towns-two-builders-asked-for-which-is-built-and-when) | What River Town's two builders asked for: which is built, and when? | (a) and (b) before step 7's game work (now E6), as two small pieces |

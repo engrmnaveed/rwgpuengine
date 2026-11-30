@@ -2,7 +2,7 @@
 
 > The product, as far as the engine's side can specify it. The owner's decisions are marked. Everything
 > else is a proposal that the studio's lead agent may change on measured numbers, with a record of why.
-> "The studio" is the working word until the owner has chosen the name (part 4).
+> The owner has named it **GameStudio16x** (part 4); "the studio" below is that product.
 
 ## The job
 
@@ -19,7 +19,8 @@ not another engine.
 
 ## Decided by the owner
 
-- A separate open-source project, with the brand of the firm, 16X Brains (part 4).
+- A separate open-source project, with the brand of the firm, 16X Brains, and the name GameStudio16x
+  (part 4).
 - A game-building studio now. Other ways to build may be supported later.
 - Claude Code and Codex are built in. Each can be used by its command line or through the Claude desktop
   app.
@@ -266,7 +267,6 @@ playtests as the safety net. Sharing a game with `rwgpu export web`.
 
 | question | recommendation | why |
 |---|---|---|
-| The name | GameStudio16x (part 4). | It follows DiskUse16x and says what the studio is. |
 | Who is the producer? | A person who directs an agent and judges the result: designer, teacher or developer. Not a child. | It sets every word on the screen. A narrower answer is welcome. |
 | Which systems first? | macOS and Windows together, Linux next. | The engine is tested on all three; most producers are on the first two. DiskUse16x began on the Mac. |
 | The licence | Apache-2.0, as the engine has. DiskUse16x is MIT. | The studio drives the engine and may one day link its crates; one licence across both is simplest. Either works. |
