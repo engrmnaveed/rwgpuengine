@@ -1,0 +1,19 @@
+doc = "A tree, one cell. Tree 1. Needs nothing beside it."
+
+[[shape]]                  # trunk
+kind = "cylinder"
+at = [0.42, 0.42, 0]
+size = [0.16, 0.16, 0.4]
+color = "#6b4a2b"
+
+[[shape]]                  # crown
+kind = "cone"
+at = [0.12, 0.12, 0.3]
+size = [0.76, 0.76, 1.0]
+color = "#2f7a3a"
+
+[[shape]]
+kind = "cone"
+at = [0.22, 0.22, 0.85]
+size = [0.56, 0.56, 0.8]
+color = "#3a8c45"

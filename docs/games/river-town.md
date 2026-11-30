@@ -136,6 +136,10 @@ import, sound, saving a town, income over time (a timer is outside the data rule
 - **Cold-agent run 10:** a fresh agent, an empty folder, `rwgpu new` and this page from "In one sentence" to
   "Controls". It passes if every rule is supported, `rwgpu check` is clean, its own playtests pass and its
   picture reads as a town. Time, tool calls, connections and what it stumbled on are reported as before.
+  **Run on 2026-11-30: PASS** ([record](../experiments/2026-11-30-cold-agent-10.md)). In 25 min 55 s and 79
+  tool calls it built every rule, with 72 connections, 4 playtests and a picture that reads as a town; it
+  read the bridge job as three bridge cells, as the build here does, and said so on the screen. Its
+  playtests notice 82 of 158 changes to its rules; what it stumbled on was fixed in the docs.
 
 ## Pieces and agents
 
@@ -184,8 +188,9 @@ spec's meaning exactly):
   `Bridge n/3`, and no hint or banner says a crossing was checked. **The exact check, the far bank reached
   from the near bank along roads and bridges, is step 7's:** the same path question the walkers need (T3:
   path finding is not a data rule). The spec's rule 3 asks neither that roads connect nor that the far
-  bank be reached. Decided by the supervisor on 2026-11-30, and reversible: one card and one rule change
-  when step 7 can ask the path question.
+  bank be reached. Proposed by the supervisor and confirmed by the owner on 2026-11-30, answering "Keep the
+  bridge job as three bridge cells until step 7?" with "Yes, keep it"; reversible: one card and one rule
+  change when step 7 can ask the path question.
 - **Tools that come later** start disabled and are enabled when their stage is reached.
 - **The banner** says what the first stage asks ("Build the hamlet: 4 houses, a well and a farm"), then
   each stage reached, as the spec quotes them: "The hamlet is ready!", "River Town is a village!", "River
@@ -225,9 +230,9 @@ the coins not matter.
 | the folder `rwgpu export web` writes, with the WebGPU player | 951,355 bytes: the player 848,376, the game 102,979 | `players.river_town_folder_bytes` (1,600,000) |
 
 Both players show the town within the pixel limit: of River Town's pictures, the GPU draws one a pixel
-apart from the reference and the rest the same (the limit is 24); the native player replays its six
-playtests to the engine's state, 0 pixels apart; and a headless Chrome plays all 17 example playtests, River
-Town's six among them, to the engine's state on WebGPU and on the CPU. No budget limit was raised.
+apart from the reference and the rest the same (the limit is 24); the native player replays its seven
+playtests to the engine's state, 0 pixels apart; and a headless Chrome plays all 18 example playtests, River
+Town's seven among them, to the engine's state on WebGPU and on the CPU. No budget limit was raised.
 
 **What the playtests pin.** Each rule above was changed in a copy of `scenes/valley.toml`, one change at a
 time, and the playtests run: 133 changes (every hint, every price and its hint, every refund, every job's

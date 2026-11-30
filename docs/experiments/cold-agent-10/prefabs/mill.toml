@@ -1,0 +1,33 @@
+doc = "A mill, 2 x 2. Mill 12. Must touch a road and the river."
+footprint = [2, 2]
+place = [{ touching = ["road"] }, { touching = ["river"] }]
+
+[[shape]]                  # tower
+kind = "cylinder"
+at = [0.3, 0.3, 0]
+size = [1.3, 1.3, 1.7]
+color = "#ddd3c0"
+
+[[shape]]                  # cap
+kind = "cone"
+at = [0.25, 0.25, 1.7]
+size = [1.4, 1.4, 0.8]
+color = "#6b4a2b"
+
+[[shape]]                  # sails, on the +x side: one upright...
+kind = "box"
+at = [1.74, 0.85, 0.5]
+size = [0.06, 0.2, 1.9]
+color = "#f4efe4"
+
+[[shape]]                  # ...and one across
+kind = "box"
+at = [1.72, 0.0, 1.35]
+size = [0.1, 1.9, 0.2]
+color = "#f4efe4"
+
+[[shape]]                  # hub
+kind = "box"
+at = [1.6, 0.82, 1.32]
+size = [0.36, 0.26, 0.26]
+color = "#4a3a2a"

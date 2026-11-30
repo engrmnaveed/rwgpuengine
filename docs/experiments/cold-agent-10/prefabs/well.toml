@@ -1,0 +1,32 @@
+doc = "A well, one cell. Well 3. Must touch a road."
+place = { touching = ["road"] }
+
+[[shape]]                  # stone ring
+kind = "cylinder"
+at = [0.2, 0.2, 0]
+size = [0.6, 0.6, 0.45]
+color = "#a3a09a"
+
+[[shape]]                  # water
+kind = "cylinder"
+at = [0.3, 0.3, 0.45]
+size = [0.4, 0.4, 0.02]
+color = "#3d7fc4"
+
+[[shape]]                  # posts
+kind = "box"
+at = [0.22, 0.47, 0.45]
+size = [0.06, 0.06, 0.55]
+color = "#6b4a2b"
+
+[[shape]]
+kind = "box"
+at = [0.72, 0.47, 0.45]
+size = [0.06, 0.06, 0.55]
+color = "#6b4a2b"
+
+[[shape]]                  # little roof
+kind = "roof"
+at = [0.12, 0.25, 1.0]
+size = [0.76, 0.5, 0.25]
+color = "#8a3b2e"

@@ -1,0 +1,2 @@
+doc = "A dirt road, one cell. Road 1. Stands on grass or meadow; needs nothing beside it."
+tile = { color = "#c2a878" }

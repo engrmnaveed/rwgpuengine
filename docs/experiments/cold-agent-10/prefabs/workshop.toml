@@ -1,0 +1,33 @@
+doc = "A workshop, 2 x 3. Workshop 8. Must touch a road."
+footprint = [2, 3]
+place = { touching = ["road"] }
+
+[[shape]]                  # walls
+kind = "box"
+at = [0.1, 0.1, 0]
+size = [1.8, 2.8, 1.0]
+color = "#a07a52"
+
+[[shape]]                  # big door on the +x side
+kind = "box"
+at = [1.91, 1.1, 0]
+size = [0.05, 0.8, 0.75]
+color = "#4a3424"
+
+[[shape]]                  # lean-to roof, rising toward +x
+kind = "wedge"
+at = [0.05, 0.05, 1.0]
+size = [1.9, 2.9, 0.6]
+color = "#56606e"
+
+[[shape]]                  # chimney
+kind = "box"
+at = [0.3, 2.2, 1.0]
+size = [0.3, 0.3, 1.1]
+color = "#6e6a66"
+
+[[shape]]                  # logs by the wall
+kind = "box"
+at = [1.92, 0.25, 0]
+size = [0.06, 0.6, 0.3]
+color = "#7a5230"

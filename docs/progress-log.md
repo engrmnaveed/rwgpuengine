@@ -7,6 +7,19 @@ findings that are not code (experiment results, surprises, things to remember).
 > keep it: read `slate` as `rwgpu` and `slate_*` crates as `rwgpuengine_*`
 > ([ADR 0019](decisions/0019-name-rwgpuengine.md)).
 
+## 2026-11-30 — Step 6, piece 5: cold-agent run 10, River Town from its spec
+
+- **PASS** ([record](experiments/2026-11-30-cold-agent-10.md)): a fresh agent with `rwgpu new` and the spec
+  from "In one sentence" to "Controls" built River Town in 25 min 55 s and 79 tool calls: every rule, 72
+  connections, 4 playtests, `check` clean, a picture that reads as a town. It read "a bridge to the far bank"
+  as three bridge cells, as the reference build does (the owner confirmed that reading the same day), and
+  said so on the screen. Its playtests notice 82 of 158 changes to its rules, one at a time.
+- **Where it and piece 6.4 both stumbled**, now in the docs an agent reads: taps hidden by what stands in
+  front (`--place` says why there is no pixel), counts on a disabled owner, a toolbar with no bar behind it,
+  the facing's wrap, off-screen warnings on a large map; also a limits row on turning left over from before
+  piece 6.1, a row on rules about where copies stand, and the web player's camera buttons, which only
+  `rwgpu help serve` named. No engine feature, format or limit changed; its ten feature requests are listed.
+
 ## 2026-11-30 — Step 6, piece 4: River Town, the game
 
 - **First, the texts no page shows left the web builds** ([ADR 0032](decisions/0032-texts-no-page-shows-leave-the-web-builds.md)):

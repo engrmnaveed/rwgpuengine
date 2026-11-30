@@ -1,0 +1,153 @@
+# Playtest: the first stage. Eight cells of road, three houses and a well above it, a house and
+# a farm below it: the hamlet's job card is done, which pays 70 coins and unlocks Mill, Market and Bridge.
+# Taps: every pixel is a ground cell under the scene's camera (center [17, 13], zoom 0.75).
+
+[test]
+doc = "Build the hamlet: 40 coins pay for 8 roads, 4 houses, a well and a farm; the village begins."
+scene = "scenes/main.toml"
+frames = 40
+
+[[input]]
+frame = 2
+tap = [336, 174]      # (10, 12) road
+
+[[input]]
+frame = 4
+tap = [360, 186]      # (11, 12) road
+
+[[input]]
+frame = 6
+tap = [384, 198]      # (12, 12) road
+
+[[input]]
+frame = 8
+tap = [408, 210]      # (13, 12) road
+
+[[input]]
+frame = 10
+tap = [432, 222]      # (14, 12) road
+
+[[input]]
+frame = 12
+tap = [456, 234]      # (15, 12) road
+
+[[input]]
+frame = 14
+tap = [480, 246]      # (16, 12) road
+
+[[input]]
+frame = 16
+tap = [504, 258]      # (17, 12) road
+
+[[input]]
+frame = 18
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 20
+tap = [384, 150]      # (10, 10) house
+
+[[input]]
+frame = 22
+tap = [432, 174]      # (12, 10) house
+
+[[input]]
+frame = 24
+tap = [480, 198]      # (14, 10) house
+
+[[input]]
+frame = 26
+tap = [384, 222]      # (13, 13) house
+
+[[input]]
+frame = 28
+tap = [200, 516]      # button Well
+
+[[input]]
+frame = 30
+tap = [504, 234]      # (16, 11) well
+
+[[input]]
+frame = 32
+tap = [280, 516]      # button Farm
+
+[[input]]
+frame = 34
+tap = [312, 186]      # (10, 13) farm
+
+# ---- the card before the last building, and the stage after it
+
+[[expect]]
+frame = 34
+entity = "card_hamlet"
+text = "Hamlet\nHouses 4/4\nWell 1/1\nFarm 0/1"
+
+[[expect]]
+frame = 34
+entity = "charter"
+props = { stage = 1 }
+
+[[expect]]
+prefab = "road"
+count = 8
+
+[[expect]]
+prefab = "house"
+count = 4
+
+[[expect]]
+prefab = "house"
+pos = [13, 13]
+
+[[expect]]
+prefab = "well"
+pos = [16, 11]
+
+[[expect]]
+prefab = "farm"
+pos = [10, 13]
+
+[[expect]]                   # 40 - 8 - 16 - 3 - 8 = 5, then +70 for the village
+entity = "town"
+props = { coins = 75 }
+text = "Coins: 75"
+
+[[expect]]
+entity = "charter"
+props = { stage = 2, houses = 4, wells = 1, farms = 1 }
+
+[[expect]]
+entity = "card_hamlet"
+enabled = false
+
+[[expect]]
+entity = "card_village"
+enabled = true
+text = "Village\nHouses 4/8\nMill 0/1\nMarket 0/1\nBridge 0/3"
+
+[[expect]]
+entity = "btn_mill"
+enabled = true
+
+[[expect]]
+entity = "lock_mill"
+enabled = false
+
+[[expect]]
+entity = "btn_bridge"
+enabled = true
+
+[[expect]]
+entity = "btn_workshop"
+enabled = false
+
+[[expect]]
+entity = "banner_news"
+text = "The hamlet is ready!"
+
+[[expect]]                   # nothing was refused on the way
+event = "blocked"
+at_most = 0
+
+[[shot]]
+reference = "tests/refs/hamlet.png"

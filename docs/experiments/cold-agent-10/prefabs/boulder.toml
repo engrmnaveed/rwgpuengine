@@ -1,0 +1,14 @@
+doc = "Scenery: a boulder on rock. Nothing can be built on rock."
+allow = ["W0301", "W0303"]   # the valley is larger than the screen: boulders off it are expected
+
+[[shape]]
+kind = "box"
+at = [0.15, 0.2, 0]
+size = [0.7, 0.6, 0.4]
+color = "#8d8a84"
+
+[[shape]]
+kind = "box"
+at = [0.3, 0.32, 0.4]
+size = [0.42, 0.35, 0.22]
+color = "#a29e97"

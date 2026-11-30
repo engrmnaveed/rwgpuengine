@@ -1,0 +1,559 @@
+# Playtest: rules 1 to 4, one at a time, and every hint of rule 3. Under the scene's camera
+# (center [17, 13], zoom 0.75). The hamlet is built on the way, so the village's tools can be tried.
+
+[test]
+doc = "Every refusal says why and costs nothing; road and tree need no road; Clear refunds; Turn wraps."
+scene = "scenes/main.toml"
+frames = 140
+
+[[input]]
+frame = 2
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 4
+tap = [768, 198]      # (20, 4) house far from a road: touching
+
+[[input]]
+frame = 6
+tap = [720, 318]      # (24, 10) house on the river: terrain
+
+[[input]]
+frame = 8
+tap = [280, 516]      # button Farm
+
+[[input]]
+frame = 10
+tap = [96, 390]       # (14, 26) farm over the valley's edge: edge
+
+[[input]]
+frame = 12
+tap = [360, 516]      # button Tree
+
+[[input]]
+frame = 14
+tap = [384, 54]       # (6, 6) tree, no road needed: placed
+
+[[input]]
+frame = 16
+tap = [40, 516]       # button Road
+
+[[input]]
+frame = 18
+tap = [408, 66]       # (7, 6) road, no road needed: placed
+
+[[input]]
+frame = 20
+tap = [920, 516]      # button Clear
+
+[[input]]
+frame = 22
+tap = [312, 66]       # (5, 8) clear on bare ground
+
+[[input]]
+frame = 24
+tap = [408, 66]       # (7, 6) clear the road: +1
+
+[[input]]
+frame = 26
+tap = [384, 54]       # (6, 6) clear the tree: +1
+
+[[input]]
+frame = 28
+tap = [440, 516]      # button Mill
+
+[[input]]
+frame = 30
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 32
+tap = [40, 516]       # button Road
+
+[[input]]
+frame = 34
+tap = [336, 174]      # (10, 12) road
+
+[[input]]
+frame = 36
+tap = [360, 186]      # (11, 12) road
+
+[[input]]
+frame = 38
+tap = [384, 198]      # (12, 12) road
+
+[[input]]
+frame = 40
+tap = [408, 210]      # (13, 12) road
+
+[[input]]
+frame = 42
+tap = [432, 222]      # (14, 12) road
+
+[[input]]
+frame = 44
+tap = [456, 234]      # (15, 12) road
+
+[[input]]
+frame = 46
+tap = [480, 246]      # (16, 12) road
+
+[[input]]
+frame = 48
+tap = [504, 258]      # (17, 12) road
+
+[[input]]
+frame = 50
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 52
+tap = [384, 150]      # (10, 10) house, turned 90
+
+[[input]]
+frame = 54
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 56
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 58
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 60
+tap = [432, 174]      # (12, 10) house
+
+[[input]]
+frame = 62
+tap = [480, 198]      # (14, 10) house
+
+[[input]]
+frame = 64
+tap = [384, 154]      # tap the house at (10, 10): taken
+
+[[input]]
+frame = 66
+tap = [280, 516]      # button Farm
+
+[[input]]
+frame = 68
+tap = [288, 150]      # (8, 12) farm over the road: occupied
+
+[[input]]
+frame = 70
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 72
+tap = [384, 222]      # (13, 13) house
+
+[[input]]
+frame = 74
+tap = [200, 516]      # button Well
+
+[[input]]
+frame = 76
+tap = [504, 234]      # (16, 11) well
+
+[[input]]
+frame = 78
+tap = [280, 516]      # button Farm
+
+[[input]]
+frame = 80
+tap = [312, 186]      # (10, 13) farm: the hamlet is done
+
+[[input]]
+frame = 82
+tap = [440, 516]      # button Mill
+
+[[input]]
+frame = 84
+tap = [432, 246]      # (15, 13) mill by a road, not the river
+
+[[input]]
+frame = 86
+tap = [552, 354]      # (22, 15) mill by the river, not a road
+
+[[input]]
+frame = 88
+tap = [600, 516]      # button Bridge
+
+[[input]]
+frame = 90
+tap = [528, 270]      # (18, 12) bridge on grass
+
+[[input]]
+frame = 92
+tap = [864, 270]      # (25, 5) bridge on the river, nothing beside it
+
+[[input]]
+frame = 94
+tap = [40, 516]       # button Road
+
+[[input]]
+frame = 96
+tap = [528, 270]      # (18, 12) road
+
+[[input]]
+frame = 98
+tap = [552, 282]      # (19, 12) road
+
+[[input]]
+frame = 100
+tap = [576, 294]      # (20, 12) road
+
+[[input]]
+frame = 102
+tap = [600, 306]      # (21, 12) road
+
+[[input]]
+frame = 104
+tap = [624, 318]      # (22, 12) road
+
+[[input]]
+frame = 106
+tap = [648, 330]      # (23, 12) road
+
+[[input]]
+frame = 108
+tap = [600, 516]      # button Bridge
+
+[[input]]
+frame = 110
+tap = [672, 342]      # (24, 12) bridge beside the road: placed
+
+[[input]]
+frame = 112
+tap = [440, 516]      # button Mill
+
+[[input]]
+frame = 114
+tap = [600, 330]      # (22, 13) mill by road and river: placed
+
+[[input]]
+frame = 116
+tap = [760, 516]      # button Hall
+
+[[input]]
+frame = 118
+tap = [920, 516]      # button Clear
+
+[[input]]
+frame = 120
+tap = [672, 342]      # (24, 12) clear the bridge: +3
+
+[[input]]
+frame = 122
+tap = [600, 330]      # (22, 13) clear the mill: +12
+
+[[input]]
+frame = 124
+tap = [24, 246]       # tap the boulder on the rock at (7, 22)
+
+[[input]]
+frame = 126
+tap = [404, 196]      # clear the house at (13, 13): 3 houses, still the village
+
+[[input]]
+frame = 128
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 130
+tap = [384, 222]      # (13, 13) house built again: no second +70
+
+# ---- rule 3 in the hamlet: nothing is built or paid, and the hint says why
+
+[[expect]]
+frame = 5
+entity = "hint"
+text = "Build next to a road!"
+
+[[expect]]
+frame = 5
+event = "blocked"
+prefab = "house"
+reason = "touching"
+
+[[expect]]
+frame = 5
+entity = "town"
+props = { coins = 40 }
+
+[[expect]]
+frame = 7
+entity = "hint"
+text = "Not on the river or on rock!"
+
+[[expect]]
+frame = 7
+event = "blocked"
+prefab = "house"
+reason = "terrain"
+
+[[expect]]
+frame = 11
+entity = "hint"
+text = "It does not fit in the valley!"
+
+[[expect]]
+frame = 11
+event = "blocked"
+prefab = "farm"
+reason = "edge"
+
+[[expect]]
+frame = 11
+prefab = "house"
+count = 0
+
+# ---- a tree and a road need no road; a successful build clears the hint
+
+[[expect]]
+frame = 15
+prefab = "tree"
+pos = [6, 6]
+count = 1
+
+[[expect]]
+frame = 15
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 19
+prefab = "road"
+pos = [7, 6]
+count = 1
+
+[[expect]]
+frame = 19
+entity = "town"
+props = { coins = 38 }
+
+# ---- rule 4: Clear
+
+[[expect]]
+frame = 23
+entity = "hint"
+text = "Tap a building to clear it."
+
+[[expect]]                   # a building cleared: the hint is empty again
+frame = 25
+entity = "hint"
+text = ""
+
+[[expect]]                   # both cleared, both refunded
+frame = 27
+entity = "town"
+props = { coins = 40 }
+
+[[expect]]
+frame = 27
+prefab = "tree"
+count = 0
+
+[[expect]]
+frame = 27
+prefab = "road"
+count = 0
+
+# ---- rule 1: a locked tool says when it comes, and is not chosen; Turn shows the facing
+
+[[expect]]
+frame = 29
+entity = "hint"
+text = "The mill comes with the village."
+
+[[expect]]
+frame = 29
+entity = "tool"
+props = { tool = "Clear" }
+
+[[expect]]
+frame = 31
+entity = "btn_turn"
+text = "Turn 90"
+
+[[expect]]
+frame = 31
+entity = "tool"
+text = "Tool: Clear, facing 90"
+
+[[expect]]
+frame = 55
+entity = "btn_turn"
+text = "Turn 180"
+
+[[expect]]                   # 270 + 90 is 0 again, on the button and top left
+frame = 59
+entity = "btn_turn"
+props = { facing = 0 }
+text = "Turn 0"
+
+[[expect]]
+frame = 59
+entity = "tool"
+text = "Tool: House, facing 0"
+
+# ---- taken: a tap on a building, and a footprint over the road
+
+[[expect]]
+frame = 65
+entity = "hint"
+text = "That spot is taken!"
+
+[[expect]]
+frame = 65
+prefab = "house"
+count = 3
+
+[[expect]]
+frame = 67
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 69
+entity = "hint"
+text = "That spot is taken!"
+
+[[expect]]
+frame = 69
+event = "blocked"
+prefab = "farm"
+reason = "occupied"
+
+[[expect]]
+frame = 81
+entity = "charter"
+props = { stage = 2 }
+
+[[expect]]
+frame = 81
+entity = "town"
+props = { coins = 75 }
+
+# ---- rule 3 in the village: the mill and the bridge
+
+[[expect]]
+frame = 85
+entity = "hint"
+text = "The mill needs the river!"
+
+[[expect]]
+frame = 87
+entity = "hint"
+text = "Build next to a road!"
+
+[[expect]]
+frame = 87
+event = "blocked"
+prefab = "mill"
+reason = "touching"
+at_least = 2
+at_most = 2
+
+[[expect]]
+frame = 91
+entity = "hint"
+text = "A bridge goes on the river!"
+
+[[expect]]
+frame = 91
+event = "blocked"
+prefab = "bridge"
+reason = "terrain"
+
+[[expect]]
+frame = 93
+entity = "hint"
+text = "A bridge must touch a road or a bridge!"
+
+[[expect]]
+frame = 93
+entity = "town"
+props = { coins = 75 }
+
+[[expect]]
+frame = 111
+prefab = "bridge"
+pos = [24, 12]
+count = 1
+
+[[expect]]
+frame = 115
+prefab = "mill"
+pos = [22, 13]
+count = 1
+
+[[expect]]                   # 75 - 6 roads - 3 bridge - 12 mill
+frame = 115
+entity = "town"
+props = { coins = 54 }
+
+[[expect]]
+frame = 117
+entity = "hint"
+text = "The hall comes with the town."
+
+[[expect]]
+frame = 125
+entity = "hint"
+text = "Nothing can be built on rock!"
+
+# ---- rule 5: below the hamlet's card again, the village is kept; built again, nothing is paid twice
+
+[[expect]]
+frame = 127
+entity = "charter"
+props = { stage = 2, houses = 3 }
+
+[[expect]]
+frame = 127
+entity = "card_village"
+text = "Village\nHouses 3/8\nMill 0/1\nMarket 0/1\nBridge 0/3"
+
+[[expect]]
+frame = 127
+entity = "town"
+props = { coins = 73 }
+
+[[expect]]
+event = "action"
+entity = "town"
+other = "charter"
+changed = true
+at_least = 1
+at_most = 1
+
+# ---- rule 4 again: refunds; the stage is kept
+
+[[expect]]                   # 54 + 3 + 12 back, - 4 for the house built again
+entity = "town"
+props = { coins = 69 }
+
+[[expect]]
+prefab = "bridge"
+count = 0
+
+[[expect]]
+prefab = "mill"
+count = 0
+
+[[expect]]
+entity = "charter"
+props = { stage = 2, houses = 4 }
+
+[[expect]]                   # 4 touching, 2 terrain, 1 edge, 1 occupied: nothing else was refused
+event = "blocked"
+at_least = 8
+at_most = 8
+
+[[shot]]                     # the hint, top left, in the player's view
+frame = 85
+reference = "tests/refs/rules_mill_hint.png"

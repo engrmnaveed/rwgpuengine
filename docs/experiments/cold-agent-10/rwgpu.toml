@@ -1,0 +1,20 @@
+# River Town: a valley builder. Reference: AGENTS.md, or `rwgpu explain rwgpu.toml`.
+
+[project]
+name = "river_town"
+engine = "0.1"
+main_scene = "scenes/main.toml"
+
+[display]
+width = 960
+height = 540
+background = "#22303a"
+
+[iso]
+tile_width = 64
+tile_height = 32
+z_height = 32
+
+[sim]
+tick_rate = 60
+seed = 1

@@ -1,0 +1,69 @@
+doc = "A market, 3 x 3: a square with four stalls. Market 15. Must touch a road."
+footprint = [3, 3]
+place = { touching = ["road"] }
+
+[[shape]]                  # paving
+kind = "box"
+at = [0, 0, 0]
+size = [3, 3, 0.06]
+color = "#cdbf9f"
+
+[[shape]]                  # fountain
+kind = "cylinder"
+at = [1.15, 1.15, 0.06]
+size = [0.7, 0.7, 0.3]
+color = "#a3a09a"
+
+[[shape]]
+kind = "cylinder"
+at = [1.3, 1.3, 0.36]
+size = [0.4, 0.4, 0.02]
+color = "#3d7fc4"
+
+[[shape]]                  # stall 1: counter and awning
+kind = "box"
+at = [0.2, 0.25, 0.06]
+size = [0.9, 0.6, 0.45]
+color = "#8b5a2b"
+
+[[shape]]
+kind = "roof"
+at = [0.15, 0.2, 0.8]
+size = [1.0, 0.7, 0.3]
+color = "#d04a3a"
+
+[[shape]]                  # stall 2
+kind = "box"
+at = [1.9, 0.25, 0.06]
+size = [0.9, 0.6, 0.45]
+color = "#8b5a2b"
+
+[[shape]]
+kind = "roof"
+at = [1.85, 0.2, 0.8]
+size = [1.0, 0.7, 0.3]
+color = "#3a6ad0"
+
+[[shape]]                  # stall 3
+kind = "box"
+at = [0.2, 2.15, 0.06]
+size = [0.9, 0.6, 0.45]
+color = "#8b5a2b"
+
+[[shape]]
+kind = "roof"
+at = [0.15, 2.1, 0.8]
+size = [1.0, 0.7, 0.3]
+color = "#e0b030"
+
+[[shape]]                  # stall 4
+kind = "box"
+at = [1.9, 2.15, 0.06]
+size = [0.9, 0.6, 0.45]
+color = "#8b5a2b"
+
+[[shape]]
+kind = "roof"
+at = [1.85, 2.1, 0.8]
+size = [1.0, 0.7, 0.3]
+color = "#3a9a50"

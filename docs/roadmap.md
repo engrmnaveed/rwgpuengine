@@ -113,7 +113,15 @@ decision in [open-questions.md](open-questions.md).
      loading and checking, a step, a reference frame, a GPU frame, the exported folder. Before it, the texts
      no page shows left the web builds ([ADR 0032](decisions/0032-texts-no-page-shows-leave-the-web-builds.md)):
      the web module 754,801 → 691,697 bytes, the players' web download 889,568 → 848,376.
-   - the cold-agent run (piece 6.5).
+   - ~~the cold-agent run~~ (piece 6.5): run on 2026-11-30, [cold-agent run 10](experiments/2026-11-30-cold-agent-10.md).
+     A fresh agent with `rwgpu new` and the spec from "In one sentence" to "Controls" built River Town in
+     25 min 55 s: every rule supported, the bridge job read as three bridge cells (as here, and said so on
+     the screen), `rwgpu check` clean, 4 playtests passing, a picture that reads as a town. Its playtests
+     notice 19 of the 28 changes that `examples/river_town`'s noticed 11 of before `charter`. What it
+     stumbled on was fixed in the docs it reads: the limits row on turning (stale since piece 6.1), a row on
+     rules about where copies stand, counts on a disabled owner, the web player's camera buttons, a bar
+     behind a toolbar, a Turn recipe, off-screen warnings on a large map, `--place` for a hidden cell. Its
+     ten feature requests are in the record; none is built.
 11. Then, in the order the proposal gives (its section 7): Rust game code, with people and carts in River
     Town as its test; templates per kind of game. Then demos, the MCP adapter and the desktop app.
    - For step 7, from River Town: the Village's job "a bridge to the far bank" counts bridge cells (three

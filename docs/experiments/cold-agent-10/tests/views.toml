@@ -1,0 +1,107 @@
+# Playtest: the player's view. The camera moves as a player moves it (turn, perspective, zoom,
+# pan), and a tap still builds on the cell under it. Tap pixels after a camera move come from
+# `rwgpu inspect --input tests/views.toml --frame N --place PREFAB@X,Y`.
+
+[test]
+doc = "Build under a turned, a perspective and a zoomed camera; the camera's center stays over the valley."
+scene = "scenes/main.toml"
+frames = 60
+
+[[input]]
+frame = 2
+tap = [432, 222]      # (14, 12) road, under the scene's camera
+
+[[input]]
+frame = 10
+camera = { turn = 90 }
+
+[[input]]
+frame = 12
+tap = [552, 258]      # (15, 12) road, under the camera turned 90
+
+[[input]]
+frame = 14
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 16
+tap = [528, 246]      # (15, 13) house, under the camera turned 90
+
+[[input]]
+frame = 20
+camera = { view = "perspective" }
+
+[[input]]
+frame = 22
+tap = [624, 270]      # (14, 10) house, in the perspective view
+
+[[input]]
+frame = 24
+tap = [40, 516]       # button Road
+
+[[input]]
+frame = 26
+tap = [528, 270]      # (16, 12) road, in the perspective view
+
+[[input]]
+frame = 30
+camera = { view = "iso", turn = -90, zoom = 2 }
+
+[[input]]
+frame = 32
+tap = [528, 246]      # (17, 12) road, zoomed in to 1.5
+
+[[input]]
+frame = 34
+tap = [331, 145]      # (13, 12) road, zoomed in to 1.5
+
+[[input]]
+frame = 40
+camera = { zoom = 0.25, pan = [100, -100] }   # far past the corner: the center stops over (39.5, -0.5)
+
+[[expect]]
+prefab = "road"
+count = 5
+
+[[expect]]
+prefab = "road"
+pos = [15, 12]                # tapped under the camera turned 90
+
+[[expect]]
+prefab = "house"
+pos = [15, 13]                # tapped under the camera turned 90
+
+[[expect]]
+prefab = "house"
+pos = [14, 10]                # tapped in the perspective view
+
+[[expect]]
+prefab = "road"
+pos = [16, 12]                # tapped in the perspective view
+
+[[expect]]
+prefab = "road"
+pos = [13, 12]                # tapped zoomed in
+
+[[expect]]                    # 40 - 5 roads - 2 houses
+entity = "town"
+props = { coins = 27 }
+
+[[expect]]
+event = "blocked"
+at_most = 0
+
+[[shot]]
+frame = 20
+reference = "tests/refs/views_turned.png"
+
+[[shot]]
+frame = 30
+reference = "tests/refs/views_perspective.png"
+
+[[shot]]
+frame = 40
+reference = "tests/refs/views_zoomed.png"
+
+[[shot]]
+reference = "tests/refs/views_corner.png"

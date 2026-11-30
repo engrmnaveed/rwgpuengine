@@ -49,7 +49,9 @@ table](experiments/2026-11-25-cold-agent-4.md) — every verdict at command 2, 1
 re-ran the vault task on new features ([#6](experiments/2026-11-25-cold-agent-6.md): 7 min 41 s, no stand-ins). Run #7:
 [a farm builder on builder kit v1](experiments/2026-11-25-cold-agent-7.md) — PASS in 8 min 44 s, 0 warnings. Run #8:
 [a park builder on builder kit v2](experiments/2026-11-25-cold-agent-8.md) — PASS in 6 min 24 s, 0 warnings. Run #9:
-[the same park with `actions` lists](experiments/2026-11-25-cold-agent-9.md) — PASS in 5 min 54 s, 24 connections instead of 41.
+[the same park with `actions` lists](experiments/2026-11-25-cold-agent-9.md) — PASS in 5 min 54 s, 24 connections instead of 41. Run #10:
+[River Town from its spec](experiments/2026-11-30-cold-agent-10.md), the first whole reference game, in 3D — PASS in 25 min 55 s, every rule
+supported (the bridge job approximated as the reference build does), 72 connections.
 
 1. Build `rwgpu` and put it on `PATH` (`cargo build --release` → `target/release/rwgpu`).
 2. In an empty folder **outside this repo**, start a fresh coding agent with no other context.

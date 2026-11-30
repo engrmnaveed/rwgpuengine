@@ -1,0 +1,973 @@
+# River Town: lay roads and build, stage by stage, within a budget of coins.
+#
+# Grid: +x runs down-right on screen, +y down-left, z is height. The valley is
+# 40 x 28 cells: grass on the near bank (west), a river three cells wide, the
+# meadow on the far bank (east), and rock in the corners.
+
+[scene]
+name = "River Town"
+doc = "A river valley: roads, houses, farms, a mill, a market and a town hall, stage by stage."
+
+[camera]
+center = [17, 13]
+zoom = 0.75
+
+[ground]
+map = [
+  "rrrrrgggggggggggggggggggg~~~mmmmmmmrrrrr",  # y 0
+  "rrrrggggggggggggggggggggg~~~mmmmmmmmrrrr",  # y 1
+  "rrrgggggggggggggggggggggg~~~mmmmmmmmmrrr",  # y 2
+  "rrggggggggggggggggggggggg~~~mmmmmmmmmmrr",  # y 3
+  "ggggggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 4
+  "ggggggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 5
+  "ggggggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 6
+  "ggggggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 7
+  "ggggggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 8
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 9
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 10
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 11
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 12
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 13
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 14
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 15
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 16
+  "gggggggggggggggggggggggg~~~mmmmmmmmmmmmm",  # y 17
+  "rrggggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 18
+  "rrrgggggggggggggggggggggg~~~mmmmmmmmmmmm",  # y 19
+  "rrggggggggggggggggggggggg~~~mmmmmrrmmmmm",  # y 20
+  "ggggggggggggggggggggggggg~~~mmmmmmrmmmmm",  # y 21
+  "gggggggrrgggggggggggggggg~~~mmmmmmmmmmmm",  # y 22
+  "gggggggrggggggggggggggggg~~~mmmmmmmmmmmm",  # y 23
+  "rrggggggggggggggggggggggg~~~mmmmmmmmmmrr",  # y 24
+  "rrrgggggggggggggggggggggg~~~mmmmmmmmmrrr",  # y 25
+  "rrrrggggggggggggggggggggg~~~mmmmmmmmrrrr",  # y 26
+  "rrrrrgggggggggggggggggggg~~~mmmmmmmrrrrr",  # y 27
+]
+
+[[terrain]]
+char = "g"
+name = "grass"
+color = "#7cb35b"
+alt_color = "#75ab54"
+
+[[terrain]]
+char = "~"
+name = "river"
+color = "#3f80c0"
+alt_color = "#3a79b8"
+build = false
+
+[[terrain]]
+char = "m"
+name = "meadow"
+color = "#b9d070"
+alt_color = "#b1c868"
+
+[[terrain]]
+char = "r"
+name = "rock"
+color = "#85817a"
+alt_color = "#7c7871"
+build = false
+
+# ---------------------------------------------------------------- scenery
+
+[[entity]]
+prefab = "boulder"
+cells = [[1, 1], [3, 0], [0, 2], [0, 19], [1, 18], [2, 25], [1, 26], [3, 27],
+         [37, 1], [38, 3], [38, 25], [36, 27], [7, 22], [33, 20]]
+
+# ---------------------------------------------------------------- game state (no picture)
+
+[[entity]]
+name = "charter"                             # the stage reached (1 Hamlet, 2 Village, 3 Town, 4 done) and every count
+props = { stage = 1 }
+counts = { houses = "house", wells = "well", farms = "farm", mills = "mill", markets = "market", bridges = "bridge", workshops = "workshop", halls = "hall", trees = "tree" }
+
+# ---------------------------------------------------------------- top left: coins, tool, hint
+
+[[entity]]
+name = "panel_left"
+screen_pos = [8, 8]
+sprite = { shape = "rect", color = "#000000aa", size = [292, 64] }
+
+[[entity]]
+name = "town"
+screen_pos = [16, 14]
+label = { text = "Coins: {coins}", scale = 2 }
+props = { coins = 40 }
+
+[[entity]]
+name = "tool"
+screen_pos = [16, 38]
+label = { text = "Tool: {tool}, facing {facing}" }
+props = { tool = "Road", facing = 0, building = true }
+
+[[entity]]
+name = "hint"
+screen_pos = [16, 54]
+label = { text = "{msg}", color = "#ffd75e" }
+props = { msg = "" }
+
+# ---------------------------------------------------------------- top right: the charter's job card
+
+[[entity]]
+name = "panel_card"
+screen_pos = [764, 8]
+sprite = { shape = "rect", color = "#000000aa", size = [188, 128] }
+
+[[entity]]
+name = "card_hamlet"
+screen_pos = [774, 16]
+label = { text = "Hamlet\nHouses {houses}/4\nWell {wells}/1\nFarm {farms}/1", scale = 2 }
+counts = { houses = "house", wells = "well", farms = "farm" }
+
+[[entity]]
+name = "card_village"
+screen_pos = [774, 16]
+enabled = false
+label = { text = "Village\nHouses {houses}/8\nMill {mills}/1\nMarket {markets}/1\nBridge {bridges}/3", scale = 2 }
+counts = { houses = "house", mills = "mill", markets = "market", bridges = "bridge" }
+
+[[entity]]
+name = "card_town"
+screen_pos = [774, 16]
+enabled = false
+label = { text = "Town\nHouses {houses}/16\nFarms {farms}/3\nWorkshops {workshops}/2\nHall {halls}/1\nTrees {trees}/6", scale = 2 }
+counts = { houses = "house", farms = "farm", workshops = "workshop", halls = "hall", trees = "tree" }
+
+# ---------------------------------------------------------------- above the toolbar: the banner
+
+[[entity]]
+name = "panel_banner"
+screen_pos = [8, 438]
+sprite = { shape = "rect", color = "#000000aa", size = [944, 52] }
+
+[[entity]]
+name = "banner_news"
+screen_pos = [18, 444]
+label = { text = "{msg}", scale = 2, color = "#ffe9a8" }
+props = { msg = "Build the hamlet" }
+
+[[entity]]
+name = "banner_ask"
+screen_pos = [18, 470]
+label = { text = "{msg}" }
+props = { msg = "4 houses, a well and a farm. Everything but roads, trees and bridges needs a road beside it." }
+
+# The camera cannot be moved by a [[connect]] action, so there are no camera buttons on the screen:
+# the players move it (`rwgpu help play`). This says how, at the right end of the banner.
+[[entity]]
+name = "camera_help"
+screen_pos = [700, 444]
+label = { text = "Camera: drag = pan, wheel/pinch = zoom\nQ E / twist = turn, V / 2 fingers = view", color = "#9fb0c0" }
+
+# ---------------------------------------------------------------- bottom: the toolbar (x = 3 + 80 i)
+
+[[entity]]
+name = "btn_road"
+screen_pos = [3, 498]
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Road 1", offset = [8, 14] }
+
+[[entity]]
+name = "btn_house"
+screen_pos = [83, 498]
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "House 4", offset = [8, 14] }
+
+[[entity]]
+name = "btn_well"
+screen_pos = [163, 498]
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Well 3", offset = [8, 14] }
+
+[[entity]]
+name = "btn_farm"
+screen_pos = [243, 498]
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Farm 8", offset = [8, 14] }
+
+[[entity]]
+name = "btn_tree"
+screen_pos = [323, 498]
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Tree 1", offset = [8, 14] }
+
+# Locked tools: a dim stand-in until the stage that unlocks them, then the real button.
+
+[[entity]]
+name = "lock_mill"
+screen_pos = [403, 498]
+sprite = { shape = "rect", color = "#262b31", size = [74, 36] }
+label = { text = "Mill 12", offset = [8, 14], color = "#68707a" }
+
+[[entity]]
+name = "btn_mill"
+screen_pos = [403, 498]
+enabled = false
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Mill 12", offset = [8, 14] }
+
+[[entity]]
+name = "lock_market"
+screen_pos = [483, 498]
+sprite = { shape = "rect", color = "#262b31", size = [74, 36] }
+label = { text = "Market 15", offset = [8, 14], color = "#68707a" }
+
+[[entity]]
+name = "btn_market"
+screen_pos = [483, 498]
+enabled = false
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Market 15", offset = [8, 14] }
+
+[[entity]]
+name = "lock_bridge"
+screen_pos = [563, 498]
+sprite = { shape = "rect", color = "#262b31", size = [74, 36] }
+label = { text = "Bridge 3", offset = [8, 14], color = "#68707a" }
+
+[[entity]]
+name = "btn_bridge"
+screen_pos = [563, 498]
+enabled = false
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Bridge 3", offset = [8, 14] }
+
+[[entity]]
+name = "lock_workshop"
+screen_pos = [643, 498]
+sprite = { shape = "rect", color = "#262b31", size = [74, 36] }
+label = { text = "Workshop 8", offset = [8, 14], color = "#68707a" }
+
+[[entity]]
+name = "btn_workshop"
+screen_pos = [643, 498]
+enabled = false
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Workshop 8", offset = [8, 14] }
+
+[[entity]]
+name = "lock_hall"
+screen_pos = [723, 498]
+sprite = { shape = "rect", color = "#262b31", size = [74, 36] }
+label = { text = "Hall 25", offset = [8, 14], color = "#68707a" }
+
+[[entity]]
+name = "btn_hall"
+screen_pos = [723, 498]
+enabled = false
+sprite = { shape = "rect", color = "#33475e", size = [74, 36] }
+label = { text = "Hall 25", offset = [8, 14] }
+
+[[entity]]
+name = "btn_turn"
+screen_pos = [803, 498]
+sprite = { shape = "rect", color = "#4a4266", size = [74, 36] }
+label = { text = "Turn {facing}", offset = [8, 14] }
+props = { facing = 0 }
+
+[[entity]]
+name = "btn_clear"
+screen_pos = [883, 498]
+sprite = { shape = "rect", color = "#6a3530", size = [74, 36] }
+label = { text = "Clear", offset = [8, 14] }
+
+# ================================================================ rule 1: choose a tool, turn it
+
+[[connect]]
+from = "btn_road"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Road" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_house"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "House" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_well"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Well" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_farm"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Farm" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_tree"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Tree" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_mill"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Mill" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_market"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Market" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_bridge"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Bridge" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_workshop"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Workshop" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_hall"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Hall" },
+  { action = "set", to = "tool", prop = "building", value = true },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from = "btn_clear"
+signal = "tapped"
+actions = [
+  { action = "set", to = "tool", prop = "tool", value = "Clear" },
+  { action = "set", to = "tool", prop = "building", value = false },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]                                  # Turn: a quarter turn, shown top left and on the button
+from = "btn_turn"
+signal = "tapped"
+actions = [
+  { action = "add", to = "tool", prop = "facing", value = 90 },
+  { action = "add", to = "btn_turn", prop = "facing", value = 90 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]                                  # ...and 360 is 0 again
+from = "tool"
+signal = "changed"
+when = [{ entity = "tool", prop = "facing", at_least = 360 }]
+actions = [
+  { action = "add", to = "tool", prop = "facing", value = -360 },
+  { action = "add", to = "btn_turn", prop = "facing", value = -360 },
+]
+
+[[connect]]
+from = "lock_mill"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The mill comes with the village."
+
+[[connect]]
+from = "lock_market"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The market comes with the village."
+
+[[connect]]
+from = "lock_bridge"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The bridge comes with the village."
+
+[[connect]]
+from = "lock_workshop"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Workshops come with the town."
+
+[[connect]]
+from = "lock_hall"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall comes with the town."
+
+# ================================================================ rules 2 and 3: tap the ground to build
+
+[[connect]]                                  # every ground tap starts with an empty hint
+from = "ground"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = ""
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Road" }]
+action = "spawn"
+prefab = "road"
+cost = { entity = "town", prop = "coins", amount = 1 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "House" }]
+action = "spawn"
+prefab = "house"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 4 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Well" }]
+action = "spawn"
+prefab = "well"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 3 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Farm" }]
+action = "spawn"
+prefab = "farm"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 8 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Tree" }]
+action = "spawn"
+prefab = "tree"
+cost = { entity = "town", prop = "coins", amount = 1 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Mill" }]
+action = "spawn"
+prefab = "mill"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 12 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Market" }]
+action = "spawn"
+prefab = "market"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 15 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Bridge" }]
+action = "spawn"
+prefab = "bridge"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 3 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Workshop" }]
+action = "spawn"
+prefab = "workshop"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 8 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Hall" }]
+action = "spawn"
+prefab = "hall"
+turn = { entity = "tool", prop = "facing" }
+cost = { entity = "town", prop = "coins", amount = 25 }
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Tap a building to clear it."
+
+# ---------------------------------------------------------------- rule 3: why nothing was built
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "edge" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "It does not fit in the valley!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "occupied" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "terrain" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Not on the river or on rock!"
+
+[[connect]]                                  # the bridge and the hall have their own ground
+from = "ground"
+signal = "refused"
+when = [{ reason = "terrain" }, { entity = "tool", prop = "tool", equals = "Bridge" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A bridge goes on the river!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "terrain" }, { entity = "tool", prop = "tool", equals = "Hall" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall goes on the far meadow!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "touching", missing = "road" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Build next to a road!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "touching", missing = "road" }, { entity = "tool", prop = "tool", equals = "Bridge" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A bridge must touch a road or a bridge!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "touching", missing = "river" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The mill needs the river!"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Road" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A road needs 1 coin"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "House" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A house needs 4 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Well" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A well needs 3 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Farm" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A farm needs 8 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Tree" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A tree needs 1 coin"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Mill" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A mill needs 12 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Market" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A market needs 15 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Bridge" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A bridge needs 3 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Workshop" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "A workshop needs 8 coins"
+
+[[connect]]
+from = "ground"
+signal = "refused"
+when = [{ reason = "funds" }, { entity = "tool", prop = "tool", equals = "Hall" }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "The hall needs 25 coins"
+
+# A tap on a building with a build tool hits the building, not the ground: say why nothing was built.
+
+[[connect]]
+from_prefab = "road"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "house"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "well"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "farm"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "tree"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "mill"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "market"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "bridge"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "workshop"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "hall"
+signal = "tapped"
+when = [{ entity = "tool", prop = "building", equals = true }]
+to = "hint"
+action = "set"
+prop = "msg"
+value = "That spot is taken!"
+
+[[connect]]
+from_prefab = "boulder"
+signal = "tapped"
+to = "hint"
+action = "set"
+prop = "msg"
+value = "Nothing can be built on rock!"
+
+# ================================================================ rule 4: Clear, then tap a building
+
+[[connect]]
+from_prefab = "road"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 1 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "house"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 4 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "well"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 3 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "farm"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 8 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "tree"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 1 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "mill"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 12 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "market"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 15 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "bridge"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 3 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "workshop"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 8 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+[[connect]]
+from_prefab = "hall"
+signal = "tapped"
+when = [{ entity = "tool", prop = "tool", equals = "Clear" }]
+actions = [
+  { action = "disable", to = "self" },
+  { action = "add", to = "town", prop = "coins", value = 25 },
+  { action = "set", to = "hint", prop = "msg", value = "" },
+]
+
+# ================================================================ rule 5: the charter's three stages
+
+[[connect]]                                  # Hamlet done: +70, Mill, Market and Bridge
+from = "charter"
+signal = "changed"
+when = [
+  { entity = "charter", prop = "stage", equals = 1 },
+  { entity = "charter", prop = "houses", at_least = 4 },
+  { entity = "charter", prop = "wells", at_least = 1 },
+  { entity = "charter", prop = "farms", at_least = 1 },
+]
+actions = [
+  { action = "set", to = "charter", prop = "stage", value = 2 },
+  { action = "add", to = "town", prop = "coins", value = 70 },
+  { action = "disable", to = "card_hamlet" },
+  { action = "enable", to = "card_village" },
+  { action = "disable", to = "lock_mill" },
+  { action = "enable", to = "btn_mill" },
+  { action = "disable", to = "lock_market" },
+  { action = "enable", to = "btn_market" },
+  { action = "disable", to = "lock_bridge" },
+  { action = "enable", to = "btn_bridge" },
+  { action = "set", to = "banner_news", prop = "msg", value = "The hamlet is ready!" },
+  { action = "set", to = "banner_ask", prop = "msg", value = "Village: 8 houses, a mill by the river, a market and a bridge 3 cells long to the far bank. +70 coins." },
+]
+
+[[connect]]                                  # Village done: +110, Workshop and Hall
+from = "charter"
+signal = "changed"
+when = [
+  { entity = "charter", prop = "stage", equals = 2 },
+  { entity = "charter", prop = "houses", at_least = 8 },
+  { entity = "charter", prop = "mills", at_least = 1 },
+  { entity = "charter", prop = "markets", at_least = 1 },
+  { entity = "charter", prop = "bridges", at_least = 3 },
+]
+actions = [
+  { action = "set", to = "charter", prop = "stage", value = 3 },
+  { action = "add", to = "town", prop = "coins", value = 110 },
+  { action = "disable", to = "card_village" },
+  { action = "enable", to = "card_town" },
+  { action = "disable", to = "lock_workshop" },
+  { action = "enable", to = "btn_workshop" },
+  { action = "disable", to = "lock_hall" },
+  { action = "enable", to = "btn_hall" },
+  { action = "set", to = "banner_news", prop = "msg", value = "River Town is a village!" },
+  { action = "set", to = "banner_ask", prop = "msg", value = "Town: 16 houses, 3 farms, 2 workshops, 6 trees and the hall on the far meadow. +110 coins." },
+]
+
+[[connect]]                                  # Town done: the charter is complete
+from = "charter"
+signal = "changed"
+when = [
+  { entity = "charter", prop = "stage", equals = 3 },
+  { entity = "charter", prop = "houses", at_least = 16 },
+  { entity = "charter", prop = "farms", at_least = 3 },
+  { entity = "charter", prop = "workshops", at_least = 2 },
+  { entity = "charter", prop = "halls", at_least = 1 },
+  { entity = "charter", prop = "trees", at_least = 6 },
+]
+actions = [
+  { action = "set", to = "charter", prop = "stage", value = 4 },
+  { action = "set", to = "banner_news", prop = "msg", value = "River Town is a town!" },
+  { action = "set", to = "banner_ask", prop = "msg", value = "The charter is complete. Build on as you like." },
+]

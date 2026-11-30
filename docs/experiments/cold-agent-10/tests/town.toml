@@ -1,0 +1,556 @@
+# Playtest: the whole charter, start to finish, with the starting prices and coins.
+# Hamlet (40 coins) -> Village (+70) -> Town (+110), ending with 17 coins to spare.
+# The camera first zooms out to 0.5 and pans to (18, 12), so the whole town is on screen; every
+# tap below is a ground cell (or a button) under that camera.
+
+[test]
+doc = "Complete the charter's three stages with a little to spare; then rules 2-4 on the finished town."
+scene = "scenes/main.toml"
+frames = 200
+
+[[input]]
+frame = 2
+camera = { zoom = 0.6666667 }
+
+[[input]]
+frame = 4
+camera = { pan = [1, -1] }
+
+[[input]]
+frame = 6
+tap = [352, 206]      # (10, 12) road
+
+[[input]]
+frame = 8
+tap = [368, 214]      # (11, 12) road
+
+[[input]]
+frame = 10
+tap = [384, 222]      # (12, 12) road
+
+[[input]]
+frame = 12
+tap = [400, 230]      # (13, 12) road
+
+[[input]]
+frame = 14
+tap = [416, 238]      # (14, 12) road
+
+[[input]]
+frame = 16
+tap = [432, 246]      # (15, 12) road
+
+[[input]]
+frame = 18
+tap = [448, 254]      # (16, 12) road
+
+[[input]]
+frame = 20
+tap = [464, 262]      # (17, 12) road
+
+[[input]]
+frame = 22
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 24
+tap = [384, 190]      # (10, 10) house
+
+[[input]]
+frame = 26
+tap = [416, 206]      # (12, 10) house
+
+[[input]]
+frame = 28
+tap = [448, 222]      # (14, 10) house
+
+[[input]]
+frame = 30
+tap = [384, 238]      # (13, 13) house
+
+[[input]]
+frame = 32
+tap = [200, 516]      # button Well
+
+[[input]]
+frame = 34
+tap = [464, 246]      # (16, 11) well
+
+[[input]]
+frame = 36
+tap = [280, 516]      # button Farm
+
+[[input]]
+frame = 38
+tap = [336, 214]      # (10, 13) farm
+
+[[input]]
+frame = 40
+tap = [40, 516]       # button Road
+
+[[input]]
+frame = 42
+tap = [480, 270]      # (18, 12) road
+
+[[input]]
+frame = 44
+tap = [496, 278]      # (19, 12) road
+
+[[input]]
+frame = 46
+tap = [512, 286]      # (20, 12) road
+
+[[input]]
+frame = 48
+tap = [528, 294]      # (21, 12) road
+
+[[input]]
+frame = 50
+tap = [544, 302]      # (22, 12) road
+
+[[input]]
+frame = 52
+tap = [560, 310]      # (23, 12) road
+
+[[input]]
+frame = 54
+tap = [600, 516]      # button Bridge
+
+[[input]]
+frame = 56
+tap = [576, 318]      # (24, 12) bridge
+
+[[input]]
+frame = 58
+tap = [592, 326]      # (25, 12) bridge
+
+[[input]]
+frame = 60
+tap = [608, 334]      # (26, 12) bridge
+
+[[input]]
+frame = 62
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 64
+tap = [496, 246]      # (17, 10) house
+
+[[input]]
+frame = 66
+tap = [528, 262]      # (19, 10) house
+
+[[input]]
+frame = 68
+tap = [560, 278]      # (21, 10) house
+
+[[input]]
+frame = 70
+tap = [416, 254]      # (15, 13) house
+
+[[input]]
+frame = 72
+tap = [520, 516]      # button Market
+
+[[input]]
+frame = 74
+tap = [448, 270]      # (17, 13) market
+
+[[input]]
+frame = 76
+tap = [440, 516]      # button Mill
+
+[[input]]
+frame = 78
+tap = [528, 310]      # (22, 13) mill
+
+[[input]]
+frame = 80
+tap = [360, 516]      # button Tree
+
+[[input]]
+frame = 82
+tap = [256, 94]       # (0, 8) tree
+
+[[input]]
+frame = 84
+tap = [288, 110]      # (2, 8) tree
+
+[[input]]
+frame = 86
+tap = [320, 126]      # (4, 8) tree
+
+[[input]]
+frame = 88
+tap = [672, 318]      # (27, 9) tree
+
+[[input]]
+frame = 90
+tap = [656, 326]      # (27, 10) tree
+
+[[input]]
+frame = 92
+tap = [640, 334]      # (27, 11) tree
+
+[[input]]
+frame = 94
+tap = [40, 516]       # button Road
+
+[[input]]
+frame = 96
+tap = [224, 142]      # (2, 12) road
+
+[[input]]
+frame = 98
+tap = [240, 150]      # (3, 12) road
+
+[[input]]
+frame = 100
+tap = [256, 158]      # (4, 12) road
+
+[[input]]
+frame = 102
+tap = [272, 166]      # (5, 12) road
+
+[[input]]
+frame = 104
+tap = [288, 174]      # (6, 12) road
+
+[[input]]
+frame = 106
+tap = [304, 182]      # (7, 12) road
+
+[[input]]
+frame = 108
+tap = [320, 190]      # (8, 12) road
+
+[[input]]
+frame = 110
+tap = [336, 198]      # (9, 12) road
+
+[[input]]
+frame = 112
+tap = [624, 342]      # (27, 12) road
+
+[[input]]
+frame = 114
+tap = [640, 350]      # (28, 12) road
+
+[[input]]
+frame = 116
+tap = [656, 358]      # (29, 12) road
+
+[[input]]
+frame = 118
+tap = [672, 366]      # (30, 12) road
+
+[[input]]
+frame = 120
+tap = [688, 374]      # (31, 12) road
+
+[[input]]
+frame = 122
+tap = [704, 382]      # (32, 12) road
+
+[[input]]
+frame = 124
+tap = [720, 390]      # (33, 12) road
+
+[[input]]
+frame = 126
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 128
+tap = [256, 126]      # (2, 10) house
+
+[[input]]
+frame = 130
+tap = [288, 142]      # (4, 10) house
+
+[[input]]
+frame = 132
+tap = [320, 158]      # (6, 10) house
+
+[[input]]
+frame = 134
+tap = [352, 174]      # (8, 10) house
+
+[[input]]
+frame = 136
+tap = [760, 516]      # button Hall
+
+[[input]]
+frame = 138
+tap = [608, 238]      # (20, 6) hall on grass: refused
+
+[[input]]
+frame = 140
+tap = [688, 326]      # (28, 9) hall
+
+[[input]]
+frame = 142
+tap = [680, 516]      # button Workshop
+
+[[input]]
+frame = 144
+tap = [736, 350]      # (31, 9) workshop
+
+[[input]]
+frame = 146
+tap = [120, 516]      # button House
+
+[[input]]
+frame = 148
+tap = [608, 350]      # (27, 13) house
+
+[[input]]
+frame = 150
+tap = [640, 366]      # (29, 13) house
+
+[[input]]
+frame = 152
+tap = [672, 382]      # (31, 13) house
+
+[[input]]
+frame = 154
+tap = [304, 198]      # (8, 13) house
+
+[[input]]
+frame = 156
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 158
+tap = [680, 516]      # button Workshop
+
+[[input]]
+frame = 160
+tap = [704, 398]      # (33, 13) workshop turned 90: 3 x 2
+
+[[input]]
+frame = 162
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 164
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 166
+tap = [840, 516]      # button Turn
+
+[[input]]
+frame = 168
+tap = [280, 516]      # button Farm
+
+[[input]]
+frame = 170
+tap = [208, 150]      # (2, 13) farm
+
+[[input]]
+frame = 172
+tap = [256, 174]      # (5, 13) farm
+
+[[input]]
+frame = 174
+tap = [360, 516]      # button Tree
+
+[[input]]
+frame = 176
+tap = [736, 414]      # (35, 13) on the turned workshop: taken
+
+[[input]]
+frame = 178
+tap = [672, 414]      # (33, 15) tree: free, so the turned workshop is 2 deep
+
+[[input]]
+frame = 180
+tap = [520, 516]      # button Market
+
+[[input]]
+frame = 182
+tap = [768, 366]      # (33, 9) market: 16 - 15 = 1 coin left
+
+[[input]]
+frame = 184
+tap = [608, 238]      # (20, 6) market: refused, 1 coin
+
+[[input]]
+frame = 186
+tap = [920, 516]      # button Clear
+
+[[input]]
+frame = 188
+tap = [768, 366]      # (33, 9) clear the market: 15 back
+
+[[input]]                    # a last look: the perspective view, closer
+frame = 192
+camera = { view = "perspective", zoom = 1.1, pan = [2, 1] }
+
+# ---- Hamlet: done by the farm at step 38
+
+[[expect]]
+frame = 38
+entity = "charter"
+props = { stage = 1, houses = 4, wells = 1, farms = 0 }
+
+[[expect]]
+frame = 40
+entity = "charter"
+props = { stage = 2 }
+
+[[expect]]                   # 40 - 8 roads - 16 houses - 3 well - 8 farm + 70
+frame = 40
+entity = "town"
+props = { coins = 75 }
+
+# ---- Village: done by the mill at step 78
+
+[[expect]]
+frame = 78
+entity = "card_village"
+text = "Village\nHouses 8/8\nMill 0/1\nMarket 1/1\nBridge 3/3"
+
+[[expect]]
+frame = 80
+entity = "charter"
+props = { stage = 3 }
+
+[[expect]]                   # 75 - 6 roads - 9 bridge - 16 houses - 15 market - 12 mill + 110
+frame = 80
+entity = "town"
+props = { coins = 127 }
+
+[[expect]]
+frame = 80
+entity = "banner_news"
+text = "River Town is a village!"
+
+[[expect]]
+frame = 80
+entity = "btn_hall"
+enabled = true
+
+# ---- Town: the hall is refused on grass, then built on the meadow
+
+[[expect]]
+frame = 139
+entity = "hint"
+text = "The hall goes on the far meadow!"
+
+[[expect]]
+frame = 139
+event = "blocked"
+prefab = "hall"
+reason = "terrain"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 161
+prefab = "workshop"
+pos = [33, 13]
+count = 1
+
+[[expect]]                   # Turn four times is a whole turn
+frame = 168
+entity = "btn_turn"
+props = { facing = 0 }
+text = "Turn 0"
+
+[[expect]]
+frame = 172
+entity = "charter"
+props = { stage = 3 }
+
+[[expect]]                   # the last farm completes the charter
+frame = 174
+entity = "charter"
+props = { stage = 4, houses = 16, farms = 3, workshops = 2, halls = 1, trees = 6 }
+
+[[expect]]                   # 127 - 6 trees - 15 roads - 32 houses - 25 hall - 16 workshops - 16 farms
+frame = 174
+entity = "town"
+props = { coins = 17 }
+
+[[expect]]
+frame = 174
+entity = "banner_news"
+text = "River Town is a town!"
+
+[[expect]]
+frame = 174
+entity = "card_town"
+text = "Town\nHouses 16/16\nFarms 3/3\nWorkshops 2/2\nHall 1/1\nTrees 6/6"
+
+# ---- after the charter: the turned workshop's cells, the price, Clear
+
+[[expect]]                   # (35, 13) is the workshop's: the tap hit it
+frame = 177
+entity = "hint"
+text = "That spot is taken!"
+
+[[expect]]                   # (33, 15) is free: a workshop turned 90 is 3 along x and 2 along y
+frame = 179
+prefab = "tree"
+pos = [33, 15]
+count = 1
+
+[[expect]]
+frame = 183
+entity = "town"
+props = { coins = 1 }
+
+[[expect]]
+frame = 185
+entity = "hint"
+text = "A market needs 15 coins"
+
+[[expect]]
+frame = 185
+event = "blocked"
+prefab = "market"
+reason = "funds"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 185
+prefab = "market"
+count = 2
+
+[[expect]]                   # cleared: 15 coins back, and the stage is kept
+entity = "town"
+props = { coins = 16 }
+
+[[expect]]
+prefab = "market"
+count = 1
+
+[[expect]]
+entity = "charter"
+props = { stage = 4 }
+
+[[expect]]
+entity = "banner_news"
+text = "River Town is a town!"
+
+[[expect]]
+prefab = "road"
+count = 29
+
+[[expect]]
+prefab = "bridge"
+count = 3
+
+[[expect]]                   # only the two refusals on purpose, nothing else
+event = "blocked"
+at_most = 2
+
+[[shot]]
+frame = 174
+reference = "tests/refs/town.png"
+
+[[shot]]
+reference = "tests/refs/town_perspective.png"
