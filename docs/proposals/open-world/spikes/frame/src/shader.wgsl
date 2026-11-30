@@ -17,6 +17,8 @@ struct Globals {
   casc: vec4<f32>,     // radius 0, radius 1, until 0, until 1
   grid: vec4<f32>,     // origin x, origin y, cell, shadow reach
   grid_n: vec4<u32>,   // cells along x, along y, shadow map size, flags
+  look: vec4<f32>,     // level 2: exposure, clouds, bloom, the camera's near plane
+  look2: vec4<f32>,    // level 2: lamp gain, window glow, the texture layers' size, the corner shadow's scale (1 or 2)
 };
 struct Material { color_rough: vec4<f32>, tex_glow: vec4<f32> };
 struct Lamp { pos_radius: vec4<f32>, color: vec4<f32> };
@@ -29,6 +31,8 @@ struct Lamp { pos_radius: vec4<f32>, color: vec4<f32> };
 @group(1) @binding(4) var tex: texture_2d_array<f32>;
 @group(1) @binding(5) var samp: sampler;
 @group(1) @binding(6) var shadow_tex: texture_depth_2d_array;
+@group(1) @binding(7) var relief_tex: texture_2d_array<f32>;
+@group(1) @binding(8) var ao_tex: texture_2d<f32>;
 
 const TEX: u32 = 1u;
 const SHADOW: u32 = 2u;
@@ -212,3 +216,380 @@ fn sky(fc: vec4<f32>) -> vec3<f32> {
   return o;
 }
 @fragment fn fs_sky_color(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> { return vec4<f32>(encode(sky(fc)), 1.0); }
+
+// ---------------------------------------------------------------------------------------------
+// Level 2 (piece E9): `shared/src/look2.rs` written again, the same formulas in the same order.
+const NIGHT2: u32 = 32u;
+const AO: u32 = 64u;
+const RELIEF: u32 = 128u;
+const GLASS: u32 = 256u;
+const SKY2: u32 = 512u;
+const CURVE2: u32 = 1024u;
+const CLOUD_HEIGHT: f32 = 1500.0;
+const CLOUD_SPAN: f32 = 6000.0;
+const CLOUDS: i32 = 20;
+const AO_RADIUS: f32 = 0.6;
+
+fn smooth01(e0: f32, e1: f32, x: f32) -> f32 {
+  let t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
+fn axes_u(n: vec3<f32>) -> vec3<f32> {
+  var up = vec3<f32>(0.0, 0.0, 1.0);
+  if (abs(n.z) > 0.99) { up = vec3<f32>(0.0, 1.0, 0.0); }
+  return normalize(cross(up, n));
+}
+
+// The base-2 logarithm of `refcpu::log2`: the float's exponent and a parabola.
+fn log2x(x: f32) -> f32 {
+  let bits = bitcast<u32>(x);
+  let e = f32(i32((bits >> 23u) & 255u) - 127);
+  let m = bitcast<f32>((bits & 0x007fffffu) | 0x3f800000u);
+  return e + (-0.344845 * m + 2.024658) * m - 1.674873;
+}
+
+fn sky2(dir: vec3<f32>, px: f32) -> vec3<f32> {
+  let flags = g.grid_n.w;
+  let night = g.sun_dir.w;
+  let h = max(dir.z, 0.0);
+  var c = mix(g.horizon.rgb, g.zenith.rgb, sqrt(h));
+  let cosd = dot(dir, g.sun_dir.xyz);
+  let d = max(cosd, 0.0);
+  let k = 1.64 - 1.6 * cosd;
+  let mie = 0.36 / (k * sqrt(k));
+  let disc = clamp((d - 0.9994) / 0.0003, 0.0, 1.0) * 6.0;
+  let sunlit = 1.0 - night;
+  c += g.sun.rgb * (mie * 0.006 * sunlit + disc);
+  if ((flags & SKY2) != 0u && g.look.y > 0.0 && dir.z > 0.0) {
+    let z = max(dir.z, 0.02);
+    let t = CLOUD_HEIGHT / z;
+    let uv = vec2<f32>((g.eye.x + dir.x * t) / CLOUD_SPAN, (g.eye.y + dir.y * t) / CLOUD_SPAN);
+    let texels = t * px / max(z, 0.05) * g.look2.z / CLOUD_SPAN;
+    let lod = clamp(log2x(max(texels, 1e-6)), 0.0, f32(textureNumLevels(tex) - 1));
+    let dens = textureSampleLevel(tex, samp, uv, CLOUDS, lod).r;
+    let a = clamp(dens * 1.6 - (1.0 - g.look.y) * 0.6, 0.0, 1.0) * smooth01(0.0, 0.22, dir.z);
+    let bright = g.sun.rgb * (0.34 * sunlit) + g.sky.rgb * 0.9;
+    let grey = g.sun.rgb * (0.12 * sunlit) + g.sky.rgb * 0.75;
+    var cloud = mix(bright, grey, min(dens * 1.4, 1.0));
+    cloud += g.sun.rgb * (mie * 0.02 * sunlit * (1.0 - dens));
+    cloud += g.horizon.rgb * (1.5 * night);
+    c = mix(c, cloud, a);
+  }
+  return c;
+}
+
+fn look2(i: VOut) -> vec3<f32> {
+  let flags = g.grid_n.w;
+  let m = materials[i.mat];
+  let layer = i32(m.tex_glow.x);
+  // Sampled before any branch: the GPU needs the neighbours' coordinates to pick the level.
+  let sampled = textureSample(tex, samp, i.uv, layer);
+  let sampled_relief = textureSample(relief_tex, samp, i.uv, layer);
+  var texel = vec4<f32>(1.0, 1.0, 1.0, 0.0);
+  if ((flags & TEX) != 0u) { texel = sampled; }
+  let night = g.sun_dir.w;
+  let tint = m.color_rough.rgb;
+  let own = min(texel.a * 2.0, 1.0);
+  let shine = max(texel.a * 2.0 - 1.0, 0.0);
+  var glassy = 0.0;
+  if ((flags & GLASS) != 0u) { glassy = max(own, select(0.0, 1.0, m.color_rough.a < 0.15)); }
+  let dim = 1.0 - shine * (1.0 - night) * 0.8;
+  let base = texel.rgb * (tint + (vec3<f32>(1.0) - tint) * own) * dim;
+  let albedo = base * base;
+  let ng = normalize(i.n);
+  var n = ng;
+  var rough = m.color_rough.a;
+  if ((flags & RELIEF) != 0u && sampled_relief.a > 0.5) {
+    let u = axes_u(ng);
+    let v = cross(ng, u);
+    let tx = sampled_relief.r * 2.0 - 1.0;
+    let ty = sampled_relief.g * 2.0 - 1.0;
+    let tz = sqrt(max(1.0 - tx * tx - ty * ty, 0.0));
+    n = normalize(u * tx + v * ty + ng * tz);
+    rough = sampled_relief.b;
+  }
+  let to_eye = g.eye.xyz - i.pos;
+  let dist = sqrt(dot(to_eye, to_eye));
+  let v = to_eye * (1.0 / dist);
+  let ndl = min(max(dot(n, g.sun_dir.xyz), 0.0), max(dot(ng, g.sun_dir.xyz), 0.0) * 4.0);
+  var occ = 1.0;
+  if ((flags & AO) != 0u) { occ = textureLoad(ao_tex, vec2<i32>(i.clip.xy) / i32(g.look2.w), 0).r; }
+  let amb = mix(g.ground.rgb, g.sky.rgb, n.z * 0.5 + 0.5) * occ;
+  var lit = 1.0;
+  if ((flags & SHADOW) != 0u) { lit = shadow(i.pos, ng, dot(i.pos - g.eye.xyz, g.fwd.xyz)); }
+  let hv = normalize(g.sun_dir.xyz + v);
+  let s = max(dot(n, hv), 0.0);
+  let gloss = 1.0 - rough;
+  let p = gloss * gloss * 9.0;
+  let k0 = min(u32(floor(p)), 9u);
+  let fr = p - f32(k0);
+  var pw: array<f32, 11>;
+  var q = s;
+  for (var k = 0u; k < 11u; k++) { q = q * q; pw[k] = q; }
+  let sp = pw[k0] + (pw[k0 + 1u] - pw[k0]) * fr;
+  let e = f32(2u << k0) * (1.0 + fr);
+  let vh = max(1.0 - max(dot(v, hv), 0.0), 0.0);
+  let vh2 = vh * vh;
+  let fres = 0.04 + 0.96 * vh2 * vh2 * vh;
+  let spec = (e + 2.0) / 8.0 * sp * fres * ndl * lit;
+  var c = albedo * (g.sun.rgb * ndl * lit + amb) + g.sun.rgb * spec;
+  let px = 2.0 * g.eye.w / g.up.w;
+  if (glassy > 0.0) {
+    let nv = dot(n, v);
+    let r = n * (2.0 * nv) - v;
+    let street = (g.sun.rgb * (0.22 * (1.0 - night)) + g.sky.rgb) * 0.32;
+    let up = smooth01(-0.02, 0.2, r.z);
+    var sky = street;
+    if (up > 0.0) { sky = sky2(normalize(vec3<f32>(r.x, r.y, max(r.z, 0.001))), px); }
+    let refl = mix(street, sky, up);
+    let cv = max(1.0 - max(nv, 0.0), 0.0);
+    let cv2 = cv * cv;
+    let k = glassy * (0.14 + 0.86 * (0.04 + 0.96 * cv2 * cv2 * cv)) * (1.0 - 0.7 * shine * night);
+    c = mix(c, refl, k);
+  }
+  if ((flags & LAMPS) != 0u && night > 0.0) {
+    let cx = floor((i.pos.x - g.grid.x) / g.grid.z);
+    let cy = floor((i.pos.y - g.grid.y) / g.grid.z);
+    if (cx >= 0.0 && cy >= 0.0 && cx < f32(g.grid_n.x) && cy < f32(g.grid_n.y)) {
+      let cell = cells[u32(cy) * g.grid_n.x + u32(cx)];
+      for (var k = 0u; k < cell.y; k++) {
+        let l = lamps[lamp_index[cell.x + k]];
+        let d = l.pos_radius.xyz - i.pos;
+        let d2 = dot(d, d);
+        let r2 = l.pos_radius.w * l.pos_radius.w;
+        if (d2 < r2) {
+          var kk = 0.0;
+          if ((flags & NIGHT2) != 0u) {
+            let x = d2 / r2;
+            let w = (1.0 - x * x) * (1.0 - x * x);
+            let dl = max(sqrt(d2), 1e-4);
+            let down = d.z / dl;
+            let cone = clamp((down - 0.25) / 0.55, 0.0, 1.0);
+            let facing = max(dot(n, d) / dl, 0.0);
+            kk = w / (d2 + 1.0) * (0.12 + 0.88 * cone * cone) * facing * g.look2.x * (0.5 + 0.5 * occ);
+          } else {
+            let fall = 1.0 - d2 / r2;
+            kk = fall * fall * (max(dot(n, d) / max(sqrt(d2), 1e-4), 0.0) * 0.85 + 0.15);
+          }
+          c += albedo * l.color.rgb * (kk * night);
+        }
+      }
+    }
+  }
+  var wg = 1.1;
+  if ((flags & NIGHT2) != 0u) { wg = g.look2.y; }
+  c += albedo * ((m.tex_glow.y + shine * wg) * night);
+  if ((flags & FOG) != 0u) {
+    let fo = dist * g.sun.w;
+    let keep = 1.0 / (1.0 + fo * fo * 3.0);
+    c = g.horizon.rgb + (c - g.horizon.rgb) * keep;
+  }
+  return c;
+}
+
+fn exposed(c: vec3<f32>) -> vec4<f32> {
+  var x = c;
+  if ((g.grid_n.w & CURVE2) != 0u) { x = c * g.look.x; }
+  return vec4<f32>(x, 1.0);
+}
+
+@fragment fn fs_hdr(i: VOut) -> FOut {
+  var o: FOut;
+  o.color = exposed(look2(i));
+  o.id = i.owner;
+  return o;
+}
+@fragment fn fs_hdr_color(i: VOut) -> @location(0) vec4<f32> { return exposed(look2(i)); }
+
+fn sky_dir(fc: vec4<f32>) -> vec3<f32> {
+  let nx = fc.x / g.right.w * 2.0 - 1.0;
+  let ny = 1.0 - fc.y / g.up.w * 2.0;
+  return normalize(g.fwd.xyz + g.right.xyz * (nx * g.eye.w * g.fwd.w) + g.up.xyz * (ny * g.eye.w));
+}
+@fragment fn fs_sky_hdr(@builtin(position) fc: vec4<f32>) -> FOut {
+  var o: FOut;
+  o.color = exposed(sky2(sky_dir(fc), 2.0 * g.eye.w / g.up.w));
+  o.id = 0u;
+  return o;
+}
+@fragment fn fs_sky_hdr_color(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  return exposed(sky2(sky_dir(fc), 2.0 * g.eye.w / g.up.w));
+}
+
+// The prepass: each pixel's normal, for the shadow in corners (depth is the pass's own).
+@fragment fn fs_pre(i: VOut) -> @location(0) vec4<f32> { return vec4<f32>(normalize(i.n), 1.0); }
+
+// Passes over the whole frame: the corner shadow, its blur, the glow, the curve.
+@group(2) @binding(0) var post_a: texture_2d<f32>;
+@group(2) @binding(1) var post_b: texture_2d<f32>;
+@group(2) @binding(2) var post_depth: texture_depth_2d;
+
+@vertex fn vs_full(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+  return vec4<f32>(f32(i32(vi & 1u) * 4 - 1), f32(i32(vi >> 1u) * 4 - 1), 0.0, 1.0);
+}
+
+const KERNEL = array<vec4<f32>, 12>(
+  vec4<f32>(0.263778, 0.000000, 0.964583, 0.079102),
+  vec4<f32>(-0.330758, 0.303002, 0.893750, 0.516602),
+  vec4<f32>(0.049672, -0.565987, 0.822917, 0.165039),
+  vec4<f32>(0.401003, 0.523037, 0.752083, 0.711914),
+  vec4<f32>(-0.720860, -0.127510, 0.681250, 0.282227),
+  vec4<f32>(0.668322, -0.425132, 0.610417, 0.938477),
+  vec4<f32>(-0.218569, 0.813067, 0.539583, 0.430664),
+  vec4<f32>(-0.407133, -0.783911, 0.468750, 0.118164),
+  vec4<f32>(0.861754, 0.314711, 0.397917, 0.610352),
+  vec4<f32>(-0.873502, 0.360569, 0.327083, 0.219727),
+  vec4<f32>(0.409694, -0.875492, 0.256250, 0.821289),
+  vec4<f32>(0.294094, 0.937619, 0.185417, 0.352539),
+);
+const ROT = array<vec2<f32>, 16>(
+  vec2<f32>(0.980795, 0.195042), vec2<f32>(0.831497, 0.555529), vec2<f32>(0.555611, 0.831442), vec2<f32>(0.195139, 0.980776),
+  vec2<f32>(-0.195042, 0.980795), vec2<f32>(-0.555529, 0.831497), vec2<f32>(-0.831442, 0.555611), vec2<f32>(-0.980776, 0.195139),
+  vec2<f32>(-0.980795, -0.195042), vec2<f32>(-0.831497, -0.555529), vec2<f32>(-0.555611, -0.831442), vec2<f32>(-0.195139, -0.980776),
+  vec2<f32>(0.195042, -0.980795), vec2<f32>(0.555529, -0.831497), vec2<f32>(0.831442, -0.555611), vec2<f32>(0.980776, -0.195139),
+);
+const TILE = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
+
+fn along_at(p: vec2<i32>) -> f32 {
+  let d = textureLoad(post_depth, p, 0);
+  if (d <= 0.0) { return 0.0; }
+  return g.look.w / d;
+}
+
+@fragment fn fs_ao(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  // At half size, this pixel stands for the frame's pixel at twice its place.
+  let xy = vec2<i32>(fc.xy);
+  let sc = i32(g.look2.w);
+  let full = xy * sc;
+  let a = along_at(full);
+  if (a <= 0.0) { return vec4<f32>(1.0); }
+  let w = g.right.w;
+  let h = g.up.w;
+  let tx = g.eye.w * g.fwd.w;
+  let ty = g.eye.w;
+  let nx = (f32(full.x) + 0.5) / w * 2.0 - 1.0;
+  let ny = 1.0 - (f32(full.y) + 0.5) / h * 2.0;
+  let ray = g.fwd.xyz + g.right.xyz * (nx * tx) + g.up.xyz * (ny * ty);
+  let p = g.eye.xyz + ray * a;
+  let n = textureLoad(post_a, full, 0).xyz;
+  let radius = AO_RADIUS * (1.0 + a * 0.02);
+  let bias = 0.03 + a * 0.002;
+  let u0 = axes_u(n);
+  let v0 = cross(n, u0);
+  let rot = ROT[TILE[u32(xy.y % 4) * 4u + u32(xy.x % 4)]];
+  let t = u0 * rot.x + v0 * rot.y;
+  let b = cross(n, t);
+  var hidden = 0.0;
+  for (var k = 0u; k < 12u; k++) {
+    let kk = KERNEL[k];
+    let s = p + (t * kk.x + b * kk.y + n * kk.z) * (radius * kk.w);
+    let d = s - g.eye.xyz;
+    let sa = dot(d, g.fwd.xyz);
+    if (sa <= g.look.w) { continue; }
+    let sx = dot(d, g.right.xyz) / (sa * tx);
+    let sy = dot(d, g.up.xyz) / (sa * ty);
+    let qx = floor((sx * 0.5 + 0.5) * w);
+    let qy = floor((0.5 - sy * 0.5) * h);
+    if (qx < 0.0 || qy < 0.0 || qx >= w || qy >= h) { continue; }
+    let scene = along_at(vec2<i32>(i32(qx), i32(qy)));
+    if (scene > 0.0 && scene < sa - bias) {
+      hidden += clamp(2.0 - (sa - scene) / radius, 0.0, 1.0);
+    }
+  }
+  return vec4<f32>(1.0 - hidden / 12.0);
+}
+
+@fragment fn fs_ao_blur(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  let xy = vec2<i32>(fc.xy);
+  let sc = i32(g.look2.w);
+  let a = along_at(xy * sc);
+  if (a <= 0.0) { return vec4<f32>(1.0); }
+  let size = vec2<i32>(textureDimensions(post_a));
+  var sum = 0.0;
+  var n = 0.0;
+  for (var dy = -1; dy <= 2; dy++) {
+    for (var dx = -1; dx <= 2; dx++) {
+      let q = xy + vec2<i32>(dx, dy);
+      if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) { continue; }
+      if (abs(along_at(q * sc) - a) <= 0.05 * a + 0.1) {
+        sum += textureLoad(post_a, q, 0).r;
+        n += 1.0;
+      }
+    }
+  }
+  return vec4<f32>(sum / n);
+}
+
+const WT = array<f32, 4>(0.125, 0.375, 0.375, 0.125);
+
+fn bright(c: vec3<f32>) -> vec3<f32> {
+  let l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return c * (max(l - 1.0, 0.0) / max(l, 1e-4));
+}
+
+fn down(fc: vec4<f32>, first: bool) -> vec4<f32> {
+  let xy = vec2<i32>(fc.xy);
+  let size = vec2<i32>(textureDimensions(post_a));
+  var c = vec3<f32>(0.0);
+  for (var j = 0; j < 4; j++) {
+    let yy = min(max(2 * xy.y + j - 1, 0), size.y - 1);
+    for (var i = 0; i < 4; i++) {
+      let xx = min(max(2 * xy.x + i - 1, 0), size.x - 1);
+      var s = textureLoad(post_a, vec2<i32>(xx, yy), 0).rgb;
+      if (first) { s = bright(s); }
+      c += s * (WT[i] * WT[j]);
+    }
+  }
+  return vec4<f32>(c, 1.0);
+}
+@fragment fn fs_down_first(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> { return down(fc, true); }
+@fragment fn fs_down(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> { return down(fc, false); }
+
+// Twice the size: between the two nearest source pixels each way, weighted 3 to 1.
+fn up_from(src_size: vec2<i32>, xy: vec2<i32>) -> vec3<f32> {
+  let m = xy / 2;
+  var x0 = max(m.x - 1, 0); var x1 = m.x; var fx = 0.75;
+  if (xy.x % 2 == 1) { x0 = m.x; x1 = m.x + 1; fx = 0.25; }
+  var y0 = max(m.y - 1, 0); var y1 = m.y; var fy = 0.75;
+  if (xy.y % 2 == 1) { y0 = m.y; y1 = m.y + 1; fy = 0.25; }
+  x0 = min(x0, src_size.x - 1); x1 = min(x1, src_size.x - 1);
+  y0 = min(y0, src_size.y - 1); y1 = min(y1, src_size.y - 1);
+  let top = textureLoad(post_b, vec2<i32>(x0, y0), 0).rgb * (1.0 - fx) + textureLoad(post_b, vec2<i32>(x1, y0), 0).rgb * fx;
+  let bot = textureLoad(post_b, vec2<i32>(x0, y1), 0).rgb * (1.0 - fx) + textureLoad(post_b, vec2<i32>(x1, y1), 0).rgb * fx;
+  return top * (1.0 - fy) + bot * fy;
+}
+// post_a: this level's halving; post_b: the sum from the levels below.
+@fragment fn fs_up(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  let xy = vec2<i32>(fc.xy);
+  return vec4<f32>(textureLoad(post_a, xy, 0).rgb + up_from(vec2<i32>(textureDimensions(post_b)), xy), 1.0);
+}
+
+fn encode2(x: vec3<f32>) -> vec3<f32> {
+  let i = vec3<f32>(
+    0.59719 * x.r + 0.35458 * x.g + 0.04823 * x.b,
+    0.07600 * x.r + 0.90834 * x.g + 0.01566 * x.b,
+    0.02840 * x.r + 0.13383 * x.g + 0.83777 * x.b);
+  let v = max(i, vec3<f32>(0.0));
+  let m = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+  let o = vec3<f32>(
+    1.60475 * m.r - 0.53108 * m.g - 0.07367 * m.b,
+    -0.10208 * m.r + 1.10813 * m.g - 0.00605 * m.b,
+    -0.00327 * m.r - 0.07276 * m.g + 1.07602 * m.b);
+  let t = clamp(o, vec3<f32>(0.0), vec3<f32>(1.0));
+  let s1 = sqrt(t);
+  let s2 = sqrt(s1);
+  let s3 = sqrt(s2);
+  return clamp(0.5851224 * s1 + 0.7831403 * s2 - 0.3682627 * s3, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// The picture: post_a is the frame's light, post_b the glow's sum at half size.
+@fragment fn fs_final(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  let xy = vec2<i32>(fc.xy);
+  var x = textureLoad(post_a, xy, 0).rgb;
+  if ((g.grid_n.w & 2048u) != 0u && g.look.z > 0.0) {
+    x += up_from(vec2<i32>(textureDimensions(post_b)), xy) * (g.look.z / 5.0);
+  }
+  if ((g.grid_n.w & CURVE2) != 0u) { return vec4<f32>(encode2(x), 1.0); }
+  return vec4<f32>(encode(x), 1.0);
+}

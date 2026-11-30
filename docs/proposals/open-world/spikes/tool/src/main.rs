@@ -29,8 +29,14 @@ const HELP: &str = r##"ow: check, measure and draw a model, with no GPU
   ow district facts                    what the district is made of
   ow city 60x50                        a city of that many blocks: what it holds, and a drive across it
                                        with blocks made as they come near and dropped behind
-  ow textures OUT.png                  the textures made by rule, side by side
+  ow textures OUT.png                  the textures, side by side: made by rule, or from level 1 up the pack's (--relief)
   ow sheet OUT.png IN.png...           pictures side by side (--cols N, --size WxH of a cell)
+  ow realism pack DIR                  decode the photographs realism/fetch.sh put in DIR into DIR/textures.pack,
+                                       which levels 1 and above read (--size N: layers of N x N, default 1024;
+                                       --rule: every layer made by rule, no photograph, for SPIKE_TEXTURES=rule)
+
+  SPIKE_LEVEL=0..3 draws the district at that level of realism (`district shot`, `model shot`);
+  levels 1 and above read SPIKE_ASSETS=DIR, the folder of fetched files.
 
 A MODEL AS SHAPES. Lengths are metres. z is up, +x is the model's front, the ground is z = 0.
 
@@ -201,11 +207,42 @@ fn size(args: &[String], default: (u32, u32)) -> (u32, u32) {
     flag(args, "--size").and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).unwrap_or(default)
 }
 
+/// The textures of this process's level: made by rule at level 0, the pack of photographs above.
+fn textures() -> Result<Textures, String> {
+    if ow_shared::level::get().photos() { Ok(Textures::from_pack(&ow_shared::photo::Pack::from_level()?)) } else { Ok(Textures::procedural()) }
+}
+
+/// Decodes the fetched photographs once into the texture pack that levels 1 and above read.
+fn realism_pack(dir: &str, size: usize) -> Result<(), String> {
+    let t = Instant::now();
+    let load = |asset: &str, map: &str| -> Result<ow_shared::photo::Image, String> {
+        // Poly Haven names the color map `diff` or `diffuse`.
+        let names: &[&str] = if map == "diff" { &["diff", "diffuse"] } else { &[map] };
+        let path = names.iter().map(|m| format!("{dir}/polyhaven/{asset}/{asset}_{m}_1k.jpg")).find(|p| Path::new(p).exists());
+        let path = path.ok_or_else(|| format!("no {map} map of {asset} in {dir}/polyhaven/{asset} (run realism/fetch.sh {dir})"))?;
+        let data = std::fs::read(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+        let (w, h, rgba, _) = img::decode(&data)?;
+        Ok(ow_shared::photo::Image { w: w as usize, h: h as usize, rgba })
+    };
+    let pack = ow_shared::photo::build(size, &load)?;
+    let bytes = pack.to_bytes();
+    let out = format!("{dir}/textures.pack");
+    std::fs::write(&out, &bytes).map_err(|e| format!("cannot write {out}: {e}"))?;
+    println!(
+        "wrote {out}: {} layers of {size} x {size}, color and relief, {} bytes, pack {:016x}, made in {:.0} ms",
+        pack.albedo.len(),
+        bytes.len(),
+        rwgpuengine_core::hash::fnv1a64(&bytes),
+        t.elapsed().as_secs_f64() * 1e3
+    );
+    Ok(())
+}
+
 fn model_shot(l: &Loaded, args: &[String], out: &str) -> Result<(), String> {
     let (w, h) = size(args, (640, 480));
     let night = args.iter().any(|a| a == "--night");
     let mut scene = Scene::default();
-    let mut textures = Textures::procedural();
+    let mut textures = textures()?;
     textures.layers.extend(l.layers.iter().cloned());
     let (lo, hi) = l.mesh.bounds();
     let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0];
@@ -213,7 +250,7 @@ fn model_shot(l: &Loaded, args: &[String], out: &str) -> Result<(), String> {
     // The ground it stands on.
     let ground = scene.material(&Material { color: [176, 172, 164], texture: 11, rough: 0.9, glow: 0.0 });
     let mut g = Mesh::default();
-    g.shape(&ow_shared::mesh::Shape { kind: ow_shared::mesh::Kind::Box, at: [c[0] - 60.0, c[1] - 60.0, -0.2], size: [120.0, 120.0, 0.2], turn: [0.0; 3], mat: ground, sides: 4, outline: Vec::new(), part: 0 }, 2.0);
+    g.shape(&ow_shared::mesh::Shape { kind: ow_shared::mesh::Kind::Box, at: [c[0] - 60.0, c[1] - 60.0, -0.2], size: [120.0, 120.0, 0.2], turn: [0.0; 3], mat: ground, sides: 4, outline: Vec::new(), sections: Vec::new(), part: 0 }, 2.0);
     let map: Vec<u32> = l.materials.iter().map(|m| scene.material(m)).collect();
     let mut m = l.mesh.clone();
     for v in &mut m.v {
@@ -253,8 +290,8 @@ fn model_shot(l: &Loaded, args: &[String], out: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn flags(args: &[String]) -> Result<u32, String> {
-    let Some(list) = flag(args, "--only") else { return Ok(ow_shared::scene::ALL) };
+fn flags(args: &[String], all: u32) -> Result<u32, String> {
+    let Some(list) = flag(args, "--only") else { return Ok(all) };
     let mut f = 0;
     for word in list.split(',').filter(|w| !w.is_empty() && *w != "none") {
         f |= match word {
@@ -408,14 +445,10 @@ fn run(args: &[String]) -> Result<(), String> {
             let scene = district::build(&plan, &Kit::standard(), 0);
             let cam_name = flag(args, "--cam").unwrap_or("street");
             let cam = district::camera(&plan, cam_name, w, h).ok_or_else(|| format!("no camera `{cam_name}`; they are street, corner, roof"))?;
-            let mut env = match flag(args, "--time").unwrap_or("day") {
-                "day" => Env::day(),
-                "dusk" => Env::dusk(),
-                "night" => Env::night(),
-                other => return Err(format!("no time `{other}`; they are day, dusk, night")),
-            };
-            env.flags = flags(args)?;
-            let textures = Textures::procedural();
+            let time = flag(args, "--time").unwrap_or("day");
+            let mut env = district::time_of_day(time).ok_or_else(|| format!("no time `{time}`; they are day, dusk, night"))?;
+            env.flags = flags(args, env.flags)?;
+            let textures = textures()?;
             let t = Instant::now();
             let pic = refcpu::render(&scene, cam, &env, &textures);
             let ms = t.elapsed().as_secs_f64() * 1e3;
@@ -479,13 +512,31 @@ fn run(args: &[String]) -> Result<(), String> {
             img::write_png(out, w as u32, h as u32, &rgba)?;
             println!("wrote {out}: {w} x {h}, {} pictures", files.len());
         }
+        ["realism", "pack", dir, ..] => {
+            let size = flag(args, "--size").and_then(|s| s.parse().ok()).unwrap_or(1024);
+            if args.iter().any(|a| a == "--rule") {
+                // Every layer made by rule, no photograph: for SPIKE_TEXTURES=rule.
+                let bytes = ow_shared::photo::build_rule(size).to_bytes();
+                let out = format!("{dir}/textures.pack");
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+                std::fs::write(&out, &bytes).map_err(|e| format!("cannot write {out}: {e}"))?;
+                println!("wrote {out}: layers made by rule only, {} bytes, pack {:016x}", bytes.len(), rwgpuengine_core::hash::fnv1a64(&bytes));
+            } else {
+                realism_pack(dir, size)?;
+            }
+        }
         ["textures", out, ..] => {
-            let n = TEXTURES.len();
+            // At level 0 the patterns made by rule; from level 1 up the pack's layers.
+            let set = textures()?;
+            let relief = args.iter().any(|a| a == "--relief");
+            let layers = if relief { &set.relief } else { &set.layers };
+            let n = layers.len();
             let (cols, cell) = (8, 256);
             let rows = n.div_ceil(cols);
             let mut rgba = vec![255u8; cols * cell * rows * cell * 4];
             for k in 0..n {
-                let t = &ow_shared::tex::generate(k)[1];
+                let level = (set.size / cell).trailing_zeros() as usize;
+                let t = &layers[k][level];
                 for y in 0..cell {
                     for x in 0..cell {
                         let dst = ((k / cols * cell + y) * cols * cell + k % cols * cell + x) * 4;
@@ -503,6 +554,7 @@ fn run(args: &[String]) -> Result<(), String> {
 }
 
 fn main() {
+    ow_shared::level::from_env();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Err(e) = run(&args) {
         eprintln!("error: {e}");

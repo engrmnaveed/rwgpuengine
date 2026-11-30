@@ -34,31 +34,45 @@ pub struct ShadowMap {
 pub struct Textures {
     /// Per texture, per level: `width * width * 4` bytes.
     pub layers: Vec<Vec<Vec<u8>>>,
+    /// The same for relief (level 2: slopes and roughness, see `photo::Pack`); empty when there is none.
+    pub relief: Vec<Vec<Vec<u8>>>,
     pub size: usize,
 }
 
 impl Textures {
     pub fn procedural() -> Textures {
-        Textures { layers: (0..tex::TEXTURES.len()).map(tex::generate).collect(), size: tex::SIZE }
+        Textures { layers: (0..tex::TEXTURES.len()).map(tex::generate).collect(), relief: Vec::new(), size: tex::SIZE }
+    }
+    /// The layers of a pack of photographs (level 1 up), with their smaller copies.
+    pub fn from_pack(p: &crate::photo::Pack) -> Textures {
+        let mips = |v: &Vec<Vec<u8>>| v.iter().map(|a| tex::mips(a.clone(), p.size)).collect();
+        Textures { layers: mips(&p.albedo), relief: mips(&p.relief), size: p.size }
     }
     pub fn bytes(&self) -> usize {
         self.layers.iter().flatten().map(Vec::len).sum()
     }
-    fn texel(&self, layer: usize, level: usize, x: i64, y: i64) -> [f32; 4] {
+    pub fn relief_bytes(&self) -> usize {
+        self.relief.iter().flatten().map(Vec::len).sum()
+    }
+    fn texel(&self, set: &[Vec<Vec<u8>>], layer: usize, level: usize, x: i64, y: i64) -> [f32; 4] {
         let w = (self.size >> level).max(1) as i64;
         let (x, y) = (x.rem_euclid(w), y.rem_euclid(w));
         let i = ((y * w + x) * 4) as usize;
-        let d = &self.layers[layer][level];
+        let d = &set[layer][level];
         [d[i] as f32 / 255.0, d[i + 1] as f32 / 255.0, d[i + 2] as f32 / 255.0, d[i + 3] as f32 / 255.0]
     }
-    fn bilinear(&self, layer: usize, level: usize, u: f32, v: f32) -> [f32; 4] {
+    fn bilinear(&self, set: &[Vec<Vec<u8>>], layer: usize, level: usize, u: f32, v: f32) -> [f32; 4] {
         let w = (self.size >> level).max(1) as f32;
         let (x, y) = (u * w - 0.5, v * w - 0.5);
         let (x0, y0) = (x.floor(), y.floor());
         let (fx, fy) = (x - x0, y - y0);
         let (xi, yi) = (x0 as i64, y0 as i64);
-        let (a, b, c, d) =
-            (self.texel(layer, level, xi, yi), self.texel(layer, level, xi + 1, yi), self.texel(layer, level, xi, yi + 1), self.texel(layer, level, xi + 1, yi + 1));
+        let (a, b, c, d) = (
+            self.texel(set, layer, level, xi, yi),
+            self.texel(set, layer, level, xi + 1, yi),
+            self.texel(set, layer, level, xi, yi + 1),
+            self.texel(set, layer, level, xi + 1, yi + 1),
+        );
         let mut out = [0.0; 4];
         for k in 0..4 {
             let top = a[k] + (b[k] - a[k]) * fx;
@@ -67,18 +81,29 @@ impl Textures {
         }
         out
     }
-    /// Between two levels, chosen by how many texels one pixel covers (`rho2`: that number squared).
-    pub fn sample(&self, layer: usize, u: f32, v: f32, rho2: f32) -> [f32; 4] {
-        let levels = self.layers[layer].len();
-        let lod = (0.5 * log2(rho2.max(1e-12))).clamp(0.0, (levels - 1) as f32);
+    fn trilinear(&self, set: &[Vec<Vec<u8>>], layer: usize, u: f32, v: f32, lod: f32) -> [f32; 4] {
+        let levels = set[layer].len();
+        let lod = lod.clamp(0.0, (levels - 1) as f32);
         let l0 = lod.floor();
         let f = lod - l0;
-        let a = self.bilinear(layer, l0 as usize, u, v);
+        let a = self.bilinear(set, layer, l0 as usize, u, v);
         if f == 0.0 || l0 as usize + 1 >= levels {
             return a;
         }
-        let b = self.bilinear(layer, l0 as usize + 1, u, v);
+        let b = self.bilinear(set, layer, l0 as usize + 1, u, v);
         [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f]
+    }
+    /// Between two levels, chosen by how many texels one pixel covers (`rho2`: that number squared).
+    pub fn sample(&self, layer: usize, u: f32, v: f32, rho2: f32) -> [f32; 4] {
+        self.trilinear(&self.layers, layer, u, v, 0.5 * log2(rho2.max(1e-12)))
+    }
+    /// The relief at the same place, chosen the same way.
+    pub fn sample_relief(&self, layer: usize, u: f32, v: f32, rho2: f32) -> [f32; 4] {
+        self.trilinear(&self.relief, layer, u, v, 0.5 * log2(rho2.max(1e-12)))
+    }
+    /// A color layer at a level of detail given outright (the sky's clouds).
+    pub fn sample_at(&self, layer: usize, u: f32, v: f32, lod: f32) -> [f32; 4] {
+        self.trilinear(&self.layers, layer, u, v, lod)
     }
 }
 
@@ -288,6 +313,9 @@ impl<'a> Reference<'a> {
 
     /// The look pass: a color for every pixel.
     pub fn look(&self, env: &Env, materials: &[Material], lamps: &[Lamp], grid: &LampGrid, textures: &Textures, shadows: &[ShadowMap]) -> Picture {
+        if env.flags & LOOK2 != 0 {
+            return self.look2(env, materials, lamps, grid, textures, shadows);
+        }
         let (w, h) = (self.cam.w as usize, self.cam.h as usize);
         let mut rgba = vec![0u8; w * h * 4];
         let m = self.mesh;
@@ -325,6 +353,82 @@ impl<'a> Reference<'a> {
                 let out = encode(linear);
                 rgba[i * 4..i * 4 + 4].copy_from_slice(&[out[0], out[1], out[2], 255]);
             }
+        }
+        Picture { w: w as u32, h: h as u32, rgba, owner: self.owners(), face: self.faces() }
+    }
+}
+
+impl Reference<'_> {
+    /// The look of level 2 (`look2.rs`): the frame's distances and normals first, for the shadow
+    /// in corners; then a color for every pixel, exposed; then the glow; then the curve.
+    pub fn look2(&self, env: &Env, materials: &[Material], lamps: &[Lamp], grid: &LampGrid, textures: &Textures, shadows: &[ShadowMap]) -> Picture {
+        use crate::look2;
+        let (w, h) = (self.cam.w as usize, self.cam.h as usize);
+        let m = self.mesh;
+        let corners = |t: u32| [&m.v[m.i[t as usize * 3] as usize], &m.v[m.i[t as usize * 3 + 1] as usize], &m.v[m.i[t as usize * 3 + 2] as usize]];
+        let mix3 = |a: [f32; 3], b: [f32; 3], c: [f32; 3], k: [f32; 3]| [a[0] * k[0] + b[0] * k[1] + c[0] * k[2], a[1] * k[0] + b[1] * k[1] + c[1] * k[2], a[2] * k[0] + b[2] * k[1] + c[2] * k[2]];
+        let mut along = vec![0.0f32; w * h];
+        let mut normal = vec![[0.0f32, 0.0, 1.0]; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let i = y * w + x;
+                let t = self.g.tri[i];
+                if t == u32::MAX {
+                    continue;
+                }
+                let v = corners(t);
+                let b = self.weights(t, x as f64 + 0.5, y as f64 + 0.5);
+                normal[i] = norm(mix3(v[0].n, v[1].n, v[2].n, b));
+                along[i] = self.cam.near / self.g.depth[i];
+            }
+        }
+        let ao = if env.flags & AO != 0 { look2::ssao(&self.cam, &along, &normal, crate::level::get().ao_half) } else { vec![1.0; w * h] };
+        let px = 2.0 * self.cam.tan_y / h as f32;
+        let exposure = if env.flags & CURVE2 != 0 { env.exposure } else { 1.0 };
+        let mut lin = vec![[0.0f32; 3]; w * h];
+        // SPIKE_DEBUG=ao: the shadow in corners alone, as grey.
+        let debug_ao = std::env::var("SPIKE_DEBUG").is_ok_and(|v| v == "ao");
+        for y in 0..h {
+            for x in 0..w {
+                let i = y * w + x;
+                let t = self.g.tri[i];
+                let (fx, fy) = (x as f64 + 0.5, y as f64 + 0.5);
+                let c = if t == u32::MAX {
+                    let nx = (fx / w as f64 * 2.0 - 1.0) as f32;
+                    let ny = (1.0 - fy / h as f64 * 2.0) as f32;
+                    look2::sky2(env, norm(self.cam.ray(nx, ny)), textures, self.cam.eye, px)
+                } else {
+                    let v = corners(t);
+                    let b = self.weights(t, fx, fy);
+                    let uv_at = |b: [f32; 3]| [v[0].uv[0] * b[0] + v[1].uv[0] * b[1] + v[2].uv[0] * b[2], v[0].uv[1] * b[0] + v[1].uv[1] * b[1] + v[2].uv[1] * b[2]];
+                    let pos = mix3(v[0].p, v[1].p, v[2].p, b);
+                    let n = normal[i];
+                    let uv = uv_at(b);
+                    let (ux, uy) = (uv_at(self.weights(t, fx + 1.0, fy)), uv_at(self.weights(t, fx, fy + 1.0)));
+                    let s = textures.size as f32;
+                    let dx = [(ux[0] - uv[0]) * s, (ux[1] - uv[1]) * s];
+                    let dy = [(uy[0] - uv[0]) * s, (uy[1] - uv[1]) * s];
+                    let rho2 = (dx[0] * dx[0] + dx[1] * dx[1]).max(dy[0] * dy[0] + dy[1] * dy[1]);
+                    let mat = &materials[v[0].mat as usize];
+                    let texel = if env.flags & TEX != 0 { textures.sample(mat.texture as usize, uv[0], uv[1], rho2) } else { [1.0, 1.0, 1.0, 0.0] };
+                    let relief = if env.flags & RELIEF != 0 && !textures.relief.is_empty() { textures.sample_relief(mat.texture as usize, uv[0], uv[1], rho2) } else { [0.5, 0.5, 0.0, 0.0] };
+                    let along_fwd = dot(sub(pos, self.cam.eye), self.cam.fwd);
+                    let lit = if env.flags & SHADOW != 0 { shadow(shadows, pos, n, env, along_fwd) } else { 1.0 };
+                    look2::shade2(env, &self.cam, mat, texel, relief, pos, n, lit, ao[i], lamps, grid, textures, px)
+                };
+                lin[i] = [c[0] * exposure, c[1] * exposure, c[2] * exposure];
+                if debug_ao {
+                    lin[i] = [ao[i] * 0.6; 3];
+                }
+            }
+        }
+        if env.flags & BLOOM != 0 {
+            look2::bloom(&mut lin, w, h, env.bloom);
+        }
+        let mut rgba = vec![0u8; w * h * 4];
+        for (i, c) in lin.iter().enumerate() {
+            let out = if env.flags & CURVE2 != 0 { look2::encode2(*c) } else { encode(*c) };
+            rgba[i * 4..i * 4 + 4].copy_from_slice(&[out[0], out[1], out[2], 255]);
         }
         Picture { w: w as u32, h: h as u32, rgba, owner: self.owners(), face: self.faces() }
     }
@@ -488,7 +592,11 @@ pub fn encode(c: [f32; 3]) -> [u8; 3] {
 
 /// The whole reference frame of a scene.
 pub fn render(scene: &Scene, cam: Camera, env: &Env, textures: &Textures) -> Picture {
-    let flat = scene.flat();
+    render_flat(scene, &scene.flat(), cam, env, textures)
+}
+
+/// [`render`] with the scene's mesh already flattened (`scene.flat()`), for several frames.
+pub fn render_flat(scene: &Scene, flat: &Mesh, cam: Camera, env: &Env, textures: &Textures) -> Picture {
     let maps: Vec<ShadowMap> = if env.flags & SHADOW != 0 { cascades(&cam, env, SPLIT, SHADOW_FAR).into_iter().map(|c| shadow_map(&flat, c)).collect() } else { Vec::new() };
     Reference::structure(&flat, cam).look(env, &scene.materials, &scene.lamps, &scene.grid, textures, &maps)
 }

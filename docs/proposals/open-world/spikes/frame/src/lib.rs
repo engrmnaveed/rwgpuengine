@@ -52,6 +52,10 @@ pub struct Counts {
     pub triangles: u64,
     pub shadow_draws: u32,
     pub shadow_triangles: u64,
+    /// Level 2: the prepass's draws and triangles, and the passes over the whole frame.
+    pub pre_draws: u32,
+    pub pre_triangles: u64,
+    pub full_passes: u32,
 }
 
 pub struct Gpu {
@@ -78,11 +82,95 @@ pub struct Gpu {
     variant: u32,
     /// The lamp grid's corner, its cell and its cells along x and y.
     grid: ([f32; 2], f32, [u32; 2]),
+    /// Level 2's passes and targets (piece E9); `None` below level 2.
+    l2: Option<Level2>,
+    tex_size: u32,
+    ao_scale: u32,
     /// Bytes held on the GPU: meshes, textures, shadow maps, the frame's own targets.
     pub mesh_bytes: u64,
     pub texture_bytes: u64,
     pub shadow_bytes: u64,
     pub target_bytes: u64,
+}
+
+/// Level 2 (piece E9): a prepass of depth and normals for the shadow in corners, that shadow and
+/// its blur, the frame's light in a 16-bit float target, five halvings and four doublings for the
+/// glow, and a last pass for the curve to the display.
+struct Level2 {
+    pre_pipe: wgpu::RenderPipeline,
+    pre_normal: wgpu::TextureView,
+    pre_depth: wgpu::TextureView,
+    ao_pipe: wgpu::RenderPipeline,
+    blur_pipe: wgpu::RenderPipeline,
+    ao_raw: wgpu::TextureView,
+    ao: wgpu::TextureView,
+    ao_bind: wgpu::BindGroup,
+    blur_bind: wgpu::BindGroup,
+    main_pipe: wgpu::RenderPipeline,
+    sky_pipe: wgpu::RenderPipeline,
+    hdr: wgpu::TextureView,
+    hdr_msaa: Option<wgpu::TextureView>,
+    down_first: wgpu::RenderPipeline,
+    down: wgpu::RenderPipeline,
+    up: wgpu::RenderPipeline,
+    fin: wgpu::RenderPipeline,
+    /// The halvings, then the sums on the way up (4 of them, the largest last).
+    downs: Vec<wgpu::TextureView>,
+    ups: Vec<wgpu::TextureView>,
+    down_binds: Vec<wgpu::BindGroup>,
+    up_binds: Vec<wgpu::BindGroup>,
+    final_bind: wgpu::BindGroup,
+}
+
+pub const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+const NORMALS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+
+fn sampled_target(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat, samples: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: samples,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: if samples == 1 { wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING } else { wgpu::TextureUsages::RENDER_ATTACHMENT },
+        view_formats: &[],
+    })
+}
+
+fn bytes_per_pixel(f: wgpu::TextureFormat) -> u64 {
+    match f {
+        wgpu::TextureFormat::Rgba16Float => 8,
+        _ => 4,
+    }
+}
+
+/// A texture array of RGBA layers with their smaller copies.
+fn layer_array(device: &wgpu::Device, queue: &wgpu::Queue, size: u32, layers: &[Vec<Vec<u8>>]) -> wgpu::Texture {
+    let levels = layers[0].len() as u32;
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: layers.len() as u32 },
+        mip_level_count: levels,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: COLOR,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    for (layer, mips) in layers.iter().enumerate() {
+        for (level, data) in mips.iter().enumerate() {
+            let side = (size >> level).max(1);
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: level as u32, origin: wgpu::Origin3d { x: 0, y: 0, z: layer as u32 }, aspect: wgpu::TextureAspect::All },
+                data,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(side * 4), rows_per_image: Some(side) },
+                wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 },
+            );
+        }
+    }
+    tex
 }
 
 fn f32s(v: &[f32]) -> Vec<u8> {
@@ -216,30 +304,17 @@ impl Gpu {
 
         // Textures: one array, a layer each, with their smaller copies.
         let size = textures.size as u32;
-        let levels = textures.layers[0].len() as u32;
-        let layers = textures.layers.len() as u32;
-        let tex = device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: layers },
-            mip_level_count: levels,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: COLOR,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        for (layer, mips) in textures.layers.iter().enumerate() {
-            for (level, data) in mips.iter().enumerate() {
-                let side = (size >> level).max(1);
-                queue.write_texture(
-                    wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: level as u32, origin: wgpu::Origin3d { x: 0, y: 0, z: layer as u32 }, aspect: wgpu::TextureAspect::All },
-                    data,
-                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(side * 4), rows_per_image: Some(side) },
-                    wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 },
-                );
-            }
-        }
+        let tex = layer_array(device, queue, size, &textures.layers);
         let tex_view = tex.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
+        // Level 2: the relief beside the colors, and the shadow in corners the main pass reads.
+        let level2 = ow_shared::level::get().look() && !textures.relief.is_empty();
+        let dummy_layers = vec![vec![vec![128u8, 128, 0, 0]]];
+        let relief = layer_array(device, queue, if level2 { size } else { 1 }, if level2 { &textures.relief } else { &dummy_layers });
+        let relief_view = relief.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
+        let ao_scale = if ow_shared::level::get().ao_half { 2 } else { 1 };
+        let (aw, ah) = (w.div_ceil(ao_scale), h.div_ceil(ao_scale));
+        let ao_tex = if level2 { sampled_target(device, aw, ah, AO_FORMAT, 1) } else { sampled_target(device, 1, 1, AO_FORMAT, 1) };
+        let ao_view = ao_tex.create_view(&Default::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             address_mode_u: wgpu::AddressMode::Repeat,
             address_mode_v: wgpu::AddressMode::Repeat,
@@ -264,7 +339,7 @@ impl Gpu {
             .map(|l| shadow.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2), base_array_layer: l, array_layer_count: Some(1), ..Default::default() }))
             .collect();
 
-        let globals = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: 400, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let globals = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: 432, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let entry = |binding: u32, visibility: wgpu::ShaderStages, ty: wgpu::BindingType| wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None };
         let buf = |ty: wgpu::BufferBindingType| wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
         let (vf, f) = (wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT, wgpu::ShaderStages::FRAGMENT);
@@ -280,6 +355,8 @@ impl Gpu {
                 entry(4, f, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false }),
                 entry(5, f, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
                 entry(6, f, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Depth, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false }),
+                entry(7, f, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false }),
+                entry(8, f, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }),
             ],
         });
         let bind0 = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &layout0, entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }] });
@@ -294,6 +371,8 @@ impl Gpu {
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&tex_view) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&sampler) },
                 wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&shadow_all) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&relief_view) },
+                wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&ao_view) },
             ],
         });
         let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0)], immediate_size: 0 });
@@ -358,9 +437,92 @@ impl Gpu {
 
         let color = target(device, w, h, COLOR, 1, true);
         let ids = (samples == 1).then(|| target(device, w, h, IDS, 1, true));
-        let msaa = (samples > 1).then(|| target(device, w, h, COLOR, samples, false));
+        let msaa = (samples > 1 && !level2).then(|| target(device, w, h, COLOR, samples, false));
         let depth = target(device, w, h, DEPTH, samples, false);
         let px = (w * h) as u64;
+        let mut l2_bytes = 0u64;
+        let l2 = level2.then(|| {
+            // Formats and pipelines of level 2.
+            let hdr_both = [Some(wgpu::ColorTargetState { format: HDR, blend: None, write_mask: wgpu::ColorWrites::ALL }), Some(wgpu::ColorTargetState { format: IDS, blend: None, write_mask: wgpu::ColorWrites::ALL })];
+            let hdr_targets: &[Option<wgpu::ColorTargetState>] = if samples == 1 { &hdr_both } else { &hdr_both[..1] };
+            let pipe_t = |vs: &str, fs: &str, cull: Option<wgpu::Face>, depth: Option<wgpu::DepthStencilState>, vbuf: &[Option<wgpu::VertexBufferLayout>], targets: &[Option<wgpu::ColorTargetState>], ms: wgpu::MultisampleState, layout: &wgpu::PipelineLayout| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: None,
+                    layout: Some(layout),
+                    vertex: wgpu::VertexState { module: &shader, entry_point: Some(vs), compilation_options: Default::default(), buffers: vbuf },
+                    primitive: wgpu::PrimitiveState { cull_mode: cull, ..Default::default() },
+                    depth_stencil: depth,
+                    multisample: ms,
+                    fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some(fs), compilation_options: Default::default(), targets }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+            let tex_entry = |binding: u32, sample_type: wgpu::TextureSampleType| entry(binding, f, wgpu::BindingType::Texture { sample_type, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false });
+            let unf = wgpu::TextureSampleType::Float { filterable: false };
+            let post_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[tex_entry(0, unf), tex_entry(1, unf), tex_entry(2, wgpu::TextureSampleType::Depth)] });
+            let post_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), None, Some(&post_layout)], immediate_size: 0 });
+            let one = wgpu::MultisampleState::default();
+            let ms = wgpu::MultisampleState { count: samples, ..Default::default() };
+            let target_of = |format: wgpu::TextureFormat| [Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })];
+            let pre_pipe = pipe_t("vs", "fs_pre", Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(NORMALS), one, &main_layout);
+            let main2 = pipe_t("vs", if samples == 1 { "fs_hdr" } else { "fs_hdr_color" }, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, hdr_targets, ms, &main_layout);
+            let sky2 = pipe_t("vs_sky", if samples == 1 { "fs_sky_hdr" } else { "fs_sky_hdr_color" }, None, depth_state(at_the_back, false), &[], hdr_targets, ms, &main_layout);
+            let full = |fs: &str, format: wgpu::TextureFormat| pipe_t("vs_full", fs, None, None, &[], &target_of(format), one, &post_pl);
+            let (ao_pipe, blur_pipe) = (full("fs_ao", AO_FORMAT), full("fs_ao_blur", AO_FORMAT));
+            let (down_first, down, up, fin) = (full("fs_down_first", HDR), full("fs_down", HDR), full("fs_up", HDR), full("fs_final", COLOR));
+            // Targets, and the bytes they hold.
+            let counted = std::cell::Cell::new(0u64);
+            let made = |w: u32, h: u32, format: wgpu::TextureFormat, n: u32| {
+                counted.set(counted.get() + w as u64 * h as u64 * bytes_per_pixel(format) * n as u64);
+                sampled_target(device, w, h, format, n).create_view(&Default::default())
+            };
+            let pre_normal = made(w, h, NORMALS, 1);
+            let pre_depth = made(w, h, DEPTH, 1);
+            let ao_raw = made(aw, ah, AO_FORMAT, 1);
+            let hdr = made(w, h, HDR, 1);
+            let hdr_msaa = (samples > 1).then(|| made(w, h, HDR, samples));
+            let mut sizes = Vec::new();
+            let (mut lw, mut lh) = (w, h);
+            for _ in 0..ow_shared::look2::BLOOM_LEVELS {
+                (lw, lh) = ((lw / 2).max(1), (lh / 2).max(1));
+                sizes.push((lw, lh));
+            }
+            let downs: Vec<wgpu::TextureView> = sizes.iter().map(|&(a, b)| made(a, b, HDR, 1)).collect();
+            let ups: Vec<wgpu::TextureView> = sizes[..sizes.len() - 1].iter().rev().map(|&(a, b)| made(a, b, HDR, 1)).collect();
+            let dummy = sampled_target(device, 1, 1, AO_FORMAT, 1).create_view(&Default::default());
+            let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, d: &wgpu::TextureView| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: None,
+                    layout: &post_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(a) },
+                        wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(b) },
+                        wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(d) },
+                    ],
+                })
+            };
+            let ao_bind = post(&pre_normal, &dummy, &pre_depth);
+            let blur_bind = post(&ao_raw, &dummy, &pre_depth);
+            let mut down_binds = vec![post(&hdr, &dummy, &pre_depth)];
+            for k in 1..downs.len() {
+                down_binds.push(post(&downs[k - 1], &dummy, &pre_depth));
+            }
+            // ups[0] is one level above the smallest halving: downs[n-2] + up(downs[n-1]).
+            let n = downs.len();
+            let mut up_binds = Vec::new();
+            for k in 0..ups.len() {
+                let fine = &downs[n - 2 - k];
+                let coarse = if k == 0 { &downs[n - 1] } else { &ups[k - 1] };
+                up_binds.push(post(fine, coarse, &pre_depth));
+            }
+            let final_bind = post(&hdr, ups.last().unwrap_or(&downs[0]), &pre_depth);
+            l2_bytes = counted.get();
+            Level2 { pre_pipe, pre_normal, pre_depth, ao_pipe, blur_pipe, ao_raw, ao: ao_view.clone(), ao_bind, blur_bind, main_pipe: main2, sky_pipe: sky2, hdr, hdr_msaa, down_first, down, up, fin, downs, ups, down_binds, up_binds, final_bind }
+        });
+        if level2 {
+            l2_bytes += aw as u64 * ah as u64 * 4;
+        }
         Gpu {
             w,
             h,
@@ -384,10 +546,15 @@ impl Gpu {
             draws,
             variant,
             grid: (scene.grid.origin, scene.grid.cell.max(1.0), [scene.grid.nx.max(1), scene.grid.ny.max(1)]),
+            l2,
+            tex_size: size,
+            ao_scale,
             mesh_bytes,
-            texture_bytes: textures.bytes() as u64,
+            texture_bytes: textures.bytes() as u64 + if level2 { textures.relief_bytes() as u64 } else { 0 },
             shadow_bytes: 2 * (SHADOW_SIZE as u64) * (SHADOW_SIZE as u64) * 4,
-            target_bytes: px * 4 + if samples == 1 { px * 8 } else { px * 4 * samples as u64 * 2 },
+            // The color, then the owners and the depth (1 sample), or the depth and the color of
+            // every sample (4 samples; at level 2 the color of every sample is in `l2_bytes`).
+            target_bytes: px * 4 + if samples == 1 { px * 8 } else if level2 { px * 4 * samples as u64 } else { px * 4 * samples as u64 * 2 } + l2_bytes,
         }
     }
 
@@ -419,7 +586,8 @@ impl Gpu {
         for v in [self.grid.2[0], self.grid.2[1], SHADOW_SIZE, env.flags] {
             bytes.extend(v.to_le_bytes());
         }
-        assert_eq!(bytes.len(), 400, "the globals' size");
+        bytes.extend(f32s(&[env.exposure, env.clouds, env.bloom, cam.near, env.lamp_gain, env.window_glow, self.tex_size as f32, self.ao_scale as f32]));
+        assert_eq!(bytes.len(), 432, "the globals' size");
         self.submit(device, queue, cam, env, bytes, &cas)
     }
 
@@ -466,6 +634,10 @@ impl Gpu {
                     counts.shadow_triangles += (d.indices.len() / 3) as u64 * d.instances.len() as u64;
                 }
             }
+        }
+        if let Some(l2) = &self.l2 {
+            self.passes2(l2, &mut enc, cam, env, &mut counts);
+            return (queue.submit([enc.finish()]), counts);
         }
         {
             let sky = wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
@@ -529,6 +701,136 @@ impl Gpu {
             counts.draws += 1;
         }
         (queue.submit([enc.finish()]), counts)
+    }
+
+    /// The draws a camera sees: copies always, chunks whose box is not wholly outside the view.
+    fn visible(&self, cam: &Camera) -> Vec<&Draw> {
+        let tx = cam.tan_y * cam.aspect();
+        let side = |a: [f32; 3], s: f32, t: f32| [cam.fwd[0] * t + a[0] * s, cam.fwd[1] * t + a[1] * s, cam.fwd[2] * t + a[2] * s];
+        let planes = [side(cam.right, 1.0, tx), side(cam.right, -1.0, tx), side(cam.up, 1.0, cam.tan_y), side(cam.up, -1.0, cam.tan_y), cam.fwd];
+        self.draws
+            .iter()
+            .filter(|d| {
+                let Some((lo, hi)) = d.bounds else { return true };
+                !planes.iter().any(|n| {
+                    let far = [0, 1, 2].map(|a| if n[a] >= 0.0 { hi[a] } else { lo[a] });
+                    (far[0] - cam.eye[0]) * n[0] + (far[1] - cam.eye[1]) * n[1] + (far[2] - cam.eye[2]) * n[2] < 0.0
+                })
+            })
+            .collect()
+    }
+
+    /// Level 2's passes after the shadow maps: the prepass and the shadow in corners, the frame's
+    /// light, the glow, the curve.
+    fn passes2(&self, l2: &Level2, enc: &mut wgpu::CommandEncoder, cam: &Camera, env: &Env, counts: &mut Counts) {
+        use ow_shared::scene::{AO, BLOOM};
+        let draws = self.visible(cam);
+        let clear_depth = if self.variant & FORWARD_DEPTH != 0 { 1.0 } else { 0.0 };
+        let geometry = |pass: &mut wgpu::RenderPass, pipe: &wgpu::RenderPipeline, tris: &mut u64, n: &mut u32| {
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, &self.bind0, &[]);
+            pass.set_bind_group(1, &self.bind1, &[]);
+            pass.set_vertex_buffer(0, self.vb.slice(..));
+            pass.set_vertex_buffer(1, self.inst.slice(..));
+            pass.set_index_buffer(self.ib.slice(..), wgpu::IndexFormat::Uint32);
+            for d in &draws {
+                pass.draw_indexed(d.indices.clone(), d.base_vertex, d.instances.clone());
+                *n += 1;
+                *tris += (d.indices.len() / 3) as u64 * d.instances.len() as u64;
+            }
+        };
+        let full = |enc: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, pipe: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, counts: &mut Counts| {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, &self.bind0, &[]);
+            pass.set_bind_group(2, bind, &[]);
+            pass.draw(0..3, 0..1);
+            counts.full_passes += 1;
+        };
+        if env.flags & AO != 0 {
+            {
+                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &l2.pre_normal,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &l2.pre_depth,
+                        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(clear_depth), store: wgpu::StoreOp::Store }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                let (mut tris, mut n) = (0, 0);
+                geometry(&mut pass, &l2.pre_pipe, &mut tris, &mut n);
+                counts.pre_draws += n;
+                counts.pre_triangles += tris;
+            }
+            full(enc, &l2.ao_raw, &l2.ao_pipe, &l2.ao_bind, counts);
+            full(enc, &l2.ao, &l2.blur_pipe, &l2.blur_bind, counts);
+        }
+        {
+            let color = l2.hdr_msaa.as_ref().unwrap_or(&l2.hdr);
+            let mut attachments = vec![Some(wgpu::RenderPassColorAttachment {
+                view: color,
+                depth_slice: None,
+                resolve_target: l2.hdr_msaa.as_ref().map(|_| &l2.hdr),
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: if self.samples == 1 { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } },
+            })];
+            if let Some(ids) = &self.ids_view {
+                attachments.push(Some(wgpu::RenderPassColorAttachment {
+                    view: ids,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                }));
+            }
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &attachments,
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_view,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(clear_depth), store: wgpu::StoreOp::Discard }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            let (mut tris, mut n) = (0, 0);
+            geometry(&mut pass, &l2.main_pipe, &mut tris, &mut n);
+            counts.draws += n;
+            counts.triangles += tris;
+            pass.set_pipeline(&l2.sky_pipe);
+            pass.draw(0..3, 0..1);
+            counts.draws += 1;
+        }
+        if env.flags & BLOOM != 0 && env.bloom > 0.0 {
+            for (k, view) in l2.downs.iter().enumerate() {
+                full(enc, view, if k == 0 { &l2.down_first } else { &l2.down }, &l2.down_binds[k], counts);
+            }
+            for (k, view) in l2.ups.iter().enumerate() {
+                full(enc, view, &l2.up, &l2.up_binds[k], counts);
+            }
+        }
+        full(enc, &self.color_view, &l2.fin, &l2.final_bind, counts);
     }
 
     /// Starts a copy of the color (and, with one sample, the owners) into buffers to map.

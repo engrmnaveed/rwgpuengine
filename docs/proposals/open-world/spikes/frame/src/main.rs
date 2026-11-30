@@ -88,11 +88,13 @@ fn main() {
     std::fs::create_dir_all(&out_dir).expect("out dir");
     let quick = std::env::var("SPIKE_QUICK").is_ok_and(|v| v == "1");
     let sizes: Vec<(u32, u32)> = std::env::var("SPIKE_SIZES")
-        .unwrap_or_else(|_| "1280x720,1920x1080".into())
+        .unwrap_or_else(|_| if std::env::var("SPIKE_LEVEL").is_ok() { "1920x1080".into() } else { "1280x720,1920x1080".into() })
         .split(',')
         .filter_map(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))))
         .collect();
 
+    // SPIKE_LEVEL (piece E9): the district at a level of realism, and a report of what it costs.
+    let level = ow_shared::level::from_env();
     let t0 = Instant::now();
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     for (i, a) in pollster::block_on(instance.enumerate_adapters(wgpu::Backends::all())).iter().enumerate() {
@@ -124,7 +126,11 @@ fn main() {
     let (mut scene, installed): (Scene, _) = district::build_with(&plan, &kit, 0);
     let build_ms = t.elapsed().as_secs_f64() * 1e3;
     let t = Instant::now();
-    let textures = Textures::procedural();
+    let textures = if level.photos() {
+        Textures::from_pack(&ow_shared::photo::Pack::from_level().unwrap_or_else(|e| panic!("{e}")))
+    } else {
+        Textures::procedural()
+    };
     let tex_ms = t.elapsed().as_secs_f64() * 1e3;
     println!(
         "district: {} triangles ({} in {} chunks, the rest in {} copies of {} models), {} materials, {} lamps; built in {build_ms:.1} ms; {} textures made in {tex_ms:.0} ms",
@@ -138,6 +144,10 @@ fn main() {
         textures.layers.len()
     );
     let run = Run { device: &device, queue: &queue, quick };
+    if std::env::var("SPIKE_LEVEL").is_ok() {
+        level_report(&run, level.n, &plan, &scene, &textures, &sizes, &out_dir);
+        return;
+    }
 
     // SPIKE_PEOPLE=100,1000,10000: that many more walking people, posed again every frame.
     if let Ok(list) = std::env::var("SPIKE_PEOPLE") {
@@ -285,5 +295,127 @@ fn main() {
             a.chunks_exact(4).zip(c.chunks_exact(4)).filter(|(x, y)| x != y).count(),
             ao.iter().zip(&co).filter(|(x, y)| x != y).count()
         );
+    }
+}
+
+/// The report of one level of realism (piece E9): what the district is made of, what it holds on
+/// the GPU, what a frame costs, its pictures, and how far the GPU's picture is from the CPU
+/// reference's. `SPIKE_TIMING_ONLY=1` stops after the frame times (for the second and third runs).
+fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textures, sizes: &[(u32, u32)], out_dir: &str) {
+    let (device, queue) = (run.device, run.queue);
+    let timing_only = std::env::var("SPIKE_TIMING_ONLY").is_ok_and(|v| v == "1");
+    println!("\n# Level {n}");
+    println!(
+        "district: {} triangles ({} in {} chunks, {} in {} copies of {} models), {} materials, {} lamps, {} texture layers of {} x {}{}",
+        scene.tris(),
+        scene.chunks.iter().map(|c| c.mesh.tris()).sum::<usize>(),
+        scene.chunks.len(),
+        scene.tris() - scene.chunks.iter().map(|c| c.mesh.tris()).sum::<usize>(),
+        scene.insts.len(),
+        scene.models.len(),
+        scene.materials.len(),
+        scene.lamps.len(),
+        textures.layers.len(),
+        textures.size,
+        textures.size,
+        if textures.relief.is_empty() { String::new() } else { " with relief".into() }
+    );
+    let shots: [(&str, &str); 3] = [("street", "day"), ("street", "night"), ("roof", "day")];
+    for &(w, h) in sizes {
+        let gpu1 = Gpu::new(device, queue, scene, textures, w, h, 1, 1);
+        let gpu4 = Gpu::new(device, queue, scene, textures, w, h, 4, 8);
+        println!(
+            "\n## {w} x {h}: on the GPU: meshes {:.1} MB, textures {:.1} MB, shadow maps {:.1} MB, targets {:.1} MB (1 sample) / {:.1} MB (4 samples); in all {:.1} MB / {:.1} MB",
+            gpu1.mesh_bytes as f64 / 1e6,
+            gpu1.texture_bytes as f64 / 1e6,
+            gpu1.shadow_bytes as f64 / 1e6,
+            gpu1.target_bytes as f64 / 1e6,
+            gpu4.target_bytes as f64 / 1e6,
+            (gpu1.mesh_bytes + gpu1.texture_bytes + gpu1.shadow_bytes + gpu1.target_bytes) as f64 / 1e6,
+            (gpu4.mesh_bytes + gpu4.texture_bytes + gpu4.shadow_bytes + gpu4.target_bytes) as f64 / 1e6
+        );
+        println!("| camera | time | draws | triangles | shadow draws | shadow triangles | 1 sample | 4 samples, 8x aniso (as the pictures) |");
+        println!("|---|---|---|---|---|---|---|---|");
+        for (cam_name, time) in shots.iter().chain(&[("corner", "day"), ("corner", "night"), ("roof", "night")]) {
+            let cam = district::camera(plan, cam_name, w, h).unwrap();
+            let env = district::time_of_day(time).unwrap();
+            let (one, frames, counts) = run.timed(&gpu1, &cam, &env);
+            let (four, _, _) = run.timed(&gpu4, &cam, &env);
+            println!(
+                "| {cam_name} | {time} | {} | {} | {} | {} | {one:.2} ms ({frames} frames) | {four:.2} ms |",
+                counts.draws, counts.triangles, counts.shadow_draws, counts.shadow_triangles
+            );
+        }
+    }
+    // Level 2: what each part of the look costs, each switched off in turn (1 sample, 1920 x 1080).
+    if n >= 2 && std::env::var("SPIKE_PARTS").is_ok_and(|v| v == "1") {
+        use ow_shared::scene::{AO, BLOOM, CURVE2, GLASS, LOOK2, NIGHT2, RELIEF, SKY2};
+        let (w, h) = (1920u32, 1080u32);
+        let gpu1 = Gpu::new(device, queue, scene, textures, w, h, 1, 1);
+        println!("\n## Level 2's parts at {w} x {h}, 1 sample: the frame with each part off");
+        println!("| camera | time | all | no corner shadow (AO) | no relief | no glass | no clouds | no new curve | no glow | none of level 2's parts | level 0's shadows, lamps, fog off too |");
+        println!("|---|---|---|---|---|---|---|---|---|---|---|");
+        for (cam_name, time) in [("street", "day"), ("street", "night"), ("roof", "day")] {
+            let cam = district::camera(plan, cam_name, w, h).unwrap();
+            let env = district::time_of_day(time).unwrap();
+            let ms = |flags: u32| format!("{:.2}", run.timed(&gpu1, &cam, &Env { flags, ..env }).0);
+            println!(
+                "| {cam_name} | {time} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                ms(env.flags),
+                ms(env.flags & !AO),
+                ms(env.flags & !RELIEF),
+                ms(env.flags & !GLASS),
+                ms(env.flags & !SKY2),
+                ms(env.flags & !CURVE2),
+                ms(env.flags & !BLOOM),
+                ms(env.flags & !(LOOK2 & !NIGHT2)),
+                ms(ow_shared::scene::TEX | NIGHT2)
+            );
+        }
+    }
+    if timing_only {
+        return;
+    }
+    // Pictures as a person would see them: 4 samples, 8x anisotropic filtering, 1280 x 720.
+    let (w, h) = (1280u32, 720u32);
+    let gpu4 = Gpu::new(device, queue, scene, textures, w, h, 4, 8);
+    for (cam_name, time) in [("street", "day"), ("street", "dusk"), ("street", "night"), ("corner", "day"), ("corner", "night"), ("roof", "day"), ("roof", "night")] {
+        let cam = district::camera(plan, cam_name, w, h).unwrap();
+        let (rgba, _) = run.pixels(&gpu4, &cam, &district::time_of_day(time).unwrap());
+        write_png(&format!("{out_dir}/gpu-L{n}-{cam_name}-{time}.png"), w, h, &rgba);
+    }
+    // The CPU reference: structure and look, against the GPU's frame with 1 sample.
+    let gpu1 = Gpu::new(device, queue, scene, textures, w, h, 1, 1);
+    let flat = scene.flat();
+    println!("\n## The CPU reference at {w} x {h} against the GPU's frame (1 sample)");
+    println!("| camera | time | CPU reference | owners apart | of them not on an edge | CPU picture | look: GPU against CPU reference |");
+    println!("|---|---|---|---|---|---|---|");
+    for (cam_name, time) in shots {
+        let cam = district::camera(plan, cam_name, w, h).unwrap();
+        let env = district::time_of_day(time).unwrap();
+        let t = Instant::now();
+        let reference = refcpu::render_flat(scene, &flat, cam, &env, textures);
+        let cpu_ms = t.elapsed().as_secs_f64() * 1e3;
+        let (rgba, owners) = run.pixels(&gpu1, &cam, &env);
+        let (apart, inside) = compare::structure(&reference.owner, &owners, w as usize, h as usize);
+        let look = compare::look(&reference.rgba, &rgba, w as usize, h as usize, Some(&reference.face));
+        println!("| {cam_name} | {time} | {cpu_ms:.0} ms | {apart} | {inside} | {:016x} | {} |", fnv1a64(&reference.rgba), look.row());
+        write_png(&format!("{out_dir}/cpu-L{n}-{cam_name}-{time}.png"), w, h, &reference.rgba);
+        if std::env::var("SPIKE_DIFF").is_ok_and(|v| v == "1") {
+            // Where the two pictures are more than 8 levels apart: red on the CPU's picture, darkened.
+            let mut mark = reference.rgba.clone();
+            for (k, (a, b)) in reference.rgba.chunks_exact(4).zip(rgba.chunks_exact(4)).enumerate() {
+                let far = (0..3).any(|c| (a[c] as i32 - b[c] as i32).abs() > 8);
+                let px = &mut mark[k * 4..k * 4 + 4];
+                if far {
+                    px.copy_from_slice(&[255, 0, 0, 255]);
+                } else {
+                    for c in px.iter_mut().take(3) {
+                        *c /= 3;
+                    }
+                }
+            }
+            write_png(&format!("{out_dir}/diff-L{n}-{cam_name}-{time}.png"), w, h, &mark);
+        }
     }
 }

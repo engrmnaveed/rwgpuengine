@@ -50,6 +50,22 @@ pub const LAMPS: u32 = 4;
 pub const FOG: u32 = 8;
 pub const SPEC: u32 = 16;
 pub const ALL: u32 = 31;
+/// Level 2 (piece E9). Lamps that light pools on the ground and windows that light the night, in
+/// a night that is dark.
+pub const NIGHT2: u32 = 32;
+/// Shadow in corners and under things, from the depth of the frame (ambient occlusion).
+pub const AO: u32 = 64;
+/// Relief on surfaces and roughness from the photographs' maps.
+pub const RELIEF: u32 = 128;
+/// Glass that shows the sky, and a shine that depends on the angle.
+pub const GLASS: u32 = 256;
+/// A sky with clouds, and a sun's halo.
+pub const SKY2: u32 = 512;
+/// An exposure and a filmic curve to the display that keeps bright lights from turning a color.
+pub const CURVE2: u32 = 1024;
+/// A glow around bright lights.
+pub const BLOOM: u32 = 2048;
+pub const LOOK2: u32 = NIGHT2 | AO | RELIEF | GLASS | SKY2 | CURVE2 | BLOOM;
 
 /// The light of one time of day. Colors are linear light.
 #[derive(Clone, Copy, Debug)]
@@ -66,7 +82,19 @@ pub struct Env {
     /// 0 by day, 1 at night: how much lamps and lit windows shine.
     pub night: f32,
     pub flags: u32,
+    /// Level 2: how much the light is scaled before the curve to the display.
+    pub exposure: f32,
+    /// Level 2: how much of the sky the clouds cover, 0 to 1.
+    pub clouds: f32,
+    /// Level 2: how strongly bright lights glow.
+    pub bloom: f32,
+    /// Level 2: how strong a lamp is, and how brightly a lit window shines.
+    pub lamp_gain: f32,
+    pub window_glow: f32,
 }
+
+/// What level 2 adds to an `Env` of level 0: nothing, unless its flags ask.
+const PLAIN: (f32, f32, f32, f32, f32) = (1.0, 0.0, 0.0, 1.0, 1.1);
 
 impl Env {
     pub fn day() -> Env {
@@ -80,6 +108,11 @@ impl Env {
             fog: 1.0 / 1800.0,
             night: 0.0,
             flags: ALL,
+            exposure: PLAIN.0,
+            clouds: PLAIN.1,
+            bloom: PLAIN.2,
+            lamp_gain: PLAIN.3,
+            window_glow: PLAIN.4,
         }
     }
     pub fn dusk() -> Env {
@@ -93,6 +126,11 @@ impl Env {
             fog: 1.0 / 1400.0,
             night: 0.55,
             flags: ALL,
+            exposure: PLAIN.0,
+            clouds: PLAIN.1,
+            bloom: PLAIN.2,
+            lamp_gain: PLAIN.3,
+            window_glow: PLAIN.4,
         }
     }
     pub fn night() -> Env {
@@ -106,6 +144,51 @@ impl Env {
             fog: 1.0 / 1200.0,
             night: 1.0,
             flags: ALL,
+            exposure: PLAIN.0,
+            clouds: PLAIN.1,
+            bloom: PLAIN.2,
+            lamp_gain: PLAIN.3,
+            window_glow: PLAIN.4,
+        }
+    }
+    /// Level 2's day: the same sun, a sky with clouds, an exposure for the filmic curve.
+    pub fn day2() -> Env {
+        Env {
+            sun: [2.6, 2.4, 2.1],
+            sky: [0.34, 0.44, 0.64],
+            ground: [0.20, 0.18, 0.15],
+            horizon: [0.70, 0.78, 0.88],
+            zenith: [0.13, 0.30, 0.68],
+            fog: 1.0 / 1500.0,
+            flags: ALL | LOOK2,
+            exposure: 1.25,
+            clouds: 0.55,
+            bloom: 0.04,
+            lamp_gain: 1.0,
+            window_glow: 2.0,
+            ..Env::day()
+        }
+    }
+    pub fn dusk2() -> Env {
+        Env { flags: ALL | LOOK2, exposure: 1.6, clouds: 0.5, bloom: 0.15, lamp_gain: 14.0, window_glow: 0.7, ..Env::dusk() }
+    }
+    /// Level 2's night: the moon and the sky give almost nothing; lamps and windows light the street.
+    pub fn night2() -> Env {
+        Env {
+            sun_dir: norm([0.35, -0.55, 0.76]),
+            sun: [0.022, 0.028, 0.050],
+            sky: [0.0080, 0.0100, 0.0170],
+            ground: [0.0050, 0.0045, 0.0045],
+            horizon: [0.020, 0.017, 0.022],
+            zenith: [0.0015, 0.0025, 0.0070],
+            fog: 1.0 / 900.0,
+            night: 1.0,
+            flags: ALL | LOOK2,
+            exposure: 2.4,
+            clouds: 0.45,
+            bloom: 0.3,
+            lamp_gain: 14.0,
+            window_glow: 0.7,
         }
     }
 }
@@ -200,6 +283,12 @@ pub struct Scene {
 
 impl Scene {
     pub fn material(&mut self, m: &Material) -> u32 {
+        let mut m = m.clone();
+        // From level 1 up, a layer that keeps its photograph's color is only nudged by the material's.
+        if crate::level::get().photos() && crate::photo::own(m.texture as usize) {
+            m.color = crate::photo::soften(m.color);
+        }
+        let m = &m;
         match self.materials.iter().position(|x| x == m) {
             Some(i) => i as u32,
             None => {
