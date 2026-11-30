@@ -255,13 +255,13 @@ fn main() {
         }
     }
 
-    // 2b. Two variants of how the frame is sent and drawn, to find out what an adapter gets wrong.
+    // 2b. Variants of how the frame is sent and drawn, to find out what an adapter gets wrong.
     println!("\n## Variants at {w} x {h} (street, day, bare): the GPU's owners against the CPU reference's");
     {
         let cam = district::camera(&plan, "street", w, h).unwrap();
         let env = Env { flags: 0, ..Env::day() };
         let reference = refcpu::Reference::structure(&flat, cam).owners();
-        for (label, variant) in [("as proposed", 0), ("materials and owners sent as floats", frame::FLOAT_IDS), ("depth the usual way round", frame::FORWARD_DEPTH), ("both", frame::FLOAT_IDS | frame::FORWARD_DEPTH)] {
+        for (label, variant) in [("as proposed", 0), ("materials and owners sent as floats", frame::FLOAT_IDS), ("depth the usual way round", frame::FORWARD_DEPTH), ("both", frame::FLOAT_IDS | frame::FORWARD_DEPTH), ("the depth buffer kept at the end of the pass", frame::KEEP_DEPTH)] {
             let g = Gpu::with_variant(&device, &queue, &scene, &textures, w, h, 1, 1, variant);
             let (_, owners) = run.pixels(&g, &cam, &env);
             let (apart, inside) = compare::structure(&reference, &owners, w as usize, h as usize);

@@ -63,7 +63,7 @@ The numbers, with the time each was taken, are in section 3 of [the proposal](..
 probe's run 46432244441 (2026-11-30) is where the runners' numbers come from: the state hashes of
 `motion` and `motion_rapier` and the CPU reference's picture hashes were equal to this Mac's on all three
 runners. On the macOS runner's Apple Paravirtual device the GPU's frame was wrong (two thirds of the
-owners differ from the reference); the frame spike prints a section "Variants" that draws it two more ways
+owners differ from the reference); the frame spike prints a section "Variants" that draws it five more ways
 to narrow that down.
 
 `ow city 60x50` prints what a city holds and a drive across it. `ow diff A.rgba B.rgba 1280x720` compares

@@ -143,7 +143,7 @@ and Windows runners (`ow district shot`; street by day: picture `d2fe4302686143b
 - **One adapter draws the frame wrongly.** On GitHub's macOS runner (Apple Paravirtual device) two thirds
   of the pixels have another owner than the reference's (615,476 of 921,600 on the street), and it draws
   the same wrong frame every time. The M5 Pro, WARP and lavapipe draw it right. The flat boxes of the
-  earlier study were identical on that runner. The cause is not found; section 9 says what was tried.
+  earlier study were identical on that runner. Section 9 says what was tried and what it points to.
 
 ![The same street drawn by the CPU reference, with no GPU](open-world/pictures/cpu-reference-street-day.jpg)
 
@@ -587,10 +587,15 @@ E7.2 and E7.4 to E7.6 touch different files and can run beside each other after 
 
 - **One real GPU.** Windows and Linux were measured on software adapters only. No phone, no tablet, no
   Safari, no Firefox.
-- **The macOS runner's virtual GPU draws the spike's frame wrongly** and the cause is not found. The probe
-  now also draws two variants there (materials and owners sent as floats; depth the usual way round); their
-  result is in the pull request's text. Until it is found, the players' gate cannot hold this template on
-  that runner.
+- **The macOS runner's virtual GPU draws the spike's frame wrongly**, and the cause is narrowed, not
+  proven. `frame` prints a section "Variants" that draws the bare street four more ways. In the probe's run
+  46439487749 the count of wrong owners there was the same to the pixel, 615,476, with materials and owners
+  sent as floats, with depth the usual way round, and with both; WARP and lavapipe drew every variant
+  right (3 to 7 pixels). The same count for both directions of depth says the depth test is not deciding
+  what shows on that device: what is drawn last wins. A further variant, the depth buffer kept at the end
+  of the pass in place of thrown away, is in the spike; its result on that runner is in the pull request's
+  text. Until the cause is proven, the players' gate cannot hold this template on that runner, and piece
+  E7.3 starts there.
 - **The spike's look is not a finished look.** Colors and light were tuned for an hour. Nothing is
   see-through, nothing reflects.
 - **The CPU reference's textures are filtered in the stored colors, not in linear light**, and its curve

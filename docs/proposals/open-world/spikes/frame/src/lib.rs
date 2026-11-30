@@ -13,6 +13,8 @@ pub const SHADER: &str = include_str!("shader.wgsl");
 /// place of whole numbers; depth the usual way round (0 near) in place of reversed.
 pub const FLOAT_IDS: u32 = 1;
 pub const FORWARD_DEPTH: u32 = 2;
+/// The depth buffer kept at the end of the pass in place of thrown away.
+pub const KEEP_DEPTH: u32 = 4;
 
 fn shader_source(variant: u32) -> String {
     let mut s = SHADER.to_string();
@@ -154,7 +156,7 @@ impl Gpu {
         Gpu::with_variant(device, queue, scene, textures, w, h, samples, aniso, 0)
     }
 
-    /// [`Gpu::new`] with one or both of [`FLOAT_IDS`] and [`FORWARD_DEPTH`].
+    /// [`Gpu::new`] with any of [`FLOAT_IDS`], [`FORWARD_DEPTH`] and [`KEEP_DEPTH`].
     #[allow(clippy::too_many_arguments)]
     pub fn with_variant(device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, textures: &Textures, w: u32, h: u32, samples: u32, aniso: u16, variant: u32) -> Gpu {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(shader_source(variant).into()) });
@@ -487,7 +489,10 @@ impl Gpu {
                 color_attachments: &attachments,
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(if self.variant & FORWARD_DEPTH != 0 { 1.0 } else { 0.0 }), store: wgpu::StoreOp::Discard }),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(if self.variant & FORWARD_DEPTH != 0 { 1.0 } else { 0.0 }),
+                        store: if self.variant & KEEP_DEPTH != 0 { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+                    }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
