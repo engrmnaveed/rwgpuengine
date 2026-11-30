@@ -419,6 +419,7 @@ and the animation frames:
 
 ```text
  animation frame ──► tick(now): the steps that are due (Steps, at most 5) ──► Session::step
+                └ paused ──► redraw(): no step; the frame shown again after a resize or a lost device
  keys, pointers, wheel ──► input.rs (the window's bindings) ──► LiveInput, Session::move_camera
  list changed? ── WebGPU ──► Renderer::draw ──► Renderer::present onto the canvas (device pixels, bars)
                 └ no WebGPU, no adapter, a lost device ──► Presenter (the reference's pixels) ──► 2D canvas

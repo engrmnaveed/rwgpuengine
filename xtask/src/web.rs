@@ -442,6 +442,8 @@ fn one_check(
     } else if matches!(served, Served::Serve) {
         bad.push("the touch check did not run".into());
     }
+    // A replay link left paused, read from the screen (ADR 0024): every picture held to the engine's frame.
+    paused_link(rwgpu, &out, &j, expected, loses, &mut bad, m)?;
     // The device lost halfway through a playtest: the CPU path goes on.
     let lost = j.pointer("measure/lost");
     let turn = expected.iter().find(|e| e.test == "tests/turn_and_build.toml");
@@ -677,6 +679,134 @@ pub fn touch_playtest(recorded: &[Json], frames: i64) -> String {
 }
 
 /// `rwgpu shot`'s image hash at the end of a playtest.
+/// The playtest a replay link opens in the paused check (`check.mjs`), on
+/// Tiny Town.
+const PAUSED_LINK: (&str, &str) = ("tiny_town", "tests/turn_and_build.toml");
+
+/// The paused check's verdict (`check.mjs`): Tiny Town opened as a link to
+/// the end of a playtest and left paused, its screen read with a screenshot
+/// on arrival, after its canvas was resized and after its viewport was
+/// resized. Each picture is the engine's frame: on the CPU path its bytes hash
+/// to `rwgpu shot`'s image hash; on WebGPU it is in `frames.txt`, for
+/// `gpu_check --web-frames`. The page neither stepped nor drew meanwhile, and
+/// showed the frame again no more often than it was resized.
+fn paused_link(
+    rwgpu: &Path,
+    out: &Path,
+    j: &Json,
+    expected: &[Expected],
+    loses: bool,
+    bad: &mut Vec<String>,
+    m: &mut Measured,
+) -> Result<()> {
+    let s = |j: &Json, k: &str| j.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+    let n = |j: &Json, k: &str| j.get(k).and_then(Json::as_i64).unwrap_or(-1);
+    let Some(want) = expected.iter().find(|e| e.example.ends_with(PAUSED_LINK.0) && e.test == PAUSED_LINK.1) else {
+        return Ok(());
+    };
+    let rows = j.get("paused").and_then(Json::as_array).unwrap_or(&[]);
+    let costs = j.get("paused_cost").and_then(Json::as_array).unwrap_or(&[]);
+    let native = shot_hash(rwgpu, want)?;
+    for path in ["webgpu", "cpu"] {
+        let mine: Vec<&Json> = rows.iter().filter(|r| s(r, "path") == path).collect();
+        let Some(cost) = costs.iter().find(|c| s(c, "path") == path) else {
+            bad.push(format!("{path}: the replay link left paused was not checked"));
+            continue;
+        };
+        let mut problems = Vec::new();
+        for row in &mine {
+            let (stage, shown) = (s(row, "stage"), s(row, "page_path"));
+            let at = format!("{path}: a replay link left paused, {stage}");
+            if !s(row, "error").is_empty() {
+                problems.push(format!("{at}: {}", s(row, "error")));
+                continue;
+            }
+            // On a runner whose browser loses the device of a WebGPU canvas, the check asks a page still on WebGPU
+            // for a frame copy. One the loss cut off counts as the loss only when the page then hands the game to
+            // the CPU, as for the playtests (ADR 0024); a paused page that stays on the lost canvas shows nothing.
+            if !s(row, "lost").is_empty() {
+                problems.push(format!(
+                    "{at}: the browser lost the device ({}) and the page stayed on its canvas: {} of {} pixels black",
+                    s(row, "lost"),
+                    n(row, "black"),
+                    n(row, "pixels")
+                ));
+                continue;
+            }
+            let frame = row.get("frame").map(Json::to_compact).unwrap_or_default();
+            if s(row, "state") != want.state || frame != want.frames {
+                problems.push(format!(
+                    "{at}: the page is at frame {frame} in {}, the engine at {} in {}",
+                    s(row, "state"),
+                    want.frames,
+                    want.state
+                ));
+            }
+            let handed_over = loses && path == "webgpu" && s(row, "fallback").contains("the browser lost the device");
+            if shown != path && !handed_over {
+                problems.push(format!("{at}: drawn by {shown} ({})", s(row, "fallback")));
+            }
+            // A WebGPU picture is held to the reference by gpu_check, with the playtests' frames.
+            if shown == "cpu" {
+                let screen = std::fs::read(out.join(s(row, "picture")))
+                    .map(|b| hash::hex(hash::fnv1a64(&b)))
+                    .unwrap_or_else(|_| "no picture".into());
+                if screen != native {
+                    problems.push(format!(
+                        "{at}: the screen shows {screen} ({} of {} pixels black), rwgpu shot {native}",
+                        n(row, "black"),
+                        n(row, "pixels")
+                    ));
+                }
+            }
+        }
+        if mine.len() != 3 {
+            problems.push(format!("{path}: a replay link left paused: {} pictures of the screen, not 3", mine.len()));
+        }
+        let (frames, draws, shown, resizes) =
+            (n(cost, "animation_frames"), n(cost, "draws"), n(cost, "shown"), n(cost, "resizes"));
+        // A page that handed the game to the CPU while paused (the browser lost the device, on such a runner)
+        // painted the CPU's first picture then, and counts that renderer's draws from there.
+        let handed_while_paused = s(cost, "path_before") != s(cost, "page_path");
+        if handed_while_paused && !loses {
+            problems.push(format!(
+                "{path}: a replay link left paused went from {} to {} meanwhile",
+                s(cost, "path_before"),
+                s(cost, "page_path")
+            ));
+        } else if !handed_while_paused && (draws != 0 || shown > resizes) {
+            problems.push(format!(
+                "{path}: a replay link left paused drew {draws} frames and showed one {shown} times in {frames} \
+                 animation frames, with {resizes} resizes: a paused page draws nothing and shows the frame again \
+                 only when it must"
+            ));
+        }
+        let (black, pixels) =
+            mine.iter().fold((0, 0), |(b, p), r| (b + n(r, "black").max(0), p + n(r, "pixels").max(0)));
+        let held = if mine.iter().all(|r| s(r, "page_path") == "cpu") {
+            "each the reference's pixels"
+        } else {
+            "each held to the reference by gpu_check below"
+        };
+        let meanwhile = if handed_while_paused {
+            format!("drawn by {} at first, then handed to the CPU while paused", s(cost, "path_before"))
+        } else {
+            format!("paused for {frames} animation frames: {draws} drawn, {shown} shown again for {resizes} resizes")
+        };
+        let line = format!(
+            "{path}: a replay link left paused, the screen read on arrival, after its canvas and after its viewport \
+             were resized: {black} of {pixels} pixels black, {held}; {meanwhile}"
+        );
+        eprintln!("{}  {line}", if problems.is_empty() { "ok  " } else { "FAIL" });
+        for p in &problems {
+            eprintln!("        {p}");
+        }
+        bad.extend(problems);
+        m.summary.push(line);
+    }
+    Ok(())
+}
+
 fn shot_hash(rwgpu: &Path, want: &Expected) -> Result<String> {
     let png = root().join("target/web-check/shot.png");
     let out = Command::new(rwgpu)
