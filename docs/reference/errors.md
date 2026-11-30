@@ -518,7 +518,9 @@ Fix: spread the taps over several frames (`frame = N`).
 The entity is enabled and visible but nothing of it lands inside the frame.
 
 Fix: move the camera (`[camera] center`), move the entity, or make the display
-larger in rwgpu.toml.
+larger in rwgpu.toml. On a map larger than the frame, things away from the camera
+are off-screen on purpose: add `allow = ["W0301", "W0303"]` to their prefab
+(it covers every copy), or move the camera before the `[[shot]]`.
 
 ## W0302
 
@@ -539,6 +541,9 @@ character behind a wall, a deliberately layered sprite), add
 Part of the entity is outside the frame.
 
 Fix: adjust the camera or display size if the whole entity should be visible.
+On a map larger than the frame, a picture that shows part of it cuts something
+at its edges: add `allow = ["W0303"]` to the prefab, or move the camera before
+the `[[shot]]` so that nothing is cut.
 
 ## W0304
 

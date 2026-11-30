@@ -992,7 +992,13 @@ pub static EXPECT: Spec = Spec {
     fields: &[
         opt("frame", FRAME, None, "When to check. Default: the last frame."),
         opt("entity", Ty::Name, None, "Entity to check, by name."),
-        opt("pos", Ty::Pos, None, "Expected position."),
+        opt(
+            "pos",
+            Ty::Pos,
+            None,
+            "Expected position: the entity's `pos`. With `prefab`, copies whose `pos` is this cell: the back corner \
+             of the footprint as covered, the cell with the lowest x and y, at any turn.",
+        ),
         opt("enabled", Ty::Bool, None, "Expected enabled state."),
         opt("solid", Ty::Bool, None, "Expected solid state."),
         opt("props", Ty::Props, None, "Expected values of these props (others are ignored)."),

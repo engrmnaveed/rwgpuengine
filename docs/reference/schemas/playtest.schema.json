@@ -129,7 +129,7 @@
             },
             "minItems": 2,
             "maxItems": 3,
-            "description": "Expected position."
+            "description": "Expected position: the entity's `pos`. With `prefab`, copies whose `pos` is this cell: the back corner of the footprint as covered, the cell with the lowest x and y, at any turn."
           },
           "enabled": {
             "type": "boolean",

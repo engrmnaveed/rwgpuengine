@@ -383,7 +383,7 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 |---|---|---|---|
 | `frame` | integer ≥ 0 | — | When to check. Default: the last frame. |
 | `entity` | name | — | Entity to check, by name. |
-| `pos` | [x, y, z?] | — | Expected position. |
+| `pos` | [x, y, z?] | — | Expected position: the entity's `pos`. With `prefab`, copies whose `pos` is this cell: the back corner of the footprint as covered, the cell with the lowest x and y, at any turn. |
 | `enabled` | bool | — | Expected enabled state. |
 | `solid` | bool | — | Expected solid state. |
 | `props` | table | — | Expected values of these props (others are ignored). |
@@ -545,8 +545,9 @@ copy that emitted. `rwgpu inspect --place house@3,4` answers "can I build here?"
 that taps that ground cell); `--place house` lists every cell where it fits.
 
 **Enabled.** Disabled entities are not drawn, not solid, cannot be tapped, run no behaviors and do not
-count for triggers. `[[connect]]` actions `enable`, `disable` and `toggle` change this. Enabling a solid
-entity where an actor stands does not push the actor out.
+count for triggers; their `counts` props are still kept up to date (see Counts). `[[connect]]` actions
+`enable`, `disable` and `toggle` change this. Enabling a solid entity where an actor stands does not push the
+actor out.
 
 **Input.** Every enabled `mover` responds to the same input. Actors and pushables set off triggers.
 
@@ -574,7 +575,9 @@ Every action logs its own `action` (or `skipped`) event, as separate connections
 equal to the number of enabled `house` entities (placed in the scene or spawned). It is updated in the same
 step as the spawn, `disable`, `enable` or `toggle` that changes it, logged as a `counted` event, and its
 owner then emits `changed` (if a connection listens), so labels, `when` and `[[expect]] props` read it like
-any prop. `add`/`set` cannot change it.
+any prop. `add`/`set` cannot change it. A disabled owner keeps counting and still emits `changed`, so a job
+card that is shown only from its stage on is up to date when it is enabled. A count is of copies wherever
+they stand: it cannot count only those in one place or in a row (see the limits).
 
 **Events.** Every step logs what happened and what was refused, with a sentence and structured fields.
 Read them with `rwgpu inspect --events` or `rwgpu run --events`; `rwgpu explain events` prints this table.

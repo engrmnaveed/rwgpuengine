@@ -620,11 +620,19 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
                 }
             }
             None => {
-                let tap = place
-                    .get("tap")
-                    .filter(|t| !t.is_null())
-                    .map(|t| format!(" (tap the cell at {})", t.to_compact()))
-                    .unwrap_or_default();
+                // A cell of the ground asked about with no pixel that taps it:
+                // say why, so a playtest does not tap what stands in front of it.
+                let off_ground = place.get("reason").and_then(Json::as_str) == Some("edge")
+                    && place.get("cell").is_some()
+                    && place.get("cell") == place.get("at");
+                let tap = match place.get("tap") {
+                    Some(t) if !t.is_null() => format!(" (tap the cell at {})", t.to_compact()),
+                    Some(_) if !off_ground => " (no pixel taps this cell from this camera: what stands in front of \
+                                               it, or the HUD, covers it, or it is off the frame; turn or pan the \
+                                               camera first)"
+                        .to_string(),
+                    _ => String::new(),
+                };
                 o.line(format!("place: {msg}{tap}"));
             }
         }

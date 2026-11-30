@@ -225,8 +225,9 @@ copy that emitted. `rwgpu inspect --place house@3,4` answers "can I build here?"
 that taps that ground cell); `--place house` lists every cell where it fits.
 
 **Enabled.** Disabled entities are not drawn, not solid, cannot be tapped, run no behaviors and do not
-count for triggers. `[[connect]]` actions `enable`, `disable` and `toggle` change this. Enabling a solid
-entity where an actor stands does not push the actor out.
+count for triggers; their `counts` props are still kept up to date (see Counts). `[[connect]]` actions
+`enable`, `disable` and `toggle` change this. Enabling a solid entity where an actor stands does not push the
+actor out.
 
 **Input.** Every enabled `mover` responds to the same input. Actors and pushables set off triggers.
 
@@ -254,7 +255,9 @@ Every action logs its own `action` (or `skipped`) event, as separate connections
 equal to the number of enabled `house` entities (placed in the scene or spawned). It is updated in the same
 step as the spawn, `disable`, `enable` or `toggle` that changes it, logged as a `counted` event, and its
 owner then emits `changed` (if a connection listens), so labels, `when` and `[[expect]] props` read it like
-any prop. `add`/`set` cannot change it.
+any prop. `add`/`set` cannot change it. A disabled owner keeps counting and still emits `changed`, so a job
+card that is shown only from its stage on is up to date when it is enabled. A count is of copies wherever
+they stand: it cannot count only those in one place or in a row (see the limits).
 
 **Events.** Every step logs what happened and what was refused, with a sentence and structured fields.
 Read them with `rwgpu inspect --events` or `rwgpu run --events`; `rwgpu explain events` prints this table.
@@ -351,6 +354,10 @@ checks, 2 = bad command line. Commands run from anywhere inside the project.
   localhost) and with the CPU reference renderer where not, when `rwgpu` has the WebGPU player next to it;
   otherwise it is the CPU player. The project must pass `rwgpu check` first. `--json` says which player and
   lists each file with its size and hash, and the project files left out (reference pictures, notes) and why.
+- The players move the camera, by keys, mouse and touch alone (`rwgpu help play`), and the WebGPU player's
+  page has buttons under the frame that turn the view a quarter turn either way, switch between iso and
+  perspective and go back to the scene's camera. A game needs no camera buttons of its own (a `[[connect]]`
+  cannot move the camera); say on screen how to move it, if you like.
 - `rwgpu serve --site out/web` serves that folder as a host would. A link such as
   `?input=tests/X.toml&frames=N` replays a playtest and shows the state hash `rwgpu run` gives.
 
@@ -498,7 +505,16 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   `{{ entity = "town", prop = "tool", equals = "tree" }}` to its `when`. Show the tool with a label
   (`"Tool: {{tool}}"`). A button that does more (choose the tool *and* clear a hint) is one `[[connect]]`
   with `actions = [{{ action = "set", to = "town", prop = "tool", value = "tree" }}, {{ action = "set",
-  to = "hint", prop = "msg", value = "" }}]`.
+  to = "hint", prop = "msg", value = "" }}]`. Put a bar behind the buttons (a screen `rect` before them in
+  the file, with `allow = ["W0302"]`, since they cover it): every entity takes the taps on its box, so a tap
+  between or beside two buttons hits the bar. Without it, such a tap falls through to the ground cell the
+  toolbar hides, and builds there.
+- **A Turn button.** One `add` of 90 to a prop, which every spawn of a building that turns reads:
+  `turn = {{ entity = "tool", prop = "facing" }}` on the spawn. The spawn wraps the number (450 turns as 90);
+  a label does not: to show 0 again after 270, add `[[connect]] from = "tool" signal = "changed" to = "tool"
+  action = "add" prop = "facing" value = -360` with `when = [{{ entity = "tool", prop = "facing", at_least =
+  360 }}]`. A label shows only its own entity's props, so to show the facing in two places (beside the tool
+  and on the button), keep a copy on each and `add` to both in the button's `actions`.
 - **Remove what you tap (bulldoze, with a refund).** `from_prefab = "house" signal = "tapped"` with
   `when = [{{ entity = "town", prop = "tool", equals = "clear" }}]` and
   `actions = [{{ action = "disable", to = "self" }}, {{ action = "add", to = "town", prop = "coins", value = 3 }}]`. A disabled copy takes no space, so its
@@ -596,7 +612,9 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   never changes what a test runs.
 - `rwgpu test` and `rwgpu shot` warn when a sprite (W0302) or a trigger's tile (W0304) is mostly hidden
   behind blocks in front of it, or when something is off-screen (W0301/W0303). `rwgpu shot --input
-  tests/X.toml --frame N --report` lists what is drawn where.
+  tests/X.toml --frame N --report` lists what is drawn where. On a map larger than the frame, things away
+  from the camera are off-screen on purpose: put `allow = ["W0301", "W0303"]` on their prefab (it covers
+  every copy), or move the camera before the `[[shot]]` so that nothing is cut.
 - If something did not happen, the event log says why: a `blocked` event, a `signal` with no connections,
   a `skipped` connection whose `when` condition failed, or a tap that hit a disabled entity. `rwgpu explain`
   with no topic lists everything it can explain.
@@ -716,7 +734,9 @@ with placement rules and a price, `cost`; `from_prefab` wires every copy), sever
 (`actions = [...]`),
 removing what the player taps (`disable` the copy:
 it disappears and frees its cells), counting copies of a prefab (`counts`), and saying why a placement was
-refused (the ground emits `refused` with the reason). See the Recipes.
+refused (the ground emits `refused` with the reason). Buildings made of solids written as text (`[[shape]]`),
+turned in quarter turns, footprint and all (`turn`; a `spawn` reads it from a prop), and placed by terrain
+and by what is beside them (`place`). See the Recipes.
 
 | not in this version | what you can do instead (and what it costs) |
 |---|---|
@@ -725,9 +745,10 @@ refused (the ground emits `refused` with the reason). See the Recipes.
 | **Several independently controlled characters** (two players, co-op, switching characters, two people standing on plates at once) | Every enabled `mover` responds to the same input, so they move together. Use one mover; other characters are patrols or wanderers. Holding several plates at once is supported without characters: push crates onto them (`pushable`). |
 | **Pulling, lifting, or pushing several crates in a row** | A mover pushes one `pushable` one cell; a crate with another crate behind it does not move (reason `push`). |
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
-| **Image sprites, audio, animation** | Shapes only (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
+| **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`), flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
 | **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. |
-| **Turning things, tilting the camera** | Footprints are fixed: a 2 x 3 building is always 2 along x and 3 along y (make a second prefab for the turned one). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
+| **Turning things by less than a quarter turn, tilting the camera** | Entities turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
+| **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path is a question for Rust game code, which a `rwgpu new` project cannot load yet. |
 | **Dragging** (drag to build a row, drag to move a building) | Taps only: one tap, one `spawn`. Moving a building is clear (disable) and build again. |
 | **A signal when a `when` stops something** | `skipped` is logged but emits nothing. Write the opposite case as its own `[[connect]]` on the same signal. For prices use `cost` on the spawn instead: too few coins is then a refusal (`refused`, reason `funds`). |
 | **Terrain that blocks walking** | `build = false` only stops spawning; movers walk on every terrain. Put solid entities (`cells = [...]`) where they must not walk. |
@@ -743,7 +764,8 @@ Behaviours worth knowing:
 - `when = [{ reason = "terrain" }]` covers every terrain with `build = false`, so a lake and a path get the
   same message (the `blocked` event's `terrain` field says which one, for tests and `inspect`).
 - A `counts` prop counts enabled copies anywhere, including ones on the screen (`screen_pos`); a disabled copy
-  does not count.
+  does not count. The entity that holds the prop keeps counting while it is disabled, and still emits
+  `changed`: a job card hidden until its stage is up to date when it is enabled.
 - A tap on bare ground is a miss (`tap_miss`, with the `cell`) unless a `[[connect]] from = "ground"` listens.
 - Sizes have limits: a file, a scene's entities, a ground, the cells footprints cover, prefabs copied into
   entities, names and keys, a playtest's tables (E0209; the table below).

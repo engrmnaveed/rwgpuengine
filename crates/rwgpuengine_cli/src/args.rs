@@ -115,7 +115,8 @@ a pan that keeps the ground under the pointer.
 
 Camera: Q and E turn a quarter turn; right-drag turns freely; middle-drag or Shift + right-drag pans; the wheel, \
 a pinch, - and = zoom; V switches between iso and perspective; Home goes back to the scene's camera. However it \
-moves, the camera's center stays over the ground.
+moves, the camera's center stays over the ground. In the web player, buttons under the frame do the same: turn \
+left, turn right, View and Home (`rwgpu help serve`), so a game needs no camera buttons of its own.
 
 Touch, where the screen has it: one finger taps, and drags as the mouse does (a pan in a game with no mover, else a \
 swipe). With two fingers the ground stays under them: moved together they pan, apart or together they zoom, and a \
@@ -558,7 +559,7 @@ pub fn usage_line(c: &Command) -> String {
 
 pub fn overview_text() -> String {
     let mut out = format!(
-        "rwgpu {} — an agent-native 2D/2.5D game engine. Text files in, JSON out.\n\nUsage: rwgpu <COMMAND> [ARGS] [FLAGS]\n\nCommands:\n",
+        "rwgpu {} — an agent-native game engine: a 3D world of simple shapes on a grid. Text files in, JSON out.\n\nUsage: rwgpu <COMMAND> [ARGS] [FLAGS]\n\nCommands:\n",
         rwgpuengine_core::ENGINE_VERSION
     );
     for c in COMMANDS {
