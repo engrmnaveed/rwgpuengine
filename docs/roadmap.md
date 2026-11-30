@@ -45,7 +45,7 @@ text, flat shading, pictures that are the same on every machine, budgets that fi
 | **E2** | **Templates and their budgets.** A template is a folder with one file that names the kind of game, the parts of the engine it uses, its budgets and its reference game, and with its starter project. `rwgpu templates` lists them; `rwgpu new --template NAME` starts from one. `budgets.toml` holds a table per template. ADR 0033 is written with the build. | `rwgpu new --template grid-builder` writes today's starter and passes `check`. The gate checks the grid builder against today's numbers, unchanged. A second template in the tests carries other numbers and fails only on its own. | Opus | none | planned |
 | **E3** | **Versions and releases.** What a version number promises to a project. `rwgpu version --json` says what an app needs to know. `cargo xtask dist` output for three systems as a GitHub release. Release notes a program can read: issues fixed, limits lifted, migrations. The `engine` key of `rwgpu.toml` down to the patch number. | A script that knows only the repository's address finds the newest version, downloads `rwgpu` for its system, and reads which issues that version fixes. | Opus | the owner's yes to the first release (Q25) | planned |
 | **E4** | **The intake for reports.** Issue forms and labels. A reader that checks a report's form and the channel it came through. A sandbox run that reproduces the report with the engine version it names. The queue an agent picks from. | The handover's dry run passes end to end with a made-up limit. | Opus | the owner sets up the channel (Q22) | waits for the owner |
-| **E5** | **The open-world study.** A proposal with measured spikes for the first high-fidelity template: a world off the grid, where models and textures come from when an agent builds, materials and lighting and shadows on wgpu, what the CPU reference still proves and how an agent checks the look, physics, characters and animation, sound, streaming a large world, traffic. With it: the interface for game code, for both worlds; the template's budgets; the spec of its reference game, one district of an open city with a car to drive and a person to walk. | The owner can approve it point by point. It says, with numbers, what a frame of the district costs here and on the CI machines, what the template downloads, what an agent can check without a GPU, and what it costs an agent to build the district three ways: shapes as text, imported open-licence models, generated models. | Fable | **owner (Q20)** | waits for the owner |
+| **E5** | **The open-world study.** A proposal with measured spikes for the first high-fidelity template: a world off the grid, where models and textures come from when an agent builds, materials and lighting and shadows on wgpu, what the CPU reference still proves and how an agent checks the look, physics, characters and animation, sound, streaming a large world, traffic. With it: the interface for game code, for both worlds; the template's budgets; the spec of its reference game, one district of an open city with a car to drive and a person to walk. | The owner can approve it point by point. It says, with numbers, what a frame of the district costs here and on the CI machines, what the template downloads, what an agent can check without a GPU, and what it costs an agent to build the district three ways: shapes as text, imported open-licence models, generated models. | Fable, as the sub-session `open-world-study` (branch `open-world-study`) | nothing: the owner said yes on 2026-11-30 (Q20) | in progress |
 | **E6** | **Game code in Rust.** The earlier step 7. | A simulation the data rules cannot express, written and tested by a cold agent. Its first test stays people and carts on the roads of River Town. | first piece Fable, the builds Opus | owner; after E5 | waits for the owner |
 | **E7** | **The open-world template.** In the pieces E5 sets. | A cold agent builds the district from its spec. | set by E5 | the owner's approval of E5 | waits for the owner |
 | **E8** | **The other templates.** Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run. | per template | Opus mostly | the owner's order | waits for the owner |
@@ -88,20 +88,19 @@ The two agents do not share a session: they meet on GitHub, in issues and releas
 
 ## Order
 
-One sub-session at a time.
+One sub-session at a time, and the open-world study (E5) beside them.
 
 1. **D1**, the documents and the project view. It makes every later piece cheaper to follow.
 2. **E1**, the replay link, then the two playtest aids.
 3. **E2**, templates and their budgets.
 4. **E3**, versions and releases. The app's update flow needs it.
-5. **E5**, the open-world study, as soon as the owner says yes. Everything in full 3D waits for it, so an early yes shortens the whole plan. It can run between any two of the pieces above.
+5. **E5**, the open-world study: started on 2026-11-30 on the owner's yes (Q20), and running beside the pieces above. Everything in full 3D waits for it.
 6. **E4**, **E6**, then **E7** and **E8** as the owner orders them.
 
 ## Waiting for the owner
 
 | | question | recommendation |
 |---|---|---|
-| [Q20](open-questions.md#q20-start-the-open-world-study-e5-on-fable) | Start the open-world study (E5) on Fable? | Yes, and early. |
 | [Q21](open-questions.md#q21-what-stays-pixel-exact-in-a-template-with-textures-and-lighting) | What stays pixel-exact in a template with textures and lighting? | Decide with the study's numbers (E5). |
 | [Q22](open-questions.md#q22-how-a-report-from-the-desktop-app-proves-the-channel-it-came-through) | How a report from the desktop app proves the channel it came through. | A GitHub App of the project, and reproduce before trust |
 | [Q23](open-questions.md#q23-the-desktop-apps-name-and-look) | The desktop app's name and look. | `rwgpustudio`, with the look called "Proof sheet" ([handover, part 4](handoff/desktop-app/04-names-and-brand.md), five names and two looks). |

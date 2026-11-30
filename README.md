@@ -15,7 +15,7 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > 5. The simulation at scale, and limits on the work of a step (50,000 actors: a step in 1.07 ms of 2).
 > 6. Shapes as text, quarter turns, the camera by touch, placement rules, [River Town](docs/games/river-town.md) (a cold agent built it in [25 min 55 s](docs/experiments/2026-11-30-cold-agent-10.md)).
 >
-> **Being built:** D1, one home per fact, views generated. **Next:** E1, what exists, put in order. **Waiting for the owner:** 8 questions ([open questions](docs/open-questions.md)).
+> **Being built:** E5, the open-world study; D1, one home per fact, views generated. **Next:** E1, what exists, put in order. **Waiting for the owner:** 7 questions ([open questions](docs/open-questions.md)).
 <!-- status: end -->
 
 Where it is going: a 3D engine on the GPU through wgpu, native and web, for every kind of game through

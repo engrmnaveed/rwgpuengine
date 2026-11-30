@@ -22,7 +22,7 @@ Opus starts without it (the owner's standing rule), one sub-session at a time. U
 a rule, the rules in [AGENTS.md](../AGENTS.md) hold as written.
 """
 effects_title = "What the direction of 2026-11-30 does to the plan"
-order_note = "One sub-session at a time."
+order_note = "One sub-session at a time, and the open-world study (E5) beside them."
 
 # ---------------------------------------------------------------------------
 # Tracks, in the order the plan shows them.
@@ -208,9 +208,9 @@ track = "E"
 title = "The open-world study"
 what = "A proposal with measured spikes for the first high-fidelity template: a world off the grid, where models and textures come from when an agent builds, materials and lighting and shadows on wgpu, what the CPU reference still proves and how an agent checks the look, physics, characters and animation, sound, streaming a large world, traffic. With it: the interface for game code, for both worlds; the template's budgets; the spec of its reference game, one district of an open city with a car to drive and a person to walk."
 done_when = "The owner can approve it point by point. It says, with numbers, what a frame of the district costs here and on the CI machines, what the template downloads, what an agent can check without a GPU, and what it costs an agent to build the district three ways: shapes as text, imported open-licence models, generated models."
-runs_on = "Fable"
-waits_for = "**owner (Q20)**"
-state = "waiting"
+runs_on = "Fable, as the sub-session `open-world-study` (branch `open-world-study`)"
+waits_for = "nothing: the owner said yes on 2026-11-30 (Q20)"
+state = "active"
 
 [[piece]]
 id = "E6"
@@ -298,7 +298,7 @@ text = "**E2**, templates and their budgets."
 text = "**E3**, versions and releases. The app's update flow needs it."
 
 [[order]]
-text = "**E5**, the open-world study, as soon as the owner says yes. Everything in full 3D waits for it, so an early yes shortens the whole plan. It can run between any two of the pieces above."
+text = "**E5**, the open-world study: started on 2026-11-30 on the owner's yes (Q20), and running beside the pieces above. Everything in full 3D waits for it."
 
 [[order]]
 text = "**E4**, **E6**, then **E7** and **E8** as the owner orders them."

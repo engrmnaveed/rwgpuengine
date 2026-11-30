@@ -6,18 +6,6 @@ Things the code cannot decide. Each has a recommendation and what it blocks. Whe
 
 ## Waiting for the owner
 
-### Q20. Start the open-world study (E5) on Fable?
-
-The direction of 2026-11-30 puts full 3D games with good-looking graphics in reach (GTA: San Andreas; GTA
-IV at normal settings). Nothing of that exists: the world is cells, the look is flat shapes, there is no
-physics, animation or sound. Piece E5 of the [plan](roadmap.md) is a study with measured spikes, like the
-3D proposal of 2026-11-25, and it is the costly kind of piece.
-
-_Recommendation:_ **Yes, and early.** Every piece in full 3D waits for it, and it also sets the interface for game code (the
-earlier step 7).
-
-**Blocks:** E6, E7. **Pieces that wait for it:** E5 (The open-world study).
-
 ### Q21. What stays pixel-exact in a template with textures and lighting?
 
 Today the CPU reference renderer draws everything, the GPU is held to it within 24 pixels, and no
@@ -212,3 +200,4 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q15-app-starts | **The desktop app starts now, as a separate open-source project led by an agent of its own**, from a handover that specifies the engine and what to build (owner). Its handover replaces the earlier [proposal](proposals/desktop-app.md). [record](handoff/desktop-app/README.md) | 2026-11-30 | owner |
 | app-report-channel | **The desktop app reports to the engine's GitHub through a secure channel, tagged for the engine's agents; it works around a limit until the engine's next version and then drops the workaround** (owner, with a dry run: app 0.2 on engine 0.8.1, fixed in 0.8.2). The mechanism is open (Q22). [record](handoff/desktop-app/03-feedback-channel.md) | 2026-11-30 | owner |
 | two-audiences | **Documents for two audiences, from generated views, with nothing repeated**: the architecture for people who contribute by hand; one view of vision, plan, decisions and GitHub's state, with buttons, for people who direct machines (owner). Built as track D of the [plan](roadmap.md). [record](vision.md#documents-for-two-audiences) | 2026-11-30 | owner |
+| Q20 | **The open-world study (E5) starts now, on Fable 5.2** (owner, answering "Start the open-world study on Fable 5.2 now?" with "Yes, start it"). It runs as the sub-session `open-world-study`, on the branch `open-world-study`, and writes its proposal under `proposals/open-world.md`. Every piece in full 3D waits for it (E6, E7), and it also sets the interface for game code (the earlier step 7). | 2026-11-30 | owner |
