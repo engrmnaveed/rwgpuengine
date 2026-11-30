@@ -217,14 +217,14 @@ _Recommendation:_ Not now: the players next to `rwgpu` work and keep one build.
 
 **Blocks:** shipping a game. **Decided so far:** Q11-webgpu, Q11-export, Q11-pages (under Decided).
 
-### Q15. The desktop app for game producers: what is still open
+### Q15. GameStudio16x: what is still open
 
-Still open, for the owner: who the producer is, the order of operating systems, the licence, and what a
-person may edit by hand. That the app starts now is decided (below).
+Still open, for the owner: who the producer is, the order of operating systems, and what a person may
+edit by hand. That the studio starts now, its name and its licence are decided (below).
 
 _Recommendation:_ In [part 2 of the handover](handoff/desktop-app/02-what-to-build.md), each with a recommendation.
 
-**Blocks:** the app's first release. **Record:** [handoff/desktop-app/02-what-to-build.md](handoff/desktop-app/02-what-to-build.md). **Decided so far:** Q15-app-starts (under Decided).
+**Blocks:** the studio's first release. **Record:** [handoff/desktop-app/02-what-to-build.md](handoff/desktop-app/02-what-to-build.md). **Decided so far:** Q15-app-starts, Q15-licence (under Decided).
 
 ### Q16. The 3D architecture
 
@@ -280,6 +280,7 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | templates-carry-budgets | **A budget belongs to a template, not to the engine; templates are a concept of the engine** (owner: "budget we put is fine, but don't make it a hard limit on engine level. it's just a template. introduce concept of templates in this engine", and budgets "different for each template"). The numbers in `budgets.toml` stay and become the first template's. Built as piece E2 of the [plan](roadmap.md). [record](vision.md#direction-update--2026-11-30-owner) | 2026-11-30 | owner |
 | full-3d-in-reach | **Full 3D games with good-looking graphics are in the engine's reach: GTA: San Andreas, and GTA IV at normal settings** (owner). This replaces "no investment in renderers and lighting for now" of 2026-11-25. How is studied first (Q20, Q21). [record](vision.md#direction-update--2026-11-30-owner) | 2026-11-30 | owner |
 | Q15-app-starts | **The desktop app starts now, as a separate open-source project led by an agent of its own**, from a handover that specifies the engine and what to build (owner). Its handover replaces the earlier [proposal](proposals/desktop-app.md). [record](handoff/desktop-app/README.md) | 2026-11-30 | owner |
+| Q15-licence | **GameStudio16x is licensed under Apache-2.0** (owner, answering "Which licence for GameStudio16x?" with "Apache-2.0"; the other answer offered was MIT, the licence of the firm's DiskUse16x). It is the engine's licence too, so one licence covers the studio and the engine it drives. [record](handoff/desktop-app/02-what-to-build.md) | 2026-11-30 | owner |
 | app-report-channel | **The desktop app reports to the engine's GitHub through a secure channel, tagged for the engine's agents; it works around a limit until the engine's next version and then drops the workaround** (owner, with a dry run: app 0.2 on engine 0.8.1, fixed in 0.8.2). The mechanism is open (Q22). [record](handoff/desktop-app/03-feedback-channel.md) | 2026-11-30 | owner |
 | two-audiences | **Documents for two audiences, from generated views, with nothing repeated**: the architecture for people who contribute by hand; one view of vision, plan, decisions and GitHub's state, with buttons, for people who direct machines (owner). Built as track D of the [plan](roadmap.md). [record](vision.md#documents-for-two-audiences) | 2026-11-30 | owner |
 | Q20 | **The open-world study (E5) starts now, on Fable 5.2** (owner, answering "Start the open-world study on Fable 5.2 now?" with "Yes, start it"). It runs as the sub-session `open-world-study`, on the branch `open-world-study`, and writes its proposal under `proposals/open-world.md`. Every piece in full 3D waits for it (E6, E7), and it also sets the interface for game code (the earlier step 7). | 2026-11-30 | owner |

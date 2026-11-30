@@ -20,7 +20,7 @@ not another engine.
 ## Decided by the owner
 
 - A separate open-source project, with the brand of the firm, 16X Brains, and the name GameStudio16x
-  (part 4).
+  (part 4), under the Apache-2.0 licence, as the engine is.
 - A game-building studio now. Other ways to build may be supported later.
 - Claude Code and Codex are built in. Each can be used by its command line or through the Claude desktop
   app.
@@ -269,7 +269,6 @@ playtests as the safety net. Sharing a game with `rwgpu export web`.
 |---|---|---|
 | Who is the producer? | A person who directs an agent and judges the result: designer, teacher or developer. Not a child. | It sets every word on the screen. A narrower answer is welcome. |
 | Which systems first? | macOS and Windows together, Linux next. | The engine is tested on all three; most producers are on the first two. DiskUse16x began on the Mac. |
-| The licence | Apache-2.0, as the engine has. DiskUse16x is MIT. | The studio drives the engine and may one day link its crates; one licence across both is simplest. Either works. |
 | Where is its repository? | The owner's GitHub account, beside the engine and DiskUse16x. | The channel of part 3 is simplest between two repositories of one owner. |
 | What may a person edit by hand? | Small edits to a file, numbers and colours in the World screen, written back to the files. Nothing that the files cannot say. | Hand edits and agent edits must stay the same kind of change, visible in Changes. |
 | Does the studio also run an agent with a key of its own? | No. The producer's own Claude Code or Codex is the agent. | The owner asked for those two, built in. A key of the studio's own would be a cost and a secret to guard. |

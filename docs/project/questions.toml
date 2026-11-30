@@ -289,13 +289,13 @@ blocks = "shipping a game"
 [[question]]
 id = "Q15"
 state = "open"
-title = "The desktop app for game producers: what is still open"
+title = "GameStudio16x: what is still open"
 context = """
-Still open, for the owner: who the producer is, the order of operating systems, the licence, and what a
-person may edit by hand. That the app starts now is decided (below).
+Still open, for the owner: who the producer is, the order of operating systems, and what a person may
+edit by hand. That the studio starts now, its name and its licence are decided (below).
 """
 recommendation = "In [part 2 of the handover](handoff/desktop-app/02-what-to-build.md), each with a recommendation."
-blocks = "the app's first release"
+blocks = "the studio's first release"
 record = "handoff/desktop-app/02-what-to-build.md"
 
 [[question]]
@@ -662,6 +662,19 @@ handover that specifies the engine and what to build (owner). Its handover repla
 [proposal](proposals/desktop-app.md).
 """
 record = "handoff/desktop-app/README.md"
+
+[[decision]]
+id = "Q15-licence"
+answers = "Q15"
+part = true
+date = "2026-11-30"
+by = "owner"
+decision = """
+**GameStudio16x is licensed under Apache-2.0** (owner, answering "Which licence for GameStudio16x?" with
+"Apache-2.0"; the other answer offered was MIT, the licence of the firm's DiskUse16x). It is the engine's
+licence too, so one licence covers the studio and the engine it drives.
+"""
+record = "handoff/desktop-app/02-what-to-build.md"
 
 [[decision]]
 id = "app-report-channel"
