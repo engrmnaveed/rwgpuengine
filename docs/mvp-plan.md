@@ -98,4 +98,4 @@ found to be the remaining cost. Spawn costs with a `funds` refusal
 ([ADR 0016](decisions/0016-spawn-costs-and-funds-refusal.md), M3.4) remove the last ordering trap. After a
 size pass ([ADR 0017](decisions/0017-web-profile-and-budgets.md)), core work is **paused at
 [baseline 2026-11-25](baselines/2026-11-25.md)** for the owner's review and a senior architect audit and
-consolidation ([roadmap: Now](roadmap.md#now-pause-baseline-consolidate-owners-order-2026-11-25)).
+consolidation ([roadmap of that time](baselines/2026-11-30-roadmap.md#before-the-direction-update-pause-baseline-consolidate-owners-order-2026-11-25)).

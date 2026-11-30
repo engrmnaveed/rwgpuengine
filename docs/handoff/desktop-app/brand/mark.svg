@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 224" width="240" height="224" role="img" aria-label="Sketch of a mark: a box seen from above at an angle, standing between two pairs of square brackets">
+  <rect width="240" height="224" fill="#eef1f6"/>
+  <!-- [[ and ]]: the header of a table in the engine's text files -->
+  <path d="M36 46 H18 V178 H36 M64 46 H46 V178 H64" fill="none" stroke="#1a2236" stroke-width="10" stroke-linecap="square"/>
+  <path d="M176 46 H194 V178 H176 M204 46 H222 V178 H204" fill="none" stroke="#1a2236" stroke-width="10" stroke-linecap="square"/>
+  <!-- the box that the text describes, in the engine's three tones -->
+  <polygon points="120,60 164,86 120,112 76,86" fill="#7db3ee"/>
+  <polygon points="76,86 120,112 120,164 76,138" fill="#2a66b3"/>
+  <polygon points="164,86 120,112 120,164 164,138" fill="#1d4a86"/>
+</svg>

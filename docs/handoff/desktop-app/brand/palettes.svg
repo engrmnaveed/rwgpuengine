@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-label="Two palettes. Proof sheet: ink, paper, river, pass, fail, waiting, later. Daylight valley: sky, grass, meadow, river, roof, wall, road.">
+  <rect width="720" height="300" fill="#ffffff"/>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a2236">
+    <text x="16" y="28" font-weight="700" font-size="15">Proof sheet</text>
+    <g>
+      <rect x="16" y="40" width="92" height="64" fill="#1a2236"/><text x="16" y="122">Ink</text><text x="16" y="138" fill="#535e78">#1a2236</text>
+      <rect x="116" y="40" width="92" height="64" fill="#eef1f6" stroke="#cdd5e2"/><text x="116" y="122">Paper</text><text x="116" y="138" fill="#535e78">#eef1f6</text>
+      <rect x="216" y="40" width="92" height="64" fill="#2a66b3"/><text x="216" y="122">River</text><text x="216" y="138" fill="#535e78">#2a66b3</text>
+      <rect x="316" y="40" width="92" height="64" fill="#2c7431"/><text x="316" y="122">Pass</text><text x="316" y="138" fill="#535e78">#2c7431</text>
+      <rect x="416" y="40" width="92" height="64" fill="#a53722"/><text x="416" y="122">Fail</text><text x="416" y="138" fill="#535e78">#a53722</text>
+      <rect x="516" y="40" width="92" height="64" fill="#8a560a"/><text x="516" y="122">Waiting</text><text x="516" y="138" fill="#535e78">#8a560a</text>
+      <rect x="616" y="40" width="92" height="64" fill="#566078"/><text x="616" y="122">Later</text><text x="616" y="138" fill="#535e78">#566078</text>
+    </g>
+    <text x="16" y="178" font-weight="700" font-size="15">Daylight valley</text>
+    <g>
+      <rect x="16" y="190" width="92" height="64" fill="#243042"/><text x="16" y="272">Sky</text><text x="16" y="288" fill="#535e78">#243042</text>
+      <rect x="116" y="190" width="92" height="64" fill="#7fb069"/><text x="116" y="272">Grass</text><text x="116" y="288" fill="#535e78">#7fb069</text>
+      <rect x="216" y="190" width="92" height="64" fill="#a9c46c"/><text x="216" y="272">Meadow</text><text x="216" y="288" fill="#535e78">#a9c46c</text>
+      <rect x="316" y="190" width="92" height="64" fill="#3f7fc4"/><text x="316" y="272">River</text><text x="316" y="288" fill="#535e78">#3f7fc4</text>
+      <rect x="416" y="190" width="92" height="64" fill="#b5523b"/><text x="416" y="272">Roof</text><text x="416" y="288" fill="#535e78">#b5523b</text>
+      <rect x="516" y="190" width="92" height="64" fill="#e8d8b0"/><text x="516" y="272">Wall</text><text x="516" y="288" fill="#535e78">#e8d8b0</text>
+      <rect x="616" y="190" width="92" height="64" fill="#8c857a"/><text x="616" y="272">Road</text><text x="616" y="288" fill="#535e78">#8c857a</text>
+    </g>
+  </g>
+</svg>

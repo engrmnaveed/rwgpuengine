@@ -14,3 +14,6 @@
 # into others for cross builds: none of them belongs in the repository.
 /players/target/
 /players/target-*/
+
+# The handover PDFs are copies for people, made from the Markdown beside them.
+/docs/handoff/**/*.pdf

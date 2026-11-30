@@ -7,6 +7,24 @@ findings that are not code (experiment results, surprises, things to remember).
 > keep it: read `slate` as `rwgpu` and `slate_*` crates as `rwgpuengine_*`
 > ([ADR 0019](decisions/0019-name-rwgpuengine.md)).
 
+## 2026-11-30 — The owner's direction: templates carry the budgets, full 3D in reach, the desktop app starts
+
+- After step 6 the owner looked at the whole and gave a direction, now in [vision.md](vision.md), rewritten
+  as one current text: a budget belongs to a template and not to the engine; templates are a concept of the
+  engine; full 3D games with good-looking graphics are in reach (GTA: San Andreas, GTA IV at normal
+  settings); the desktop app starts now as a project of its own and reports to this repository through a
+  channel the engine can verify; the project is documented for two audiences from generated views.
+- **The plan is restructured** into three tracks ([roadmap.md](roadmap.md)): the engine (E1 to E8), the
+  documents and the project view (D1, D2), the desktop app. The earlier roadmap is kept as
+  [a record](baselines/2026-11-30-roadmap.md).
+- **The handover for the desktop app** is [handoff/desktop-app/](handoff/desktop-app/README.md): the engine
+  as an app sees it, what to build, the channel for reports with the owner's dry run as its acceptance
+  test, names and a look. PDFs are made beside the files and are not tracked.
+- **Open for the owner:** Q20 to Q25, first the open-world study (Q20) and what stays pixel-exact in a
+  template with textures and lighting (Q21).
+- Not done: no code changed. `budgets.toml`, ADR 0004 and the rule "the reference first, never a
+  tolerance" hold as written until a piece of the plan changes them.
+
 ## 2026-11-30 — Step 6 is done: shapes as text and River Town
 
 - **Five pieces, each a pull request against the branch `river-town`** (17, 16, 18, 19, 20), each reviewed

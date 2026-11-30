@@ -16,13 +16,14 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > an agent that had never seen the engine built it from its description in 26 minutes
 > ([record](docs/experiments/2026-11-30-cold-agent-10.md)).
 >
-> **Where it is going:** a **3D engine on the GPU through wgpu, native and web**, for strategy games, city
-> builders, car-building and simulation games, and children's games, with art made of simple shapes written
-> as text. The agent's loop stays free of the GPU. Read the
-> [direction](docs/vision.md#direction-update--2026-11-25-owner) and the
-> [3D architecture proposal](docs/proposals/3d-architecture.md), which has the measurements behind it. Its
-> steps 1 to 6 are built; step 7 is game code written in Rust, with people and carts walking the roads of
-> River Town as its test.
+> **Where it is going:** a **3D engine on the GPU through wgpu, native and web**, for every kind of game
+> through **templates**, each with budgets that fit it: strategy games, city builders, car-building and
+> simulation games, children's games, and full 3D games with good-looking graphics. What is built is the
+> first template, a builder on a grid with art made of shapes written as text. The agent's loop stays free
+> of the GPU. Read the [direction](docs/vision.md) and the [plan](docs/roadmap.md); the measurements behind
+> the 3D core are in the [3D architecture proposal](docs/proposals/3d-architecture.md). A desktop app for
+> the people who direct the agents starts as a project of its own
+> ([handover](docs/handoff/desktop-app/README.md)).
 >
 > Until 2026-11-25 the engine had the working codename "slate"; older records still use it
 > ([ADR 0019](docs/decisions/0019-name-rwgpuengine.md)). Nothing is published on crates.io yet.
@@ -166,7 +167,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Agents working on this repo: s
 ## Documentation
 
 - [Vision](docs/vision.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/README.md)
-- [MVP plan and status](docs/mvp-plan.md) · [Roadmap](docs/roadmap.md) · [Open questions](docs/open-questions.md)
+- [Plan](docs/roadmap.md) · [Open questions](docs/open-questions.md) · [The first days (MVP plan)](docs/mvp-plan.md)
 - Reference (generated): [CLI](docs/reference/cli.md) · [File formats](docs/reference/formats.md) ·
   [Diagnostic codes](docs/reference/errors.md) · [JSON Schemas](docs/reference/schemas/)
 - [Progress log](docs/progress-log.md) · [Audit of the first baseline](docs/audits/2026-11-25-architecture-audit.md)

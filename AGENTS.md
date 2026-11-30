@@ -7,7 +7,7 @@ AGENTS.md from `rwgpu new` (preview it with `cargo rwgpu docs --agents`).
 
 1. [docs/vision.md](docs/vision.md) — what we are building and the three guardrails.
 2. [docs/architecture.md](docs/architecture.md) — crates, layers, data flow, the step, determinism.
-3. [docs/mvp-plan.md](docs/mvp-plan.md) and [docs/roadmap.md](docs/roadmap.md) — status and what is next.
+3. [docs/roadmap.md](docs/roadmap.md) — the plan: what is built and what is next.
 4. [docs/open-questions.md](docs/open-questions.md) — decisions that belong to the owner; do not decide
    them silently. [docs/decisions/](docs/decisions/) — decisions already made (ADRs).
 

@@ -1,7 +1,7 @@
 # Proposal: the rwgpuengine desktop app (owner's idea, 2026-11-25) — not decided
 
-> Status: **idea recorded, sequenced after the platform foundation** (see the roadmap). Nothing here is
-> decided; the owner and the senior architect turn it into ADRs when its turn comes.
+> Status: **replaced on 2026-11-30 by the [handover](../handoff/desktop-app/README.md).** The owner decided
+> that the app starts now, as a project of its own. This page is kept as the record of the first idea.
 
 ## The idea, in the owner's words (summarised)
 
