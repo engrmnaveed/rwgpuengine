@@ -3,7 +3,7 @@
   "$id": "urn:rwgpuengine:schema:prefab",
   "title": "rwgpu prefab file",
   "type": "object",
-  "description": "A reusable entity template: prefabs/<name>.toml. Same keys as an entity, minus name/prefab/pos/cells.",
+  "description": "A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus name/prefab/pos/cells.",
   "properties": {
     "doc": {
       "type": "string",
