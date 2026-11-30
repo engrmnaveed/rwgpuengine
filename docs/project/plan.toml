@@ -51,13 +51,17 @@ every problem a diagnostic with a code, and the limits on the work of one step
 id = "D"
 title = "Track D: documents and the project view"
 short = "Documents"
+note = """
+The audit of 2026-11-25 numbered its decisions D1 to D10, and records of that week use those numbers for
+decisions. In the plan, D1 and D2 are these two pieces.
+"""
 
 [[track]]
 id = "A"
-title = "Track A: the desktop app"
-short = "The desktop app"
+title = "Track A: the game studio, GameStudio16x"
+short = "GameStudio16x"
 summary = """
-A game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
+GameStudio16x, a game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
 repository, led by its own agent, with Claude Code and Codex built in. This repository holds only its
 [handover](handoff/desktop-app/README.md) and the engine's side of the channel between the two (E3, E4).
 The two agents do not share a session: they meet on GitHub, in issues and releases.
@@ -250,9 +254,10 @@ title = "One home per fact, views generated"
 what = "See below."
 done_when = "A person who directs agents opens one page and sees the vision, the plan, decisions waiting and made, and what is open on GitHub, and can act from it. No sentence about the project's state is kept in two files."
 runs_on = "Opus"
-waits_for = "the owner's yes to publish it (Q24)"
-state = "active"
-links = ["project/README.md"]
+state = "done"
+done = "2026-11-30"
+measured = "20 facts stood in two or more files and 7 disagreed; now one home each. 668 links checked. The view: 47 files, 814,540 bytes."
+links = ["project/README.md", "log/2026-11-30.md"]
 detail = """
 Three places, each with one job:
 
@@ -287,16 +292,13 @@ links = ["architecture.md"]
 # The order of work. A piece's id in bold (`**E1**`) must name a piece.
 
 [[order]]
-text = "**D1**, the documents and the project view. It makes every later piece cheaper to follow."
-
-[[order]]
 text = "**E1**, the replay link, then the two playtest aids."
 
 [[order]]
 text = "**E2**, templates and their budgets."
 
 [[order]]
-text = "**E3**, versions and releases. The app's update flow needs it."
+text = "**E3**, versions and releases. The studio's update flow needs it."
 
 [[order]]
 text = "**E5**, the open-world study: started on 2026-11-30 on the owner's yes (Q20), and running beside the pieces above. Everything in full 3D waits for it."

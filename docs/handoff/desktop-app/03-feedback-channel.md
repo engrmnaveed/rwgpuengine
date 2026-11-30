@@ -201,7 +201,7 @@ name the fix. A new minor version may change a file format and then ships a migr
 ### A workaround that can be found again
 
 When the studio, or the agent working through it, goes around a limit, it records that in a file of the studio
-inside the project, outside the engine's files:
+inside the project, outside the engine's files (for example `.gamestudio16x/workarounds.toml`):
 
 ```toml
 [[workaround]]

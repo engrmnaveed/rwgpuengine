@@ -26,7 +26,7 @@ agents. This folder is everything you start from.
 | [1. The engine](01-the-engine.md) | What the engine is today, the contract the studio builds on, real output to parse, and what the engine cannot do yet. |
 | [2. What to build](02-what-to-build.md) | The product: who it is for, its principles, ways to build, the agents built into it, its screens, its releases and how each is accepted. |
 | [3. The channel for reports](03-feedback-channel.md) | How the studio reports to the engine's GitHub, how the engine trusts a report, how a workaround is kept and dropped, and the owner's dry run as the test of it all. |
-| [4. Name and brand](04-names-and-brand.md) | The 16x family as DiskUse16x set it, names in that family, the mark, the colours, the voice. The owner chooses the name. |
+| [4. Name and brand](04-names-and-brand.md) | The 16x family as DiskUse16x set it, names in that family, the mark, the colours, the voice. The owner has chosen the name: GameStudio16x. |
 | [5. What the engine will have](05-what-the-engine-will-have.md) | Early notice of what is decided or planned in the engine and not built: templates and their kinds, budgets, releases, game code, full 3D. For each, what the studio should leave room for. |
 | This page | Who decides what, how the two projects talk, and your first days. |
 
@@ -34,8 +34,8 @@ agents. This folder is everything you start from.
 
 | | |
 |---|---|
-| **Decided by the owner** | The studio is a separate open-source project, led by its own agent. It is branded with the firm, 16X Brains, in the way of DiskUse16x, and not named after the engine. It is a game-building studio now, and may support other ways to build later. Claude Code and Codex are built into it, each reachable by its command line or through the Claude desktop app. Under the hood it does things the engine's way: files are the truth, and it uses the engine's commands. It reports to the engine's GitHub through a secure channel. It works around an engine limit on its own side until the engine's next version, then asks its user to update the project and drops the workaround. It is told early what the engine plans, so that it can leave room. |
-| **Proposed here, for the owner's yes** | The name, among names of the 16x family (part 4). How a report proves its channel (part 3). Who the producer is, the order of operating systems, the licence, what a person may edit by hand (part 2, "Decisions for the owner"). |
+| **Decided by the owner** | The studio is a separate open-source project, led by its own agent. It is branded with the firm, 16X Brains, in the way of DiskUse16x, and not named after the engine. It is a game-building studio now, and may support other ways to build later. Claude Code and Codex are built into it, each reachable by its command line or through the Claude desktop app. Under the hood it does things the engine's way: files are the truth, and it uses the engine's commands. It reports to the engine's GitHub through a secure channel. It works around an engine limit on its own side until the engine's next version, then asks its user to update the project and drops the workaround. It is told early what the engine plans, so that it can leave room. Its name is GameStudio16x. |
+| **Proposed here, for the owner's yes** | How a report proves its channel (part 3). Who the producer is, the order of operating systems, the licence, what a person may edit by hand (part 2, "Decisions for the owner"). |
 | **Yours** | The technology of the studio and everything inside it, chosen on measured numbers: the shell, the live view, how the engine and the agents are started, the layout of your repository. Part 2 lists options and what to measure. Record each choice with its numbers, as the engine does in its [decision records](../../decisions/README.md). |
 
 ## How the two projects talk
@@ -61,7 +61,8 @@ agents. This folder is everything you start from.
    folder, its `PRD.md`, its `AGENTS.md` and its README. It is the firm's pattern for an open-source app
    and part 4 follows it.
 4. Measure the options part 2 lists for the shell, the live view and the agents before choosing.
-5. Open your repository only after the owner has chosen the name (part 4).
+5. The owner has chosen the name: **GameStudio16x**, repository and command `gamestudio16x` (part 4).
+   Check the name before anything is published under it; no search has been done.
 6. Write your own `PRD.md` and `AGENTS.md` for the studio's repository. The rules of work at the end of
    part 2 are the owner's and carry over from the engine.
 7. Build 0.1. Its acceptance test is in part 2.

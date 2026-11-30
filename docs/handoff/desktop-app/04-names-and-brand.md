@@ -1,8 +1,9 @@
 # Part 4. Name and brand
 
 > The owner has decided that the studio carries the brand of the firm, 16X Brains, as DiskUse16x does, and
-> is not named after the engine. The name itself is still to choose. **No search for trademarks, domains or
-> package names has been done** for any name below. Check a name properly before it is used.
+> is not named after the engine, and on 2026-11-30 chose its name: **GameStudio16x**. **No search for
+> trademarks, domains or package names has been done.** Check the name properly before it is used in
+> public.
 
 ## The family, as DiskUse16x set it
 
@@ -24,7 +25,11 @@ The firm's site (<https://16xbrains.com/>) is a deep teal-black ground (`#05171B
 and a green-teal accent. It writes the firm's name as "16xBrains"; DiskUse16x writes "16X Brains". Follow DiskUse16x unless
 the owner says otherwise.
 
-## Names in the family
+## The name
+
+**GameStudio16x.** The command and the repository are `gamestudio16x`; the short name is `gs16x`; the credit
+is "by 16X Brains". The owner chose it from the four names below, which are kept as the record of the
+choice.
 
 | name | command, short name | what it says | risk |
 |---|---|---|---|
@@ -33,9 +38,9 @@ the owner says otherwise.
 | **GameBuild16x** | `gamebuild16x`, `gb16x` | The owner's own words: a game-building studio. | Reads as a build tool, a compiler, more than a place to work. |
 | **PlayStudio16x** | `playstudio16x`, `ps16x` | A studio for things people play. Wider than "game", friendlier. | "Play" names many stores and studios; check it with care. |
 
-**Recommendation: GameStudio16x.** It follows the pattern exactly, and it says what the product is on the
-day it ships. The owner said other ways to build may come later; if that means other ways to build
-*games*, the name holds. If it may mean things that are not games, **Studio16x** is the name with room.
+The recommendation was GameStudio16x: it follows the pattern exactly, and it says what the product is on
+the day it ships. Studio16x was the name with more room, should the studio one day build things that are
+not games.
 
 The earlier proposals of this handover (`rwgpustudio`, Sandtable and others) are withdrawn: they named the
 studio after the engine or apart from the firm.
@@ -108,7 +113,6 @@ supplies the wording.
 
 ## What is still to do
 
-- The owner chooses the name.
-- Check it: GitHub, crates.io, the app stores, domains, trademarks in the owner's markets.
+- Check the name: GitHub, crates.io, the app stores, domains, trademarks in the owner's markets.
 - Write the script that draws the icon, the lockup and the social preview.
 - Test the colours for contrast in light and dark.

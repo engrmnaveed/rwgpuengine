@@ -60,7 +60,7 @@ with textures and lighting is an open question for the owner ([Q21](open-questio
 Since 2026-11-30 there are two open-source projects.
 
 - **rwgpuengine**, this repository: the engine and its command line.
-- **The game studio**, a desktop app and a project of its own, led by its own agent and carrying the brand
+- **GameStudio16x, the game studio**, a desktop app and a project of its own, led by its own agent and carrying the brand
   of the owner's firm, 16X Brains: the place where the person producing a game sees it, steers the agent
   and reviews what changed. Claude Code and Codex are built into it. It does things the engine's way: files
   are the truth, and it runs the same commands. rwgpuengine is its first way to build a game, and others
