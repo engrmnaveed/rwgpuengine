@@ -1,6 +1,7 @@
 # Part 3. The channel for reports
 
-> How real work in the desktop app improves the engine. The loop is the owner's decision of 2026-11-30. The
+> How real work in the studio improves the engine. rwgpuengine is the studio's first way to build a game;
+> this channel is that way's. Another way to build would bring a channel of its own. The loop is the owner's decision of 2026-11-30. The
 > mechanism below is the engine side's proposal; the part marked "for the owner" needs their yes. Version
 > numbers such as 0.8.1 are the owner's example, not today's versions.
 
@@ -8,21 +9,21 @@
 
 | # | who | what happens |
 |---|---|---|
-| 1 | the app 0.2, on engine 0.8.1 | Its user asks for something. The engine cannot do it, or does it wrongly. |
-| 2 | the app | Writes a report with the smallest project that shows the problem. The user reads it and approves. |
-| 3 | the app | Files it as an issue on the engine's GitHub, tagged so that the engine's agents know what kind of work it is, and signed so that they know which channel it came through. |
-| 4 | the app | Does not wait. It serves its user with a workaround on its own side, marked so that it can be found and removed. |
+| 1 | the studio 0.2, on engine 0.8.1 | Its user asks for something. The engine cannot do it, or does it wrongly. |
+| 2 | the studio | Writes a report with the smallest project that shows the problem. The user reads it and approves. |
+| 3 | the studio | Files it as an issue on the engine's GitHub, tagged so that the engine's agents know what kind of work it is, and signed so that they know which channel it came through. |
+| 4 | the studio | Does not wait. It serves its user with a workaround on its own side, marked so that it can be found and removed. |
 | 5 | the engine's intake | Checks the report's form and channel, then reproduces it with engine 0.8.1 in a sandbox. |
 | 6 | the engine | An agent picks the accepted issue and fixes it through a pull request. Version 0.8.2 is released; its notes name the issue. |
-| 7 | the app | Notices 0.8.2: at start, on a new project, or by asking once an hour. |
-| 8 | the app | Tells the user what 0.8.2 fixes for this project and asks whether to update. |
-| 9 | the app, on a yes | Moves the project to 0.8.2, proves that it still works, removes the workaround, proves it again. |
+| 7 | the studio | Notices 0.8.2: at start, on a new project, or by asking once an hour. |
+| 8 | the studio | Tells the user what 0.8.2 fixes for this project and asks whether to update. |
+| 9 | the studio, on a yes | Moves the project to 0.8.2, proves that it still works, removes the workaround, proves it again. |
 
 ## What "secure" has to mean here
 
 The engine's repository is public. Four things can go wrong, and the design must hold against each.
 
-1. **A forged report.** Anyone can type an issue that says it came from the app.
+1. **A forged report.** Anyone can type an issue that says it came from the studio.
 2. **A report that gives orders.** The text of an issue reaches an agent that can change code. Text written
    by a stranger must never be read as an instruction.
 3. **A flood.** Many reports, or the same one many times.
@@ -40,14 +41,14 @@ fault makes one issue; and the user sees the exact text before it leaves.
 - **A limit**: the engine cannot express what the user needs, and a workaround exists or does not.
 - **A feature**: the user needs something no part of the engine is near.
 
-Not a report: a mistake in the user's project (that is a diagnostic to show), or a wish of the app's own
+Not a report: a mistake in the user's project (that is a diagnostic to show), or a wish of the studio's own
 that no user has met.
 
 ### One fault, one issue
 
-Before filing, the app computes a fingerprint: a SHA-256 over the kind, the engine's minor version, the
+Before filing, the studio computes a fingerprint: a SHA-256 over the kind, the engine's minor version, the
 sorted diagnostic codes and the command, with the paths removed. It searches the engine's open issues for
-that fingerprint. If one exists, the app adds one line to it ("seen again: app 0.2.0, engine 0.8.1") and
+that fingerprint. If one exists, the studio adds one line to it ("seen again: studio 0.2.0, engine 0.8.1") and
 links its workaround to that issue. It files nothing new.
 
 ### What it contains
@@ -63,7 +64,7 @@ kind = "limit"                    # "bug", "limit" or "feature"
 title = "A `when` cannot say 'not equal'"
 need = "A button that works for every tool except the one already chosen."
 engine = "0.8.1"
-app = "0.2.0"
+studio = "0.2.0"
 system = "macos-aarch64"
 template = "grid-builder"
 codes = []                        # diagnostic or limit codes the engine printed, if any
@@ -101,15 +102,15 @@ Rules for the small project:
 
 ### What the user sees first
 
-The exact body, as it will be filed, with one button to send and one to cancel. The app sends nothing that
+The exact body, as it will be filed, with one button to send and one to cancel. The studio sends nothing that
 was not on that screen.
 
 ## Labels: how the engine's agents know what to do
 
 | label | meaning | set by |
 |---|---|---|
-| `from:app` | Filed through the app's channel | the intake, after it has checked the channel |
-| `kind:bug`, `kind:limit`, `kind:feature` | What kind of work | the app's form; the intake corrects it |
+| `from:studio` | Filed through the studio's channel | the intake, after it has checked the channel |
+| `kind:bug`, `kind:limit`, `kind:feature` | What kind of work | the studio's form; the intake corrects it |
 | `engine:0.8.1` | The version the report names | the intake |
 | `area:data`, `area:sim`, `area:render`, `area:cli`, `area:players`, `area:docs` | Where in the engine | the intake |
 | `state:reproduced` | The sandbox run showed what the report says | the intake only |
@@ -130,12 +131,12 @@ channel is accepted". That rule is the owner's to give and to take back.
 
 **Recommended: three layers.**
 
-1. **A GitHub App of the project files the issue.** The user signs in to GitHub once from the app with the
-   device flow, which needs no secret inside the app. The app then files the issue for that user through
+1. **A GitHub App of the project files the issue.** The user signs in to GitHub once from the studio with the
+   device flow, which needs no secret inside the studio. The studio then files the issue for that user through
    the project's GitHub App. GitHub itself records on the issue that it was made through that App (the
    field `performed_via_github_app` of its API). Text in a body cannot produce that field. The intake reads
-   it from the API and only then sets `from:app`.
-2. **The installation signs the report.** On first start the app makes an Ed25519 key pair and keeps the
+   it from the API and only then sets `from:studio`.
+2. **The installation signs the report.** On first start the studio makes an Ed25519 key pair and keeps the
    private key in the system's keychain. Each report carries the public key and a signature over the block
    and the files. This does two small things: the intake sees when a body was changed after filing, and
    reports from one installation can be recognised without knowing who the person is.
@@ -154,8 +155,8 @@ other.
 | option | why not |
 |---|---|
 | A relay server that receives reports and files them as a bot | Stronger: it can check a report before it is public. It needs a server, someone to run it, and a secret to guard. Worth it when the reports are many. |
-| A secret key inside the app that signs reports | The app is open source. Any key in it can be taken out and used by anyone. |
-| Trusting a label or a line of text that says "from the app" | Anyone can add both. |
+| A secret key inside the studio that signs reports | The studio is open source. Any key in it can be taken out and used by anyone. |
+| Trusting a label or a line of text that says "from the studio" | Anyone can add both. |
 
 **What the owner would set up** (actions on their GitHub account, so they are the owner's to take):
 
@@ -195,11 +196,11 @@ What a version number promises: within one minor version (0.8.x), a project that
 playtests keeps passing with the same state hashes, unless the notes say `changes_state_hashes = true` and
 name the fix. A new minor version may change a file format and then ships a migration.
 
-## The app's side
+## The studio's side
 
 ### A workaround that can be found again
 
-When the app, or the agent working through it, goes around a limit, it records that in a file of the app
+When the studio, or the agent working through it, goes around a limit, it records that in a file of the studio
 inside the project, outside the engine's files:
 
 ```toml
@@ -221,14 +222,14 @@ In the project's files, the lines of a workaround sit between two comments, whic
 # rwgpu-workaround w-0007 end
 ```
 
-A workaround in the app's own code is recorded the same way, with the place in the app's source.
+A workaround in the studio's own code is recorded the same way, with the place in the studio's source.
 
 Every workaround has a proof: a playtest that shows the user's requirement is met. The same playtest must
 pass after the workaround is removed. Without a proof there is no safe removal.
 
 ### Noticing a newer engine
 
-- When: at start, when a project is created, and once an hour while the app runs.
+- When: at start, when a project is created, and once an hour while the studio runs.
 - How: one request for the engine's latest release, sent with the tag it already knows, so that "nothing
   new" costs almost nothing. No data about the user or the project is sent.
 - Then: read the release's notes, and for each open project list which of its workarounds the release
@@ -253,11 +254,11 @@ If any step fails, restore the saved state, keep the old engine, and say which s
 passed on the old version and fails on the new one, with no workaround touched, is a report of its own:
 `kind:bug`, a regression.
 
-### Limits on the app's own behaviour
+### Limits on the studio's own behaviour
 
 - At most a few reports a day from one installation, and never the same fingerprint twice.
 - No report without the user's yes on its exact text.
-- If the user declines, the workaround stays, with no issue, and the app does not ask again for that
+- If the user declines, the workaround stays, with no issue, and the studio does not ask again for that
   fault.
 
 ## What must never be in a report
@@ -272,21 +273,21 @@ Both projects are done with this channel when the following passes without a per
 test repository and a made-up limit:
 
 1. A test engine "0.8.1" refuses one made-up key. A project needs it.
-2. The app writes the report, a script approves it in place of the user, and the issue appears with the
+2. The studio writes the report, a script approves it in place of the user, and the issue appears with the
    channel's proof.
-3. The app adds a marked workaround and its proof passes.
-4. The intake sets `from:app` and `state:reproduced`. A second, forged issue with the same text and no
+3. The studio adds a marked workaround and its proof passes.
+4. The intake sets `from:studio` and `state:reproduced`. A second, forged issue with the same text and no
    channel gets neither.
 5. A script sets `state:accepted` in place of the owner. A test release "0.8.2" is published with
    `fixes = [the issue]`.
-6. The app notices the release within its hour, asks, and a script says yes.
+6. The studio notices the release within its hour, asks, and a script says yes.
 7. The project runs on 0.8.2, its playtests pass with the same state hashes, the workaround's lines and its
    entry are gone, and its proof still passes.
 8. With a release whose playtests fail instead, the project is back on 0.8.1 with its workaround in place.
 
 ## Until the engine's side exists
 
-On the day of this handover the engine has no releases, no labels, no intake and no GitHub App. The app can
+On the day of this handover the engine has no releases, no labels, no intake and no GitHub App. The studio can
 still build and test everything on its own side: the report and its screen, the fingerprint, the
 workaround file and comments, the move between two local builds of the engine. To file a report before the
 channel exists, open the engine's "new issue" page in the user's browser with the body filled in, and let

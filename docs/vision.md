@@ -60,9 +60,11 @@ with textures and lighting is an open question for the owner ([Q21](open-questio
 Since 2026-11-30 there are two open-source projects.
 
 - **rwgpuengine**, this repository: the engine and its command line.
-- **The desktop app**, a project of its own, led by its own agent: the place where the person producing a
-  game sees it, steers the agent and reviews what changed. It does things the engine's way: files are the
-  truth, and it runs the same commands. Its handover is in [handoff/desktop-app/](handoff/desktop-app/README.md).
+- **The game studio**, a desktop app and a project of its own, led by its own agent and carrying the brand
+  of the owner's firm, 16X Brains: the place where the person producing a game sees it, steers the agent
+  and reviews what changed. Claude Code and Codex are built into it. It does things the engine's way: files
+  are the truth, and it runs the same commands. rwgpuengine is its first way to build a game, and others
+  may follow. Its handover is in [handoff/desktop-app/](handoff/desktop-app/README.md).
 
 Real work in the app improves the engine:
 
@@ -96,8 +98,9 @@ wgpu, windowing, audio or text shaping. Those hold the platform pain and are ren
 Files and the command line are the main interface. MCP is a **thin, optional adapter** on top (ADR 0002).
 Tool definitions loaded upfront cost context (Anthropic has seen 134K tokens of tool definitions before
 optimization); Godot MCP ships 386 tools, while Godot MCP Toolkit starts small and adds tools on demand. A
-CLI with `--help --json` is already a progressively disclosed tool surface. With the desktop app as its own
-project, which of the two holds the adapter is open ([Q9](open-questions.md)).
+CLI with `--help --json` is already a progressively disclosed tool surface. On 2026-11-30 the owner
+decided where it lives: in the game studio, which has Claude Code and Codex built in
+([open questions](open-questions.md), Q9 under "Decided").
 
 ## Three guardrails
 
@@ -161,6 +164,15 @@ After step 6 the owner looked at the whole and gave this direction (summarised f
 - The app reports to the engine's GitHub through a secure channel, so that the engine keeps improving from
   real work; the app works around a limit until the engine's next version and then drops the workaround.
 - The engine is documented for two audiences, with generated views and nothing repeated.
+
+Later the same day, about the app:
+
+- It carries the brand of the owner's firm, 16X Brains, as the firm's app DiskUse16x does, and is not named
+  after the engine.
+- It is a game-building studio now and may support other ways to build later.
+- Claude Code and Codex are built into it, each by its command line or through the Claude desktop app.
+- Its handover also tells it, early, what the engine has decided or planned and not built (templates and
+  their kinds among them), so that the studio's plan and screens leave room.
 
 What this makes out of date:
 

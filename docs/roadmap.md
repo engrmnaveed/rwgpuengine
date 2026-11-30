@@ -80,7 +80,8 @@ and the handover's PDFs come from the same renderer.
 
 ## Track A: the desktop app
 
-A project of its own, in its own repository, led by its own agent. This repository holds only its
+A game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
+repository, led by its own agent, with Claude Code and Codex built in. This repository holds only its
 [handover](handoff/desktop-app/README.md) and the engine's side of the channel between the two (E3, E4).
 The two agents do not share a session: they meet on GitHub, in issues and releases.
 
@@ -103,7 +104,7 @@ One sub-session at a time.
 | [Q20](open-questions.md) | Start the open-world study (E5) on Fable? | Yes, early. |
 | [Q21](open-questions.md) | What stays pixel-exact in a template with textures and lighting? | Decide with the study's numbers. |
 | [Q22](open-questions.md) | How a report proves the channel it came through. | A GitHub App of the project, and reproduce before trust. |
-| [Q23](open-questions.md) | The desktop app's name and look. | `rwgpustudio`; see [part 4 of the handover](handoff/desktop-app/04-names-and-brand.md). |
+| [Q23](open-questions.md) | The studio's name, in the family of the firm's DiskUse16x. | GameStudio16x; see [part 4 of the handover](handoff/desktop-app/04-names-and-brand.md). |
 | [Q24](open-questions.md) | Publish the project view on the Pages site? | Yes, when D1 is built. |
 | [Q25](open-questions.md) | A first tagged release on GitHub when E3 is built? | Yes. |
 | [Q19](open-questions.md) | Publish River Town next to Tiny Town? | Yes, with the replay fix. |
