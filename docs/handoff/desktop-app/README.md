@@ -2,7 +2,7 @@
 
 > Written on 2026-11-30 by the engine's supervising agent, on the owner's direction of that day. It is for
 > the agent that will lead the desktop app, and for the owner. The Markdown files are the source. The PDFs
-> beside them are copies for people and are made from these files.
+> beside them are copies for people, made from these files by `cargo xtask handoff-pdf`.
 
 ## What this is
 

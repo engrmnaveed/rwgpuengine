@@ -33,8 +33,8 @@ A **template** is the engine set up for one kind of game:
   to, for that template. A learning game for a browser on a tablet and an open city in 3D do not share them;
 - a reference game that proves the template and pulls its features in.
 
-What is built today is the first template: a world of cells, shapes written as text, flat shading, pictures
-that are the same on every machine, and budgets that fit a browser on a tablet.
+The first template, a builder on a grid, is built; the [plan](roadmap.md#where-the-engine-stands) says what it
+holds.
 
 What a template cannot switch off is the next table. It holds for every template.
 
@@ -123,9 +123,8 @@ Platform (rented)      wgpu · winit · audio · text shaping
 ## The test of the whole idea
 
 **A coding agent starting cold, with only the AGENTS.md of a template and the description of a game, builds
-and verifies that game without help.** Ten such runs are recorded in [experiments/](experiments/); the last
-built River Town in 26 minutes. Each new template is done when a cold agent has built its reference game.
-The protocol is in [mvp-plan.md](mvp-plan.md#the-cold-agent-test).
+and verifies that game without help.** Each new template is done when a cold agent has built its reference
+game. The runs and the protocol are in [experiments/](experiments/README.md).
 
 ## History of the direction
 
@@ -170,5 +169,5 @@ What this makes out of date:
 - The rule "the reference first, never a tolerance" (ADR 0021, AGENTS.md). It was approved for what is now
   the first template and holds there. For a template with textures and lighting it is open (Q21).
 - The order "foundation, demos, MCP adapter, desktop app". The app starts now, beside the engine.
-- [mvp-plan.md](mvp-plan.md), which describes the first days, and the list of milestones in the
+- [mvp-plan.md](baselines/2026-11-30-mvp-plan.md), which describes the first days, and the list of milestones in the
   [roadmap of 2026-11-30](baselines/2026-11-30-roadmap.md), kept as a record.

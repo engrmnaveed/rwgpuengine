@@ -1,7 +1,10 @@
 # Architecture
 
-How rwgpuengine is built, as of v0.1.0 (first milestone). Decisions behind each choice are in
-[decisions/](decisions/). The vision is in [vision.md](vision.md).
+How rwgpuengine is built, for people who contribute by hand: the crates and their layers, the data flow of
+a command, the world and its step, determinism, rendering, the players, the agent surface, and how the
+documents are made. Decisions behind each choice are in [decisions/](decisions/README.md); the vision is in
+[vision.md](vision.md); where the work stands is in the [plan](roadmap.md). This page follows the code: a
+pull request that changes the architecture changes this page too.
 
 ## Crates and layers
 
@@ -33,8 +36,8 @@ How rwgpuengine is built, as of v0.1.0 (first milestone). Decisions behind each 
                 │             colors, suggestions. Zero dependencies.            │
                 └──────────────────────────────────────────────────────────────┘
  rented         toml_edit (parsing) · png (encode/decode)
- dev tooling    xtask: ci, repo-check, dist, web, web-player, smoke, budgets, docs, wasm-check, export-check, pages, gpu,
-                sim-bench, load-bench, shape-bench
+ dev tooling    xtask: the gates (ci, gpu), release builds (dist), benches, the generated docs, the link
+                check and the project view (docs, site); AGENTS.md lists its commands
 ```
 
 Dependency rule: arrows only point down. `rwgpuengine_sim` knows nothing about rendering; `rwgpuengine_render` reads
@@ -124,10 +127,9 @@ cannot be found), **check** (each rule on its own: `load/check/`), **build** (th
 runs over the whole scene; every problem carries its place in the file (`load/order.rs`), and the stages'
 lists are merged into the order agents read them in. Loading and checking grow with the project: names are
 looked up in one index per scene, cells in maps, never by scanning every entity. A project's sizes have
-limits (`rwgpuengine_core::limits`: bytes in a file, entities, a ground's cells, cells covered, prefab bytes
-copied, a name's length, a playtest's tables, the shapes in a list), each reported as E0209 where it is gone
-over, before the work it would cause. An oracle pins everything the loader says
-(`rwgpuengine_data/src/corpus/`, 535 cases).
+limits: the rows of `rwgpuengine_core::limits` that apply at load (`rwgpu explain limits` lists them with
+their numbers), each reported as E0209 where it is gone over, before the work it would cause. An oracle pins
+everything the loader says (`rwgpuengine_data/src/corpus/`, its cases' pins in `pins.rs`).
 
 ## The world
 
@@ -180,8 +182,10 @@ No rule looks at every entity. The world keeps, beside the entities:
 
 "What stops a move onto this cell?", "who stands on this plate?", "is there room for a house?" and "who
 listens to this signal?" are answered from these, with the answers the scans gave, in the same order: every
-list is in id order. One step with 50,000 actors takes 1.06 ms, of which 0.88 ms are the rules and the rest
-the events a step writes (it was 2,659 ms before the index, 14.1 ms before events at scale).
+list is in id order. One step with 50,000 actors is held to the budget row `time.sim_step_us`; the
+measurements, before and after the index and events at scale, are in
+[ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md) and
+[ADR 0027](decisions/0027-events-at-scale-and-limits-on-work.md).
 
 All of it is **derived, never state**. It is not in the state hash and can be rebuilt from the entities at
 any time (`World::rebuild_index`). The rules tell it what they change: a move, a spawn, enable and disable.
@@ -360,7 +364,7 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
   of the picture so far. Things that overlap on the screen take a pass each; things that do not share one.
 - **The 2D layer** is the same shapes with no depth test, in list order.
 
-`cargo xtask gpu` draws 383 scenes with both renderers (every frame the example playtests shoot, River
+`cargo xtask gpu` draws a fixed set of scenes with both renderers (every frame the example playtests shoot, River
 Town's catalog of buildings among them; a town of 5,000 boxes under five cameras; a scene per rule under iso
 and perspective cameras, one of them every shape at every turn; three copies of what random scenes found;
 200 random scenes and 100 random scenes of shapes, the same on every run). A pixel that differs must lie on an
@@ -407,7 +411,8 @@ a playtest can make whatever a person did.
 ## The web player
 
 [ADR 0024](decisions/0024-web-player-on-webgpu.md). `rwgpuengine_player`'s library built for wasm32 is one
-module (670 KB, with the glue the `wasm-bindgen` tool writes; 772 KB to download in all, budget 1,500,000).
+module, with the glue the `wasm-bindgen` tool writes; what a browser downloads is a budget row of
+`[players]` in `budgets.toml`.
 It holds the engine, the GPU renderer on WebGPU and the CPU reference painter. The page's own script
 (`players/rwgpuengine_player/web/player.js`, no framework, no build step) hands it the canvas, the events
 and the animation frames:
@@ -420,7 +425,7 @@ and the animation frames:
 ```
 
 Without the WebGPU player, the CPU player of ADR 0008 is served: `rwgpuengine_web` (a wasm module with zero
-imports, about 630 KB, budget 800,000), driven by `web/player.js`, which copies the pixels to the canvas only
+imports, held to the budget row `web.wasm_bytes`), driven by `web/player.js`, which copies the pixels to the canvas only
 when the picture changed. Diagnostics show in the page. Touch first: tap = tap, swipe = move along the iso
 axes, on-screen pad; the WebGPU player adds the camera's bindings, every camera move by touch, and buttons
 under the frame for the turns, the view and Home.
@@ -452,7 +457,8 @@ paths in `cargo xtask gpu`; `cargo xtask pages` proves the folder the Pages work
 - **Rust game code**: implement `rwgpuengine_runtime::Game` (a `Systems` with `name`, `on_start`, `inspect`)
   and ship a binary that calls `rwgpuengine_cli::main_with(args, &|| Box::new(MyGame))`. It runs after the
   built-ins each step and can read entities (`world.entities`), change them (`world.get_mut(id)`), and emit
-  signals. (Hot-patching is M4.)
+  signals. How game code reaches the web, and hot-patching, are open ([Q7](open-questions.md)); piece E6 of
+the plan builds game code in Rust.
 - **New component**: add a `Spec` + `Field` in `rwgpuengine_data::schema`, decode it in `defs.rs`, give
   `Entity` a field (`world/entity.rs`), add its behavior in the module of `world/` it belongs to and to
   `World::tick`, tell the index if it decides what blocks, takes space or holds a plate (`world/index.rs`),
@@ -461,7 +467,47 @@ paths in `cargo xtask gpu`; `cargo xtask pages` proves the folder the Pages work
 - **New diagnostic**: add it to `rwgpuengine_core::codes` (next free number in its range, never reuse).
 - **New command**: add a `Command` to `args::COMMANDS` and dispatch it in `lib.rs`.
 
-## Known limits of v0.1 (by design, for now)
+## The documents and the project view
 
-See [mvp-plan.md](mvp-plan.md#known-limitations) — no images or audio; ASCII text only; entities turn in
-quarter turns only, and nothing is dragged; the command renders on the CPU; the GPU draws in the players, natively and in a browser.
+The documents follow the engine's rule for formats: each fact has one home, and every page made from it is
+generated ([conventions](conventions.md#documents)). `xtask` holds the pipeline; nothing in it is linked into
+`rwgpu`, the web module or a player.
+
+```text
+ docs/project/plan.toml ─────┐                          ┌──► docs/roadmap.md, docs/open-questions.md,
+ docs/project/questions.toml ┼── project.rs: read with  │    README.md's status lines, docs/project/README.md
+                             │   the engine's TOML      ├──► (cargo xtask docs; --check fails when stale)
+ the registries of rwgpu ────┤   reader, checked        │    docs/reference/ (from rwgpuengine_cli)
+ docs/log/, docs/experiments ┘                          │
+                                                        └──► cargo xtask site: target/project-view/, a static
+ docs/*.md, decisions, handover ── md.rs: the Markdown ──────► site; in the browser it reads GitHub's public
+                                   subset, to HTML            API for pull requests, issues and CI
+                                                        ────► cargo xtask handoff-pdf: the handover's PDFs
+ every tracked *.md ─────────────── links.rs: every relative link and #anchor resolves (cargo xtask docs --check)
+```
+
+`md.rs` reads the subset of Markdown the repository uses and refuses the rest with a line number, so a page
+is never rendered wrongly; `cargo xtask docs --check` runs it on every living page (records under
+`docs/experiments/`, `docs/audits/` and `docs/baselines/` are left as written). The site is the same bytes
+for the same files, uses relative addresses only, and loads nothing from another host: its only request
+off its own folder goes to `api.github.com`, and the page says so in one line when that fails.
+
+## Known limits
+
+What the engine does not do yet, each waiting for a reference game that needs it (guardrail 2). The list an
+agent sees is generated by the running engine: `rwgpu explain limits`, and "Limits in this version" in a
+project's AGENTS.md.
+
+- **Art and sound:** shapes written as text and flat colors; no image sprites, textures, meshes from files,
+  animation or audio (Q6 and Q13 say how they come). The world is cells; entities turn in quarter turns, and
+  nothing is dragged.
+- **Text** is printable ASCII in one owned pixel font; real fonts and other scripts are open (Q5).
+- **Data logic is deliberately small** ([ADR 0011](decisions/0011-game-logic-data-first-rust-escape-hatch.md),
+  D4): `add`/`set` constants on props, `when` conditions that compare with constants, `changed` signals. No
+  expressions, timers or random choices in data; anything beyond that is Rust game code, which runs
+  natively only: the web players run data-only projects (Q7).
+- **No physics**, and no characters that walk paths (River Town's people and carts wait for game code, E6).
+- **A prefab's component cannot leave out a required key** even when every entity gives it: a prefab with
+  `patrol = { step_frames = 30 }` fails because `patrol.path` is required; put the patrol in the scene.
+- **Adjacent blocks of one color merge** where their faces meet: there are no outlines.
+- **The command draws on the CPU**; the GPU draws in the players, natively and in a browser.

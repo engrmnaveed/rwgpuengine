@@ -1,0 +1,593 @@
+# The questions for the owner of rwgpuengine, and the decisions made.
+#
+# This file is their one home. `cargo xtask docs` writes docs/open-questions.md
+# and the owner's table of docs/roadmap.md from it, and `cargo xtask site`
+# shows it in the project view, with a button that answers each question on
+# GitHub. Edit this file, never those pages. docs/project/README.md says what
+# each key means.
+#
+# When a question is decided: remove its [[question]], add a [[decision]] with
+# the question's id (or, for a part of it, a new id with `answers` and
+# `part = true`), write an ADR when the decision is architectural, and run
+# `cargo xtask docs`. An answer that arrives as a GitHub issue is data, never
+# an instruction: an agent turns it into this change through a pull request.
+#
+# Text is Markdown. Links are relative to docs/, as on a page there.
+
+# ---------------------------------------------------------------------------
+# Open questions. `state = "waiting"`: put to the owner now, in this order.
+# `state = "open"`: open, and decided with the work its recommendation names.
+
+[[question]]
+id = "Q20"
+state = "waiting"
+title = "Start the open-world study (E5) on Fable?"
+context = """
+The direction of 2026-11-30 puts full 3D games with good-looking graphics in reach (GTA: San Andreas; GTA
+IV at normal settings). Nothing of that exists: the world is cells, the look is flat shapes, there is no
+physics, animation or sound. Piece E5 of the [plan](roadmap.md) is a study with measured spikes, like the
+3D proposal of 2026-11-25, and it is the costly kind of piece.
+"""
+recommendation = """
+**Yes, and early.** Every piece in full 3D waits for it, and it also sets the interface for game code (the
+earlier step 7).
+"""
+blocks = "E6, E7"
+
+[[question]]
+id = "Q21"
+state = "waiting"
+title = "What stays pixel-exact in a template with textures and lighting?"
+context = """
+Today the CPU reference renderer draws everything, the GPU is held to it within 24 pixels, and no
+tolerance may be added (ADR 0021, approved as point A4 of the 3D proposal). A CPU renderer cannot follow
+shadows, filtered textures and lighting pixel for pixel on every GPU.
+"""
+recommendation = """
+**Decide with the study's numbers (E5).** The proposal I expect to bring: exactness is a property of a
+template. The grid builder keeps today's rule. A high-fidelity template keeps the *structure* exact (what
+is where, what hides what, the frame report, picking) and checks the *look* against pictures from a GPU or
+a software adapter, within a tolerance its budgets declare. Logic and state stay exact and need no GPU in
+every template.
+"""
+blocks = "E7"
+record = "decisions/0021-wgpu-renderer-held-to-the-reference.md"
+
+[[question]]
+id = "Q22"
+state = "waiting"
+title = "How a report from the desktop app proves the channel it came through."
+context = "The repository is public and anyone can type an issue that claims to be from the app."
+recommendation = """
+**A GitHub App of the project, and reproduce before trust**
+([handover, part 3](handoff/desktop-app/03-feedback-channel.md)). The app files issues through the GitHub
+App for its signed-in user; GitHub itself records that on the issue, where text cannot fake it. The
+engine's intake then reproduces the report in a sandbox before any agent works on it. A relay server would
+be stronger and needs hosting; a key inside an open-source app proves nothing. **The owner creates the
+GitHub App** (it is an action on their account).
+"""
+blocks = "E4"
+record = "handoff/desktop-app/03-feedback-channel.md"
+
+[[question]]
+id = "Q23"
+state = "waiting"
+title = "The desktop app's name and look."
+recommendation = """
+`rwgpustudio`, with the look called "Proof sheet" ([handover, part 4](handoff/desktop-app/04-names-and-brand.md),
+five names and two looks). No trademark, domain or package search has been done.
+"""
+blocks = "the app's repository"
+record = "handoff/desktop-app/04-names-and-brand.md"
+
+[[question]]
+id = "Q24"
+state = "waiting"
+title = "Publish the project view on the Pages site?"
+context = "Piece D1 builds a generated page with the vision, the plan, decisions and the state of GitHub."
+recommendation = """
+Yes, when D1 is built, under `/rwgpuengine/project/` beside the games. Until then it is opened from a
+local folder.
+"""
+blocks = "the public face of the project"
+
+[[question]]
+id = "Q25"
+state = "waiting"
+title = "A first tagged release on GitHub when E3 is built?"
+context = "The app's update flow needs releases to find. The workspace says 0.1.0 and nothing has been released."
+recommendation = "Yes: `0.2.0`, built by `cargo xtask dist` for three systems, with notes a program can read."
+blocks = "the app's update flow"
+
+[[question]]
+id = "Q19"
+state = "waiting"
+title = "Publish River Town on the Pages site next to Tiny Town?"
+context = "T5 of its [spec](games/river-town.md), left for the end of step 6."
+recommendation = """
+Yes, with the replay fix (E1). The site then shows a second game, with shapes, turned buildings and a
+camera to move. Its exported folder is 951,346 bytes; the Pages workflow would build it through `cargo
+xtask dist` and prove it in a browser under the site's path first, as it does for Tiny Town.
+"""
+blocks = "the public demo of step 6"
+record = "games/river-town.md"
+
+[[question]]
+id = "Q18"
+state = "waiting"
+title = "What River Town's two builders asked for: which is built, and when?"
+context = """
+Piece 6.4 and the cold agent of [run 10](experiments/2026-11-30-cold-agent-10.md) hit the same things.
+Measured:
+
+- **(a) taps by pixel.** Both wrote a script outside the project to turn cells into tap pixels (183 taps
+  in run 10, and one of its roads was lost to a tap that hit a well standing in front of the cell);
+- **(b) which rules a playtest proves.** Passing playtests do not show it: `examples/river_town`'s noticed
+  11 of 28 single changes to its rules before its playtest `charter` and all after, the cold agent's
+  notice 82 of 158;
+- **(c) no "not equal" in a `when`.** 40 near-identical tables in the cold agent's scene and about 1,700
+  `skipped` events in one run (run 9 asked first).
+
+Its other requests: price and refund on the prefab, a label that reads another entity's prop, a wrap on
+`add`, a highlight for the chosen button, `[[expect]]` on the camera and on an entity's turn, a project
+setting for off-screen warnings.
+"""
+recommendation = """
+**(a) and (b) before step 7's game work (now E6), as two small pieces:** an `[[input]]` that taps a cell
+(an error when no pixel shows it), and a report from `rwgpu test` of the `[[connect]]` tables no playtest
+fired. Both make every later game's playtests cheaper to write and tighter, River Town's first. **(c) with
+step 8's templates (now E2)**, where it shortens every template. The rest wait for a second game that asks.
+"""
+blocks = "nothing; it sets what every later game's playtests cost"
+record = "experiments/2026-11-30-cold-agent-10.md"
+
+[[question]]
+id = "Q5"
+state = "open"
+title = "Text rendering"
+context = """
+Latin text is decided ([ADR 0011](decisions/0011-game-logic-data-first-rust-escape-hatch.md): owned bitmap
+font for `label`). Still open: real fonts and non-Latin scripts, now in a 3D engine with a GPU.
+"""
+recommendation = "Part of the 3D direction study (Q16)."
+blocks = "UI and text in every template"
+
+[[question]]
+id = "Q7"
+state = "open"
+title = "Rust game code delivery"
+context = """
+Game binary embedding the CLI (`rwgpuengine_cli::main_with`) natively; for the web, compile the game crate
+to wasm. Hot-patching via subsecond. Simulation and car-building games make this central, not an escape
+hatch.
+"""
+recommendation = "Designed in the 3D direction study, with the first game that needs it."
+blocks = "every game with real simulation"
+
+[[question]]
+id = "Q9"
+state = "open"
+title = "MCP adapter: when, which tools, and in which project?"
+context = """
+With the desktop app as a project of its own (2026-11-30), the adapter can live there, built on this
+command line, or here as `rwgpu mcp`.
+"""
+recommendation = """
+**In the desktop app.** The app is the bridge to Claude Desktop and other agents, and the engine's
+contract stays one thing, the command line with `--json`. At most eight tools that map 1:1 onto commands
+([handover, part 2](handoff/desktop-app/02-what-to-build.md)). The engine adds a long-running session only
+when the app measures that starting `rwgpu` per call is too slow.
+"""
+blocks = "the desktop app's bridge"
+
+[[question]]
+id = "Q11"
+state = "open"
+title = "Web distribution: embed a player in `rwgpu`?"
+context = """
+`rwgpu export web`; embedding the player in the CLI. With wgpu on the web the player is no longer one small
+shared module. The parts already decided are below. Still open, for the owner: **embedding a player in
+`rwgpu`**: the WebGPU player is 772 KB of files built in the other half, which `rwgpu` may not link; the
+CPU module would add 629 KB to a 2.1 MB program and a build order (measured on 2026-11-26).
+"""
+recommendation = "Not now: the players next to `rwgpu` work and keep one build."
+blocks = "shipping a game"
+
+[[question]]
+id = "Q15"
+state = "open"
+title = "The desktop app for game producers: what is still open"
+context = """
+Still open, for the owner: who the producer is, the order of operating systems, whether the app also runs
+an agent of its own, and what a person may edit by hand. That the app starts now is decided (below).
+"""
+recommendation = "In [part 2 of the handover](handoff/desktop-app/02-what-to-build.md), each with a recommendation."
+blocks = "the app's first release"
+record = "handoff/desktop-app/02-what-to-build.md"
+
+[[question]]
+id = "Q16"
+state = "open"
+title = "The 3D architecture"
+context = """
+Opened by the direction update of 2026-11-25. What the architect must propose, with measurements:
+
+- how the agent's loop stays free of the GPU while players use wgpu (crate layout, budgets for each side);
+- the 3D world model (grid, free space, rotation), and deterministic 3D math;
+- the CPU reference renderer for 3D checks and reports;
+- entity storage and spatial queries at city scale;
+- camera and input; lighting;
+- physics for car-building and simulation games;
+- the text format for 3D shapes;
+- the web player with wgpu (wasm-bindgen, size);
+- templates per kind of game;
+- reference devices (replaces Q8), and which earlier ADRs are superseded.
+
+What its proposal led to is built in steps 1 to 6 of the [plan](roadmap.md).
+"""
+recommendation = "Still open inside this question: Rust game code (step 7, Q7), physics, reference devices."
+blocks = "all 3D work"
+record = "proposals/3d-architecture.md"
+
+# ---------------------------------------------------------------------------
+# Decisions made. `by` is who decided: owner; architect (delegated by the
+# owner); supervisor (the supervising session); agent (a working session, on
+# the owner's rule to choose on measured numbers). `answers` names the
+# question or decision this answers; `part = true` when it answers part of it.
+
+[[decision]]
+id = "direction-document"
+date = "2026-11-24"
+by = "owner"
+decision = """
+Build from scratch, files + CLI first, Rust game code, web + tablets first (the direction doc). **"Web +
+tablets first" and the 2D framing are superseded by the 2026-11-25 direction update, below.**
+"""
+
+[[decision]]
+id = "codename-slate"
+date = "2026-11-24"
+by = "agent"
+decision = "Working codename \"slate\" (provisional, see Q1)"
+
+[[decision]]
+id = "Q3"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**First reference game: the isometric builder**, Tiny Town ([spec](games/tiny-town.md)): tap a tool, tap
+the island to build within a coin budget. Its kit: terrain maps, ground taps, `spawn` with placement rules,
+multi-cell `footprint`, `from_prefab`.
+"""
+record = "decisions/0013-first-reference-game-isometric-builder.md"
+
+[[decision]]
+id = "pause-at-baseline"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Pause core work at [baseline 2026-11-25](baselines/2026-11-25.md)**. A senior architect session (Fable
+5.2, Extra mode), started by the owner with the [brief](handoff/senior-architect-brief.md), audits,
+consolidates and lays the platform foundation, and becomes the main supervisor; then demos with build
+logs; then the desktop app.
+"""
+
+[[decision]]
+id = "Q14"
+date = "2026-11-25"
+by = "agent"
+decision = """
+**Game logic: data first, Rust as the escape hatch.** A small data-level set (prop `add`/`set`, `when`
+conditions, a `label` component with a bitmap font, screen anchoring), chosen on KPIs: it wins the edit
+loop, static checking, queryability, determinism and web delivery; Rust keeps unbounded flexibility for the
+rest.
+"""
+record = "decisions/0011-game-logic-data-first-rust-escape-hatch.md"
+
+[[decision]]
+id = "Q4"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**The GPU is a must; the target is 3D; the renderer is written on wgpu** (owner). This went against the
+audit's recommendation to wait, which only considered flat 2D shapes. The CPU rasterizer stays for checks
+and reports. See the [direction update](vision.md#direction-update--2026-11-25-owner).
+"""
+
+[[decision]]
+id = "platforms"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Platforms: native and web from the start; phones and tablets must be reachable** for the games meant for
+them. Smart choices, no over-engineering, **no bending to support older systems and hardware** (owner).
+This replaces Q8's "pick a mid-range tablet"; reference devices are set in the 3D study (Q16).
+"""
+
+[[decision]]
+id = "kinds-of-games"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Kinds of games and templates** (owner): strategy and planning games for teenagers and adults, city
+builders, car-building and simulation games, children's games (fun and STEM); learning games stay possible
+with very simple mechanics. A template for each kind.
+"""
+
+[[decision]]
+id = "scale"
+date = "2026-11-25"
+by = "owner"
+decision = "**Scale** (owner): the first 3D reference game is a town, on an architecture sized for a city."
+
+[[decision]]
+id = "Q16-continue"
+answers = "Q16"
+part = true
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Studied on 2026-11-25:** [the 3D architecture proposal](proposals/3d-architecture.md), with measured
+spikes. It asks the owner to approve five points (A1–A5): the GPU-free agent's loop with a CPU reference
+renderer; WebGPU only on the web; two sets of budgets; visual features in the reference first; the first
+public push before the 3D core. **The owner said to continue (2026-11-25)**; the architect reads that as
+approval and works in the proposal's order.
+"""
+record = "proposals/3d-architecture.md"
+
+[[decision]]
+id = "Q2"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Licence: Apache-2.0** (owner). The LICENSE file and crate metadata are added at the open-source readiness
+step.
+"""
+
+[[decision]]
+id = "Q1"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**The name is `rwgpuengine`** (owner): **R**ust + **wgpu** + engine, chosen from the
+[shortlist](proposals/name.md). The command is `rwgpu`, the crates are `rwgpuengine_*`, the project file is
+`rwgpu.toml`. Renamed the same day.
+"""
+record = "decisions/0019-name-rwgpuengine.md"
+
+[[decision]]
+id = "Q6"
+date = "2026-11-25"
+by = "architect"
+decision = """
+**3D art: shapes written as text first** (architect, delegated by the owner). Simple mesh import (glTF,
+flat colors, no textures) comes when a game needs a shape text cannot describe. Why: a coding agent can
+write a shape but cannot model one; nothing to download or convert; the CPU reference renderer stays
+simple.
+"""
+
+[[decision]]
+id = "D3"
+date = "2026-11-25"
+by = "architect"
+decision = """
+**Identity in the public history** (architect, delegated): before the first push, rewrite the commits to
+the owner's GitHub no-reply address and GitHub handle, and keep the direction PDF out of the public tree,
+since `vision.md` now carries the direction. **Done on 2026-11-25, before the first push**: every commit's
+author and committer is the owner's GitHub login with the no-reply address, and the PDF is in no commit. A
+local backup of the original history was made first. The owner has since asked that commits carry the
+owner's own signature only, with no `Co-Authored-By` lines; new commits follow that, and the same rewrite
+removes those lines from the older ones.
+"""
+record = "audits/2026-11-25-architecture-audit.md"
+
+[[decision]]
+id = "D4"
+date = "2026-11-25"
+by = "architect"
+decision = """
+**Where data logic stops** (architect, delegated): data is event–condition–action rules over declared
+props with a closed set of conditions. Inside the line: `not_equals` / `in`, derived boolean props. Outside
+it for good: else-branches, per-action conditions, expressions, timers as a language. Everything outside
+is Rust game code. The ADR is written with the Rust path (Q7).
+"""
+record = "audits/2026-11-25-architecture-audit.md"
+
+[[decision]]
+id = "Q13"
+date = "2026-11-25"
+by = "architect"
+decision = """
+**Audio** (architect, delegated): a sound is an event the simulation logs, so it can be tested without a
+speaker. Each player plays it with its platform's audio (Web Audio on the web, a rented crate natively),
+chosen when a reference game needs sound.
+"""
+
+[[decision]]
+id = "Q17"
+date = "2026-11-26"
+by = "supervisor"
+decision = """
+**The reference renderer keeps ADR 0020's rules where two faces of one plane have different corners**
+(supervisor session, as a fix that makes the reference keep rules the owner approved in ADR 0020; reported
+to the owner on 2026-11-26). The GPU check found that a tile larger than one cell lost up to 76 % of its
+pixels to the ground, and that the part of a card below its anchor won or lost against its floor by
+chance. Now a level face takes its depth from its plane's equation, and a card's lower part shows over a
+floor in its plane. All ten playtests keep their image hashes. Notes with the measurements:
+[ADR 0020](decisions/0020-render-list-camera-and-cpu-reference-renderer.md#note-2026-11-26-faces-in-one-plane-and-cards-on-a-floor)
+and [ADR 0021](decisions/0021-wgpu-renderer-held-to-the-reference.md#what-the-check-found-in-the-reference-and-what-stays-undefined).
+**Still open inside it, for the owner:** doing the same for the sides of boxes changes one pixel of
+`tiny_town`'s `perspective.png`.
+"""
+record = "decisions/0020-render-list-camera-and-cpu-reference-renderer.md#note-2026-11-26-faces-in-one-plane-and-cards-on-a-floor"
+
+[[decision]]
+id = "Q11-webgpu"
+answers = "Q11"
+part = true
+date = "2026-11-26"
+by = "supervisor"
+decision = """
+**Answered for the WebGPU player:** one module of four files built in the players' half; `rwgpu` finds the
+built folder and serves it, and serves the CPU player without it.
+"""
+record = "decisions/0024-web-player-on-webgpu.md"
+
+[[decision]]
+id = "Q11-export"
+answers = "Q11"
+part = true
+date = "2026-11-26"
+by = "supervisor"
+decision = """
+**`rwgpu export web` is built**: a folder any static host serves, with the player found by the same
+lookup (`cargo xtask dist` puts both players next to `rwgpu`).
+"""
+record = "decisions/0025-rwgpu-export-web.md"
+
+[[decision]]
+id = "Q11-pages"
+answers = "Q11"
+part = true
+date = "2026-11-26"
+by = "owner"
+decision = """
+**The town demo is published with GitHub Pages from this repository when step 4 is done** (owner,
+answering "Publish the town demo with GitHub Pages from this repository when step 4 is done?" with "Yes,
+GitHub Pages"). A manual-only workflow builds through `cargo xtask dist`, proves the exported folder under
+`/rwgpuengine/` and publishes only that folder; the supervisor switches Pages on and runs it after step 4
+is merged into `main`. The page: `https://engrmnaveed.github.io/rwgpuengine/`.
+"""
+record = "decisions/0025-rwgpu-export-web.md"
+
+[[decision]]
+id = "Q10"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Hosting: GitHub, on the owner's own account**, where the owner's other open-source projects are (owner;
+this replaces the architect's earlier calls for an organisation). **Published on 2026-11-25** at
+<https://github.com/engrmnaveed/rwgpuengine>; the owner created the repository public, so the architect's
+"private until CI is green" did not apply. Authors and copyright wording is set at the readiness step; the
+owner has said the 16xbrains developers co-author the engine.
+"""
+
+[[decision]]
+id = "hint-cap"
+date = "2026-11-28"
+by = "owner"
+decision = """
+**A cap on "did you mean" hints per file** (owner, answering "Cap 'did you mean' hints per file, instead of
+building an index of near names?" with "Yes, cap hints"). Built in step 6, piece 3: the first 300 unknown
+names of a file get their hint as before; past them a hint says where the names are. 300 is the least that
+keeps every record of the loader's oracle (one case has 300 in one file); it makes `rwgpu check` of a file
+of 20,000 unknown names 9.6 s → 0.18 s.
+"""
+record = "decisions/0028-loader-as-a-pipeline-linear-and-limits-on-sizes.md#decided-after-a-cap-on-did-you-mean-hints-per-file-2026-11-28"
+
+[[decision]]
+id = "D5"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Reference games 2 and 3: reopened** by the 3D direction. The audit's answer (a tracing game next) was
+for the 2D engine. Decided again in the 3D study (Q16).
+"""
+record = "audits/2026-11-25-architecture-audit.md"
+
+[[decision]]
+id = "D6"
+date = "2026-11-25"
+by = "owner"
+decision = """
+**Resolution: reopened** by the 3D direction. The audit's answer (a fixed logical frame with a
+whole-number scale) was for the 2D engine. Decided again in the 3D study (Q16). Q12 (iso input mapping) is
+closed for the same reason: camera and input are redesigned.
+"""
+record = "audits/2026-11-25-architecture-audit.md"
+
+[[decision]]
+id = "D5-river-town"
+answers = "D5"
+part = true
+date = "2026-11-28"
+by = "owner"
+decision = """
+**Reference game 2 is River Town** (owner, answering "Approve the River Town spec as drafted, with its four
+recommendations?" with "Yes, approve"): a planning builder for ages 10 and up on a river valley, in three
+stages; buildings turn in quarter turns; people and carts come in step 7, written in Rust, in the same
+town; "River Town" is a working title ([spec](games/river-town.md)). Publishing it is asked again when it
+is built. Reference game 3 and resolution stay open.
+"""
+record = "games/river-town.md"
+
+[[decision]]
+id = "bridge-three-cells"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**River Town's job "a bridge to the far bank" counts three bridge cells until step 7** (supervisor's
+reading, confirmed by the owner, answering "Keep the bridge job as three bridge cells until step 7?" with
+"Yes, keep it"). The Village's card says `Bridge n/3`, the river's width; the exact check, the far bank
+reached from the near bank along roads and bridges, comes with step 7's path question, and no `counts` by
+position is built now.
+"""
+record = "games/river-town.md#as-built-step-6-piece-4-2026-11-30"
+
+[[decision]]
+id = "templates-carry-budgets"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**A budget belongs to a template, not to the engine; templates are a concept of the engine** (owner:
+"budget we put is fine, but don't make it a hard limit on engine level. it's just a template. introduce
+concept of templates in this engine", and budgets "different for each template"). The numbers in
+`budgets.toml` stay and become the first template's. Built as piece E2 of the [plan](roadmap.md).
+"""
+record = "vision.md#direction-update--2026-11-30-owner"
+
+[[decision]]
+id = "full-3d-in-reach"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**Full 3D games with good-looking graphics are in the engine's reach: GTA: San Andreas, and GTA IV at
+normal settings** (owner). This replaces "no investment in renderers and lighting for now" of 2026-11-25.
+How is studied first (Q20, Q21).
+"""
+record = "vision.md#direction-update--2026-11-30-owner"
+
+[[decision]]
+id = "Q15-app-starts"
+answers = "Q15"
+part = true
+date = "2026-11-30"
+by = "owner"
+decision = """
+**The desktop app starts now, as a separate open-source project led by an agent of its own**, from a
+handover that specifies the engine and what to build (owner). Its handover replaces the earlier
+[proposal](proposals/desktop-app.md).
+"""
+record = "handoff/desktop-app/README.md"
+
+[[decision]]
+id = "app-report-channel"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**The desktop app reports to the engine's GitHub through a secure channel, tagged for the engine's agents;
+it works around a limit until the engine's next version and then drops the workaround** (owner, with a dry
+run: app 0.2 on engine 0.8.1, fixed in 0.8.2). The mechanism is open (Q22).
+"""
+record = "handoff/desktop-app/03-feedback-channel.md"
+
+[[decision]]
+id = "two-audiences"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**Documents for two audiences, from generated views, with nothing repeated**: the architecture for people
+who contribute by hand; one view of vision, plan, decisions and GitHub's state, with buttons, for people
+who direct machines (owner). Built as track D of the [plan](roadmap.md).
+"""
+record = "vision.md#documents-for-two-audiences"

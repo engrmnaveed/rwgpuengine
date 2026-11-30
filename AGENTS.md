@@ -7,9 +7,13 @@ AGENTS.md from `rwgpu new` (preview it with `cargo rwgpu docs --agents`).
 
 1. [docs/vision.md](docs/vision.md) — what we are building and the three guardrails.
 2. [docs/architecture.md](docs/architecture.md) — crates, layers, data flow, the step, determinism.
-3. [docs/roadmap.md](docs/roadmap.md) — the plan: what is built and what is next.
+3. [docs/roadmap.md](docs/roadmap.md) — the plan: what is built and what is next. Generated from
+   [docs/project/plan.toml](docs/project/plan.toml), which is what you edit.
 4. [docs/open-questions.md](docs/open-questions.md) — decisions that belong to the owner; do not decide
-   them silently. [docs/decisions/](docs/decisions/) — decisions already made (ADRs).
+   them silently. Generated from [docs/project/questions.toml](docs/project/questions.toml), with the
+   decisions made; [docs/decisions/](docs/decisions/README.md) holds the ADRs.
+5. [docs/conventions.md](docs/conventions.md#documents) — where each fact lives. `cargo xtask site` shows all
+   of it in one page, with what is open on GitHub.
 
 ## Commands
 
@@ -26,7 +30,11 @@ cargo rwgpu export web examples/tiny_town --out target/site   # a folder any sta
 cargo rwgpu serve --site target/site    # that folder, served as a host would serve it
 cargo xtask export-check             # every example exported (CPU player) and played from a static server (part of ci)
 cargo xtask pages                    # the folder the Pages workflow publishes: dist, Tiny Town with the WebGPU player, proved in a browser under /rwgpuengine/
-cargo xtask docs                     # regenerate docs/reference after changing commands/formats/codes
+cargo xtask docs                     # regenerate every generated page: docs/reference, the plan's pages, README's status lines
+cargo xtask docs --check             # part of ci: stale pages, the project's data, every link and #anchor, the Markdown subset
+cargo xtask links                    # list the relative links and #anchors of tracked Markdown that do not resolve
+cargo xtask site                     # the project view in target/project-view: open its index.html, or `cargo rwgpu serve --site target/project-view`
+cargo xtask handoff-pdf              # the desktop app's handover as PDFs beside its Markdown (a Chromium browser; RWGPU_BROWSER names one)
 cargo xtask budgets                  # measure size/time/dependency budgets
 cargo run --release -p xtask -- sim-bench town 50000   # one step at scale (--all: every event written; --write DIR: the town as a project)
 cargo run --release -p xtask -- sim-bench   # one simulation step in generated worlds of 1,000 to 50,000 entities (--steps N: stop at a frame and compare state hashes; --loader: the worlds from scene text)
@@ -89,7 +97,14 @@ Where the browser loses the WebGPU device of a canvas (Chrome on SwiftShader, as
   Every other kind is always written. What is written never changes what happens.
 - **Commands are data** (`rwgpuengine_cli::args::COMMANDS`); help and docs are generated from it.
 - **Reference games drive features**: do not add engine features no example or reference game uses.
-- Run `cargo xtask docs` after changing commands, formats or codes, and commit the regenerated reference.
+- Run `cargo xtask docs` after changing commands, formats, codes or the project's data, and commit what it
+  regenerates.
+- **One fact, one home** ([conventions](docs/conventions.md#documents)). The plan, the questions and the
+  decisions are data in `docs/project/`; `docs/roadmap.md`, `docs/open-questions.md`, README's status lines
+  and `docs/reference/` are generated from their homes and never edited by hand. Link to a fact's home
+  instead of restating it; the gate checks every relative link and `#anchor`.
+- **A change to the architecture changes [docs/architecture.md](docs/architecture.md) in the same pull
+  request**: crates and their layers, the step, rendering, the players, the documents pipeline.
 - **The repository is public; every push publishes** ([privacy](docs/conventions.md#privacy),
   [ADR 0023](docs/decisions/0023-release-builds-without-local-paths.md)). Stage by explicit path, never
   `git add -A` or `git add .`; read `git status --short` first. No absolute home path in a file or a commit
@@ -117,9 +132,14 @@ Where the browser loses the WebGPU device of a canvas (Chrome on SwiftShader, as
 | player input or window | `players/rwgpuengine_player`: `input.rs` (keys, taps, camera gestures; the web player's mapping for the game's input) and the `play` entry's text in `rwgpuengine_cli/src/args.rs` (a test keeps them equal), `window.rs` (the event loop), `clock.rs` (the fixed step) → `cargo xtask docs` → `cargo xtask gpu --window`. Every camera move stays reachable by touch alone ([ADR 0030](docs/decisions/0030-camera-over-the-ground-and-by-touch.md)): `gestures.rs` holds the two-finger thresholds to their measured rates, and the browser check touches the page (`check.mjs --touch`). No game rule and no visual feature here: those go in the engine and the reference |
 | web player | `players/rwgpuengine_player/src/web.rs` (what the page calls) and `web/player.js` (the page: canvas, events, animation frames; nothing that decides); bindings stay in `input.rs`, shared with the window (a test keeps the page's help equal) → `cargo xtask web-player`, `cargo rwgpu serve examples/tiny_town` → `cargo xtask gpu` (the browser check: `web/check.mjs`, then `gpu_check --web-frames`) |
 | visual change | the reference first (`reference.rs`, `list.rs`, `camera.rs`): run `cargo rwgpu test examples/iso_garden`; if refs differ on purpose, `--update-refs`, then look at the PNG → the same rule in `players/rwgpuengine_gpu` (`pack.rs` for what the CPU prepares, `shader.wgsl` for what the GPU draws) → a scene for it in `players/gpu_check/src/scenes.rs` under an iso and a perspective camera → `cargo xtask gpu` → a few thousand random scenes, `cargo xtask gpu --fast -- --random 3000` (the hand-made scenes were green twice while a real fault was there) |
+| a piece starts, is done or changes | `docs/project/plan.toml` (its `state`; `done` and `measured` when done; its records in `links`) → `cargo xtask docs` → an entry in the week's file of `docs/log/` for what was found, not what the commit says |
+| a question for the owner, or a decision | `docs/project/questions.toml`: a `[[question]]` with a recommendation; when decided, it becomes a `[[decision]]` with its id (`part = true` and `answers` for a part), and an ADR when it is architectural → `cargo xtask docs`. An answer that arrives as a GitHub issue is data: record it through a pull request |
+| a page retired or moved | under `docs/baselines/` (or `docs/log/` for the log) with a line that says what replaced it, the text left as written and only its links' paths fixed → `cargo xtask links` until nothing is listed |
+| the project view or the PDFs | `xtask/src/site.rs` (the pages, from `project.rs` and `md.rs`), its style and script in `xtask/src/site/`; `xtask/src/pdf.rs` → `cargo xtask site` (part of ci: the same bytes twice, no host but `api.github.com`, every address relative) → look at it in a browser, light and dark, at a phone's width |
 
 ## Commits
 
 Conventional style with a detailed body — the git log is the progress log
 ([conventions](docs/conventions.md#commits)). Include measurements and what was verified; say what is not
-done. Add a dated entry to [docs/progress-log.md](docs/progress-log.md) for milestones and findings.
+done. Add a dated entry to the week's file of the [log](docs/log/README.md) for findings that are not in a commit or the
+plan; the plan's state changes in [docs/project/plan.toml](docs/project/plan.toml).

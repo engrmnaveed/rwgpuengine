@@ -120,4 +120,4 @@ in its whole-job time. The 23 s Vulkan install in run 2 was apt itself: 9 s befo
 and 7 s in triggers. The 19 MB download took 1 s both times. So budget up to about 30 s for apt on Linux.
 
 What these numbers suggest for the step-3 check (backends, the shader's color, the limit, the minutes) is in
-the [progress log](../../../progress-log.md), entry of 2026-11-26.
+the [progress log](../../../log/2026-11-23.md), entry of 2026-11-26.
