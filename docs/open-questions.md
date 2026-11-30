@@ -117,58 +117,6 @@ when piece E7.4 can be driven.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
-### Q28. Models written as text first, files by a list outside git, no generator built? (W4)
-
-Three agents that had never seen the tools each made a car, a house, a tree, a lamp and a person. Written
-as shapes in text: 5 of 5 in 9 minutes, 21,595 bytes, one style. From open-licence files: 5 of 5 in about
-14 minutes after 40.7 MB of downloads, a toy set by one author. From a generator that needs no account: 3
-of 5, each over 100,000 triangles with no texture, then a quota. The
-[picture](proposals/open-world/pictures/assets-three-ways.jpg) shows the three rows.
-
-_Recommendation:_ **Yes, after looking at the pictures.** Text was the fastest and the most coherent. The supervisor adds:
-the look it gives is a clean low-poly one, well short of the realism of the owner's yardstick. Files named
-in a list with their source and licence, fetched into a folder git ignores, keep the door open for richer
-models. If the reference game itself should look more real than the study's street, say so here: it
-changes Q31 and the order of work.
-
-**Blocks:** E7. **Record:** [proposals/open-world/records/README.md](proposals/open-world/records/README.md).
-
-### Q29. The look: textures made by rule, a sun with shadows, a sky, lamps at night, fog? (W5)
-
-In the study's spike a district of 393,540 triangles with all of these draws in 0.75 to 1.03 ms at
-1920 x 1080 on the reference machine and in 1.2 to 2.0 ms in a browser; shadows are half of it. No crate
-is added. Not in it: see-through things, reflections, a glow around lamps, a bump on a surface, shadow in
-corners. The study says of its own pictures that the colors and light were tuned for an hour.
-
-_Recommendation:_ **Yes.** Each part is written twice, for the CPU reference and for the GPU, which is what keeps Q21's
-answer true. The parts left out are decided one by one, each with a picture, when a game needs them.
-
-**Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
-
-### Q30. The template `open-world` and its budgets? (W6)
-
-Proposed limits, each three to five times what the spikes measured: a GPU frame of the reference district
-4 ms (6 ms in a browser), a CPU reference frame 1,000 ms, a step with 1,000 bodies 2 ms, 200 MB on the GPU,
-1 s from the files to the first frame, a web download of 2,000,000 bytes, no crate added to the agent's
-half. The grid builder's budgets are untouched.
-
-_Recommendation:_ **Yes.** They become the template's rows when piece E2 gives budgets their home per template, and they
-tighten as the pieces are built.
-
-**Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
-
-### Q31. The reference game: Lantern Quarter, a courier's night shift in one district? (W7)
-
-An original game: one district of a port city, 6 by 5 blocks; a courier carries parcels on foot and at
-the wheel from 18:00 to 06:00 while the lamps come on; about 120 cars and 300 people use the streets;
-nobody is hurt and nothing is a weapon; all art is text. The [draft](games/lantern-quarter.md) lists six
-choices for the owner, L1 to L6.
-
-_Recommendation:_ **Yes, with the owner's changes.** It is the owner's game to shape. It needs everything the template has
-to prove (a car, a person, traffic, day and night) and little else.
-
-**Blocks:** E7. **Record:** [games/lantern-quarter.md](games/lantern-quarter.md).
-
 ### Q32. The order of work: game code first (E6), then the template in nine pieces? (W8)
 
 Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
@@ -183,6 +131,61 @@ _Recommendation:_ **Yes.** Each piece on the strongest model still waits for its
 **Blocks:** E6, E7. **Pieces that wait for it:** E6 (Game code in Rust), E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
 
 ## Open, decided with later work
+
+### Q28. Where the models and textures of a realistic game come from (the study's point W4)
+
+Three agents that had never seen the tools each made a car, a house, a tree, a lamp and a person. Written
+as shapes in text: 5 of 5 in 9 minutes, 21,595 bytes, one style. From open-licence files: 5 of 5 in about
+14 minutes after 40.7 MB of downloads, a toy set by one author. From a generator that needs no account: 3
+of 5, each over 100,000 triangles with no texture, then a quota. The
+[picture](proposals/open-world/pictures/assets-three-ways.jpg) shows the three rows. The owner then
+decided that the reference game needs more realism than the study's pictures (Q28-realism, below).
+
+_Recommendation:_ **Decide on pictures, after piece E9.** E9 draws the study's own street at rising levels of realism,
+each with what it costs: photographed open-licence textures on the same models, a fuller look, then
+models from files. Files come by a list with each file's source and licence, fetched into a folder git
+ignores, as the study proposed; that part can be approved now.
+
+**Blocks:** E7. **Record:** [proposals/open-world/records/README.md](proposals/open-world/records/README.md). **Decided so far:** Q28-realism (under Decided).
+
+### Q29. The look: textures made by rule, a sun with shadows, a sky, lamps at night, fog? (W5)
+
+In the study's spike a district of 393,540 triangles with all of these draws in 0.75 to 1.03 ms at
+1920 x 1080 on the reference machine and in 1.2 to 2.0 ms in a browser; shadows are half of it. No crate
+is added. Not in it: see-through things, reflections, a glow around lamps, a bump on a surface, shadow in
+corners. The study says of its own pictures that the colors and light were tuned for an hour.
+
+_Recommendation:_ **Yes.** Each part is written twice, for the CPU reference and for the GPU, which is what keeps Q21's
+answer true. The parts left out are decided one by one, each with a picture, when a game needs them.
+It is decided with the pictures of piece E9, since the owner asked for more realism than this look gives.
+
+**Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
+
+### Q30. The template `open-world` and its budgets? (W6)
+
+Proposed limits, each three to five times what the spikes measured: a GPU frame of the reference district
+4 ms (6 ms in a browser), a CPU reference frame 1,000 ms, a step with 1,000 bodies 2 ms, 200 MB on the GPU,
+1 s from the files to the first frame, a web download of 2,000,000 bytes, no crate added to the agent's
+half. The grid builder's budgets are untouched.
+
+_Recommendation:_ **Yes.** They become the template's rows when piece E2 gives budgets their home per template, and they
+tighten as the pieces are built.
+The numbers change with the level of realism the owner chooses after piece E9: textures and models as files raise the download and the memory on the GPU.
+
+**Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
+
+### Q31. The reference game: Lantern Quarter, a courier's night shift in one district? (W7)
+
+An original game: one district of a port city, 6 by 5 blocks; a courier carries parcels on foot and at
+the wheel from 18:00 to 06:00 while the lamps come on; about 120 cars and 300 people use the streets;
+nobody is hurt and nothing is a weapon; all art is text. The [draft](games/lantern-quarter.md) lists six
+choices for the owner, L1 to L6.
+
+_Recommendation:_ **Yes, with the owner's changes.** It is the owner's game to shape. It needs everything the template has
+to prove (a car, a person, traffic, day and night) and little else.
+Its choice L4, "all art is text", no longer holds: the owner asked for more realism. The spec is revised after piece E9.
+
+**Blocks:** E7. **Record:** [games/lantern-quarter.md](games/lantern-quarter.md).
 
 ### Q5. Text rendering
 
@@ -281,6 +284,7 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | two-audiences | **Documents for two audiences, from generated views, with nothing repeated**: the architecture for people who contribute by hand; one view of vision, plan, decisions and GitHub's state, with buttons, for people who direct machines (owner). Built as track D of the [plan](roadmap.md). [record](vision.md#documents-for-two-audiences) | 2026-11-30 | owner |
 | Q20 | **The open-world study (E5) starts now, on Fable 5.2** (owner, answering "Start the open-world study on Fable 5.2 now?" with "Yes, start it"). It runs as the sub-session `open-world-study`, on the branch `open-world-study`, and writes its proposal under `proposals/open-world.md`. Every piece in full 3D waits for it (E6, E7), and it also sets the interface for game code (the earlier step 7). | 2026-11-30 | owner |
 | Q23-brand | **The desktop app is a game-building studio with the brand of the owner's firm, 16X Brains**, as their app DiskUse16x has it, and not a name after the engine; it may support other ways to build later (owner: "brand it with our firm ... like have done for another small desktop app", "it's game building studio now, can have support of some other ways to build later as well"). The name was decided the same day (Q23). [record](handoff/desktop-app/04-names-and-brand.md) | 2026-11-30 | owner |
+| Q28-realism | **The reference game of the open-world template needs more realism than the study's pictures** (owner, answering "Is the study's low-poly look enough for the reference game?" with "Needs more realism"; the other answer offered was "Yes, text models"). Models written as text with textures made by rule are not enough by themselves. How much more, by which means and at what cost is shown first, with pictures (piece E9). [record](proposals/open-world.md) | 2026-11-30 | owner |
 | Q23 | **The studio is named GameStudio16x** (owner, answering "Which name for the studio?" with "GameStudio16x"; the other name offered was Studio16x). Its command and repository are `gamestudio16x`, its short name `gs16x`, and its credit "by 16X Brains", in the form of the firm's DiskUse16x. No trademark, domain or package search has been done; that check comes before the name is used in public. [record](handoff/desktop-app/04-names-and-brand.md) | 2026-11-30 | owner |
 | Q9 | **The bridge to agents is built into the studio: Claude Code and Codex, each by its command line or through the Claude desktop app** (owner: "it will bridge with claude-code and codex (both option either via cli or desktop app of claude) so support of that will be built-in to this studio app"). The engine's contract stays the command line with `--json`; it gets no MCP server of its own unless a need is measured. [record](handoff/desktop-app/02-what-to-build.md) | 2026-11-30 | owner |
 | studio-told-early | **The studio is told early what the engine has decided or planned and not built** (templates and their kinds among them), so that its plan and screens leave room (owner). A forecast and not a contract; it is rewritten when a piece of the plan lands or the owner approves a study. [record](handoff/desktop-app/05-what-the-engine-will-have.md) | 2026-11-30 | owner |

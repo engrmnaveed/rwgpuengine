@@ -17,7 +17,7 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > 7. The open-world study (A frame of the district in 0.75 to 1.03 ms at 1920 x 1080 and 1.2 to 2.0 ms in a browser; structure within 38 pixels and look within 8 levels of a CPU reference that is the same bytes on four machines; 15 state hashes equal on five targets; five models as text in 9 minutes.).
 > 8. One home per fact, views generated (20 facts stood in two or more files and 7 disagreed; now one home each. 668 links checked. The view: 47 files, 814,540 bytes.).
 >
-> **Next:** E1, what exists, put in order. **Waiting for the owner:** 13 questions ([open questions](docs/open-questions.md)).
+> **Being built:** E1, what exists, put in order; E9, levels of realism, with pictures and costs. **Next:** E2, templates and their budgets. **Waiting for the owner:** 9 questions ([open questions](docs/open-questions.md)).
 <!-- status: end -->
 
 Where it is going: a 3D engine on the GPU through wgpu, native and web, for every kind of game through

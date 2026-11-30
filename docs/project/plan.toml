@@ -171,11 +171,11 @@ links = [
 id = "E1"
 track = "E"
 title = "What exists, put in order"
-what = "The replay link that opens with a black frame. River Town on the public site. A playtest input that taps a cell, and a report of the rules no playtest fired (Q18)."
+what = "The replay link that opened with a black frame: fixed on 2026-11-30, and the browser check now reads the screen of a paused page. Still to do: River Town on the public site; a playtest input that taps a cell, and a report of the rules no playtest fired (Q18)."
 done_when = "The gate checks a replay link in a browser. The site shows both games."
 runs_on = "Opus, small pieces"
 waits_for = "the owner's yes to publish (Q19)"
-state = "planned"
+state = "active"
 
 [[piece]]
 id = "E2"
@@ -236,7 +236,7 @@ title = "The open-world template"
 what = "Nine pieces, E7.1 to E7.9, in section 7 of the [open-world proposal](proposals/open-world.md): free places, models as text, the look, physics, a district from text, traffic and people, people in parts and sound, the reference game, the cold-agent run."
 done_when = "A cold agent builds the district from its spec."
 runs_on = "Fable for E7.1 and E7.3, Opus for the others"
-waits_for = "the owner's answers to Q21 and Q26 to Q32"
+waits_for = "the owner's answers to Q21 and Q26 to Q32, and the level of realism chosen after E9"
 state = "waiting"
 
 [[piece]]
@@ -248,6 +248,16 @@ done_when = "per template"
 runs_on = "Opus mostly"
 waits_for = "the owner's order"
 state = "waiting"
+
+[[piece]]
+id = "E9"
+track = "E"
+title = "Levels of realism, with pictures and costs"
+what = "The owner asked for more realism than the open-world study's pictures. On the study's own street, in its spikes: photographed open-licence textures in place of textures made by rule; a fuller look (a night that is dark, shadow in corners, relief on surfaces, glass); models from files for cars and people. One picture per level from the same camera, by day and by night."
+done_when = "The owner can choose a level from pictures of one street, each with what it costs: bytes to download, memory on the GPU, frame time, an agent's time, the licences involved, and what stays exact."
+runs_on = "Opus"
+state = "active"
+links = ["proposals/open-world.md"]
 
 [[piece]]
 id = "D1"
@@ -304,6 +314,9 @@ text = "**E3**, versions and releases. The studio's update flow needs it."
 
 [[order]]
 text = "**E5**, the open-world study, is done: its proposal waits for the owner, point by point (Q21, Q26 to Q32)."
+
+[[order]]
+text = "**E9**, levels of realism with pictures and costs: the owner asked for more realism than the study showed."
 
 [[order]]
 text = "**E4**, **E6**, then **E7** and **E8** as the owner orders them."
