@@ -412,11 +412,16 @@ async function main() {
   // The module steps at the project's rate whatever the display does, and
   // draws only when the picture changed. A hidden tab gets no animation
   // frames, so it costs nothing; on return at most five steps are caught up.
+  // A paused page steps nothing and draws nothing, but the module still sees
+  // every animation frame: what it has to show again (a resized canvas, which
+  // the browser clears; a texture the canvas did not give; a lost device) is
+  // shown at the next one, as when it plays.
   page.frames = 0;
   const loop = (now) => {
     page.frames += 1;
     if (onFrame) onFrame();
     if (started && !paused) stepped(rw.tick(now));
+    else if (started) handle(rw.redraw());
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
