@@ -1,6 +1,6 @@
 # Part 1. The engine
 
-> For the agent that leads the desktop app. Everything here was true of rwgpuengine 0.1.0 on 2026-11-30.
+> For the agent that leads the studio. Everything here was true of rwgpuengine 0.1.0 on 2026-11-30.
 > For any later version, the installed engine's own output wins: `rwgpu docs` prints the reference for the
 > version that runs.
 
@@ -36,10 +36,10 @@ my-game/
 
 The words are the ones game makers know: scenes, entities, prefabs, signals. All files are TOML. Every key
 is declared in one registry inside the engine, and `rwgpu schema` prints it as JSON Schema. A key that is
-not declared is an error (E0103), so the app must never write a key of its own into these files. Keep the app's
+not declared is an error (E0103), so the studio must never write a key of its own into these files. Keep the studio's
 own data in a folder of its own inside the project (part 3 names one).
 
-## The contract: what the app may rely on
+## The contract: what the studio may rely on
 
 1. **The project's files** and their schema, as `rwgpu schema` and `rwgpu docs` print them for the
    installed version.
@@ -48,7 +48,7 @@ own data in a folder of its own inside the project (part 3 names one).
 3. **Diagnostics.** Every problem is an object with `code`, `severity`, `message`, `file`, `line`,
    `column`, `hint`. A code is never reused. `rwgpu explain E0201` explains one.
 4. **Determinism.** The same files and the same input give the same `state_hash` and the same picture, on
-   every system, every time. This is the app's strongest tool: two runs can be compared by one string.
+   every system, every time. This is the studio's strongest tool: two runs can be compared by one string.
 5. **The generated AGENTS.md.** `rwgpu docs --agents` prints the instructions for a coding agent that
    match the installed version. Hand these to the agent; do not write your own copy of them.
 
@@ -56,9 +56,9 @@ What is not part of the contract: the engine's Rust crates and their functions, 
 folder, the text of its messages for people (parse the JSON), and anything this page says that the
 installed engine contradicts.
 
-## The commands, and what the app uses each for
+## The commands, and what the studio uses each for
 
-| command | what it does | the app's use |
+| command | what it does | the studio's use |
 |---|---|---|
 | `rwgpu new PATH` | Creates a project from the starter | "New project". A template is chosen here once the engine has several. |
 | `rwgpu check PROJECT` | Validates every file without running anything | The problems panel, after every change to a file |
@@ -69,13 +69,13 @@ installed engine contradicts.
 | `rwgpu explain CODE` | Explains a diagnostic code, a format, a component or a command | Help next to each problem |
 | `rwgpu schema` | Prints the JSON Schema of a file format | Validation and completion in any editor view |
 | `rwgpu docs` | Prints the reference for this exact version; `--agents` prints the AGENTS.md | What the bridge hands to an agent |
-| `rwgpu serve PROJECT` | Serves the web player on localhost and reloads when a file changes | The live view, if the app shows the web player |
-| `rwgpu play PROJECT` | Plays the project in a native window on the GPU | The live view, if the app uses the native player |
+| `rwgpu serve PROJECT` | Serves the web player on localhost and reloads when a file changes | The live view, if the studio shows the web player |
+| `rwgpu play PROJECT` | Plays the project in a native window on the GPU | The live view, if the studio uses the native player |
 | `rwgpu export web PROJECT` | Writes a folder that any static web host can serve | "Share this game" |
 | `rwgpu version` | Prints the version | Which engine a project runs on |
 
 `rwgpu help --json` lists every command with its arguments, flags and examples. Read it at start instead of
-keeping a list like this one in the app's code.
+keeping a list like this one in the studio's code.
 
 ## Real output
 
@@ -160,26 +160,29 @@ a binary that is given to someone else. The native player is a separate program,
 `cargo install --locked --path players/rwgpuengine_player`; `rwgpu play` starts it when it is on the PATH.
 
 Releases for three systems, with notes a program can read, are piece E3 of the engine's
-[plan](../../roadmap.md). Build the app so that "where the engine comes from" is one module: a local build
+[plan](../../roadmap.md). Build the studio so that "where the engine comes from" is one module: a local build
 today, a downloaded release later.
 
-## What the engine cannot do yet, and what the app does about it
+## What the engine cannot do yet, and what the studio does about it
+
+[Part 5](05-what-the-engine-will-have.md) says what the engine plans for each of these, so that the studio
+can leave room.
 
 | limit on 2026-11-30 | until the engine changes |
 |---|---|
 | Each command starts the program anew. There is no long-running session to step, scrub and inspect. | Start `rwgpu` per call and measure it. On an Apple M5 Pro, with the start of the program included, `check` of River Town returns in 6 ms, `inspect` of a frame in 8 to 10 ms, and its seven playtests in about 120 ms. If scrubbing needs more, report it (part 3); the engine adds a session when a number says so. |
-| No MCP adapter. | The app hosts the MCP server, built on the commands above (part 2). |
+| No MCP adapter. | The studio hosts the MCP server, built on the commands above (part 2). |
 | One starter, no choice of template. | "New project" offers one kind. The engine's piece E2 adds `rwgpu templates` and `rwgpu new --template`. |
-| No releases; the `engine` key of `rwgpu.toml` names a minor version ("0.1"), and `check` warns with W0205 when the running engine differs. | Keep the exact engine version per project in the app's own file. E3 brings releases and the patch number. |
+| No releases; the `engine` key of `rwgpu.toml` names a minor version ("0.1"), and `check` warns with W0205 when the running engine differs. | Keep the exact engine version per project in the studio's own file. E3 brings releases and the patch number. |
 | The world is cells. Shapes are written as text, with flat colours. No sound, no animation, no imported models, no physics. Game rules are data tables; game code in Rust comes later. | Show what exists. `rwgpu explain limits` prints the list an agent sees; show it to the user instead of a list of your own. |
 | Text on screen is basic Latin only. | The same. |
-| Touch works in the web player and has not been tried on a real device. | Nothing; the app is a desktop app. |
+| Touch works in the web player and has not been tried on a real device. | Nothing; the studio is a desktop app. |
 
 ## Where to read more
 
 - The reference for the installed version: `rwgpu docs`, or the copies in the repository under
   [reference/](../../reference/) (`cli.md`, `formats.md`, `errors.md`, `schemas/`).
-- How the engine is built inside, for the curious: [architecture.md](../../architecture.md). The app does
+- How the engine is built inside, for the curious: [architecture.md](../../architecture.md). The studio does
   not need it.
 - Why things are as they are: the [decision records](../../decisions/README.md).
 - Where the engine is going: the [vision](../../vision.md) and the [plan](../../roadmap.md).

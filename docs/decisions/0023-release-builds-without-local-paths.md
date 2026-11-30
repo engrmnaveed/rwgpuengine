@@ -7,7 +7,7 @@
 
 Two things. First, a debt since step 1: release artifacts held paths of the machine that built them
 ([the audit, 3.6](../audits/2026-11-25-architecture-audit.md#36-other-facts-found), and three entries of
-2026-11-25 in the [progress log](../progress-log.md)). A home path contains a user name, and the owner's rule
+2026-11-25 in the [progress log](../log/2026-11-23.md)). A home path contains a user name, and the owner's rule
 is that their name and local paths never leave their machine. Second,
 on 2026-11-26 a session committed and pushed a local cross-build folder (`players/target-musl`, 1,608
 files) whose files held the home path. Review caught it. Nothing in the gate would have.

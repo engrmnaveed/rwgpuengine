@@ -1,25 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-label="Two palettes. Proof sheet: ink, paper, river, pass, fail, waiting, later. Daylight valley: sky, grass, meadow, river, roof, wall, road.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-label="Two rows of colours. The family's four, from DiskUse16x: navy, aqua, teal, light text, and the firm's site ground. The studio's states: passed or live, failed, waiting, not yet.">
   <rect width="720" height="300" fill="#ffffff"/>
-  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a2236">
-    <text x="16" y="28" font-weight="700" font-size="15">Proof sheet</text>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#102238">
+    <text x="16" y="28" font-weight="700" font-size="15">The family, from DiskUse16x</text>
     <g>
-      <rect x="16" y="40" width="92" height="64" fill="#1a2236"/><text x="16" y="122">Ink</text><text x="16" y="138" fill="#535e78">#1a2236</text>
-      <rect x="116" y="40" width="92" height="64" fill="#eef1f6" stroke="#cdd5e2"/><text x="116" y="122">Paper</text><text x="116" y="138" fill="#535e78">#eef1f6</text>
-      <rect x="216" y="40" width="92" height="64" fill="#2a66b3"/><text x="216" y="122">River</text><text x="216" y="138" fill="#535e78">#2a66b3</text>
-      <rect x="316" y="40" width="92" height="64" fill="#2c7431"/><text x="316" y="122">Pass</text><text x="316" y="138" fill="#535e78">#2c7431</text>
-      <rect x="416" y="40" width="92" height="64" fill="#a53722"/><text x="416" y="122">Fail</text><text x="416" y="138" fill="#535e78">#a53722</text>
-      <rect x="516" y="40" width="92" height="64" fill="#8a560a"/><text x="516" y="122">Waiting</text><text x="516" y="138" fill="#535e78">#8a560a</text>
-      <rect x="616" y="40" width="92" height="64" fill="#566078"/><text x="616" y="122">Later</text><text x="616" y="138" fill="#535e78">#566078</text>
+      <rect x="16" y="40" width="124" height="64" fill="#102238"/><text x="16" y="122">Navy</text><text x="16" y="138" fill="#4a5a70">#102238</text>
+      <rect x="156" y="40" width="124" height="64" fill="#4DF2CF"/><text x="156" y="122">Aqua, on dark</text><text x="156" y="138" fill="#4a5a70">#4DF2CF</text>
+      <rect x="296" y="40" width="124" height="64" fill="#086958"/><text x="296" y="122">Teal, on light</text><text x="296" y="138" fill="#4a5a70">#086958</text>
+      <rect x="436" y="40" width="124" height="64" fill="#F2F8FF" stroke="#c5d2e2"/><text x="436" y="122">Light text</text><text x="436" y="138" fill="#4a5a70">#F2F8FF</text>
+      <rect x="576" y="40" width="124" height="64" fill="#05171B"/><text x="576" y="122">The site's ground</text><text x="576" y="138" fill="#4a5a70">#05171B</text>
     </g>
-    <text x="16" y="178" font-weight="700" font-size="15">Daylight valley</text>
+    <text x="16" y="178" font-weight="700" font-size="15">The studio's states, each with a word beside it</text>
     <g>
-      <rect x="16" y="190" width="92" height="64" fill="#243042"/><text x="16" y="272">Sky</text><text x="16" y="288" fill="#535e78">#243042</text>
-      <rect x="116" y="190" width="92" height="64" fill="#7fb069"/><text x="116" y="272">Grass</text><text x="116" y="288" fill="#535e78">#7fb069</text>
-      <rect x="216" y="190" width="92" height="64" fill="#a9c46c"/><text x="216" y="272">Meadow</text><text x="216" y="288" fill="#535e78">#a9c46c</text>
-      <rect x="316" y="190" width="92" height="64" fill="#3f7fc4"/><text x="316" y="272">River</text><text x="316" y="288" fill="#535e78">#3f7fc4</text>
-      <rect x="416" y="190" width="92" height="64" fill="#b5523b"/><text x="416" y="272">Roof</text><text x="416" y="288" fill="#535e78">#b5523b</text>
-      <rect x="516" y="190" width="92" height="64" fill="#e8d8b0"/><text x="516" y="272">Wall</text><text x="516" y="288" fill="#535e78">#e8d8b0</text>
-      <rect x="616" y="190" width="92" height="64" fill="#8c857a"/><text x="616" y="272">Road</text><text x="616" y="288" fill="#535e78">#8c857a</text>
+      <rect x="16" y="190" width="124" height="64" fill="#4DF2CF"/><text x="16" y="272">Passed, live</text><text x="16" y="288" fill="#4a5a70">#4DF2CF / #086958</text>
+      <rect x="156" y="190" width="124" height="64" fill="#FF7A6B"/><text x="156" y="272">Failed</text><text x="156" y="288" fill="#4a5a70">#FF7A6B / #A8321F</text>
+      <rect x="296" y="190" width="124" height="64" fill="#FFC857"/><text x="296" y="272">Waiting for you</text><text x="296" y="288" fill="#4a5a70">#FFC857 / #7A5200</text>
+      <rect x="436" y="190" width="124" height="64" fill="#8FA1B8"/><text x="436" y="272">Not yet</text><text x="436" y="288" fill="#4a5a70">#8FA1B8 / #4A5A70</text>
     </g>
+    <text x="576" y="212" fill="#4a5a70" font-size="12">first value: on navy</text>
+    <text x="576" y="230" fill="#4a5a70" font-size="12">second: on light</text>
   </g>
 </svg>

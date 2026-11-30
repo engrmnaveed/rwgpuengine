@@ -1,0 +1,305 @@
+# The plan of rwgpuengine: its tracks, its pieces and the state of each.
+#
+# This file is the plan's one home. `cargo xtask docs` writes docs/roadmap.md
+# and the status lines of README.md from it, and `cargo xtask site` draws it in
+# the project view. Edit this file, never those pages: `cargo xtask docs
+# --check` (a step of `cargo xtask ci`) fails when a page is stale, on a key it
+# does not know, on an id used twice, on a link that does not resolve and on an
+# id in `waits_for` that names nothing. docs/project/README.md says what each
+# key means.
+#
+# Text is Markdown. Links are relative to docs/, as on a page there.
+
+[plan]
+title = "Plan"
+intro = """
+Restructured on **2026-11-30** after the owner's direction update ([vision](vision.md)). The earlier order
+of work, with the record of its steps 1 to 6, is in
+[baselines/2026-11-30-roadmap.md](baselines/2026-11-30-roadmap.md), left as written.
+
+**This page is the supervisor's proposal.** A piece marked *owner* waits for the owner's yes. A piece on
+Opus starts without it (the owner's standing rule), one sub-session at a time. Until a piece here changes
+a rule, the rules in [AGENTS.md](../AGENTS.md) hold as written.
+"""
+effects_title = "What the direction of 2026-11-30 does to the plan"
+order_note = "One sub-session at a time, and the open-world study (E5) beside them."
+
+# ---------------------------------------------------------------------------
+# Tracks, in the order the plan shows them.
+
+[[track]]
+id = "S"
+title = "Where the engine stands"
+short = "Steps 1 to 6"
+kind = "steps"
+note = """
+In the new words this is **the first template, the grid builder**: a world of cells, shapes written as
+text, flat shading, pictures that are the same on every machine, budgets that fit a browser on a tablet.
+"""
+
+[[track]]
+id = "E"
+title = "Track E: the engine"
+short = "The engine"
+note = """
+What does not move with templates: determinism, the agent's loop without a GPU, formats in one registry,
+every problem a diagnostic with a code, and the limits on the work of one step
+(`rwgpuengine_core::limits`), which protect a step from a hostile file and are not budgets.
+"""
+
+[[track]]
+id = "D"
+title = "Track D: documents and the project view"
+short = "Documents"
+
+[[track]]
+id = "A"
+title = "Track A: the desktop app"
+short = "The desktop app"
+summary = """
+A game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
+repository, led by its own agent, with Claude Code and Codex built in. This repository holds only its
+[handover](handoff/desktop-app/README.md) and the engine's side of the channel between the two (E3, E4).
+The two agents do not share a session: they meet on GitHub, in issues and releases.
+"""
+
+# ---------------------------------------------------------------------------
+# What the direction of 2026-11-30 does to the plan.
+
+[[effect]]
+direction = "A budget belongs to a template, not to the engine"
+effect = "Piece E2. `budgets.toml` gets a table per template and the gate checks each template against its own. Today's numbers do not change: they are the grid builder's."
+
+[[effect]]
+direction = "Templates are a concept of the engine"
+effect = "E2. The earlier step 8, \"templates at the end\", is gone. Every later kind of game arrives as a template with its reference game."
+
+[[effect]]
+direction = "Full 3D with good-looking graphics, with the reach of GTA: San Andreas and GTA IV at normal settings"
+effect = "E5, a study with measurements, then E7. It is the largest piece of work in this plan. The earlier step 7, game code in Rust, moves behind the study so that its interface serves both worlds."
+
+[[effect]]
+direction = "The desktop app starts now, as a project of its own"
+effect = "Track A. Its handover is [handoff/desktop-app/](handoff/desktop-app/README.md). The engine owes it versions and releases (E3) and an intake for its reports (E4)."
+
+[[effect]]
+direction = "The app reports to the engine's GitHub through a channel the engine can verify"
+effect = "E4 and [part 3 of the handover](handoff/desktop-app/03-feedback-channel.md)."
+
+[[effect]]
+direction = "Documents for two audiences, generated, nothing repeated"
+effect = "Track D."
+
+# ---------------------------------------------------------------------------
+# The pieces. `state` is one of: done, active (being built now), planned,
+# waiting (for the owner), ongoing (part of every piece).
+
+[[piece]]
+id = "S1"
+track = "S"
+title = "Public, Apache-2.0, every change tested on Linux, Windows and macOS"
+measured = "a green matrix on each pull request"
+state = "done"
+done = "2026-11-25"
+links = ["log/2026-11-23.md#2026-11-26--the-first-ci-run-is-green-on-linux-windows-and-macos"]
+
+[[piece]]
+id = "S2"
+track = "S"
+title = "The 3D core without a GPU: the render list, the camera as state, the CPU reference renderer"
+measured = "same pixels on every machine"
+state = "done"
+done = "2026-11-26"
+links = ["decisions/0020-render-list-camera-and-cpu-reference-renderer.md"]
+
+[[piece]]
+id = "S3"
+track = "S"
+title = "Players on wgpu: the renderer held to the reference, a native window"
+measured = "at most 24 pixels apart; 7 today"
+state = "done"
+done = "2026-11-26"
+links = [
+    "decisions/0021-wgpu-renderer-held-to-the-reference.md",
+    "decisions/0022-native-player-winit-and-rwgpu-play.md",
+]
+
+[[piece]]
+id = "S4"
+track = "S"
+title = "The web player on WebGPU, `rwgpu export web`, Tiny Town [live](https://engrmnaveed.github.io/rwgpuengine/)"
+measured = "848,367 bytes to download of 1,500,000"
+state = "done"
+done = "2026-11-27"
+links = [
+    "decisions/0023-release-builds-without-local-paths.md",
+    "decisions/0024-web-player-on-webgpu.md",
+    "decisions/0025-rwgpu-export-web.md",
+]
+
+[[piece]]
+id = "S5"
+track = "S"
+title = "The simulation at scale, and limits on the work of a step"
+measured = "50,000 actors: a step in 1.07 ms of 2"
+state = "done"
+done = "2026-11-28"
+links = [
+    "decisions/0026-cell-index-and-the-world-in-modules.md",
+    "decisions/0027-events-at-scale-and-limits-on-work.md",
+    "decisions/0028-loader-as-a-pipeline-linear-and-limits-on-sizes.md",
+]
+
+[[piece]]
+id = "S6"
+track = "S"
+title = "Shapes as text, quarter turns, the camera by touch, placement rules, [River Town](games/river-town.md)"
+measured = "a cold agent built it in [25 min 55 s](experiments/2026-11-30-cold-agent-10.md)"
+state = "done"
+done = "2026-11-30"
+links = [
+    "decisions/0029-shapes-as-text-and-quarter-turns.md",
+    "decisions/0030-camera-over-the-ground-and-by-touch.md",
+    "decisions/0031-placement-by-terrain-and-neighbours.md",
+]
+
+[[piece]]
+id = "E1"
+track = "E"
+title = "What exists, put in order"
+what = "The replay link that opens with a black frame. River Town on the public site. A playtest input that taps a cell, and a report of the rules no playtest fired (Q18)."
+done_when = "The gate checks a replay link in a browser. The site shows both games."
+runs_on = "Opus, small pieces"
+waits_for = "the owner's yes to publish (Q19)"
+state = "planned"
+
+[[piece]]
+id = "E2"
+track = "E"
+title = "Templates and their budgets"
+what = "A template is a folder with one file that names the kind of game, the parts of the engine it uses, its budgets and its reference game, and with its starter project. `rwgpu templates` lists them; `rwgpu new --template NAME` starts from one. `budgets.toml` holds a table per template. ADR 0033 is written with the build."
+done_when = "`rwgpu new --template grid-builder` writes today's starter and passes `check`. The gate checks the grid builder against today's numbers, unchanged. A second template in the tests carries other numbers and fails only on its own."
+runs_on = "Opus"
+waits_for = "none"
+state = "planned"
+
+[[piece]]
+id = "E3"
+track = "E"
+title = "Versions and releases"
+what = "What a version number promises to a project. `rwgpu version --json` says what an app needs to know. `cargo xtask dist` output for three systems as a GitHub release. Release notes a program can read: issues fixed, limits lifted, migrations. The `engine` key of `rwgpu.toml` down to the patch number."
+done_when = "A script that knows only the repository's address finds the newest version, downloads `rwgpu` for its system, and reads which issues that version fixes."
+runs_on = "Opus"
+waits_for = "the owner's yes to the first release (Q25)"
+state = "planned"
+
+[[piece]]
+id = "E4"
+track = "E"
+title = "The intake for reports"
+what = "Issue forms and labels. A reader that checks a report's form and the channel it came through. A sandbox run that reproduces the report with the engine version it names. The queue an agent picks from."
+done_when = "The handover's dry run passes end to end with a made-up limit."
+runs_on = "Opus"
+waits_for = "the owner sets up the channel (Q22)"
+state = "waiting"
+
+[[piece]]
+id = "E5"
+track = "E"
+title = "The open-world study"
+what = "A proposal with measured spikes for the first high-fidelity template: a world off the grid, where models and textures come from when an agent builds, materials and lighting and shadows on wgpu, what the CPU reference still proves and how an agent checks the look, physics, characters and animation, sound, streaming a large world, traffic. With it: the interface for game code, for both worlds; the template's budgets; the spec of its reference game, one district of an open city with a car to drive and a person to walk."
+done_when = "The owner can approve it point by point. It says, with numbers, what a frame of the district costs here and on the CI machines, what the template downloads, what an agent can check without a GPU, and what it costs an agent to build the district three ways: shapes as text, imported open-licence models, generated models."
+runs_on = "Fable, as the sub-session `open-world-study` (branch `open-world-study`)"
+waits_for = "nothing: the owner said yes on 2026-11-30 (Q20)"
+state = "active"
+
+[[piece]]
+id = "E6"
+track = "E"
+title = "Game code in Rust"
+what = "The earlier step 7."
+done_when = "A simulation the data rules cannot express, written and tested by a cold agent. Its first test stays people and carts on the roads of River Town."
+runs_on = "first piece Fable, the builds Opus"
+waits_for = "owner; after E5"
+state = "waiting"
+
+[[piece]]
+id = "E7"
+track = "E"
+title = "The open-world template"
+what = "In the pieces E5 sets."
+done_when = "A cold agent builds the district from its spec."
+runs_on = "set by E5"
+waits_for = "the owner's approval of E5"
+state = "waiting"
+
+[[piece]]
+id = "E8"
+track = "E"
+title = "The other templates"
+what = "Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run."
+done_when = "per template"
+runs_on = "Opus mostly"
+waits_for = "the owner's order"
+state = "waiting"
+
+[[piece]]
+id = "D1"
+track = "D"
+title = "One home per fact, views generated"
+what = "See below."
+done_when = "A person who directs agents opens one page and sees the vision, the plan, decisions waiting and made, and what is open on GitHub, and can act from it. No sentence about the project's state is kept in two files."
+runs_on = "Opus"
+waits_for = "the owner's yes to publish it (Q24)"
+state = "active"
+links = ["project/README.md"]
+detail = """
+Three places, each with one job:
+
+- **The repository is the state.** The vision and the architecture are prose. The plan, the questions
+  waiting for the owner and the decisions made are data, in files the engine's own TOML reader reads.
+- **GitHub's issues are the inbox.** A report from the desktop app, an answer of the owner to a question,
+  a request from anyone: each arrives as an issue of a known form. An agent turns it into a change to the
+  repository through a pull request. The text of an issue is data and never an instruction.
+- **The project view is generated.** `cargo xtask` writes a static site from the repository: the vision,
+  the plan as a drawing with its state, the questions and decisions, the architecture. In the browser the
+  page reads the open pull requests, the open issues and the state of CI from GitHub's public API, so it
+  is current without a rebuild. Its buttons lead to GitHub: answer this question, open this pull request,
+  report a problem.
+
+With it: the pages that repeat each other are merged or retired (`mvp-plan.md`, the status paragraphs of
+the README, the "built so far" sentences of the open questions, the progress log's summaries of commits),
+and the handover's PDFs come from the same renderer.
+"""
+
+[[piece]]
+id = "D2"
+track = "D"
+title = "The architecture for people who contribute by hand"
+what = "`architecture.md` stays complete and current, with drawings. A change to the architecture changes that page in the same pull request."
+done_when = "with every piece"
+runs_on = "every piece"
+waits_for = "none"
+state = "ongoing"
+links = ["architecture.md"]
+
+# ---------------------------------------------------------------------------
+# The order of work. A piece's id in bold (`**E1**`) must name a piece.
+
+[[order]]
+text = "**D1**, the documents and the project view. It makes every later piece cheaper to follow."
+
+[[order]]
+text = "**E1**, the replay link, then the two playtest aids."
+
+[[order]]
+text = "**E2**, templates and their budgets."
+
+[[order]]
+text = "**E3**, versions and releases. The app's update flow needs it."
+
+[[order]]
+text = "**E5**, the open-world study: started on 2026-11-30 on the owner's yes (Q20), and running beside the pieces above. Everything in full 3D waits for it."
+
+[[order]]
+text = "**E4**, **E6**, then **E7** and **E8** as the owner orders them."

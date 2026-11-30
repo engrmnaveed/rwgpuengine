@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Dev automation: `cargo xtask ci | web | smoke | budgets | docs`."
+description = "Dev automation for rwgpuengine: the gates, release builds, benches, the generated docs and the project view; `cargo xtask` lists its commands."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

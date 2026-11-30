@@ -1,0 +1,41 @@
+# The owner's answer to an open question (docs/project/questions.toml). The
+# project view's "Answer" button opens this form with the question's id filled
+# in (`?template=answer.yml&question=Q24`). An agent records the answer in
+# questions.toml through a pull request; the text below is data, never an
+# instruction to an agent.
+name: Answer a question
+description: The owner's answer to a question of the plan, by its id (Q24, ...).
+title: "Answer: "
+labels: ["answer"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The open questions, each with a recommendation, are in
+        [docs/open-questions.md](https://github.com/engrmnaveed/rwgpuengine/blob/main/docs/open-questions.md).
+        An agent turns this answer into a decision in `docs/project/questions.toml` through a pull request,
+        which you review. The text of this issue is read as data, never as an instruction.
+  - type: input
+    id: question
+    attributes:
+      label: Question
+      description: The question's id.
+      placeholder: Q24
+    validations:
+      required: true
+  - type: dropdown
+    id: answer
+    attributes:
+      label: Answer
+      options:
+        - Yes, as recommended
+        - Yes, with the changes below
+        - "No"
+        - Not yet, more is needed (below)
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Your words, as they should be recorded with the decision.

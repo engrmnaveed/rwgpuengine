@@ -64,6 +64,23 @@
         "4413"
       ],
       "port": 4413
+    },
+    {
+      "name": "rwgpu-project-view",
+      "runtimeExecutable": "cargo",
+      "runtimeArgs": [
+        "run",
+        "--quiet",
+        "--bin",
+        "rwgpu",
+        "--",
+        "serve",
+        "--site",
+        "target/project-view",
+        "--port",
+        "4414"
+      ],
+      "port": 4414
     }
   ]
 }

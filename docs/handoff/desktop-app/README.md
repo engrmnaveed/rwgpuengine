@@ -1,37 +1,42 @@
-# Handover: the desktop app
+# Handover: the game studio
 
-> Written on 2026-11-30 by the engine's supervising agent, on the owner's direction of that day. It is for
-> the agent that will lead the desktop app, and for the owner. The Markdown files are the source. The PDFs
-> beside them are copies for people and are made from these files.
+> Written on 2026-11-30 by the engine's supervising agent, on the owner's direction of that day, and
+> rewritten the same day after the owner's second message about the studio. It is for the agent that will
+> lead the studio, and for the owner. The Markdown files are the source. The PDFs beside them are copies
+> for people, made from these files by `cargo xtask handoff-pdf`.
 
 ## What this is
 
 rwgpuengine is an open-source game engine whose first users are coding agents: a game is text files, and
-the engine is a command line that checks, runs, draws and inspects them. The owner has decided that a
-**desktop app** is built beside it, as a separate open-source project with its own repository and its own
-lead agent. The app is where the person producing a game sees the game, steers the agent and reviews what
-changed.
+the engine is a command line that checks, runs, draws and inspects them.
 
-You, the agent leading the app, have never seen the engine and do not share a session with the engine's
+The owner has decided that a **game-building studio** is built beside it: a desktop app, a separate
+open-source project with its own repository and its own lead agent, **carrying the brand of the owner's
+firm, 16X Brains**, as their app DiskUse16x does. The studio is where the person producing a game sees the
+game, steers the agent and reviews what changed. Claude Code and Codex are built into it. rwgpuengine is
+its first way to build a game, and it is made so that other ways can follow.
+
+You, the agent leading the studio, have never seen the engine and do not share a session with the engine's
 agents. This folder is everything you start from.
 
-## The five parts
+## The parts
 
 | part | what it gives you |
 |---|---|
-| [1. The engine](01-the-engine.md) | What the engine is, the contract the app builds on, real output to parse, and what the engine cannot do yet. |
-| [2. What to build](02-what-to-build.md) | The product: who it is for, its principles, its screens, the bridge to agents, the releases 0.1 to 0.3 and how each is accepted. |
-| [3. The channel for reports](03-feedback-channel.md) | How the app reports to the engine's GitHub, how the engine trusts a report, how a workaround is kept and dropped, and the owner's dry run as the test of it all. |
-| [4. Names and a look](04-names-and-brand.md) | Five names, two looks, and a recommendation. The owner chooses. |
+| [1. The engine](01-the-engine.md) | What the engine is today, the contract the studio builds on, real output to parse, and what the engine cannot do yet. |
+| [2. What to build](02-what-to-build.md) | The product: who it is for, its principles, ways to build, the agents built into it, its screens, its releases and how each is accepted. |
+| [3. The channel for reports](03-feedback-channel.md) | How the studio reports to the engine's GitHub, how the engine trusts a report, how a workaround is kept and dropped, and the owner's dry run as the test of it all. |
+| [4. Name and brand](04-names-and-brand.md) | The 16x family as DiskUse16x set it, names in that family, the mark, the colours, the voice. The owner chooses the name. |
+| [5. What the engine will have](05-what-the-engine-will-have.md) | Early notice of what is decided or planned in the engine and not built: templates and their kinds, budgets, releases, game code, full 3D. For each, what the studio should leave room for. |
 | This page | Who decides what, how the two projects talk, and your first days. |
 
 ## Who decides what
 
 | | |
 |---|---|
-| **Decided by the owner** | The app is a separate open-source project, led by its own agent. It is agent-native through a bridge to Claude Desktop, with other agent platforms later. Under the hood it does things the engine's way: files are the truth, and it uses the engine's commands. It reports to the engine's GitHub through a secure channel. It works around an engine limit on its own side until the engine's next version, then asks its user to update the project and drops the workaround. |
-| **Proposed here, for the owner's yes** | How a report proves its channel (part 3). The name and the look (part 4). Who the producer is, the order of operating systems, whether the app runs an agent of its own, what a person may edit by hand (part 2, "Decisions for the owner"). |
-| **Yours** | The technology of the app and everything inside it, chosen on measured numbers: the shell, the live view, how the engine is started, the layout of your repository. Part 2 lists options and what to measure. Record each choice with its numbers, as the engine does in its [decision records](../../decisions/README.md). |
+| **Decided by the owner** | The studio is a separate open-source project, led by its own agent. It is branded with the firm, 16X Brains, in the way of DiskUse16x, and not named after the engine. It is a game-building studio now, and may support other ways to build later. Claude Code and Codex are built into it, each reachable by its command line or through the Claude desktop app. Under the hood it does things the engine's way: files are the truth, and it uses the engine's commands. It reports to the engine's GitHub through a secure channel. It works around an engine limit on its own side until the engine's next version, then asks its user to update the project and drops the workaround. It is told early what the engine plans, so that it can leave room. |
+| **Proposed here, for the owner's yes** | The name, among names of the 16x family (part 4). How a report proves its channel (part 3). Who the producer is, the order of operating systems, the licence, what a person may edit by hand (part 2, "Decisions for the owner"). |
+| **Yours** | The technology of the studio and everything inside it, chosen on measured numbers: the shell, the live view, how the engine and the agents are started, the layout of your repository. Part 2 lists options and what to measure. Record each choice with its numbers, as the engine does in its [decision records](../../decisions/README.md). |
 
 ## How the two projects talk
 
@@ -44,21 +49,26 @@ agents. This folder is everything you start from.
 - **When the contract is not enough, report it.** A missing command, a field you need in some JSON, a
   format that cannot say what your user wants: each is a report, and until it is fixed, a workaround on
   your side that you can remove later.
+- **Part 5 is a forecast, not a contract.** It tells you where the engine is going so that your screens
+  and your data have room. Build nothing against it until the installed engine offers it.
 
 ## Your first days
 
 1. Read part 1, then build the engine from source and run its examples with `--json`. Do not start from
    this text alone: the installed engine's own output wins over anything written here.
-2. Read part 2. Measure the options it lists for the shell and the live view before choosing.
-3. Open your repository only after the owner has chosen a name (part 4).
-4. Write your own AGENTS.md for the app's repository. The rules of work at the end of part 2 are the
-   owner's and carry over from the engine.
-5. Build 0.1. Its acceptance test is in part 2.
+2. Read parts 2 and 5 together. Sketch the screens with the areas of part 5 present and empty.
+3. Read the repository of DiskUse16x (<https://github.com/engrmnaveed/diskuse16x>): its `Branding/`
+   folder, its `PRD.md`, its `AGENTS.md` and its README. It is the firm's pattern for an open-source app
+   and part 4 follows it.
+4. Measure the options part 2 lists for the shell, the live view and the agents before choosing.
+5. Open your repository only after the owner has chosen the name (part 4).
+6. Write your own `PRD.md` and `AGENTS.md` for the studio's repository. The rules of work at the end of
+   part 2 are the owner's and carry over from the engine.
+7. Build 0.1. Its acceptance test is in part 2.
 
 ## State of the engine on the day of this handover
 
 Version 0.1.0, not yet released as a download: it is built from source. Six steps of its plan are built;
 what exists is its first template, a builder on a grid. The engine's [vision](../../vision.md) and
-[plan](../../roadmap.md) say where it goes next: templates with their own budgets, and full 3D. Two pieces
-of that plan exist for the app: versions and releases (E3) and the intake for reports (E4). Until they are
-built, part 1 and part 3 say what to do instead.
+[plan](../../roadmap.md) say where it goes next, and part 5 says what that means for the studio. A study of
+full 3D started on 2026-11-30 and will change part 5 when the owner has approved its proposal.

@@ -12,7 +12,16 @@
 //!                       tool into target/tools the first time)
 //! cargo xtask smoke     the first-milestone command chain on a fresh project
 //! cargo xtask budgets   measure and enforce budgets.toml
-//! cargo xtask docs      regenerate docs/reference (`--check` to verify only)
+//! cargo xtask docs      regenerate every generated page: docs/reference, the
+//!                       plan's pages from docs/project, README's status lines,
+//!                       the lists of the log and the experiments (`--check`:
+//!                       say what is stale, check the project's data, every
+//!                       relative link and anchor, and the Markdown subset)
+//! cargo xtask links     list the links of tracked Markdown that do not resolve
+//! cargo xtask site      the project view in target/project-view (`--out DIR`;
+//!                       `--check`: built twice, the same bytes, no other host)
+//! cargo xtask handoff-pdf  the game studio's handover as PDFs (needs a
+//!                       Chromium browser; skipped without one)
 //! cargo xtask wasm-check  the wasm module against the native command (needs Node)
 //! cargo xtask export-check  `rwgpu export web` for every example, played from a
 //!                       static server (needs Node)
@@ -46,11 +55,17 @@ use std::time::Instant;
 
 mod cli_texts;
 mod dist;
+mod links;
 mod load_bench;
+mod md;
+mod narrative;
+mod pdf;
+mod project;
 mod repo;
 mod river_town;
 mod shape_bench;
 mod sim_bench;
+mod site;
 mod town;
 mod web;
 
@@ -73,6 +88,9 @@ fn main() -> ExitCode {
         "smoke" => smoke().map(|_| ()),
         "budgets" => budgets(),
         "docs" => docs(rest.iter().any(|a| a == "--check")),
+        "links" => links_report(),
+        "site" => site_cmd(rest),
+        "handoff-pdf" => pdf::run(),
         "wasm-check" => wasm_check(),
         "export-check" => export_check(),
         "pages" => pages(rest),
@@ -87,7 +105,8 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage: cargo xtask <ci | repo-check | dist [--agent] | web | web-player | smoke | budgets | \
-                 docs [--check] | wasm-check | export-check | pages [--out DIR] [--base /PATH/] | \
+                 docs [--check] | links | site [--out DIR | --check] | handoff-pdf | wasm-check | export-check | \
+                 pages [--out DIR] [--base /PATH/] | \
                  gpu [--fast | --study | --window] [-- <options of players/gpu_check>] | \
                  sim-bench [town | plates | wired | build ...] [N ...] [--steps S] [--all] [--loader] | \
                  load-bench [town | plates | wired | build | linked | crowded ...] [N ...] | shape-bench [N ...]>"
@@ -143,8 +162,10 @@ fn ci() -> Result {
     run("cargo", &["clippy", "-p", "rwgpuengine_web", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"])?;
     step("tests");
     run("cargo", &["test", "--workspace"])?;
-    step("generated docs are current");
+    step("generated docs are current, their data is right, every link resolves");
     docs(true)?;
+    step("project view: built twice, the same bytes, nothing from another host");
+    site::check(&root())?;
     step("example playtests");
     for example in EXAMPLES {
         run("cargo", &["run", "--quiet", "--bin", "rwgpu", "--", "check", example])?;
@@ -592,30 +613,135 @@ fn expect_eq(j: &Json, key: &str, want: i64) -> Result {
     }
 }
 
+/// `cargo xtask docs`: write every generated page; with `--check`, only say
+/// which are stale. Then check what the pages are made from and what they
+/// link to: the project's data (docs/project), every relative link and anchor
+/// of tracked Markdown, and that each living page is in the Markdown subset
+/// the project view renders (`md.rs`).
 fn docs(check_only: bool) -> Result {
-    let dir = root().join("docs/reference");
     let mut stale = Vec::new();
-    for (rel, text) in rwgpuengine_cli::commands::reference_files() {
-        let path = dir.join(&rel);
+    let mut write = |rel: &str, text: &str| -> Result {
+        let path = root().join(rel);
         let current = std::fs::read_to_string(&path).unwrap_or_default();
         if current != text {
             if check_only {
-                stale.push(rel);
+                stale.push(rel.to_string());
             } else {
                 if let Some(p) = path.parent() {
                     std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
                 }
                 std::fs::write(&path, text).map_err(|e| e.to_string())?;
-                eprintln!("wrote docs/reference/{rel}");
+                eprintln!("wrote {rel}");
+            }
+        }
+        Ok(())
+    };
+    for (rel, text) in rwgpuengine_cli::commands::reference_files() {
+        write(&format!("docs/reference/{rel}"), &text)?;
+    }
+    let (project, mut problems) = project::load(&root())?;
+    if problems.is_empty() {
+        write("docs/roadmap.md", &project::roadmap(&project))?;
+        write("docs/open-questions.md", &project::open_questions(&project))?;
+        write("docs/project/README.md", &project::keys_page())?;
+        let readme = std::fs::read_to_string(root().join("README.md")).map_err(|e| format!("README.md: {e}"))?;
+        write(
+            "README.md",
+            &narrative::replace_block(&readme, "status", &project::readme_status(&project), "README.md")?,
+        )?;
+    }
+    let (entries, log_problems) = narrative::read_log(&root());
+    for (rel, name, body) in [
+        ("docs/log/README.md", "weeks", narrative::weeks_list(&entries)),
+        ("docs/experiments/README.md", "records", narrative::experiments_list(&root())),
+    ] {
+        let text = std::fs::read_to_string(root().join(rel)).map_err(|e| format!("{rel}: {e}"))?;
+        write(rel, &narrative::replace_block(&text, name, &body, rel)?)?;
+    }
+    if !stale.is_empty() {
+        return Err(format!("generated pages are stale ({}); run `cargo xtask docs`", stale.join(", ")));
+    }
+    let tracked = links::tracked(&root())?;
+    let files = tracked_markdown()?;
+    let repo = links::Repo::new(&files, &tracked);
+    problems.extend(project::check_references(&project, &root(), &repo));
+    let mut found: Vec<String> = problems.iter().map(|p| p.to_string()).collect();
+    found.extend(log_problems);
+    found.extend(links::check(&repo).iter().map(|b| b.to_string()));
+    for (file, text) in files.iter().filter(|(f, _)| renders_strictly(f)) {
+        found.extend(md::parse(text).problems.iter().map(|p| format!("{file}:{}: {}", p.line, p.what)));
+    }
+    let n_links: usize = files.values().map(|t| md::parse(t).links.len()).sum();
+    if found.is_empty() {
+        eprintln!(
+            "docs {}: {} pieces, {} questions, {} decisions; {n_links} links in {} Markdown files resolve",
+            if check_only { "are current" } else { "regenerated" },
+            project.pieces.len(),
+            project.questions.len(),
+            project.decisions.len(),
+            files.len()
+        );
+        return Ok(());
+    }
+    for f in &found {
+        eprintln!("{f}");
+    }
+    Err(format!("{} problems in the docs or their data (above)", found.len()))
+}
+
+/// A living page: it must be in the Markdown subset the project view renders.
+/// Records are left as written (docs/experiments, docs/audits,
+/// docs/baselines), and docs/reference is written by `rwgpu docs`.
+fn renders_strictly(path: &str) -> bool {
+    !["docs/experiments/", "docs/audits/", "docs/baselines/", "docs/reference/"].iter().any(|p| path.starts_with(p))
+}
+
+/// `cargo xtask site [--out DIR]`: the project view (`site.rs`). `--check`:
+/// the proof `cargo xtask ci` runs.
+fn site_cmd(args: &[String]) -> Result {
+    let out = match args {
+        [] => root().join(site::OUT),
+        [flag, dir] if flag == "--out" => root().join(dir),
+        [flag] if flag == "--check" => return site::check(&root()),
+        _ => return Err("site takes --out DIR, or --check".into()),
+    };
+    let written = site::write(&root(), &out)?;
+    let bytes: u64 = written.iter().filter_map(|p| std::fs::metadata(p).ok()).map(|m| m.len()).sum();
+    eprintln!("wrote the project view: {} files, {bytes} bytes, in {}", written.len(), display(&out));
+    eprintln!("open {}, or serve it: cargo rwgpu serve --site {}", display(&out.join("index.html")), display(&out));
+    Ok(())
+}
+
+/// The tracked Markdown, read from the working tree.
+fn tracked_markdown() -> Result<std::collections::BTreeMap<String, String>> {
+    let tracked = links::tracked(&root())?;
+    let mut files = std::collections::BTreeMap::new();
+    for path in tracked.iter().filter(|p| p.ends_with(".md")) {
+        if let Ok(text) = std::fs::read_to_string(root().join(path)) {
+            files.insert(path.clone(), text);
+        }
+    }
+    Ok(files)
+}
+
+/// `cargo xtask links`: every relative link and anchor of tracked Markdown.
+fn links_report() -> Result {
+    let tracked = links::tracked(&root())?;
+    let files = tracked_markdown()?;
+    let broken = links::check(&links::Repo::new(&files, &tracked));
+    for b in &broken {
+        eprintln!("{b}");
+    }
+    let total: usize = files.values().map(|t| md::parse(t).links.len()).sum();
+    eprintln!("{} links in {} Markdown files; {} do not resolve", total, files.len(), broken.len());
+    if std::env::var_os("RWGPU_MD_PROBLEMS").is_some() {
+        for (f, t) in &files {
+            for p in md::parse(t).problems {
+                eprintln!("{f}:{}: {}", p.line, p.what);
             }
         }
     }
-    if stale.is_empty() {
-        eprintln!("docs/reference {}", if check_only { "is up to date" } else { "regenerated" });
-        Ok(())
-    } else {
-        Err(format!("docs/reference is stale ({}); run `cargo xtask docs`", stale.join(", ")))
-    }
+    if broken.is_empty() { Ok(()) } else { Err(format!("{} broken links", broken.len())) }
 }
 
 // ---------------------------------------------------------------------------

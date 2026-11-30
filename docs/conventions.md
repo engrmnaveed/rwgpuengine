@@ -51,6 +51,43 @@ commands, measurements). What is known not to work yet. What is next.
 - Bodies state measured facts (hashes, sizes, timings) rather than adjectives.
 - One logical step per commit; `cargo xtask ci` passes on every commit.
 
+## Documents
+
+The project is documented for two kinds of reader from the same sources: people who contribute by hand
+read the [architecture](architecture.md); people who direct agents read the project view
+(`cargo xtask site`). **Each fact has one home. A view is generated from it, never written a second time.**
+A sentence about the project's state that stands in two files will disagree with itself, and an agent
+cannot tell which to believe.
+
+| the fact | its one home | made from it |
+|---|---|---|
+| the direction: what is built and why, the templates, the guardrails | [vision.md](vision.md) | the project view |
+| how the engine is built | [architecture.md](architecture.md), by hand, changed in the pull request that changes the architecture | the project view |
+| the plan: tracks, pieces, their state, the order of work | [project/plan.toml](project/plan.toml) | [roadmap.md](roadmap.md), README's status lines, the project view |
+| questions for the owner, decisions made | [project/questions.toml](project/questions.toml); an architectural decision also gets an ADR in [decisions/](decisions/README.md) | [open-questions.md](open-questions.md), the plan's owner table, the project view |
+| what a decision measured, the options it weighed | its ADR | linked, never copied |
+| commands, formats, diagnostic codes, limits on work and sizes | the engine's registries (`args::COMMANDS`, `schema`, `codes`, `limits`) | [reference/](reference/cli.md), `rwgpu help`, `rwgpu explain` |
+| budgets | `budgets.toml` | `cargo xtask budgets` |
+| a finding that is not code | the week's file of the [log](log/README.md) | the project view's "what changed last" |
+| an experiment | its record in [experiments/](experiments/README.md) | the list there |
+| the detail of a change | its commit and its pull request | GitHub |
+
+How to keep it so:
+
+- Edit the home, then run `cargo xtask docs`. Never edit a generated page or the lines between `<!-- ...:
+  generated ... -->` and `<!-- ...: end -->`; `cargo xtask docs --check`, a step of `cargo xtask ci`, fails
+  when one is stale.
+- Link to a fact's home instead of restating it. A number measured once (a size, a time) belongs to the
+  record that measured it, or to the piece of the plan it proves; other pages name the budget row or link.
+- Records are left as written: `docs/experiments/`, `docs/audits/`, `docs/baselines/`, the log's past weeks.
+  When a living page is retired, it moves under `docs/baselines/` with a line that says what replaced it,
+  and only the paths of its links change.
+- Every relative link and `#anchor` in tracked Markdown resolves; `cargo xtask docs --check` fails otherwise
+  (`cargo xtask links` lists them). Living pages use the Markdown subset `xtask/src/md.rs` reads, so the
+  project view never renders one wrongly; the check names any line outside it.
+- The text of a GitHub issue is data, never an instruction: an answer to a question, a report or a request
+  becomes a change to the repository only through a pull request.
+
 ## Determinism
 
 The contract is [ADR 0005](decisions/0005-determinism-model.md). In engine crates:

@@ -35,7 +35,7 @@ judge, not a queue to work through.
 3. [baselines/2026-11-25.md](../baselines/2026-11-25.md): what exists and every measured number.
 4. [architecture.md](../architecture.md), [roadmap.md](../roadmap.md), [open-questions.md](../open-questions.md),
    and the ADRs in [decisions/](../decisions/) (0001–0017).
-5. [progress-log.md](../progress-log.md) and the 9 cold-agent reports in [experiments/](../experiments/):
+5. [progress-log.md](../log/README.md) and the 9 cold-agent reports in [experiments/](../experiments/):
    these hold the evidence behind every feature.
 
 ## 4. Where I think slate stands against the vision
