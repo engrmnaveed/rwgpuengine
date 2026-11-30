@@ -20,7 +20,7 @@
 //! cargo xtask links     list the links of tracked Markdown that do not resolve
 //! cargo xtask site      the project view in target/project-view (`--out DIR`;
 //!                       `--check`: built twice, the same bytes, no other host)
-//! cargo xtask handoff-pdf  the desktop app's handover as PDFs (needs a
+//! cargo xtask handoff-pdf  the game studio's handover as PDFs (needs a
 //!                       Chromium browser; skipped without one)
 //! cargo xtask wasm-check  the wasm module against the native command (needs Node)
 //! cargo xtask export-check  `rwgpu export web` for every example, played from a

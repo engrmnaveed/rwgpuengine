@@ -7,7 +7,7 @@
 //! - `roadmap.html` and `open-questions.html`: the plan, and the questions and
 //!   decisions, from `docs/project/` (the same data as the Markdown pages);
 //! - the vision, the architecture, the conventions, the decision records and
-//!   the desktop app's handover, rendered from their Markdown by `md.rs`;
+//!   the game studio's handover, rendered from their Markdown by `md.rs`;
 //! - `assets/`: one style sheet and one script. In the browser the script
 //!   reads GitHub's public API (pull requests and their checks, issues by
 //!   label, the last CI run on `main`); that is the only request that leaves

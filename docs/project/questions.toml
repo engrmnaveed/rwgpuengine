@@ -56,12 +56,16 @@ record = "handoff/desktop-app/03-feedback-channel.md"
 [[question]]
 id = "Q23"
 state = "waiting"
-title = "The desktop app's name and look."
-recommendation = """
-`rwgpustudio`, with the look called "Proof sheet" ([handover, part 4](handoff/desktop-app/04-names-and-brand.md),
-five names and two looks). No trademark, domain or package search has been done.
+title = "The studio's name, in the family of the firm's DiskUse16x."
+context = """
+That the studio carries the brand of the firm, 16X Brains, in the form of DiskUse16x, and is not named after
+the engine, is decided (below). Still open: which name of that family.
 """
-blocks = "the app's repository"
+recommendation = """
+**GameStudio16x** ([handover, part 4](handoff/desktop-app/04-names-and-brand.md), four names). No
+trademark, domain or package search has been done.
+"""
+blocks = "the studio's repository"
 record = "handoff/desktop-app/04-names-and-brand.md"
 
 [[question]]
@@ -149,22 +153,6 @@ recommendation = "Designed in the 3D direction study, with the first game that n
 blocks = "every game with real simulation"
 
 [[question]]
-id = "Q9"
-state = "open"
-title = "MCP adapter: when, which tools, and in which project?"
-context = """
-With the desktop app as a project of its own (2026-11-30), the adapter can live there, built on this
-command line, or here as `rwgpu mcp`.
-"""
-recommendation = """
-**In the desktop app.** The app is the bridge to Claude Desktop and other agents, and the engine's
-contract stays one thing, the command line with `--json`. At most eight tools that map 1:1 onto commands
-([handover, part 2](handoff/desktop-app/02-what-to-build.md)). The engine adds a long-running session only
-when the app measures that starting `rwgpu` per call is too slow.
-"""
-blocks = "the desktop app's bridge"
-
-[[question]]
 id = "Q11"
 state = "open"
 title = "Web distribution: embed a player in `rwgpu`?"
@@ -182,8 +170,8 @@ id = "Q15"
 state = "open"
 title = "The desktop app for game producers: what is still open"
 context = """
-Still open, for the owner: who the producer is, the order of operating systems, whether the app also runs
-an agent of its own, and what a person may edit by hand. That the app starts now is decided (below).
+Still open, for the owner: who the producer is, the order of operating systems, the licence, and what a
+person may edit by hand. That the app starts now is decided (below).
 """
 recommendation = "In [part 2 of the handover](handoff/desktop-app/02-what-to-build.md), each with a recommendation."
 blocks = "the app's first release"
@@ -586,3 +574,40 @@ Fable 5.2 now?" with "Yes, start it"). It runs as the sub-session `open-world-st
 `open-world-study`, and writes its proposal under `proposals/open-world.md`. Every piece in full 3D waits
 for it (E6, E7), and it also sets the interface for game code (the earlier step 7).
 """
+
+[[decision]]
+id = "Q23-brand"
+answers = "Q23"
+part = true
+date = "2026-11-30"
+by = "owner"
+decision = """
+**The desktop app is a game-building studio with the brand of the owner's firm, 16X Brains**, as their app
+DiskUse16x has it, and not a name after the engine; it may support other ways to build later (owner:
+"brand it with our firm ... like have done for another small desktop app", "it's game building studio
+now, can have support of some other ways to build later as well"). The name itself is open (Q23).
+"""
+record = "handoff/desktop-app/04-names-and-brand.md"
+
+[[decision]]
+id = "Q9"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**The bridge to agents is built into the studio: Claude Code and Codex, each by its command line or
+through the Claude desktop app** (owner: "it will bridge with claude-code and codex (both option either via
+cli or desktop app of claude) so support of that will be built-in to this studio app"). The engine's
+contract stays the command line with `--json`; it gets no MCP server of its own unless a need is measured.
+"""
+record = "handoff/desktop-app/02-what-to-build.md"
+
+[[decision]]
+id = "studio-told-early"
+date = "2026-11-30"
+by = "owner"
+decision = """
+**The studio is told early what the engine has decided or planned and not built** (templates and their
+kinds among them), so that its plan and screens leave room (owner). A forecast and not a contract; it is
+rewritten when a piece of the plan lands or the owner approves a study.
+"""
+record = "handoff/desktop-app/05-what-the-engine-will-have.md"

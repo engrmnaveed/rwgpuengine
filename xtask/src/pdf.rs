@@ -1,4 +1,4 @@
-//! `cargo xtask handoff-pdf`: the desktop app's handover as PDFs, one per part
+//! `cargo xtask handoff-pdf`: the game studio's handover as PDFs, one per part
 //! and one with every part, written beside the Markdown in
 //! `docs/handoff/desktop-app/` (git ignores them: the Markdown is the source).
 //!
@@ -18,7 +18,7 @@ use crate::md::{self, esc};
 use crate::{Result, root, step};
 
 const DIR: &str = "docs/handoff/desktop-app";
-const COMBINED: &str = "rwgpuengine-desktop-app-handover";
+const COMBINED: &str = "rwgpuengine-game-studio-handover";
 
 /// A Chromium browser: `RWGPU_BROWSER`, the usual places, then `PATH`.
 pub fn browser() -> Option<PathBuf> {
@@ -119,7 +119,7 @@ fn page(title: &str, body: &str) -> String {
 
 /// `cargo xtask handoff-pdf`.
 pub fn run() -> Result {
-    step("handoff: the desktop app's handover as PDFs");
+    step("handoff: the game studio's handover as PDFs");
     let root = root();
     let Some(chrome) = browser() else {
         eprintln!(
@@ -151,7 +151,7 @@ pub fn run() -> Result {
         jobs.push((html, root.join(DIR).join(format!("{stem}.pdf"))));
     }
     let html = scratch.join(format!("{COMBINED}.html"));
-    std::fs::write(&html, page("Handover: the desktop app", &all)).map_err(|e| e.to_string())?;
+    std::fs::write(&html, page("Handover: the game studio", &all)).map_err(|e| e.to_string())?;
     jobs.push((html, root.join(DIR).join(format!("{COMBINED}.pdf"))));
 
     let profile = scratch.join("profile");

@@ -57,7 +57,8 @@ id = "A"
 title = "Track A: the desktop app"
 short = "The desktop app"
 summary = """
-A project of its own, in its own repository, led by its own agent. This repository holds only its
+A game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
+repository, led by its own agent, with Claude Code and Codex built in. This repository holds only its
 [handover](handoff/desktop-app/README.md) and the engine's side of the channel between the two (E3, E4).
 The two agents do not share a session: they meet on GitHub, in issues and releases.
 """

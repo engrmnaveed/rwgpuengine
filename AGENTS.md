@@ -34,7 +34,7 @@ cargo xtask docs                     # regenerate every generated page: docs/ref
 cargo xtask docs --check             # part of ci: stale pages, the project's data, every link and #anchor, the Markdown subset
 cargo xtask links                    # list the relative links and #anchors of tracked Markdown that do not resolve
 cargo xtask site                     # the project view in target/project-view: open its index.html, or `cargo rwgpu serve --site target/project-view`
-cargo xtask handoff-pdf              # the desktop app's handover as PDFs beside its Markdown (a Chromium browser; RWGPU_BROWSER names one)
+cargo xtask handoff-pdf              # the game studio's handover (docs/handoff/desktop-app) as PDFs beside its Markdown (a Chromium browser; RWGPU_BROWSER names one)
 cargo xtask budgets                  # measure size/time/dependency budgets
 cargo run --release -p xtask -- sim-bench town 50000   # one step at scale (--all: every event written; --write DIR: the town as a project)
 cargo run --release -p xtask -- sim-bench   # one simulation step in generated worlds of 1,000 to 50,000 entities (--steps N: stop at a frame and compare state hashes; --loader: the worlds from scene text)

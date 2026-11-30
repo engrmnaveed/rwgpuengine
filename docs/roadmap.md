@@ -82,7 +82,8 @@ and the handover's PDFs come from the same renderer.
 
 ## Track A: the desktop app
 
-A project of its own, in its own repository, led by its own agent. This repository holds only its
+A game-building studio with the brand of the owner's firm, 16X Brains: a project of its own, in its own
+repository, led by its own agent, with Claude Code and Codex built in. This repository holds only its
 [handover](handoff/desktop-app/README.md) and the engine's side of the channel between the two (E3, E4).
 The two agents do not share a session: they meet on GitHub, in issues and releases.
 
@@ -103,7 +104,7 @@ One sub-session at a time, and the open-world study (E5) beside them.
 |---|---|---|
 | [Q21](open-questions.md#q21-what-stays-pixel-exact-in-a-template-with-textures-and-lighting) | What stays pixel-exact in a template with textures and lighting? | Decide with the study's numbers (E5). |
 | [Q22](open-questions.md#q22-how-a-report-from-the-desktop-app-proves-the-channel-it-came-through) | How a report from the desktop app proves the channel it came through. | A GitHub App of the project, and reproduce before trust |
-| [Q23](open-questions.md#q23-the-desktop-apps-name-and-look) | The desktop app's name and look. | `rwgpustudio`, with the look called "Proof sheet" ([handover, part 4](handoff/desktop-app/04-names-and-brand.md), five names and two looks). |
+| [Q23](open-questions.md#q23-the-studios-name-in-the-family-of-the-firms-diskuse16x) | The studio's name, in the family of the firm's DiskUse16x. | GameStudio16x |
 | [Q24](open-questions.md#q24-publish-the-project-view-on-the-pages-site) | Publish the project view on the Pages site? | Yes, when D1 is built, under `/rwgpuengine/project/` beside the games. |
 | [Q25](open-questions.md#q25-a-first-tagged-release-on-github-when-e3-is-built) | A first tagged release on GitHub when E3 is built? | Yes: `0.2.0`, built by `cargo xtask dist` for three systems, with notes a program can read. |
 | [Q19](open-questions.md#q19-publish-river-town-on-the-pages-site-next-to-tiny-town) | Publish River Town on the Pages site next to Tiny Town? | Yes, with the replay fix (E1). |

@@ -33,12 +33,15 @@ GitHub App** (it is an action on their account).
 
 **Blocks:** E4. **Pieces that wait for it:** E4 (The intake for reports). **Record:** [handoff/desktop-app/03-feedback-channel.md](handoff/desktop-app/03-feedback-channel.md).
 
-### Q23. The desktop app's name and look.
+### Q23. The studio's name, in the family of the firm's DiskUse16x.
 
-_Recommendation:_ `rwgpustudio`, with the look called "Proof sheet" ([handover, part 4](handoff/desktop-app/04-names-and-brand.md),
-five names and two looks). No trademark, domain or package search has been done.
+That the studio carries the brand of the firm, 16X Brains, in the form of DiskUse16x, and is not named after
+the engine, is decided (below). Still open: which name of that family.
 
-**Blocks:** the app's repository. **Record:** [handoff/desktop-app/04-names-and-brand.md](handoff/desktop-app/04-names-and-brand.md).
+_Recommendation:_ **GameStudio16x** ([handover, part 4](handoff/desktop-app/04-names-and-brand.md), four names). No
+trademark, domain or package search has been done.
+
+**Blocks:** the studio's repository. **Record:** [handoff/desktop-app/04-names-and-brand.md](handoff/desktop-app/04-names-and-brand.md). **Decided so far:** Q23-brand (under Decided).
 
 ### Q24. Publish the project view on the Pages site?
 
@@ -112,18 +115,6 @@ _Recommendation:_ Designed in the 3D direction study, with the first game that n
 
 **Blocks:** every game with real simulation.
 
-### Q9. MCP adapter: when, which tools, and in which project?
-
-With the desktop app as a project of its own (2026-11-30), the adapter can live there, built on this
-command line, or here as `rwgpu mcp`.
-
-_Recommendation:_ **In the desktop app.** The app is the bridge to Claude Desktop and other agents, and the engine's
-contract stays one thing, the command line with `--json`. At most eight tools that map 1:1 onto commands
-([handover, part 2](handoff/desktop-app/02-what-to-build.md)). The engine adds a long-running session only
-when the app measures that starting `rwgpu` per call is too slow.
-
-**Blocks:** the desktop app's bridge.
-
 ### Q11. Web distribution: embed a player in `rwgpu`?
 
 `rwgpu export web`; embedding the player in the CLI. With wgpu on the web the player is no longer one small
@@ -137,8 +128,8 @@ _Recommendation:_ Not now: the players next to `rwgpu` work and keep one build.
 
 ### Q15. The desktop app for game producers: what is still open
 
-Still open, for the owner: who the producer is, the order of operating systems, whether the app also runs
-an agent of its own, and what a person may edit by hand. That the app starts now is decided (below).
+Still open, for the owner: who the producer is, the order of operating systems, the licence, and what a
+person may edit by hand. That the app starts now is decided (below).
 
 _Recommendation:_ In [part 2 of the handover](handoff/desktop-app/02-what-to-build.md), each with a recommendation.
 
@@ -201,3 +192,6 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | app-report-channel | **The desktop app reports to the engine's GitHub through a secure channel, tagged for the engine's agents; it works around a limit until the engine's next version and then drops the workaround** (owner, with a dry run: app 0.2 on engine 0.8.1, fixed in 0.8.2). The mechanism is open (Q22). [record](handoff/desktop-app/03-feedback-channel.md) | 2026-11-30 | owner |
 | two-audiences | **Documents for two audiences, from generated views, with nothing repeated**: the architecture for people who contribute by hand; one view of vision, plan, decisions and GitHub's state, with buttons, for people who direct machines (owner). Built as track D of the [plan](roadmap.md). [record](vision.md#documents-for-two-audiences) | 2026-11-30 | owner |
 | Q20 | **The open-world study (E5) starts now, on Fable 5.2** (owner, answering "Start the open-world study on Fable 5.2 now?" with "Yes, start it"). It runs as the sub-session `open-world-study`, on the branch `open-world-study`, and writes its proposal under `proposals/open-world.md`. Every piece in full 3D waits for it (E6, E7), and it also sets the interface for game code (the earlier step 7). | 2026-11-30 | owner |
+| Q23-brand | **The desktop app is a game-building studio with the brand of the owner's firm, 16X Brains**, as their app DiskUse16x has it, and not a name after the engine; it may support other ways to build later (owner: "brand it with our firm ... like have done for another small desktop app", "it's game building studio now, can have support of some other ways to build later as well"). The name itself is open (Q23). [record](handoff/desktop-app/04-names-and-brand.md) | 2026-11-30 | owner |
+| Q9 | **The bridge to agents is built into the studio: Claude Code and Codex, each by its command line or through the Claude desktop app** (owner: "it will bridge with claude-code and codex (both option either via cli or desktop app of claude) so support of that will be built-in to this studio app"). The engine's contract stays the command line with `--json`; it gets no MCP server of its own unless a need is measured. [record](handoff/desktop-app/02-what-to-build.md) | 2026-11-30 | owner |
+| studio-told-early | **The studio is told early what the engine has decided or planned and not built** (templates and their kinds among them), so that its plan and screens leave room (owner). A forecast and not a contract; it is rewritten when a piece of the plan lands or the owner approves a study. [record](handoff/desktop-app/05-what-the-engine-will-have.md) | 2026-11-30 | owner |
