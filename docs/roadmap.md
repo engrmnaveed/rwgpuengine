@@ -72,11 +72,13 @@ decision in [open-questions.md](open-questions.md).
      474 cases pin it (the audit's step 4, the other half).
    - Step 5's "done when" holds: with 50,000 actors one step takes 1.06 ms (budget 2) and loading and checking
      79 ms (budget 250), and every state hash is unchanged.
-10. **Next: shapes as text and the town reference game** (step 6), on the branch `river-town`. The game is
-    River Town ([spec](games/river-town.md), approved by the owner on 2026-11-28): a planning builder on a
-    river valley, in three stages. It pulls five shapes (box, roof, wedge, cylinder, cone), quarter turns,
-    placement by neighbours and terrain, and a camera that stays over the ground and works by touch. Done
-    when the town, its playtests and a cold-agent run pass.
+10. ~~Shapes as text and the town reference game~~ (step 6): done on 2026-11-30, in five pieces on the
+    branch `river-town`. The game is River Town ([spec](games/river-town.md), approved by the owner on
+    2026-11-28): a planning builder on a river valley, in three stages. It pulled five shapes (box, roof,
+    wedge, cylinder, cone), quarter turns, placement by neighbours and terrain, and a camera that stays over
+    the ground and works by touch. The town, its playtests and a cold-agent run pass. The step took the
+    web module from 704,851 to 690,249 of 800,000 bytes and `rwgpu` from 2,334,496 to 2,418,416 of
+    3,000,000; no limit was raised.
    - ~~shapes as text and quarter turns~~ (piece 6.1): built on 2026-11-28
      ([ADR 0029](decisions/0029-shapes-as-text-and-quarter-turns.md)). A prefab lists `[[shape]]` tables
      (box, roof, wedge, cylinder, cone); the engine bakes one mesh per prefab and turn and draws an instance
@@ -122,11 +124,16 @@ decision in [open-questions.md](open-questions.md).
      rules about where copies stand, counts on a disabled owner, the web player's camera buttons, a bar
      behind a toolbar, a Turn recipe, off-screen warnings on a large map, `--place` for a hidden cell. Its
      ten feature requests are in the record; none is built.
-11. Then, in the order the proposal gives (its section 7): Rust game code, with people and carts in River
-    Town as its test; templates per kind of game. Then demos, the MCP adapter and the desktop app.
+11. **Next: Rust game code** (step 7 of the proposal's section 7), with people and carts in River Town as
+    its test. Its first piece, the interface between a game's Rust code and the engine, waits for the
+    owner's yes. Then templates per kind of game (step 8), which needs the owner's choices; then demos, the
+    MCP adapter and the desktop app.
    - For step 7, from River Town: the Village's job "a bridge to the far bank" counts bridge cells (three
      cells along one bank also count; no playtest does that). The exact check, the far bank reached from
      the near bank along roads and bridges, is step 7's: the same path question the walkers need.
+   - From River Town's two builders (piece 6.4 and the cold agent of run 10), for the owner to place
+     ([Q18](open-questions.md)): a tap on a cell in a playtest, a report of the connections no playtest
+     fired, and "not equal" in a `when`. None is built.
 
 ## Before the direction update: pause, baseline, consolidate (owner's order, 2026-11-25)
 

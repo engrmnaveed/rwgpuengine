@@ -7,6 +7,25 @@ findings that are not code (experiment results, surprises, things to remember).
 > keep it: read `slate` as `rwgpu` and `slate_*` crates as `rwgpuengine_*`
 > ([ADR 0019](decisions/0019-name-rwgpuengine.md)).
 
+## 2026-11-30 — Step 6 is done: shapes as text and River Town
+
+- **Five pieces, each a pull request against the branch `river-town`** (17, 16, 18, 19, 20), each reviewed
+  and run through both gates on its last commit: shapes and quarter turns (ADR 0029), the camera's bound and
+  touch (ADR 0030), placement by terrain and neighbours (ADR 0031), the game itself as data with the texts
+  no page shows out of the web builds (ADR 0032), and cold-agent run 10.
+- **The step's numbers**, on an Apple M5 Pro: the web module 704,851 -> 690,249 of 800,000 bytes, `rwgpu`
+  2,334,496 -> 2,418,416 of 3,000,000, the players' web download 848,367 of 1,500,000; River Town loads and
+  checks in 2.2 ms, steps in 0.13 ms, and a frame of the finished town takes 3.5 ms in the reference
+  renderer and 0.33 ms on the GPU. Eighteen example playtests, the older thirteen with their state hashes
+  unchanged. No limit was raised.
+- **What the step taught about playtests.** Passing playtests do not show which rules they prove. Changing
+  one rule at a time did: the game's own playtests noticed 11 of 28 changes until a playtest read every
+  total just below itself, and the cold agent's notice 82 of 158. Both builders also computed their tap
+  pixels with a script of their own. Both are open question Q18, with a recommendation.
+- **Decided by the owner on 2026-11-30:** the Village's bridge job stays three bridge cells until step 7.
+  **Open:** publishing River Town (Q19), and step 7's first piece, which waits for the owner's yes.
+- Not done: touch on a real phone or tablet; nobody but the checks has played the cold agent's game.
+
 ## 2026-11-30 — Step 6, piece 5: cold-agent run 10, River Town from its spec
 
 - **PASS** ([record](experiments/2026-11-30-cold-agent-10.md)): a fresh agent with `rwgpu new` and the spec

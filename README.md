@@ -10,16 +10,19 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > 3D two ways. A deterministic CPU reference renderer draws it for checks, reports and pictures, with no
 > GPU. A **wgpu renderer** draws the same picture for players, in a native window (`rwgpu play`) and in the
 > browser on WebGPU, and a test holds it to the reference. `rwgpu export web` turns a game into a folder any
-> static host serves: [Tiny Town, live](https://engrmnaveed.github.io/rwgpuengine/). Boxes, flat tiles and
-> camera-facing sprites are all it draws so far.
+> static host serves: [Tiny Town, live](https://engrmnaveed.github.io/rwgpuengine/). It draws solids written
+> as text (boxes, roofs, wedges, cylinders, cones), flat tiles and camera-facing sprites. The second
+> reference game, [River Town](docs/games/river-town.md), is a town builder made of nothing but text files;
+> an agent that had never seen the engine built it from its description in 26 minutes
+> ([record](docs/experiments/2026-11-30-cold-agent-10.md)).
 >
 > **Where it is going:** a **3D engine on the GPU through wgpu, native and web**, for strategy games, city
 > builders, car-building and simulation games, and children's games, with art made of simple shapes written
 > as text. The agent's loop stays free of the GPU. Read the
 > [direction](docs/vision.md#direction-update--2026-11-25-owner) and the
-> [3D architecture proposal](docs/proposals/3d-architecture.md), which has the measurements behind it; its
-> step 6 is shapes as text and the second reference game, [River Town](docs/games/river-town.md), playable
-> in `examples/river_town`.
+> [3D architecture proposal](docs/proposals/3d-architecture.md), which has the measurements behind it. Its
+> steps 1 to 6 are built; step 7 is game code written in Rust, with people and carts walking the roads of
+> River Town as its test.
 >
 > Until 2026-11-25 the engine had the working codename "slate"; older records still use it
 > ([ADR 0019](docs/decisions/0019-name-rwgpuengine.md)). Nothing is published on crates.io yet.

@@ -48,6 +48,22 @@
         "4412"
       ],
       "port": 4412
+    },
+    {
+      "name": "rwgpu-web-river-town",
+      "runtimeExecutable": "cargo",
+      "runtimeArgs": [
+        "run",
+        "--quiet",
+        "--bin",
+        "rwgpu",
+        "--",
+        "serve",
+        "examples/river_town",
+        "--port",
+        "4413"
+      ],
+      "port": 4413
     }
   ]
 }
