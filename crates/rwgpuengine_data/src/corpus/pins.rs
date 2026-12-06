@@ -67,12 +67,16 @@
 /// `[[shape]]` are among its keys (`shape/unknown-key-no-hint`), and the four
 /// new kinds are among the kinds a message and the hint of a missing `kind`
 /// list, beside the hint's own text (`shape/kind-hint`,
-/// `shape/required-missing`). Three by what a case wrote: `prism` and
-/// `sphere` were names of no kind and are kinds now, so a prism with no
-/// `outline` is E0104 where the kind was E0105 (`shape/kind-no-hint`,
-/// `shape/all`), and the prefab of `shape/prefab-invalid` keeps its two other
-/// faults. A script compared the records of those cases line by line, with
-/// the lists of keys and kinds taken out: every other line is the same. The
+/// `shape/required-missing`). Three by the word a case wrote for a kind
+/// that is none: `prism` and `sphere` are kinds now, so `shape/kind-no-hint`
+/// (and `shape/all`, which holds it) and `shape/prefab-invalid` write `torus`,
+/// which is no kind and near none, and test what they did: an unknown kind
+/// with no hint (E0105), in a scene and in a prefab file. Their records
+/// differ from those before by that word and the lists of kinds only. A
+/// prism with no `outline` (E0104) is `model/outline-wrong`'s, spheres in a
+/// prefab file `model/prefab`'s. A script compared the records of those
+/// cases line by line, with the lists of keys and kinds taken out: every
+/// other line is the same. The
 /// cases under `model/` came with it, and `examples/model_catalog`, run A's
 /// five models written again (no diagnostic).
 pub(super) const PINS: &[(&str, &str)] = &[
@@ -406,7 +410,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("shape/every-kind", "b149217cef8c9aaa"),
     ("shape/empty-list", "8e05c39ccbfe292d"),
     ("shape/kind-hint", "7a5fabb70ce08fd4"),
-    ("shape/kind-no-hint", "06c010a1949d0af9"),
+    ("shape/kind-no-hint", "db2ffe1c45993dc2"),
     ("shape/required-missing", "e5c546e4fb3d762f"),
     ("shape/size-wrong", "61878fa5c5e82d89"),
     ("shape/at-wrong", "5812c74bc339287e"),
@@ -424,14 +428,14 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("shape/on-screen", "5ef2dcf4875f77a3"),
     ("shape/cells-checked-once", "da9a8dfa33d75531"),
     ("shape/with-block", "d3466d828e326f5a"),
-    ("shape/all", "70bcf9e9f93cf21d"),
+    ("shape/all", "196f32fd5d7a9557"),
     ("shape/prefab", "e9417fb3a483aeb9"),
     ("shape/prefab-warnings", "f077c037b70ade21"),
     ("shape/prefab-warnings-unused", "8c834f1da8e6db39"),
     ("shape/prefab-warnings-allowed", "dbfa0a1a55c7dcd4"),
     ("shape/prefab-warnings-entity-allow", "258f96be6e5dfb5a"),
     ("shape/prefab-see-through", "4340bf59524b5098"),
-    ("shape/prefab-invalid", "ea48e5d10e90738d"),
+    ("shape/prefab-invalid", "772c804c75ee064d"),
     ("shape/prefab-own-footprint", "425535b73d750eab"),
     ("shape/prefab-own-list", "f7eaf743cef6ee70"),
     ("shape/prefab-spawned", "ede6c88cb451020d"),

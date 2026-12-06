@@ -20,7 +20,7 @@ pub(super) const SHAPE_SNIPS: &[(&str, &str)] = &[
     ("kind-hint", "[[entity]]\npos = [0, 2]\nshape = [{ kind = \"cilinder\", size = [1, 1, 1] }]\n"),
     (
         "kind-no-hint",
-        "[[entity]]\npos = [0, 2]\nshape = [{ kind = \"prism\", size = [1, 1, 1] }, { kind = 3, size = [1, 1, 1] }]\n",
+        "[[entity]]\npos = [0, 2]\nshape = [{ kind = \"torus\", size = [1, 1, 1] }, { kind = 3, size = [1, 1, 1] }]\n",
     ),
     ("required-missing", "[[entity]]\npos = [0, 2]\nshape = [{ size = [1, 1, 1] }, { kind = \"box\" }, {}]\n"),
     (
@@ -117,7 +117,7 @@ pub(super) fn shape_cases() -> Vec<Case> {
         "shape/prefab-see-through",
         with(&[("prefabs/home.toml", glass), ("scenes/main.toml", &scene(homes))]),
     ));
-    let invalid = "[[shape]]\nkind = \"sphere\"\nsize = [1, 1]\nsides = 8\n";
+    let invalid = "[[shape]]\nkind = \"torus\"\nsize = [1, 1]\nsides = 8\n";
     v.push(case("shape/prefab-invalid", with(&[("prefabs/home.toml", invalid), ("scenes/main.toml", &scene(homes))])));
     // Its prefab's list against its own footprint, and a list of its own in place of the prefab's.
     let smaller = "[[entity]]\nname = \"squeezed\"\nprefab = \"home\"\npos = [0, 2]\nfootprint = [1, 2]\n\n[[entity]]\nname = \"roomy\"\nprefab = \"home\"\npos = [6, 3]\nfootprint = [2, 3]\n";

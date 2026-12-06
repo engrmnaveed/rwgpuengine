@@ -88,8 +88,9 @@ computes no face and no color: `pack.rs` and the shader are unchanged.
 
 A table the schema refused was reported there and is skipped without a word. 18 cases joined the loader's
 oracle (`corpus/models.rs`, and `examples/model_catalog`); 13 older pins are newer, by the lists of keys and
-kinds a message or a hint names, and because `prism` and `sphere`, which two cases used as names of no
-kind, are kinds now (`corpus/pins.rs` says which; a script compared their records line by line).
+kinds a message or a hint names. Two cases had written `prism` and `sphere` as names of no kind; they write
+`torus` now and test what they did, an unknown kind with no hint, in a scene and in a prefab file
+(`corpus/pins.rs` says which; a script compared their records line by line).
 
 ### 5. Where the line is drawn
 
