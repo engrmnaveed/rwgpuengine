@@ -4,6 +4,8 @@
 //! `cargo xtask gpu`) plays every example playtest in a real browser and
 //! writes the frame WebGPU drew at the end of each as RGBA bytes, with a line
 //! in `frames.txt`: `<example> <playtest> <frame> <width> <height> <file>`.
+//! It adds what the screen showed of a replay link left paused, read with a
+//! screenshot: the same playtest's frame, in a file of its own.
 //! Here each playtest is replayed by the engine to that frame, its render list
 //! drawn by the CPU reference renderer, and the two pictures compared by the
 //! rule the native renderer is held to: every differing pixel on an edge of
@@ -32,6 +34,8 @@ pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), 
         let number = |s: &str| s.parse::<u64>().map_err(|e| format!("{}: `{s}`: {e}", list.display()));
         let (frame, width, height) = (number(frame)?, number(width)?, number(height)?);
         let name = format!("{example}/{test}");
+        // One playtest can have several pictures (the frame drawn, the screen read): each is named by its file.
+        let label = file.strip_suffix(".rgba").unwrap_or(file);
         let vfs = Vfs::from_dir(&root.join("examples").join(example)).map_err(|e| format!("{name}: {e}"))?;
         let cfg = SessionConfig { script: Some(test.to_string()), ..Default::default() };
         let mut session = Session::load(&vfs, &cfg, Box::new(DataOnly))
@@ -53,9 +57,9 @@ pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), 
         let outcome = compare(&seen, &reference, &got);
         let good = outcome.inside == 0 && outcome.differing <= a.max_pixels;
         println!(
-            "{} {:<40} frame {:>4}  {:>3} apart, {} not on an edge",
+            "{} {:<46} frame {:>4}  {:>3} apart, {} not on an edge",
             if good { "ok  " } else { "FAIL" },
-            name,
+            label,
             frame,
             outcome.differing,
             outcome.inside
@@ -64,7 +68,7 @@ pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), 
             for l in &outcome.first {
                 println!("       {l}");
             }
-            write_pictures(&a.out, &format!("web_{name}"), &reference, &got, &outcome.mask)?;
+            write_pictures(&a.out, &format!("web_{label}"), &reference, &got, &outcome.mask)?;
         }
         count += 1;
         worst = worst.max(outcome.differing);

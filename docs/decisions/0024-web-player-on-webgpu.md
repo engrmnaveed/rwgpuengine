@@ -140,6 +140,12 @@ the crate's exact version can write their JavaScript. Measured on an Apple M5 Pr
 6. **Time.** Each animation frame takes the steps that are due at the project's rate (at most five; more
    lost time is let go), builds the list once, and draws and shows it only if it changed. A hidden tab gets
    no animation frames, so it costs nothing; when it comes back, at most five steps are caught up.
+   A paused page steps and draws nothing, but still hands each animation frame to the module (`redraw`),
+   which shows the frame again when it must: after a resize (setting a canvas's size clears it), when the
+   canvas gave no texture, when the device was lost. Until 2026-11-30 a paused page called nothing, and a
+   replay link (`?input=…&frames=N`, paused after the replay) showed a black canvas whenever the canvas's
+   first resize came after the replay, as did every resize of a paused page
+   ([the log](../log/2026-11-30.md)); the browser check holds it now (item 8).
 7. **`rwgpu serve`** serves the WebGPU player when it finds its folder: `--web-player DIR`, then
    `RWGPU_WEB_PLAYER`, then `web-player` beside the `rwgpu` program, then (debug builds only) the workspace's
    `target/web-player`. Otherwise it serves the CPU player of ADR 0008, and it is not an error. Its first
@@ -160,6 +166,10 @@ the crate's exact version can write their JavaScript. Measured on an Apple M5 Pr
      which replays the playtest natively and holds the two pictures to `pixels_apart` with every differing
      pixel on an edge, the rule of ADR 0021;
    - on the CPU path the canvas is read back, and its bytes must hash to `rwgpu shot`'s image hash;
+   - on Tiny Town, on both paths, a replay link left paused: what the screen shows, read with a DevTools
+     screenshot and never read back from the page, on arrival, after the canvas is resized and after the
+     viewport is resized, each held to the engine's frame as above; meanwhile the page draws nothing and
+     shows the frame again at most once per resize;
    - on Tiny Town: a playtest replayed in real time, the device lost at frame 45 of `turn_and_build` (the CPU
      path must take over at the same state), the scene left alone for 3 s (one frame drawn), and the camera
      turning for 3 s (time per drawn frame).

@@ -199,13 +199,13 @@ One item of a `[[connect]]` `when` list, checked against the current state when 
 | `missing` | name | — | With `reason = "touching"`: the `touching` list that failed names this prefab or terrain, so `{ reason = "touching", missing = "river" }` picks one rule of several. |
 
 
-## Prefabs: prefabs/<name>.toml
+## Prefabs: `prefabs/<name>.toml`
 
 `prefab = "wall"` starts an entity from prefabs/wall.toml; keys on the entity override the prefab's, and component tables merge key by key (`block = { color = "#f00" }` keeps the prefab's height).
 
 ### `prefab file`
 
-A reusable entity template: prefabs/<name>.toml. Same keys as an entity, minus name/prefab/pos/cells.
+A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus name/prefab/pos/cells.
 
 | key | type | default | meaning |
 |---|---|---|---|

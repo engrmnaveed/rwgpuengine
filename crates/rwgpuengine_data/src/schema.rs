@@ -394,7 +394,7 @@ pub static PREFAB_FILE: Spec = Spec {
     id: "prefab",
     title: "prefab file",
     doc: cli_text(
-        "A reusable entity template: prefabs/<name>.toml. Same keys as an entity, minus name/prefab/pos/cells.",
+        "A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus name/prefab/pos/cells.",
     ),
     fields: &[
         opt("doc", Ty::Str, None, "What the prefab is."),

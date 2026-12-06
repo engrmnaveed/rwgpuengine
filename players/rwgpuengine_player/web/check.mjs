@@ -16,7 +16,9 @@
 // Each playtest is played to its end and the page reports the frame, the state
 // hash and the reference's image hash. On a WebGPU path the frame the GPU drew is
 // written to <out> with a line in <out>/frames.txt, for `gpu_check --web-frames`;
-// on the CPU path the canvas is read back into a file too, for xtask to hash. `--measure` adds, on
+// on the CPU path the canvas is read back into a file too, for xtask to hash. On Tiny Town, on both paths, a
+// replay link is opened and left paused, and what the screen shows is read with screenshots: on arrival, after
+// the canvas is resized and after the viewport is resized (pausedCheck). `--measure` adds, on
 // Tiny Town: a playtest replayed in real time, the device lost halfway through a
 // playtest, the scene left alone for 3 s, and the camera turning for 3 s. `--touch`
 // adds, on Tiny Town, every camera move made by touch alone through DevTools on a
@@ -32,7 +34,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, inflateSync } from 'node:zlib';
 import { host } from '../../../web/static-host.mjs';
 
 const argv = process.argv.slice(2);
@@ -113,11 +115,21 @@ async function launch(program, flags) {
     events,
     notes,
     stderr: () => stderr,
-    async open(url, { phone = false } = {}) {
+    async open(url, { phone = false, view = null, style = null } = {}) {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       await send('Runtime.enable', {}, sessionId);
       await send('Log.enable', {}, sessionId);
+      // The page's viewport in CSS pixels, at one device pixel each.
+      const viewport = ([width, height]) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+      if (view) await viewport(view);
+      if (style) {
+        // CSS of the check's own, in the page's head before the page's script runs.
+        const add = `const s = document.createElement('style'); s.textContent = ${JSON.stringify(style)}; document.head.appendChild(s);`;
+        await send('Page.enable', {}, sessionId);
+        await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const add = () => { if (!document.head) return false; ${add} return true; };
+          if (!add()) new MutationObserver((_, o) => { if (add()) o.disconnect(); }).observe(document, { childList: true, subtree: true }); })();` }, sessionId);
+      }
       if (phone) {
         // A small touch screen: the page is longer than the screen, so a touch the page let through would scroll it.
         await send('Emulation.setDeviceMetricsOverride', { width: PHONE[0], height: PHONE[1], deviceScaleFactor: 1, mobile: true }, sessionId);
@@ -151,7 +163,9 @@ async function launch(program, flags) {
       }
       // Fingers on the page, as a touch screen sends them: every finger still down, in CSS pixels.
       const touch = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points }, sessionId);
-      return { ready: JSON.parse(ready), evaluate, touch, close: () => send('Target.closeTarget', { targetId }) };
+      // What the screen shows in a box of CSS pixels, as the browser composited it: a PNG, in base64.
+      const screenshot = async (box) => (await send('Page.captureScreenshot', { format: 'png', clip: { ...box, scale: 1 } }, sessionId)).data;
+      return { ready: JSON.parse(ready), evaluate, touch, viewport, screenshot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       // The browser may exit before it answers this: do not wait for the answer.
@@ -295,6 +309,137 @@ async function touchCheck(b, url) {
     steps, checks };
 }
 
+// A PNG as the browser writes a screenshot (8 bits, RGB or RGBA, not interlaced), to RGBA bytes.
+function rgbaOfPng(base64) {
+  const png = Buffer.from(base64, 'base64');
+  const parts = [];
+  let width = 0, height = 0, channels = 0;
+  for (let at = 8; at < png.length;) {
+    const length = png.readUInt32BE(at), type = png.toString('latin1', at + 4, at + 8), data = png.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') {
+      [width, height] = [data.readUInt32BE(0), data.readUInt32BE(4)];
+      channels = { 2: 3, 6: 4 }[data[9]];
+      if (data[8] !== 8 || !channels || data[12] !== 0) throw new Error(`a screenshot this check cannot read: ${data.toString('hex')}`);
+    }
+    if (type === 'IDAT') parts.push(data);
+    at += 12 + length;
+  }
+  const raw = inflateSync(Buffer.concat(parts));
+  const stride = width * channels;
+  const rows = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const left = x >= channels ? rows[y * stride + x - channels] : 0;
+      const up = y > 0 ? rows[(y - 1) * stride + x] : 0;
+      const corner = x >= channels && y > 0 ? rows[(y - 1) * stride + x - channels] : 0;
+      const paeth = () => {
+        const p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner);
+        return a <= b && a <= c ? left : b <= c ? up : corner;
+      };
+      const add = [0, left, up, (left + up) >> 1][filter] ?? paeth();
+      rows[y * stride + x] = raw[y * (stride + 1) + 1 + x] + add;
+    }
+  }
+  const rgba = Buffer.alloc(width * height * 4, 255);
+  for (let i = 0; i < width * height; i++) rows.copy(rgba, i * 4, i * channels, i * channels + 3);
+  return { width, height, rgba };
+}
+
+// A replay link left paused (ADR 0024): the page opened at a playtest's end, `?input=<test>&frames=<n>`, as a
+// link shares it. What the screen shows is read with a DevTools screenshot, never read back from the page (a
+// read-back draws again by itself): on arrival, after the canvas is resized, and after the viewport is resized,
+// with the page paused all along. The check's style puts the canvas in the viewport's corner, as wide as the
+// viewport, with square corners (the page rounds them), and the viewport is as wide as the frame: one canvas
+// pixel per frame pixel on whole pixels, whatever the page's fonts make of the rest, so a screenshot is the frame
+// as shown. xtask holds each to the engine's frame: on WebGPU by gpu_check's rule, on the CPU path to
+// `rwgpu shot`'s image hash.
+const PAUSED_TEST = 'tests/turn_and_build.toml';
+const PAUSED_STYLE = 'html, body { overflow: hidden !important; } #screen { position: fixed !important; left: 0 !important; '
+  + 'top: 0 !important; width: 100vw !important; border-radius: 0 !important; }';
+// Tiny Town's frame is 640 pixels wide.
+const PAUSED_VIEW = [640, 800];
+const PAUSED_WIDTH = PAUSED_VIEW[0];
+const losesDevice = process.env.RWGPU_BROWSER_LOSES_DEVICE === '1';
+
+async function pausedCheck(b, url, path, name, frames) {
+  const query = `${QUERY[path] ? QUERY[path] + '&' : '?'}input=${PAUSED_TEST}&frames=${frames}`;
+  const tab = await b.open(url + query, { view: PAUSED_VIEW, style: PAUSED_STYLE });
+  const ev = (js) => tab.evaluate(js);
+  const animationFrames = (n) => ev(`new Promise((ok) => { let k = ${n}; const f = () => (--k > 0 ? requestAnimationFrame(f) : ok(1)); requestAnimationFrame(f); })`);
+  const look = async () => JSON.parse(await ev(`(() => { const c = document.getElementById('screen'), r = c.getBoundingClientRect(), p = window.rwgpu, s = p.stats();
+    return JSON.stringify({ box: { x: r.left, y: r.top, width: r.width, height: r.height }, path: p.path, fallback: p.fallback, frame: s.frame,
+      state: document.getElementById('hash').textContent, note: document.getElementById('note').textContent, animation_frames: p.frames,
+      draws: s.draws, shown: s.present.count }); })()`));
+  // Until the canvas's width in CSS pixels passes `test` ("=== 480"), then a few animation frames more.
+  const settle = async (test) => {
+    await ev(`new Promise((ok) => { const t0 = performance.now(); const t = setInterval(() => {
+      if (document.getElementById('screen').getBoundingClientRect().width ${test} || performance.now() - t0 > 3000) { clearInterval(t); ok(1); } }, 10); })`);
+    await animationFrames(6);
+  };
+  const rows = [];
+  const handedOver = () => ev(`new Promise((ok) => { const t0 = performance.now(); const t = setInterval(() => {
+    if (window.rwgpu.path !== 'webgpu' || performance.now() - t0 > 2000) { clearInterval(t); ok(1); } }, 20); })`);
+  const shoot = async (stage) => {
+    // Where the browser loses the device of a WebGPU canvas (ADR 0024), it does a few animation frames after the
+    // canvas first shows a picture, and may say so only when the device is used: give it two seconds; then, still
+    // on WebGPU, ask the device for a frame copy, as the playtests do. After a copy the loss cut off, the page
+    // must hand the game to the CPU (xtask judges); one that stays on the lost canvas is noted in `lost`.
+    let lost = '';
+    if (losesDevice && path === 'webgpu') {
+      await handedOver();
+      if ((await ev('window.rwgpu.path')) === 'webgpu') {
+        lost = await tab.evaluate(`window.rwgpu.picture().then(() => '', (e) => String(e && e.message || e).split('\\n')[0])`, 40);
+        if (lost) await handedOver();
+      }
+    }
+    const seen = await look();
+    const row = { example: name, test: PAUSED_TEST, path, stage, page_path: seen.path, fallback: seen.fallback, frame: seen.frame, state: seen.state };
+    if (lost && seen.path === 'webgpu') row.lost = lost;
+    const frame = await ev('JSON.stringify(window.rwgpu.geometry().frame)').then(JSON.parse);
+    const box = seen.box;
+    if (box.width !== frame[0] || box.height !== frame[1] || box.x % 1 || box.y % 1) {
+      row.error = `the canvas is laid out at ${box.width} x ${box.height} CSS pixels at (${box.x}, ${box.y}), not at the frame's ${frame.join(' x ')} on whole pixels: the check's viewport no longer fits the page`;
+    } else {
+      const shot = rgbaOfPng(await tab.screenshot(box));
+      let black = 0;
+      for (let i = 0; i < shot.rgba.length; i += 4) if (!(shot.rgba[i] | shot.rgba[i + 1] | shot.rgba[i + 2])) black++;
+      row.black = black;
+      row.pixels = shot.width * shot.height;
+      row.picture = `paused__${path}__${name}__${stage}.rgba`;
+      writeFileSync(join(out, row.picture), shot.rgba);
+      // The page may have handed the game to the CPU while the screenshot was taken: then it is not a WebGPU frame.
+      const after = await look();
+      if (after.path !== seen.path) row.error = `the page went from ${seen.path} to ${after.path} (${after.fallback}) while the screen was read`;
+      else if (seen.path === 'webgpu' && !row.lost) row.frames_line = `${name} ${PAUSED_TEST} ${seen.frame} ${shot.width} ${shot.height} ${row.picture}`;
+    }
+    rows.push(row);
+    log(`  paused, ${stage}: ${seen.path}, frame ${seen.frame}, state ${seen.state}${row.error ? ': ' + row.error : `, ${row.black} of ${row.pixels} pixels black`}${row.lost ? `; the device is lost: ${row.lost}` : ''}`);
+  };
+  await settle(`=== ${PAUSED_WIDTH}`);
+  const before = await look();
+  await shoot('arrival');
+  await ev(`document.getElementById('screen').style.setProperty('width', '480px', 'important')`);
+  await settle('=== 480');
+  await ev(`document.getElementById('screen').style.removeProperty('width')`);
+  await settle(`=== ${PAUSED_WIDTH}`);
+  await shoot('canvas-resized');
+  await tab.viewport([1000, 900]);
+  await settle(`!== ${PAUSED_WIDTH}`);
+  await tab.viewport(PAUSED_VIEW);
+  await settle(`=== ${PAUSED_WIDTH}`);
+  await shoot('viewport-resized');
+  const end = await look();
+  await tab.close();
+  // What the page did while it was paused, from the first screenshot to the last: four resizes in between. A
+  // page that handed the game to the CPU meanwhile counts the CPU's draws from there (`path_before`).
+  const cost = { path, path_before: before.path, page_path: end.path, note: end.note, resizes: 4,
+    animation_frames: end.animation_frames - before.animation_frames,
+    draws: end.draws - before.draws, shown: end.shown - before.shown };
+  log(`  paused: ${cost.animation_frames} animation frames, ${cost.draws} frames drawn, ${cost.shown} shown again, ${cost.resizes} resizes`);
+  return { rows, cost };
+}
+
 async function main() {
   const program = browser();
   if (!program) {
@@ -316,7 +461,7 @@ async function main() {
   const result = {
     browser: null, program: basename(program), flags, download,
     bytes: download.reduce((n, f) => n + f.bytes, 0), gzip: download.reduce((n, f) => n + f.gzip, 0),
-    paths: {}, measure: {}, served: [],
+    paths: {}, measure: {}, served: [], paused: [], paused_cost: [],
   };
   const b = await launch(program, flags);
   result.browser = b.product;
@@ -373,6 +518,13 @@ async function main() {
           await fresh.close();
         } else {
           await tab.close();
+        }
+        if (name === 'tiny_town' && (path === 'webgpu' || path === 'cpu')) {
+          const played = run.playtests.find((r) => r.test === PAUSED_TEST);
+          const p = await pausedCheck(b, server.url, path, name, played ? played.frame : 0);
+          result.paused.push(...p.rows);
+          result.paused_cost.push(p.cost);
+          for (const row of p.rows) if (row.frames_line) frames.push(row.frames_line);
         }
       }
       await server.stop();

@@ -34,8 +34,8 @@ agents. This folder is everything you start from.
 
 | | |
 |---|---|
-| **Decided by the owner** | The studio is a separate open-source project, led by its own agent. It is branded with the firm, 16X Brains, in the way of DiskUse16x, and not named after the engine. It is a game-building studio now, and may support other ways to build later. Claude Code and Codex are built into it, each reachable by its command line or through the Claude desktop app. Under the hood it does things the engine's way: files are the truth, and it uses the engine's commands. It reports to the engine's GitHub through a secure channel. It works around an engine limit on its own side until the engine's next version, then asks its user to update the project and drops the workaround. It is told early what the engine plans, so that it can leave room. Its name is GameStudio16x. |
-| **Proposed here, for the owner's yes** | How a report proves its channel (part 3). Who the producer is, the order of operating systems, the licence, what a person may edit by hand (part 2, "Decisions for the owner"). |
+| **Decided by the owner** | The studio is a separate open-source project, led by its own agent. It is branded with the firm, 16X Brains, in the way of DiskUse16x, and not named after the engine. It is a game-building studio now, and may support other ways to build later. Claude Code and Codex are built into it, each reachable by its command line or through the Claude desktop app. Under the hood it does things the engine's way: files are the truth, and it uses the engine's commands. It reports to the engine's GitHub through a secure channel. It works around an engine limit on its own side until the engine's next version, then asks its user to update the project and drops the workaround. It is told early what the engine plans, so that it can leave room. Its name is GameStudio16x and its licence is Apache-2.0. |
+| **Proposed here, for the owner's yes** | How a report proves its channel (part 3). Who the producer is, the order of operating systems, what a person may edit by hand (part 2, "Decisions for the owner"). |
 | **Yours** | The technology of the studio and everything inside it, chosen on measured numbers: the shell, the live view, how the engine and the agents are started, the layout of your repository. Part 2 lists options and what to measure. Record each choice with its numbers, as the engine does in its [decision records](../../decisions/README.md). |
 
 ## How the two projects talk
@@ -72,4 +72,5 @@ agents. This folder is everything you start from.
 Version 0.1.0, not yet released as a download: it is built from source. Six steps of its plan are built;
 what exists is its first template, a builder on a grid. The engine's [vision](../../vision.md) and
 [plan](../../roadmap.md) say where it goes next, and part 5 says what that means for the studio. A study of
-full 3D started on 2026-11-30 and will change part 5 when the owner has approved its proposal.
+full 3D was finished on 2026-11-30; its proposal waits for the owner, who has asked for more realism than
+its pictures show. Part 5 says what that means for the studio and changes again with the owner's answers.

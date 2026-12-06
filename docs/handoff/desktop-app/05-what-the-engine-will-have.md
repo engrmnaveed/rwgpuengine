@@ -29,7 +29,7 @@ mean a working feature.
 | An intake for reports, with states | Planned | E4 | the state of each report, in the Engine screen |
 | Aids for playtests | Planned | E1 | recording a playtest; which rules are proven |
 | Game code in Rust | Planned | E6 | a build step; code in Changes; build problems |
-| Full 3D: an open world with good-looking graphics | Decided; shape under study | E5, E7 | files of models and sounds; a map; a look view |
+| Full 3D: an open world with good-looking graphics | Decided; a proposal waits for the owner | E5, E7 | files of models and sounds; a map; a look view |
 | More templates: strategy, city builder, car-building, children's | Decided as a direction | E8 | views that a kind of game brings with it |
 | Sound | Decided as a mechanism | with a template | a list of sound events; playback in the live view |
 | A long-running session of the engine | Open | none | the engine boundary of part 2 |
@@ -51,7 +51,7 @@ template's and not the engine's.
 | Strategy, for teenagers and adults | Decided as a kind. Needs game code. |
 | City builder, with the reach of Cities: Skylines | Decided as a kind. Needs game code, then people and traffic. |
 | Car-building and simulation | Decided as a kind. Needs movement off the grid and physics. |
-| Open world in full 3D | Decided as a kind. Under study now. |
+| Open world in full 3D | Decided as a kind. Studied; a proposal waits for the owner. |
 
 **Planned shape (piece E2), a draft:**
 
@@ -150,25 +150,36 @@ explain.
 ## Full 3D: the open-world template
 
 **Decided as a direction** by the owner on 2026-11-30: the engine carries full 3D games with good-looking
-graphics, through a template with budgets of its own. **Its shape is under study** (piece E5, started that
-day). The study's questions say what may arrive; none of it is designed:
+graphics, through a template with budgets of its own. **A study has measured it** (piece E5): its
+[proposal](../../proposals/open-world.md) has eight points that wait for the owner's approval, and nothing
+of it is built. The same day the owner said that the reference game **needs more realism** than the
+study's pictures, which were models written as text with textures made by rule. So expect more than text
+in a project: models and textures as files, each with its source and its licence.
 
-| the study asks about | if it arrives, a project gains | the studio would want |
+What the proposal holds, and what each would mean for the studio. All of it is proposed, none approved:
+
+| the proposal | if it is built, a project gains | the studio would want |
 |---|---|---|
-| A world off the grid | positions and turns that are not cells | an inspector that does not assume cells |
-| Models and textures | files that are not text, perhaps large, each with a licence | a browser of these files with previews, sizes and licences |
-| The look: materials, sun and sky, shadows, night | a picture that needs a GPU, and a time of day | a control for the time of day; the frame time against its budget |
-| What stays pixel-exact | perhaps two pictures of one frame: an exact one of the structure, and the GPU's of the look | a switch between the two; picture differences that understand a tolerance |
-| Physics | bodies, collisions | a view that draws them over the game |
-| People and animation | motion data | a preview of a figure moving |
-| A large world from text | a city too large for one screen, loaded in parts | a map to move about on; progress while loading |
-| Traffic and people | many moving things | counts and overlays in the inspector |
+| Places off the grid: `at` in metres and a `heading` in degrees, beside cells | things that stand anywhere and face any way | an inspector that does not assume cells |
+| Models and textures as files, named in a list with address, hash and licence, fetched into a folder git ignores | files that are not text, perhaps large | a browser of these files with previews, sizes, licences and whether each is fetched |
+| The look: textures, a sun with shadows, a sky, lamps at night, fog | a time of day; a picture that costs more to draw | a control for the time of day; the frame time against its budget |
+| Two pictures of one frame: the CPU reference's, exact on every machine, and the GPU's, held to it within a tolerance | two pictures to compare | a switch between them; picture differences that understand a tolerance |
+| Physics on the ground plane: a car that drives and collides, a person stopped by walls | bodies | a view that draws them over the game |
+| People in parts that swing as they walk | figures that move | a preview of a figure moving |
+| A sound list beside the list of things to draw | what sounds now, with loudness and pitch | that list in the World screen; playback in the live view |
+| A district from a plan of text, loaded in parts as the player moves | a city too large for one screen | a map to move about on; progress while loading |
+| Traffic and people on the roads | many moving things | counts and overlays in the inspector |
+| Game code that rebuilds in 0.13 to 0.29 s after an edit (measured) | a short build | the "building" state, shown briefly |
+
+Its reference game is drafted as [Lantern Quarter](../../games/lantern-quarter.md), a courier's night shift
+in one district. The draft says "all art is text", which the owner's answer on realism changes.
 
 **The studio leaves room for:** three areas that a grid builder's project leaves empty: **Files** (models,
-textures, sounds), **Map** (a large world from above), and **Look** (the GPU's picture, the time of day,
-the frame time). And one assumption to avoid everywhere: that a position is a cell.
+textures, sounds, with their licences), **Map** (a large world from above), and **Look** (the two
+pictures, the time of day, the frame time). And one assumption to avoid everywhere: that a position is a
+cell.
 
-When the owner has approved the study's proposal, this section is rewritten from it.
+This section is rewritten again when the owner has answered the proposal's points.
 
 ## More templates
 
