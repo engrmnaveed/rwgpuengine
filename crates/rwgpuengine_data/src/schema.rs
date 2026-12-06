@@ -61,6 +61,8 @@ pub enum Ty {
     Strs,
     /// Non-empty list of names, with a limit on how many (E0209 beyond it).
     Names(&'static limits::Limit),
+    /// Non-empty list of words, each one of these and none twice.
+    Words(&'static [&'static str]),
     /// Table of prop name -> prefab name (`counts`).
     Counts,
     Table(&'static Spec),
@@ -143,6 +145,9 @@ pub const BLOCK_REASONS: &[&str] =
 pub const REFUSE_REASONS: &[&str] = &["edge", "terrain", "occupied", "touching", "funds"];
 /// Names that refer to something other than an entity in `[[connect]]`.
 pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
+/// The parts of the engine a template can use (`[template] parts`, ADR 0033).
+pub const TEMPLATE_PARTS: &[&str] =
+    &["grid", "shapes", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player"];
 
 // ---------------------------------------------------------------------------
 // Project file: rwgpu.toml
@@ -1071,6 +1076,41 @@ pub static SHOT: Spec = Spec {
     ],
 };
 
+// ---------------------------------------------------------------------------
+// A template's file: templates/NAME/template.toml (in the engine's repository)
+
+pub static TEMPLATE_FILE: Spec = Spec {
+    id: "template-file",
+    title: "template.toml",
+    doc: cli_text(
+        "A template of the engine: the engine set up for one kind of game (ADR 0033). Its folder in the engine's \
+         repository, templates/NAME, holds this file and the starter project `rwgpu new --template NAME` writes \
+         (the folder `starter`). `rwgpu templates` lists the templates this rwgpu holds.",
+    ),
+    fields: &[req("template", Ty::Table(&TEMPLATE), "The template.")],
+};
+
+pub static TEMPLATE: Spec = Spec {
+    id: "template",
+    title: "[template]",
+    doc: cli_text(
+        "What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: \
+         `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and \
+         `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same \
+         pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a \
+         window: `rwgpu play`), `web-player` (the WebGPU web player) and `cpu-web-player` (the CPU web player, \
+         rwgpuengine_web.wasm).",
+    ),
+    fields: &[
+        req("name", Ty::Name, "The template's name: its folder's name, as `rwgpu new --template` takes it."),
+        req("kind", Ty::Str, "The kind of game, in a few words."),
+        opt("about", Ty::Str, None, "What games it is for and how they look, in a sentence or two."),
+        req("parts", Ty::Words(TEMPLATE_PARTS), "The parts of the engine it uses."),
+        req("budgets", Ty::Name, "Its table in the engine's budgets.toml, [template.NAME]."),
+        req("reference_game", Ty::Str, "The example of the engine's repository that proves it."),
+    ],
+};
+
 /// Every spec, for `rwgpu explain`, docs and schema export.
 pub static ALL_SPECS: &[&Spec] = &[
     &PROJECT_FILE,
@@ -1106,6 +1146,8 @@ pub static ALL_SPECS: &[&Spec] = &[
     &INPUT_CAMERA,
     &EXPECT,
     &SHOT,
+    &TEMPLATE_FILE,
+    &TEMPLATE,
 ];
 
 /// File-level specs, exported as JSON Schemas.
@@ -1155,6 +1197,10 @@ impl Ty {
             Ty::Codes => "a list of warning codes like [\"W0201\"]".into(),
             Ty::Strs => "a list of strings like [\"ggw\", \"gww\"]".into(),
             Ty::Names(_) => "a list of names like [\"road\", \"bridge\"]".into(),
+            Ty::Words(values) => {
+                let list: Vec<String> = values.iter().map(|v| format!("\"{v}\"")).collect();
+                format!("a list of words, each one of {}, none twice", list.join(", "))
+            }
             Ty::Counts => "a table of prop names to prefab names like { houses = \"house\" }".into(),
             Ty::Table(spec) => format!("a table ({})", spec.title),
             Ty::Tables(spec) | Ty::TablesUpTo(spec, _) => format!("an array of tables ({})", spec.title),
@@ -1187,6 +1233,7 @@ impl Ty {
             Ty::Scalar => "bool \\| number \\| string".into(),
             Ty::Codes => "[\"W....\", ...]".into(),
             Ty::Strs | Ty::Names(_) => "[\"...\", ...]".into(),
+            Ty::Words(values) => format!("[{}, ...]", values.join(" \\| ")),
             Ty::Counts => "table: prop = \"prefab\"".into(),
             Ty::Table(spec) => format!("table: {}", spec.id),
             Ty::Tables(spec) | Ty::TablesUpTo(spec, _) => format!("[[{}]]", spec.title.trim_matches(['[', ']'])),
@@ -1443,6 +1490,26 @@ impl Checker<'_> {
                     let mut ok = true;
                     for item in items {
                         ok &= self.value(item, each, label);
+                    }
+                    ok
+                }
+                _ => wrong_type(self),
+            },
+            Ty::Words(values) => match node.as_array() {
+                Some(items) if !items.is_empty() => {
+                    let mut ok = true;
+                    for (i, item) in items.iter().enumerate() {
+                        if !self.value(item, &Ty::Enum(values), label) {
+                            ok = false;
+                        } else if items[..i].iter().any(|seen| seen.as_str() == item.as_str()) {
+                            let word = item.as_str().unwrap_or_default();
+                            self.error(
+                                Diagnostic::new(&codes::INVALID_VALUE, format!("`{label}` names {word:?} twice"))
+                                    .at(self.src, item.span)
+                                    .hint("name each one once"),
+                            );
+                            ok = false;
+                        }
                     }
                     ok
                 }
@@ -1775,6 +1842,11 @@ fn ty_schema(ty: &Ty) -> Json {
             .with("items", ty_schema(&Ty::Name))
             .with("minItems", 1)
             .with("maxItems", limit.value),
+        Ty::Words(values) => Json::object()
+            .with("type", "array")
+            .with("items", ty_schema(&Ty::Enum(values)))
+            .with("minItems", 1)
+            .with("uniqueItems", true),
         Ty::Counts => Json::object()
             .with("type", "object")
             .with("additionalProperties", Json::object().with("type", "string").with("pattern", "^[A-Za-z0-9_/-]+$")),

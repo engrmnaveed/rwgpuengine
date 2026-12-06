@@ -17,6 +17,7 @@ use crate::args::{self, COMMANDS, Parsed};
 use crate::docs;
 use crate::out::{Outcome, display_path};
 use crate::project::{Located, io_err, locate, write_file};
+use crate::templates;
 
 macro_rules! tri {
     ($e:expr) => {
@@ -30,36 +31,16 @@ macro_rules! tri {
 // ---------------------------------------------------------------------------
 // new
 
-const TEMPLATE: &[(&str, &str)] = &[
-    ("rwgpu.toml", include_str!("../template/rwgpu.toml")),
-    ("scenes/main.toml", include_str!("../template/scenes/main.toml")),
-    ("prefabs/player.toml", include_str!("../template/prefabs/player.toml")),
-    ("prefabs/wall.toml", include_str!("../template/prefabs/wall.toml")),
-    ("prefabs/crate.toml", include_str!("../template/prefabs/crate.toml")),
-    ("prefabs/door.toml", include_str!("../template/prefabs/door.toml")),
-    ("prefabs/plate.toml", include_str!("../template/prefabs/plate.toml")),
-    ("tests/smoke.toml", include_str!("../template/tests/smoke.toml")),
-    (".gitignore", include_str!("../template/gitignore")),
-    ("CLAUDE.md", include_str!("../template/CLAUDE.md")),
-];
-
-/// The starter project's files, rendered for `name`.
-pub fn template_files(name: &str) -> Vec<(String, String)> {
-    let engine = rwgpuengine_data::load::major_minor(rwgpuengine_core::ENGINE_VERSION);
-    let mut files: Vec<(String, String)> = TEMPLATE
-        .iter()
-        .map(|(p, t)| (p.to_string(), t.replace("{{name}}", name).replace("{{engine}}", &engine)))
-        .collect();
-    files.push(("AGENTS.md".into(), docs::project_agents_md(name)));
-    files
-}
-
 pub fn new(p: &Parsed) -> Outcome {
     let Some(target) = p.positional(0) else {
         return Outcome::usage(args::bad_arg(
             "`rwgpu new` needs a folder name".into(),
             Some("rwgpu new my-game".into()),
         ));
+    };
+    let template = match templates::find(p.value("--template").unwrap_or(templates::DEFAULT)) {
+        Ok(t) => t,
+        Err(d) => return Outcome::usage(d),
     };
     let dir = PathBuf::from(target);
     if dir.exists() && std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(true) {
@@ -70,7 +51,7 @@ pub fn new(p: &Parsed) -> Outcome {
     }
     let folder = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "game".into());
     let name = p.value("--name").map(str::to_string).unwrap_or(folder).replace('"', "'");
-    let files = template_files(&name);
+    let files = template.files(&name);
     for (rel, text) in &files {
         tri!(write_file(&dir.join(rel), text.as_bytes()));
     }
@@ -80,12 +61,58 @@ pub fn new(p: &Parsed) -> Outcome {
     let mut o = Outcome::new(report.ok()).with_root(&dir);
     o.diagnostics = report.diagnostics;
     let list: Vec<Json> = files.iter().map(|(f, _)| Json::from(f.as_str())).collect();
-    o.data = Json::object().with("name", name.as_str()).with("files", list);
+    o.data = Json::object().with("name", name.as_str()).with("template", template.name).with("files", list);
     o.line(format!("created {} `{name}` with {} files", display_path(&dir), files.len()));
     for (f, _) in &files {
         o.line(format!("  {f}"));
     }
     o.line(format!("\nnext: cd {} && rwgpu check && rwgpu test   (then read AGENTS.md)", display_path(&dir)));
+    o.settle()
+}
+
+// ---------------------------------------------------------------------------
+// templates
+
+pub fn templates_cmd() -> Outcome {
+    let mut o = Outcome::new(true);
+    o.line(format!(
+        "templates in rwgpu {} (`rwgpu new PATH --template NAME`; with no --template, {})",
+        rwgpuengine_core::ENGINE_VERSION,
+        templates::DEFAULT
+    ));
+    let mut list = Vec::new();
+    for t in templates::ALL {
+        let def = match t.def() {
+            Ok(def) => def,
+            Err(diags) => {
+                o.diagnostics.extend(diags);
+                continue;
+            }
+        };
+        let files: Vec<String> = t.file_names().into_iter().map(String::from).collect();
+        let default = t.name == templates::DEFAULT;
+        o.line(format!("\n{}  {}{}", t.name, def.kind, if default { "  (the default)" } else { "" }));
+        if let Some(about) = &def.about {
+            o.line(format!("  {about}"));
+        }
+        o.line(format!("  parts: {}", def.parts.join(", ")));
+        o.line(format!("  reference game: {}", def.reference_game));
+        o.line(format!("  budgets: [template.{}] in the engine's budgets.toml", def.budgets));
+        o.line(format!("  starter: {}", files.join(", ")));
+        let words = |v: &[String]| Json::Arr(v.iter().map(Json::from).collect());
+        list.push(
+            Json::object()
+                .with("name", t.name)
+                .with("kind", def.kind.as_str())
+                .with("about", def.about.clone())
+                .with("parts", words(&def.parts))
+                .with("budgets", def.budgets.as_str())
+                .with("reference_game", def.reference_game.as_str())
+                .with("default", default)
+                .with("files", words(&files)),
+        );
+    }
+    o.data = Json::object().with("default", templates::DEFAULT).with("templates", list);
     o.settle()
 }
 

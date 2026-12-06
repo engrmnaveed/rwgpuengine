@@ -1,8 +1,8 @@
 # Architecture
 
 How rwgpuengine is built, for people who contribute by hand: the crates and their layers, the data flow of
-a command, the world and its step, determinism, rendering, the players, the agent surface, and how the
-documents are made. Decisions behind each choice are in [decisions/](decisions/README.md); the vision is in
+a command, the world and its step, determinism, rendering, the players, the agent surface, templates and
+their budgets, and how the documents are made. Decisions behind each choice are in [decisions/](decisions/README.md); the vision is in
 [vision.md](vision.md); where the work stands is in the [plan](roadmap.md). This page follows the code: a
 pull request that changes the architecture changes this page too.
 
@@ -36,8 +36,10 @@ pull request that changes the architecture changes this page too.
                 │             colors, suggestions. Zero dependencies.            │
                 └──────────────────────────────────────────────────────────────┘
  rented         toml_edit (parsing) · png (encode/decode)
- dev tooling    xtask: the gates (ci, gpu), release builds (dist), benches, the generated docs, the link
-                check and the project view (docs, site); AGENTS.md lists its commands
+ templates      templates/NAME: template.toml + starter/, held inside rwgpu (rwgpuengine_cli::templates)
+ dev tooling    xtask: the gates (ci, gpu) and the budgets (budgets.rs), release builds (dist), benches,
+                the generated docs, the link check and the project view (docs, site); AGENTS.md lists its
+                commands
 ```
 
 Dependency rule: arrows only point down. `rwgpuengine_sim` knows nothing about rendering; `rwgpuengine_render` reads
@@ -368,7 +370,8 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
 Town's catalog of buildings among them; a town of 5,000 boxes under five cameras; a scene per rule under iso
 and perspective cameras, one of them every shape at every turn; three copies of what random scenes found;
 200 random scenes and 100 random scenes of shapes, the same on every run). A pixel that differs must lie on an
-edge of the reference picture, and a scene may have at most `pixels_apart` of them (`budgets.toml`). There
+edge of the reference picture, and a scene may have at most `pixels_apart` of them (`budgets.toml`, an
+engine row). There
 is no per-channel tolerance. No GPU picture is ever a reference image: they differ between systems by a
 few edge pixels, and the CPU reference does not.
 
@@ -408,11 +411,37 @@ a playtest can make whatever a person did.
 - **Docs**: `rwgpu docs` and the AGENTS.md written by `rwgpu new` are generated from the registries of
   the running binary.
 
+## Templates and their budgets
+
+[ADR 0033](decisions/0033-templates-and-their-budgets.md). A template is the engine set up for one kind of
+game ([vision](vision.md#templates)), a folder of the repository:
+
+```text
+ templates/grid-builder/
+   template.toml   kind of game, parts of the engine, `budgets` (its table), reference_game
+   starter/        the project `rwgpu new --template grid-builder` writes (`gitignore` becomes .gitignore)
+
+ rwgpu (rwgpuengine_cli::templates)   every template's file and starter, include_str!
+   rwgpu templates                    lists them; each file read by rwgpuengine_data::template
+   rwgpu new PATH [--template NAME]   the starter + an AGENTS.md of this version; default grid-builder
+
+ budgets.toml        [engine.SECTION]           every template: the repository, the rwgpu program,
+                                                the runtime's and the players' dependencies and builds,
+                                                the GPU against the reference
+                     [template.NAME.SECTION]    one template's: downloads, times on its games
+ xtask/src/budgets.rs ROWS (every row: home, gate, time or not) → report: each measurement against the
+                     engine's limit or each template's own; a time over its limit measured again (3 at most)
+```
+
+A test in `rwgpuengine_cli` holds the list inside `rwgpu` to the folders; `cargo xtask budgets`,
+`repo-check` and `gpu` read `budgets.toml` and check it against the templates: each names a table, each
+table has a template, each reference game is an example the gate plays.
+
 ## The web player
 
 [ADR 0024](decisions/0024-web-player-on-webgpu.md). `rwgpuengine_player`'s library built for wasm32 is one
-module, with the glue the `wasm-bindgen` tool writes; what a browser downloads is a budget row of
-`[players]` in `budgets.toml`.
+module, with the glue the `wasm-bindgen` tool writes; what a browser downloads is a budget row of each
+template, `players.web_download_bytes` in `budgets.toml`.
 It holds the engine, the GPU renderer on WebGPU and the CPU reference painter. The page's own script
 (`players/rwgpuengine_player/web/player.js`, no framework, no build step) hands it the canvas, the events
 and the animation frames:
@@ -467,6 +496,8 @@ the plan builds game code in Rust.
   Docs and schemas follow from the registry.
 - **New diagnostic**: add it to `rwgpuengine_core::codes` (next free number in its range, never reuse).
 - **New command**: add a `Command` to `args::COMMANDS` and dispatch it in `lib.rs`.
+- **New template**: a folder `templates/NAME` (its file and its starter), a `Template` in
+  `rwgpuengine_cli::templates`, a table `[template.NAME]` in `budgets.toml`.
 
 ## The documents and the project view
 

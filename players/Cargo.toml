@@ -1,7 +1,7 @@
 # The players' half of rwgpuengine: everything that needs a GPU.
 #
 # This is its own workspace, with its own Cargo.lock and its own budgets
-# (budgets.toml, [players]). The agent's half is the workspace one folder up;
+# (budgets.toml, the `players` rows of [engine] and of each template). The agent's half is the workspace one folder up;
 # wgpu is not in its lockfile, so no command there can compile it
 # (docs/decisions/0021-wgpu-renderer-held-to-the-reference.md).
 #

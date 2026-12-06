@@ -31,7 +31,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
-      # The [time] budgets are written for the reference machine; runners are slower.
+      # The time budgets are written for the reference machine; runners are slower.
       RWGPU_TIME_BUDGET_SCALE: "4"
     steps:
       - uses: actions/checkout@v7

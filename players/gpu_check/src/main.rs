@@ -4,7 +4,7 @@
 //! compares the pictures. There is no per-channel tolerance: a pixel that
 //! differs must lie on an edge of the reference picture (the reference knows
 //! who owns each pixel), and a scene may have only so many of them
-//! (`budgets.toml`, `[players] pixels_apart`).
+//! (`budgets.toml`, `[engine.players] pixels_apart`).
 //!
 //! Run it through `cargo xtask gpu`, which also measures the players'
 //! dependency and build budgets. Options when run by hand:

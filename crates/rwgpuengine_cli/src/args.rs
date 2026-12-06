@@ -150,10 +150,36 @@ pub static COMMANDS: &[Command] = &[
         name: "new",
         summary: "Create a project from the starter template",
         args: &[("PATH", "Folder to create (must not exist or be empty).")],
-        flags: &[flag("--name", Some("NAME"), "Project name (default: the folder name)."), JSON],
-        details: "Writes rwgpu.toml, a starter scene, prefabs, a playtest and an AGENTS.md generated for this \
-                  rwgpu version, then checks the result.",
-        examples: &["rwgpu new my-game", "rwgpu new games/maze --name \"Maze\""],
+        flags: &[
+            flag("--name", Some("NAME"), "Project name (default: the folder name)."),
+            flag(
+                "--template",
+                Some("NAME"),
+                "The template to start from (`rwgpu templates` lists them; E0009 for another name). Default: \
+                 grid-builder.",
+            ),
+            JSON,
+        ],
+        details: "Writes the template's starter project, rwgpu.toml, a starter scene, prefabs and a playtest, and an \
+                  AGENTS.md generated for this rwgpu version, then checks the result. With no --template it is the \
+                  grid builder's (`grid-builder`).",
+        examples: &[
+            "rwgpu new my-game",
+            "rwgpu new games/maze --name \"Maze\"",
+            "rwgpu new town --template grid-builder",
+        ],
+    },
+    Command {
+        name: "templates",
+        summary: "List the templates `rwgpu new` can start a project from",
+        args: &[],
+        flags: &[JSON],
+        details: "A template is the engine set up for one kind of game: a starter project, the parts of the engine \
+                  that kind of game uses, its budgets and a reference game that proves it (ADR 0033). Each is a \
+                  folder of the engine's repository, templates/NAME, held inside rwgpu. Lists each one's name, kind \
+                  of game, parts, reference game, its table in the engine's budgets.toml and the files `rwgpu new \
+                  --template NAME` writes.",
+        examples: &["rwgpu templates", "rwgpu templates --json"],
     },
     Command {
         name: "check",

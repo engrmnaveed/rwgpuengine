@@ -13,6 +13,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0006](#e0006) | `player-not-found` | The native player is not installed |
 | [E0007](#e0007) | `web-tool-missing` | The wasm-bindgen tool is missing |
 | [E0008](#e0008) | `web-player-not-found` | No web player was found |
+| [E0009](#e0009) | `unknown-template` | No template has that name |
 | [W0001](#w0001) | `export-extra-files` | The export folder holds other files |
 | [E0101](#e0101) | `toml-syntax` | Invalid TOML syntax |
 | [E0102](#e0102) | `wrong-type` | Value has the wrong type |
@@ -160,6 +161,18 @@ Fix: from a clone of the rwgpuengine repository, `cargo xtask dist` builds
 `rwgpu` and puts both players next to it (`target/release/`; with `--agent`,
 the CPU player only). Or build one and name it with the flag or the variable,
 or copy it next to `rwgpu`.
+
+## E0009
+
+**No template has that name** (`unknown-template`, error)
+
+`rwgpu new --template NAME` starts a project from one of the templates this
+`rwgpu` holds, and none has that name. A template is the engine set up for one
+kind of game: a starter project, the parts of the engine that kind of game
+uses, its budgets and a reference game (ADR 0033). `rwgpu new` with no
+`--template` uses the grid builder, `grid-builder`.
+
+Fix: `rwgpu templates` lists the templates by name; use one of those names.
 
 ## W0001
 

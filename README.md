@@ -162,7 +162,8 @@ cargo xtask gpu       # the players' half: the wgpu renderer against the CPU ref
 ```
 
 Hard limits in [budgets.toml](budgets.toml) fail the build (wasm size, CLI size, dependency count,
-zero proc macros, frame time, smoke-chain time, rebuild time). The wasm check needs Node.js; without it the
+zero proc macros, frame time, smoke-chain time, rebuild time): the engine's rows hold for every template,
+and each template has its own table ([templates/](templates/grid-builder/template.toml), `rwgpu templates`). The wasm check needs Node.js; without it the
 check is skipped locally and CI still runs it. Conventions: [docs/conventions.md](docs/conventions.md).
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Agents working on this repo: start with [AGENTS.md](AGENTS.md).
 

@@ -123,6 +123,15 @@ Fix: from a clone of the rwgpuengine repository, `cargo xtask dist` builds
 the CPU player only). Or build one and name it with the flag or the variable,
 or copy it next to `rwgpu`.";
 
+    UNKNOWN_TEMPLATE = "E0009", "unknown-template", Error, "No template has that name",
+"`rwgpu new --template NAME` starts a project from one of the templates this
+`rwgpu` holds, and none has that name. A template is the engine set up for one
+kind of game: a starter project, the parts of the engine that kind of game
+uses, its budgets and a reference game (ADR 0033). `rwgpu new` with no
+`--template` uses the grid builder, `grid-builder`.
+
+Fix: `rwgpu templates` lists the templates by name; use one of those names.";
+
     EXPORT_EXTRA_FILES = "W0001", "export-extra-files", Warning, "The export folder holds other files",
 "`rwgpu export web --force` wrote into a folder that already held files it
 does not write. They were left as they are. A web host that publishes the

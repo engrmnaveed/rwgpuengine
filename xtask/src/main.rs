@@ -53,6 +53,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::Instant;
 
+mod budgets;
 mod cli_texts;
 mod dist;
 mod links;
@@ -71,7 +72,6 @@ mod web;
 
 use rwgpuengine_core::diag::SourceFile;
 use rwgpuengine_core::json::Json;
-use rwgpuengine_data::node::{Table, parse_toml};
 
 type Result<T = ()> = std::result::Result<T, String>;
 
@@ -283,7 +283,7 @@ fn pages(args: &[String]) -> Result {
     let expected = web::expected(&cli, &[PAGES_GAME])?;
     let gpu_check =
         root().join("players/target-release/release").join(format!("gpu_check{}", std::env::consts::EXE_SUFFIX));
-    let pixels_apart = Budgets::load()?.limit("players", "pixels_apart");
+    let pixels_apart = load_budgets()?.engine("players.pixels_apart");
     let mut summary = Vec::new();
     for at in [base.as_str(), "/"] {
         let served = web::Served::Export { folders: &out, base: at };
@@ -441,10 +441,7 @@ fn same_folders(a: &Path, b: &Path) -> Result<Vec<PathBuf>> {
 /// `cargo xtask repo-check`: the first step of `ci`, before anything is built.
 fn repo_check() -> Result {
     step("repository: no home path, no build output, no oversized file");
-    let max = Budgets::load()?.limit("repo", "file_bytes");
-    if max <= 0 {
-        return Err("budgets.toml: `[repo] file_bytes` is missing".into());
-    }
+    let max = load_budgets()?.engine("repo.file_bytes");
     repo::check(&root(), max as u64)
 }
 
@@ -547,7 +544,8 @@ fn smoke() -> Result<u128> {
         Ok(j)
     };
 
-    call(&["new", "demo"], &dir)?;
+    // The grid builder's starter: the scene below uses its prefabs.
+    call(&["new", "demo", "--template", "grid-builder"], &dir)?;
     let project = dir.join("demo");
     // Step 2 of the milestone: write a small isometric scene as a text file.
     let scene = r##"
@@ -745,180 +743,130 @@ fn links_report() -> Result {
 }
 
 // ---------------------------------------------------------------------------
-// Budgets
+// Budgets (budgets.rs, ADR 0033)
 
-struct Budgets(Table);
-
-impl Budgets {
-    fn load() -> Result<Budgets> {
-        let path = root().join("budgets.toml");
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let table = parse_toml(&SourceFile::new("budgets.toml", text)).map_err(|d| d.render_human())?;
-        Ok(Budgets(table))
-    }
-
-    fn limit(&self, section: &str, key: &str) -> i64 {
-        self.0.table(section).and_then(|t| t.int(key)).unwrap_or(0)
-    }
-
-    /// A `[time]` limit. The limits are written for the reference machine
-    /// (see budgets.toml); `RWGPU_TIME_BUDGET_SCALE=4` multiplies them for
-    /// slower machines such as CI runners, so a regression of many times
-    /// still fails there.
-    fn time(&self, key: &str) -> i64 {
-        self.scaled("time", key)
-    }
-
-    /// A time limit in any section, scaled the same way.
-    fn scaled(&self, section: &str, key: &str) -> i64 {
-        let scale = std::env::var("RWGPU_TIME_BUDGET_SCALE").ok().and_then(|v| v.parse::<i64>().ok()).unwrap_or(1);
-        self.limit(section, key) * scale.max(1)
-    }
-}
-
-struct Report {
-    rows: Vec<(String, i64, i64)>,
-}
-
-impl Report {
-    fn add(&mut self, name: &str, measured: i64, limit: i64) {
-        self.rows.push((name.to_string(), measured, limit));
-    }
-
-    fn print_and_check(&self) -> Result {
-        eprintln!("\n{:<32} {:>14} {:>14}  status", "budget", "measured", "limit");
-        let mut over = Vec::new();
-        for (name, m, l) in &self.rows {
-            let status = if *l == 0 && name != "deps.proc_macro_crates" {
-                "not enforced"
-            } else if m <= l {
-                "ok"
-            } else {
-                over.push(name.clone());
-                "OVER"
-            };
-            eprintln!("{name:<32} {m:>14} {l:>14}  {status}");
+/// budgets.toml, checked against the templates `rwgpu` holds: each names a
+/// table there, each table is named by one, and each reference game is an
+/// example the gate plays. Time limits are multiplied by
+/// RWGPU_TIME_BUDGET_SCALE (CI uses 4).
+fn load_budgets() -> Result<budgets::Budgets> {
+    let path = root().join("budgets.toml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let scale = std::env::var("RWGPU_TIME_BUDGET_SCALE").ok().and_then(|v| v.parse::<i64>().ok()).unwrap_or(1);
+    let b = budgets::Budgets::parse(&SourceFile::new("budgets.toml", text), scale).map_err(|p| p.join("\n"))?;
+    let mut defs = Vec::new();
+    let mut problems = Vec::new();
+    for t in rwgpuengine_cli::templates::ALL {
+        match t.def() {
+            Ok(def) => {
+                if !EXAMPLES.contains(&def.reference_game.as_str()) {
+                    problems.push(format!(
+                        "{}: reference_game `{}` is not one of the examples the gate plays ({})",
+                        t.path(),
+                        def.reference_game,
+                        EXAMPLES.join(", ")
+                    ));
+                }
+                defs.push(def);
+            }
+            Err(diags) => problems.extend(diags.iter().map(|d| d.render_human())),
         }
-        if over.is_empty() { Ok(()) } else { Err(format!("over budget: {}", over.join(", "))) }
     }
+    problems.extend(b.check_templates(&defs));
+    if problems.is_empty() { Ok(b) } else { Err(problems.join("\n")) }
 }
 
+/// A bench of xtask run as a release build, its numbers on stdout.
+fn release_bench(machine: &dist::Machine, bench: &str) -> Result<Vec<i64>> {
+    let out =
+        dist::release_command(machine, &root(), &["run", "--release", "--quiet", "--package", "xtask", "--", bench])
+            .output()
+            .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("{bench} failed: {}", String::from_utf8_lossy(&out.stderr)));
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let numbers: Vec<i64> = text.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+    eprintln!("{bench}: {}", text.trim());
+    Ok(numbers)
+}
+
+/// `cargo xtask budgets`: every row of the agent's half measured, then held
+/// to the engine's limits and to each template's own.
 fn budgets() -> Result {
-    let b = Budgets::load()?;
-    let mut r = Report { rows: Vec::new() };
+    let b = load_budgets()?;
+    let mut m = budgets::Measured::default();
 
     let wasm = web()?;
-    r.add("web.wasm_bytes", file_size(&wasm)?, b.limit("web", "wasm_bytes"));
+    m.add("web.wasm_bytes", file_size(&wasm)?);
     cli_texts::check(&wasm)?;
 
     let cli = release_cli()?;
-    r.add("cli.binary_bytes", file_size(&cli)?, b.limit("cli", "binary_bytes"));
+    m.add("cli.binary_bytes", file_size(&cli)?);
 
     let (external, proc_macros) = runtime_deps()?;
     eprintln!("runtime dependency tree: {}", external.join(", "));
-    r.add("deps.runtime_crates", external.len() as i64, b.limit("deps", "runtime_crates"));
+    m.add("deps.runtime_crates", external.len() as i64);
     if !proc_macros.is_empty() {
         eprintln!("proc-macro crates in the runtime tree: {}", proc_macros.join(", "));
     }
-    r.add("deps.proc_macro_crates", proc_macros.len() as i64, b.limit("deps", "proc_macro_crates"));
+    m.add("deps.proc_macro_crates", proc_macros.len() as i64);
 
-    step("render time (release, native)");
-    check_web_profile()?;
-    // A release build like the others, so it shares their compiled crates.
+    // Each bench is a release build like the others, so it shares their
+    // compiled crates. A time over its limit is measured again (budgets::timed).
     let machine = dist::Machine::here(&root())?;
-    let out = dist::release_command(
-        &machine,
-        &root(),
-        &["run", "--release", "--quiet", "--package", "xtask", "--", "render-bench"],
-    )
-    .output()
-    .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!("render-bench failed: {}", String::from_utf8_lossy(&out.stderr)));
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let us: Vec<i64> = text.split_whitespace().filter_map(|v| v.parse().ok()).collect();
-    let &[render_us, paint_us, town_us] = us.as_slice() else {
-        return Err(format!("render-bench: expected three numbers, got `{}`", text.trim()));
+    let mut bench = |title: &str, bench: &str, rows: &[&str]| -> Result {
+        step(title);
+        let attempts = budgets::timed(&b, rows, || release_bench(&machine, bench))?;
+        for (row, a) in rows.iter().zip(attempts) {
+            m.add_attempts(row, a);
+        }
+        Ok(())
     };
-    r.add("time.render_frame_us", render_us, b.time("render_frame_us"));
-    r.add("time.paint_frame_us", paint_us, b.time("paint_frame_us"));
-    r.add("time.reference_town_frame_us", town_us, b.time("reference_town_frame_us"));
+    check_web_profile()?;
+    bench(
+        "render time (release, native)",
+        "render-bench",
+        &["time.render_frame_us", "time.paint_frame_us", "time.reference_town_frame_us"],
+    )?;
+    bench("simulation step (release, native)", "sim-step", &["time.sim_step_us"])?;
+    bench("load and check (release, native)", "load-check", &["time.load_check_ms"])?;
+    bench(
+        "the finished River Town (release, native)",
+        "river-town-bench",
+        &["time.river_town_check_us", "time.river_town_step_us", "time.river_town_frame_us"],
+    )?;
 
-    step("simulation step (release, native)");
-    let out = dist::release_command(
-        &machine,
-        &root(),
-        &["run", "--release", "--quiet", "--package", "xtask", "--", "sim-step"],
-    )
-    .output()
-    .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!("sim-step failed: {}", String::from_utf8_lossy(&out.stderr)));
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let sim_us: i64 = text.trim().parse().map_err(|_| format!("sim-step: expected a number, got `{}`", text.trim()))?;
-    r.add("time.sim_step_us", sim_us, b.time("sim_step_us"));
-
-    step("load and check (release, native)");
-    let out = dist::release_command(
-        &machine,
-        &root(),
-        &["run", "--release", "--quiet", "--package", "xtask", "--", "load-check"],
-    )
-    .output()
-    .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!("load-check failed: {}", String::from_utf8_lossy(&out.stderr)));
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let check_ms: i64 =
-        text.trim().parse().map_err(|_| format!("load-check: expected a number, got `{}`", text.trim()))?;
-    r.add("time.load_check_ms", check_ms, b.time("load_check_ms"));
-
-    step("the finished River Town (release, native)");
-    let out = dist::release_command(
-        &machine,
-        &root(),
-        &["run", "--release", "--quiet", "--package", "xtask", "--", "river-town-bench"],
-    )
-    .output()
-    .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!("river-town-bench failed: {}", String::from_utf8_lossy(&out.stderr)));
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let us: Vec<i64> = text.split_whitespace().filter_map(|v| v.parse().ok()).collect();
-    let &[check_us, step_us, frame_us] = us.as_slice() else {
-        return Err(format!("river-town-bench: expected three numbers, got `{}`", text.trim()));
-    };
-    r.add("time.river_town_check_us", check_us, b.time("river_town_check_us"));
-    r.add("time.river_town_step_us", step_us, b.time("river_town_step_us"));
-    r.add("time.river_town_frame_us", frame_us, b.time("river_town_frame_us"));
-
-    let smoke_ms = smoke()?;
-    r.add("time.smoke_chain_ms", smoke_ms as i64, b.time("smoke_chain_ms"));
+    let smoke_ms = budgets::timed(&b, &["time.smoke_chain_ms"], || Ok(vec![smoke()? as i64]))?;
+    m.add_attempts("time.smoke_chain_ms", smoke_ms.into_iter().next().unwrap_or_default());
 
     step("incremental rebuild");
     run("cargo", &["build", "--bin", "rwgpu"])?;
-    // A changed env var read by rwgpuengine_sim (option_env!) forces the same
-    // recompile as a source edit, without modifying files.
-    let probe = format!("{:?}", std::time::SystemTime::now());
-    eprintln!("$ RWGPU_REBUILD_PROBE=... cargo build --bin rwgpu");
-    let start = Instant::now();
-    let status = Command::new("cargo")
-        .args(["build", "--bin", "rwgpu"])
-        .env("RWGPU_REBUILD_PROBE", probe)
-        .current_dir(root())
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("rebuild failed".into());
-    }
-    r.add("time.incremental_rebuild_ms", start.elapsed().as_millis() as i64, b.time("incremental_rebuild_ms"));
+    let rebuild = budgets::timed(&b, &["time.incremental_rebuild_ms"], || {
+        // A changed env var read by rwgpuengine_sim (option_env!) forces the same
+        // recompile as a source edit, without modifying files.
+        let probe = format!("{:?}", std::time::SystemTime::now());
+        eprintln!("$ RWGPU_REBUILD_PROBE=... cargo build --bin rwgpu");
+        let start = Instant::now();
+        let status = Command::new("cargo")
+            .args(["build", "--bin", "rwgpu"])
+            .env("RWGPU_REBUILD_PROBE", probe)
+            .current_dir(root())
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err("rebuild failed".into());
+        }
+        Ok(vec![start.elapsed().as_millis() as i64])
+    })?;
+    m.add_attempts("time.incremental_rebuild_ms", rebuild.into_iter().next().unwrap_or_default());
 
-    r.add("tablet.startup_ms", 0, b.limit("tablet", "startup_ms"));
-    r.print_and_check()
+    m.add("tablet.startup_ms", 0);
+    let missing = m.unmeasured(budgets::Gate::Ci);
+    if !missing.is_empty() {
+        return Err(format!("budgets: declared and not measured: {}", missing.join(", ")));
+    }
+    budgets::print_and_check(&budgets::report(&b, &m))
 }
 
 /// The web profile keeps the renderer fast (ADR 0017): the size-first
@@ -1078,9 +1026,10 @@ fn gpu(args: &[String]) -> Result {
     }
     let window = flags.iter().any(|a| a == "--window");
     let players = root().join("players");
-    let b = Budgets::load()?;
-    let pixels = b.limit("players", "pixels_apart").to_string();
-    let frame_us = b.scaled("players", "gpu_frame_us").to_string();
+    let b = load_budgets()?;
+    let pixels = b.engine("players.pixels_apart").to_string();
+    // The check holds a real GPU's frame to the least limit a template gives.
+    let frame_us = b.tightest("players.gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
     let limits = ["--max-pixels", pixels.as_str(), "--frame-budget-us", frame_us.as_str()];
 
     // Release builds of the players' half go to one folder of their own.
@@ -1133,7 +1082,7 @@ fn gpu(args: &[String]) -> Result {
     step("players: tests");
     run_in(&players, "cargo", &["test", "--workspace"])?;
 
-    let mut r = Report { rows: Vec::new() };
+    let mut m = budgets::Measured::default();
     step("players: dependencies");
     // Counted for each system; each budget is held on the system where its
     // number is the largest.
@@ -1159,8 +1108,8 @@ fn gpu(args: &[String]) -> Result {
     );
     crates = crates.max(web.len());
     macros = macros.max(web_macros.len());
-    r.add("players.crates", crates as i64, b.limit("players", "crates"));
-    r.add("players.proc_macro_crates", macros as i64, b.limit("players", "proc_macro_crates"));
+    m.add("players.crates", crates as i64);
+    m.add("players.proc_macro_crates", macros as i64);
 
     step("players: clean release build (the check and the player)");
     // Emptied first, so nothing is reused; the check and the player then run
@@ -1168,11 +1117,8 @@ fn gpu(args: &[String]) -> Result {
     let _ = std::fs::remove_dir_all(&built);
     let start = Instant::now();
     let programs = players_release(&machine, &built)?;
-    r.add(
-        "players.clean_release_build_ms",
-        start.elapsed().as_millis() as i64,
-        b.scaled("players", "clean_release_build_ms"),
-    );
+    // Measured once: a second clean build would cost a minute or more.
+    m.add("players.clean_release_build_ms", start.elapsed().as_millis() as i64);
     step("players: no path of this machine in the programs");
     let paths = dist::check_artifacts(&machine, &root(), &programs);
 
@@ -1187,27 +1133,26 @@ fn gpu(args: &[String]) -> Result {
     let text = std::fs::read_to_string(&results).unwrap_or_default();
     let measured = |key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<i64>().ok());
     if let Some(px) = measured("pixels_apart") {
-        r.add("players.pixels_apart", px, b.limit("players", "pixels_apart"));
+        m.add("players.pixels_apart", px);
     }
-    if let Some(us) = measured("gpu_frame_us") {
-        // Only a real GPU is held to the frame time; a software adapter's is printed.
-        let limit = if measured("real_gpu") == Some(1) { b.scaled("players", "gpu_frame_us") } else { 0 };
-        r.add("players.gpu_frame_us", us, limit);
+    // Only a real GPU is held to the frame times; a software adapter's are printed.
+    let real_gpu = measured("real_gpu") == Some(1);
+    for row in ["gpu_frame_us", "river_town_gpu_frame_us"] {
+        if let Some(us) = measured(row) {
+            let name = format!("players.{row}");
+            if real_gpu { m.add(&name, us) } else { m.add_printed(&name, us) }
+        }
     }
-    if let Some(us) = measured("river_town_gpu_frame_us") {
-        let limit = if measured("real_gpu") == Some(1) { b.scaled("players", "river_town_gpu_frame_us") } else { 0 };
-        r.add("players.river_town_gpu_frame_us", us, limit);
-    }
-    let played = player_programs(&built, b.limit("players", "pixels_apart"), window);
+    let played = player_programs(&built, b.engine("players.pixels_apart"), window);
 
     // The web player: built, measured, and played in a browser; then every
     // example exported with it and played from the folder (ADR 0025).
     let mut browser = Ok(web::Measured::default());
     let mut exported = Ok(web::Measured::default());
-    let px_limit = b.limit("players", "pixels_apart");
+    let px_limit = b.engine("players.pixels_apart");
     match web::build(&machine) {
         Ok(dir) => {
-            r.add("players.web_download_bytes", web::download_bytes(&dir)?, b.limit("players", "web_download_bytes"));
+            m.add("players.web_download_bytes", web::download_bytes(&dir)?);
             cli_texts::check(&dir.join("rwgpu_web_bg.wasm"))?;
             if let Ok(expected) = &played {
                 let rwgpu = root().join("target/debug").join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
@@ -1232,18 +1177,17 @@ fn gpu(args: &[String]) -> Result {
                     start.elapsed().as_secs_f64()
                 );
                 if let Some(bytes) = river_town {
-                    let limit = b.limit("players", "river_town_folder_bytes");
-                    r.add("players.river_town_folder_bytes", bytes, limit);
+                    m.add("players.river_town_folder_bytes", bytes);
                 }
                 let px = [&browser, &exported].iter().filter_map(|m| m.as_ref().ok()?.pixels_apart).max();
                 if let Some(px) = px {
-                    r.add("players.web_pixels_apart", px, px_limit);
+                    m.add_as("players.pixels_apart", "players.web_pixels_apart", px);
                 }
             }
         }
         Err(e) => browser = Err(e),
     }
-    let budgets = r.print_and_check();
+    let budgets = budgets::print_and_check(&budgets::report(&b, &m));
     for (title, m) in
         [("the web player in a browser", &browser), ("rwgpu export web's folders in a browser", &exported)]
     {

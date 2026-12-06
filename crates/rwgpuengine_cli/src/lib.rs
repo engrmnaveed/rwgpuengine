@@ -18,6 +18,7 @@ pub mod export;
 pub mod out;
 pub mod project;
 pub mod serve;
+pub mod templates;
 pub mod web;
 
 use rwgpuengine_runtime::Game;
@@ -44,6 +45,7 @@ pub fn main_with(args: Vec<String>, games: &GameFactory) -> i32 {
     }
     let outcome = match name {
         "new" => commands::new(&parsed),
+        "templates" => commands::templates_cmd(),
         "check" => commands::check(&parsed),
         "run" => commands::run(&parsed, games),
         "shot" => commands::shot(&parsed, games),

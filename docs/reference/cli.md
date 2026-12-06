@@ -6,6 +6,7 @@ Every command accepts `--json` and then prints exactly one JSON object on stdout
 | command | what it does |
 |---|---|
 | [`rwgpu new PATH [FLAGS]`](#rwgpu-new) | Create a project from the starter template |
+| [`rwgpu templates [FLAGS]`](#rwgpu-templates) | List the templates `rwgpu new` can start a project from |
 | [`rwgpu check [PATH] [FLAGS]`](#rwgpu-check) | Validate every project file without running anything |
 | [`rwgpu run [PATH] [FLAGS]`](#rwgpu-run) | Run a scene headless for N frames |
 | [`rwgpu shot [PATH] [FLAGS]`](#rwgpu-shot) | Render a frame to PNG, with a text report of what is drawn where |
@@ -32,13 +33,32 @@ Arguments:
 
 Flags:
   --name NAME        Project name (default: the folder name).
+  --template NAME    The template to start from (`rwgpu templates` lists them; E0009 for another name). Default: grid-builder.
   --json             Print one JSON object on stdout instead of text.
 
-Writes rwgpu.toml, a starter scene, prefabs, a playtest and an AGENTS.md generated for this rwgpu version, then checks the result.
+Writes the template's starter project, rwgpu.toml, a starter scene, prefabs and a playtest, and an AGENTS.md generated for this rwgpu version, then checks the result. With no --template it is the grid builder's (`grid-builder`).
 
 Examples:
   rwgpu new my-game
   rwgpu new games/maze --name "Maze"
+  rwgpu new town --template grid-builder
+```
+
+## rwgpu templates
+
+```text
+rwgpu templates — List the templates `rwgpu new` can start a project from
+
+Usage: rwgpu templates [FLAGS]
+
+Flags:
+  --json             Print one JSON object on stdout instead of text.
+
+A template is the engine set up for one kind of game: a starter project, the parts of the engine that kind of game uses, its budgets and a reference game that proves it (ADR 0033). Each is a folder of the engine's repository, templates/NAME, held inside rwgpu. Lists each one's name, kind of game, parts, reference game, its table in the engine's budgets.toml and the files `rwgpu new --template NAME` writes.
+
+Examples:
+  rwgpu templates
+  rwgpu templates --json
 ```
 
 ## rwgpu check
