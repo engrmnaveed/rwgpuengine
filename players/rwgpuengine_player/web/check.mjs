@@ -365,6 +365,8 @@ const losesDevice = process.env.RWGPU_BROWSER_LOSES_DEVICE === '1';
 async function pausedCheck(b, url, path, name, frames) {
   const query = `${QUERY[path] ? QUERY[path] + '&' : '?'}input=${PAUSED_TEST}&frames=${frames}`;
   const tab = await b.open(url + query, { view: PAUSED_VIEW, style: PAUSED_STYLE });
+  // A page that failed to start (a file it could not load, say) has no module to ask: say so, as the playtests do.
+  if (tab.ready.error) throw new Error(`${name}, ${path}, a replay link left paused: the page failed: ${tab.ready.error}`);
   const ev = (js) => tab.evaluate(js);
   const animationFrames = (n) => ev(`new Promise((ok) => { let k = ${n}; const f = () => (--k > 0 ? requestAnimationFrame(f) : ok(1)); requestAnimationFrame(f); })`);
   const look = async () => JSON.parse(await ev(`(() => { const c = document.getElementById('screen'), r = c.getBoundingClientRect(), p = window.rwgpu, s = p.stats();
