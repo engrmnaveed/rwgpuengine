@@ -1,0 +1,35 @@
+# River Town's game code (docs/games/river-town.md, choice T3): its people and
+# carts, as Rust systems on the engine's interface for game code (ADR 0034).
+# The project and the crate share this folder: `rwgpu.toml` and the scenes
+# beside `Cargo.toml` and `src/`.
+#
+#   cargo run -p river_town -- test examples/river_town   # every playtest, natively and in wasm
+#   cargo test -p river_town                              # the systems' unit tests
+[package]
+name = "river_town"
+description = "River Town's people and carts: game code in Rust for the engine's reference game 2."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# The game's own command: `rwgpu` with River Town's systems inside.
+[[bin]]
+name = "river-town"
+path = "src/main.rs"
+
+[dependencies]
+rwgpuengine.workspace = true
+
+# Its tests also play the streets through the presenter a player uses.
+[dev-dependencies]
+rwgpuengine_data.workspace = true
+rwgpuengine_runtime.workspace = true
+
+[lints]
+workspace = true

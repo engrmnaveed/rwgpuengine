@@ -1,0 +1,94 @@
+# Only a standing tree catches fire from a tap: a tap on the firebreak, on a
+# burning tree or on a burnt one lights nothing.
+
+[test]
+doc = "Taps on the firebreak, on a fire and on ash light nothing; a tap on a tree lights only that tree."
+scene = "scenes/main.toml"
+frames = 80
+
+[[input]]
+frame = 5
+tap = [320, 228]          # the firebreak at (5, 4): `inspect --place fire@5,4`
+
+[[input]]
+frame = 10
+tap = [224, 187]          # the tree `spark` at (2, 5)
+
+[[input]]
+frame = 20
+tap = [224, 178]          # the fire on (2, 5), 9 steps old (inspect at frame 20: its tap)
+
+[[input]]
+frame = 70
+tap = [227, 200]          # the ash on (2, 5) (inspect at frame 70: its tap)
+
+# The firebreak: the tap hits no entity, and nothing burns.
+[[expect]]
+frame = 6
+event = "tap_miss"
+at_least = 1
+
+[[expect]]
+frame = 10
+entity = "hud"
+props = { standing = 100, burning = 0, burnt = 0 }
+
+[[expect]]
+frame = 10
+prefab = "fire"
+count = 0
+
+# The tree: lit.
+[[expect]]
+frame = 11
+event = "custom"
+prefab = "tree"
+signal = "lit"
+at_least = 1
+at_most = 1
+
+# The fire: tapped, and nothing more is lit by a tap.
+[[expect]]
+frame = 21
+event = "tap"
+prefab = "fire"
+at_least = 1
+
+[[expect]]
+frame = 21
+event = "custom"
+prefab = "tree"
+signal = "lit"
+at_most = 1
+
+[[expect]]
+frame = 21
+prefab = "fire"
+pos = [2, 5]
+count = 1
+
+# The ash: tapped, and still ash, with no fire on it.
+[[expect]]
+frame = 71
+event = "tap"
+prefab = "ash"
+at_least = 1
+
+[[expect]]
+frame = 71
+event = "custom"
+prefab = "tree"
+signal = "lit"
+at_most = 1
+
+[[expect]]
+frame = 71
+prefab = "ash"
+pos = [2, 5]
+count = 1
+
+[[expect]]
+frame = 71
+prefab = "fire"
+pos = [2, 5]
+count = 0

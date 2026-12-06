@@ -1,0 +1,201 @@
+# River Town with its people and carts (docs/games/river-town.md, choice T3):
+# a corner of the town already built, where the game code in src/lib.rs gives
+# every house a person who walks to work along the roads and over the bridge,
+# and two carts carry grain from the farm to the mill and flour from the mill
+# to the market. A tap on the grass beside a road builds a house; someone
+# moves in at once and goes to the workplace with the fewest workers.
+#
+# Grid: +x runs down-right on screen, +y down-left. 22 x 14 cells: row y,
+# character x. The river runs along x (y = 8 to 10); a lane at x = 10 goes
+# down to it and a bridge of three cells crosses it to the far bank's street.
+
+[scene]
+name = "River Town streets"
+doc = "River Town's people and carts, as game code: settle gives each house beside a road a person, walkers walk them to work and home along the roads, carts carry grain to the mill and flour to the market, work makes the goods, tally shows them. A tap beside a road builds a house."
+systems = ["settle", "walkers", "carts", "work", "tally"]
+
+[camera]
+zoom = 0.8
+offset = [0, 16]
+
+[ground]
+map = [
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "gggggggggggggggggggggg",
+    "wwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwww",
+    "mmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmm",
+]
+
+[[terrain]]
+char = "g"
+name = "grass"
+color = "#7fb069"
+alt_color = "#78a862"
+
+[[terrain]]
+char = "w"
+name = "river"
+color = "#3f7fc4"
+alt_color = "#3a78bb"
+build = false
+
+[[terrain]]
+char = "m"
+name = "meadow"
+color = "#a9c46c"
+alt_color = "#a1bb64"
+
+# ---- roads: the main street along y = 3, the lane down to the river at
+# x = 10, the bridge, and the far bank's street along y = 11. A short road
+# on the far bank at x = 18 to 20 joins nothing: its house finds no work.
+
+[[entity]]
+prefab = "road"
+cells = [
+    [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3], [9, 3], [10, 3],
+    [11, 3], [12, 3], [13, 3], [14, 3], [15, 3], [16, 3], [17, 3], [18, 3], [19, 3], [20, 3], [21, 3],
+    [10, 4], [10, 5], [10, 6], [10, 7],
+    [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11],
+    [18, 11], [19, 11], [20, 11],
+]
+
+[[entity]]
+prefab = "bridge"
+turn = 90
+cells = [[10, 8], [10, 9], [10, 10]]
+
+# ---- where people work, each with what it holds
+
+[[entity]]
+name = "farm"
+prefab = "farm"
+pos = [1, 4]
+props = { grain = 0, workers = 0, working = 0 }
+
+[[entity]]
+name = "mill"
+prefab = "mill"
+pos = [11, 6]
+turn = 90
+props = { grain = 0, flour = 0, workers = 0, working = 0 }
+
+[[entity]]
+name = "market"
+prefab = "market"
+pos = [13, 4]
+props = { flour = 0, sold = 0, workers = 0, working = 0 }
+
+[[entity]]
+name = "workshop"
+prefab = "workshop"
+pos = [17, 4]
+props = { tools = 0, workers = 0, working = 0 }
+
+# ---- houses: five along the main street, two on the far bank, and one by
+# the road that joins nothing. `residents` and `no_work` are game code's
+# (settle): a house the player builds gets them when settled.
+
+[[entity]]
+name = "house_a"
+prefab = "house"
+pos = [1, 1]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "house_b"
+prefab = "house"
+pos = [4, 1]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "house_c"
+prefab = "house"
+pos = [7, 1]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "house_d"
+prefab = "house"
+pos = [13, 1]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "house_e"
+prefab = "house"
+pos = [16, 1]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "house_f"
+prefab = "house"
+pos = [6, 12]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "house_g"
+prefab = "house"
+pos = [12, 12]
+props = { residents = 0, no_work = false }
+
+[[entity]]
+name = "lone_house"
+prefab = "house"
+pos = [18, 12]
+props = { residents = 0, no_work = false }
+
+# ---- the carts, each at the door it loads at
+
+[[entity]]
+name = "grain_cart"
+prefab = "cart"
+pos = [3, 3]
+props = { from = "farm", to = "mill", goods = "grain", load = 0, state = "load" }
+
+[[entity]]
+name = "flour_cart"
+prefab = "cart"
+pos = [10, 7]
+turn = 270
+props = { from = "mill", to = "market", goods = "flour", load = 0, state = "load" }
+
+# ---- a well and trees
+
+[[entity]]
+prefab = "well"
+pos = [6, 4]
+
+[[entity]]
+prefab = "tree"
+cells = [[5, 6], [8, 5], [20, 5], [20, 0], [10, 0], [3, 12], [16, 13]]
+
+# ---- HUD: what the town has made, and its people
+
+[[entity]]
+name = "tally"
+screen_pos = [10, 10]
+sprite = { shape = "rect", color = "#00000088", size = [470, 48] }
+label = { text = "Grain {grain}  Flour {flour}  Sold {sold}  Tools {tools}\nPeople {people}: {walking} out, {working} at work", scale = 2, offset = [8, 6] }
+props = { grain = 0, flour = 0, sold = 0, tools = 0, people = 0, working = 0, walking = 0 }
+
+[[entity]]
+name = "help"
+screen_pos = [14, 512]
+label = { text = "Tap the grass beside a road to build a house.", color = "#f2e9a0", scale = 2 }
+
+# A tap on the ground builds a house there, if it fits beside a road
+# (prefabs/house.toml, `place`).
+[[connect]]
+from = "ground"
+signal = "tapped"
+action = "spawn"
+prefab = "house"

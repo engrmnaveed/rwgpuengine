@@ -1,0 +1,26 @@
+[package]
+name = "rwgpuengine"
+description = "The one crate a game with Rust code depends on: systems at named places of the step, the game's own command, its web module, and helpers for its unit tests (ADR 0034)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rwgpuengine_core.workspace = true
+rwgpuengine_data.workspace = true
+rwgpuengine_sim.workspace = true
+rwgpuengine_runtime.workspace = true
+
+# Natively: the game's own command, the engine's whole command line.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rwgpuengine_cli.workspace = true
+
+# In a browser: the CPU web player's module (its C ABI), with the game inside.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rwgpuengine_web.workspace = true
+
+[lints]
+workspace = true

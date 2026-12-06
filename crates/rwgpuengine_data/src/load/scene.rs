@@ -127,6 +127,28 @@ impl<'a> SceneLoader<'a> {
         Some(build(path, &parsed, resolved))
     }
 
+    /// Add the prefabs game code spawns to a scene's templates (those its
+    /// `spawn` actions name are there already), reporting a missing or
+    /// broken prefab at the scene's `systems`. Returns false on an error.
+    pub fn code_templates(&mut self, scene: &mut SceneDef, prefabs: &[String]) -> bool {
+        let text = self.vfs.get(&scene.path).unwrap_or_default();
+        let src = SourceFile::new(scene.path.clone(), text);
+        let mut out = Diags::default();
+        let mut ok = true;
+        for name in prefabs {
+            if scene.templates.iter().any(|t| t.prefab.as_deref() == Some(name.as_str())) {
+                continue;
+            }
+            match self.prefab_def(name, &src, scene.systems_span, &mut out, At::File) {
+                Some(def) => scene.templates.push(def),
+                None => ok = false,
+            }
+        }
+        ok &= !out.has_errors();
+        self.diags.extend(out.into_diagnostics());
+        ok
+    }
+
     /// A prefab (see [`SceneLoader::prefab`]). The problems of its file are
     /// reported at `at`: where it is first used.
     pub(crate) fn prefab_at(&mut self, name: &str, out: &mut Diags, at: At) -> Option<&Prefab> {
@@ -190,5 +212,10 @@ fn build(path: &str, parsed: &Parsed, r: Resolved) -> SceneDef {
         entities: r.entities,
         connections: r.connections.into_iter().map(|c| c.def).collect(),
         templates: r.templates,
+        systems: meta.strs("systems"),
+        systems_span: parsed
+            .root
+            .table("scene")
+            .map_or_else(Span::default, |t| t.value_span("systems", Span::default())),
     }
 }

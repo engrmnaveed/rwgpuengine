@@ -9,14 +9,16 @@
 //! Signals flow through `[[connect]]` wiring; every step of that, including
 //! refusals, is written to the [`events::EventLog`].
 
+pub mod code;
 pub mod dump;
 pub mod events;
 pub mod input;
 pub mod world;
 
+pub use code::{Game, Phase, Roads, Step, System};
 pub use events::{EVENT_DOCS, Event, EventDoc, EventKind, EventLog, Watch, events_markdown};
 pub use input::{ActionSet, InputFrame, Tap};
-pub use world::{Condition, Connection, Entity, EntityId, LimitHit, NoSystems, Systems, World};
+pub use world::{Condition, Connection, Entity, EntityId, LimitHit, NoSystems, Refusal, Systems, Way, World};
 
 /// Rebuild probe for `cargo xtask budgets`: changing this env var makes
 /// cargo recompile this crate (and its dependents) exactly as an edit would,

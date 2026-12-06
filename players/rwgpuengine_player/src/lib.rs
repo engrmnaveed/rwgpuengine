@@ -34,6 +34,6 @@ pub mod web;
 pub mod window;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use cli::main_with;
+pub use cli::{main_with, main_with_game};
 pub use gpu::Gpu;
 pub use play::Player;

@@ -149,9 +149,16 @@ impl World {
                     },
                     None => "from = \"ground\"".to_string(),
                 };
-                format!(
-                    "{source} emitted '{signal}' but nothing is connected to it (add [[connect]] {hint} signal = \"{signal}\")"
-                )
+                if self.code_runs {
+                    format!(
+                        "{source} emitted '{signal}' and no [[connect]] listens: game code may read it (a tap is in \
+                         the step's input); to act on it in data, add [[connect]] {hint} signal = \"{signal}\""
+                    )
+                } else {
+                    format!(
+                        "{source} emitted '{signal}' but nothing is connected to it (add [[connect]] {hint} signal = \"{signal}\")"
+                    )
+                }
             } else {
                 let why = reason.map_or(String::new(), |r| format!(" (reason '{r}')"));
                 format!("{source} emitted '{signal}'{why} to {} connection(s)", targets.len())

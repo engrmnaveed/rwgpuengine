@@ -22,6 +22,16 @@
           "minimum": 0,
           "maximum": 9223372036854775807,
           "description": "Overrides the project seed for this scene."
+        },
+        "systems": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_/-]+$"
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "description": "The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none."
         }
       },
       "additionalProperties": false

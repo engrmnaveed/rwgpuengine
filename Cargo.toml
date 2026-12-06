@@ -3,9 +3,10 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask"]
+members = ["crates/*", "xtask", "examples/river_town"]
 # `cargo build` / `cargo test` at the root cover the engine crates; xtask is
-# dev automation and is run through the `cargo xtask` alias.
+# dev automation and is run through the `cargo xtask` alias. River Town's game
+# code (examples/river_town, ADR 0034) is built by `cargo xtask ci`.
 default-members = ["crates/*"]
 
 [workspace.package]
@@ -25,6 +26,8 @@ rwgpuengine_sim = { path = "crates/rwgpuengine_sim" }
 rwgpuengine_render = { path = "crates/rwgpuengine_render" }
 rwgpuengine_runtime = { path = "crates/rwgpuengine_runtime" }
 rwgpuengine_cli = { path = "crates/rwgpuengine_cli" }
+rwgpuengine_web = { path = "crates/rwgpuengine_web" }
+rwgpuengine = { path = "crates/rwgpuengine" }
 
 # Rented crates. Keep this list short; every addition needs an ADR or a note in
 # docs/decisions/0004-few-dependencies-no-proc-macros.md.

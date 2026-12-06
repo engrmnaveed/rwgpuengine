@@ -95,7 +95,23 @@ pub fn bindgen_tool(version: &str) -> Result<PathBuf> {
 /// remapped, ADR 0023), its glue, and the page, in [`out_dir`]. Each file is
 /// checked for paths of this machine. Returns the folder.
 pub fn build(machine: &dist::Machine) -> Result<PathBuf> {
-    step("web player: the module (wasm32, profile web) and its glue");
+    build_into(machine, "rwgpuengine_player", &out_dir())
+}
+
+/// Where a game's own web player goes (ADR 0034): the engine's page and glue
+/// around a module with the game's code, built from the game's player crate
+/// in the players' workspace.
+pub fn game_dir(example: &str) -> PathBuf {
+    root().join("target").join(format!("web-player-{example}"))
+}
+
+/// A game's own web player, built as [`build`] builds the engine's.
+pub fn build_game(machine: &dist::Machine, package: &str, example: &str) -> Result<PathBuf> {
+    build_into(machine, package, &game_dir(example))
+}
+
+fn build_into(machine: &dist::Machine, package: &str, out: &Path) -> Result<PathBuf> {
+    step(&format!("web player: the module of {package} (wasm32, profile web) and its glue"));
     let players = root().join("players");
     let target = players.join("target-web");
     let target_s = target.to_string_lossy().into_owned();
@@ -106,7 +122,7 @@ pub fn build(machine: &dist::Machine) -> Result<PathBuf> {
         &[
             "rustc",
             "-p",
-            "rwgpuengine_player",
+            package,
             "--lib",
             "--target",
             "wasm32-unknown-unknown",
@@ -119,7 +135,7 @@ pub fn build(machine: &dist::Machine) -> Result<PathBuf> {
         ],
     )?;
     let built = start.elapsed().as_secs_f64();
-    let wasm = target.join("wasm32-unknown-unknown/web/rwgpuengine_player.wasm");
+    let wasm = target.join(format!("wasm32-unknown-unknown/web/{package}.wasm"));
     let version = bindgen_version()?;
     let tool = bindgen_tool(&version)?;
     let pkg = target.join("pkg");
@@ -136,7 +152,7 @@ pub fn build(machine: &dist::Machine) -> Result<PathBuf> {
         return Err(format!("`{} {}` failed ({status})", tool.display(), wasm.display()));
     }
     let glued = start.elapsed().as_secs_f64();
-    let out = out_dir();
+    let out = out.to_path_buf();
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let page = players.join("rwgpuengine_player/web");
@@ -169,6 +185,29 @@ pub fn build(machine: &dist::Machine) -> Result<PathBuf> {
 /// (`rwgpu serve` does not compress). A game's own files are not counted.
 pub fn download_bytes(dir: &Path) -> Result<i64> {
     WEB_PLAYER_FILES.iter().map(|f| crate::file_size(&dir.join(f))).sum()
+}
+
+/// One player in the browser check: a web player's folder, the command that
+/// serves it and says what the engine reaches, and the playtests it plays.
+/// The engine's player plays the examples without game code; each game with
+/// code has its own (ADR 0034).
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub player: PathBuf,
+    pub command: PathBuf,
+    pub expected: Vec<Expected>,
+}
+
+/// [`check`] for each run, the results together.
+pub fn check_runs(runs: &[Run], gpu_check: &Path, pixels_apart: i64, served: &Served) -> Result<Measured> {
+    let mut all = Measured::default();
+    for run in runs.iter().filter(|r| !r.expected.is_empty()) {
+        let m = check(&run.player, &run.command, gpu_check, &run.expected, pixels_apart, served)?;
+        all.ran |= m.ran;
+        all.pixels_apart = all.pixels_apart.max(m.pixels_apart);
+        all.summary.extend(m.summary);
+    }
+    Ok(all)
 }
 
 /// One playtest the engine has played: what the browser must reach.
@@ -439,7 +478,7 @@ fn one_check(
                 bad.push(e);
             }
         }
-    } else if matches!(served, Served::Serve) {
+    } else if matches!(served, Served::Serve) && expected.iter().any(|e| e.example.ends_with("tiny_town")) {
         bad.push("the touch check did not run".into());
     }
     // A replay link left paused, read from the screen (ADR 0024): every picture held to the engine's frame.

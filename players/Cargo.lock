@@ -505,6 +505,7 @@ dependencies = [
 name = "gpu_check"
 version = "0.1.0"
 dependencies = [
+ "river_town",
  "rwgpuengine_core",
  "rwgpuengine_data",
  "rwgpuengine_gpu",
@@ -1372,6 +1373,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "river_town"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine",
+]
+
+[[package]]
+name = "river_town_player"
+version = "0.1.0"
+dependencies = [
+ "river_town",
+ "rwgpuengine_player",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1417,6 +1434,18 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "rwgpuengine"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine_cli",
+ "rwgpuengine_core",
+ "rwgpuengine_data",
+ "rwgpuengine_runtime",
+ "rwgpuengine_sim",
+ "rwgpuengine_web",
+]
 
 [[package]]
 name = "rwgpuengine_cli"
@@ -1494,6 +1523,16 @@ version = "0.1.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
+]
+
+[[package]]
+name = "rwgpuengine_web"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine_core",
+ "rwgpuengine_data",
+ "rwgpuengine_runtime",
+ "rwgpuengine_sim",
 ]
 
 [[package]]

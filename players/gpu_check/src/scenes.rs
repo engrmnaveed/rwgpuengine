@@ -38,7 +38,7 @@ use std::path::Path;
 use rwgpuengine_data::{CameraMove, CameraView, Vfs};
 use rwgpuengine_render::camera::to_fixed;
 use rwgpuengine_render::{Mesh, Projector, RenderList, bake};
-use rwgpuengine_runtime::{DataOnly, Session, SessionConfig};
+use rwgpuengine_runtime::{Game, Session, SessionConfig};
 
 pub struct Scene {
     pub name: String,
@@ -49,9 +49,12 @@ pub struct Scene {
 }
 
 fn session(vfs: &Vfs, script: Option<&str>) -> Result<Session, String> {
+    session_with(vfs, script, Game::data_only())
+}
+
+fn session_with(vfs: &Vfs, script: Option<&str>, game: Game) -> Result<Session, String> {
     let cfg = SessionConfig { script: script.map(str::to_string), ..SessionConfig::default() };
-    Session::load(vfs, &cfg, Box::new(DataOnly))
-        .map_err(|d| d.iter().map(|d| d.render_human()).collect::<Vec<_>>().join("\n"))
+    Session::load(vfs, &cfg, game).map_err(|d| d.iter().map(|d| d.render_human()).collect::<Vec<_>>().join("\n"))
 }
 
 /// The generated town (`xtask/src/town.rs`), as its scene's camera sees it
@@ -799,7 +802,8 @@ fn example(out: &mut Vec<Scene>, root: &Path, name: &str) -> Result<(), String> 
     let vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let tests: Vec<String> = vfs.paths_under("tests", "toml").map(str::to_string).collect();
     for test in tests {
-        let mut s = session(&vfs, Some(&test)).map_err(|e| format!("{name}/{test}: {e}"))?;
+        let mut s =
+            session_with(&vfs, Some(&test), crate::game_for(name)).map_err(|e| format!("{name}/{test}: {e}"))?;
         let Some(def) = s.playtest.clone() else { continue };
         let mut frames: Vec<u64> = def.shots.iter().map(|shot| shot.frame.unwrap_or(def.frames)).collect();
         frames.sort_unstable();

@@ -328,6 +328,8 @@ pub fn project_agents_md(project_name: &str) -> String {
     let v = rwgpuengine_core::ENGINE_VERSION;
     let example = EXAMPLE_DOC.replace("{scene}", EXAMPLE_SCENE).replace("{test}", EXAMPLE_PLAYTEST);
     let limits = limits_md();
+    let code_system = agents_example("system");
+    let code_test = agents_example("test");
     let mut out = format!(
         r##"# AGENTS.md — {project_name}
 
@@ -605,6 +607,67 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   it to that tap. Prove a hint with `[[expect]] entity = "hint"` + `text` a frame after
   the tap, and a count with `props = {{ houses = 2 }}`.
 
+## Game code in Rust
+
+Data first: everything above is a rule in a file. When the game needs what no rule can say (the way along
+roads, a schedule, goods that flow, an opponent that plans), write it as **game code**: systems in Rust,
+each at a named place of the step. The project is then also a Rust crate, in the same folder.
+
+- **Start one:** `rwgpu new my-game --code --engine DIR` (DIR: a clone of the engine's repository; without it
+  the crate depends on the public repository). It adds `Cargo.toml`, `clippy.toml`, `rust-toolchain.toml`,
+  `src/lib.rs` (one system) and `src/main.rs`. To add code to a project made without `--code`, make a project
+  with it next door and copy those five files.
+- **The game's command** is `rwgpu` with the game's systems inside: `cargo run -- check .`,
+  `cargo run -- test .`, `cargo run -- inspect ...`, `cargo run -- shot ...` (every `rwgpu` command; `--`
+  then the command). Plain `rwgpu` refuses a scene that runs game code (E0210). The first build compiles the
+  engine (a minute or so); after an edit, a rebuild takes well under a second.
+- **`test` plays every playtest twice:** natively, then in the game's web module (wasm32) under Node, and the
+  state hashes must be equal (E0404). It builds that module itself. Without Node or the wasm32 target it
+  says so (W0402) and runs natively only.
+- **A scene runs the systems it names:** `[scene] systems = ["walkers", "carts"]`. A system named nowhere
+  does not run; a name the game does not have is E0210.
+
+```rust
+// src/lib.rs
+{code_system}```
+
+- **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
+  copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
+  `at(id)` (the middle of its cells), `blocker(cell, id)`, `taken(cell)`, `copy_on(cell, prefabs)`,
+  `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`, `beside`, `is_road`), `random(n)`.
+  **Input:** `input().taps` are this step's taps, each with `hit` (the entity tapped, if any) and `ground`
+  (the ground cell, when nothing was hit); `input().pressed` and `input().down` the actions. A tap that a
+  system reads still makes the entity emit `tapped`, which no `[[connect]]` needs to listen to.
+  `cargo doc --open` documents every call (`rwgpuengine`).
+- **What it changes, only through `world`:** `put(id, cell)` (logs `moved`), `set(id, prop, value)` (a prop
+  keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
+  quarter_turns)`, `spawn(prefab, cell)` (placement rules, as a `spawn` action), `spawn_unchecked(prefab,
+  cell)` (no rules: a walker on a road), `emit(id, signal)` (for `[[connect]]`), `say(id, word)` and
+  `say_with(id, other, word, detail)` (a `custom` event: `[[expect]] event = "custom", signal = "WORD"`).
+  Prefabs the code spawns are named on the game: `Game::new(..).spawns(&["person"])`.
+- **The road network** is the cells of the prefabs `Game::roads` names, from the cell index: `toward(from,
+  goal)` is the next cell of a shortest way (`Way::Next`), `Way::Here` on a goal cell, `Way::NoWay`, or
+  `Way::Cut` past the step's limit on searches (E0306).
+- **Keep state in props**, not in the system (`step` takes `&self`): props are what `inspect` shows, the
+  state hash covers and a playtest expects. **Declare** every prop a playtest or a label names, on the entity
+  or its prefab, with its starting value: `check` knows declared props only (E0206). On a copy the code
+  spawns, `set` adds the props it needs.
+- **Determinism:** the game must end in the same state on every machine and in a browser. `clippy.toml`
+  refuses a clock, a hash map and a platform's sine and says what to use (`world.frame()`, `BTreeMap`,
+  `rwgpuengine::math::sin_cos_deg`); chance comes only from `world.random(n)`. Run `cargo clippy`.
+- **Unit tests** build a small world from text and call one system (`testing::call`; a system that reads
+  input: `testing::call_with(&system, &mut s.world, &testing::tap_on(id))`, or `tap_ground(cell)`; a seed:
+  `[scene] seed = N` in the test's scene):
+
+```rust
+// src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`
+{code_test}```
+
+- **On the web:** `cargo run -- serve .` and `cargo run -- export web . --out out/web` need the game's web
+  module, named with `--wasm FILE`; build it with `cargo rustc --lib --profile web --target
+  wasm32-unknown-unknown --crate-type cdylib` (the file is `target/wasm32-unknown-unknown/web/NAME.wasm`). An
+  export with a module that lacks the game's code is refused (E0210).
+
 ## Tips
 
 - **Mover timing.** A press or hold moves on its first frame (if the mover is ready), then every
@@ -665,6 +728,17 @@ Run it with `rwgpu test --filter level2`. The first run reports E0403 (no refere
 `rwgpu test --update-refs`, open `tests/refs/level2.png`, and check it shows what you expect.
 
 "#;
+
+/// The Rust examples of "Game code in Rust": the text between the markers
+/// `// agents-md: NAME` and `// agents-md: end` of the facade crate's test
+/// `tests/agents_md.rs`, which `cargo test` compiles and runs.
+fn agents_example(name: &str) -> String {
+    const FILE: &str = include_str!("../../rwgpuengine/tests/agents_md.rs");
+    let begin = format!("// agents-md: {name}\n");
+    let from = FILE.find(&begin).map(|i| i + begin.len()).expect("an agents-md marker");
+    let to = from + FILE[from..].find("// agents-md: end").expect("an agents-md end");
+    FILE[from..to].to_string()
+}
 
 /// The example level shown in the project AGENTS.md (uses the starter prefabs).
 pub const EXAMPLE_SCENE: &str = r##"# scenes/level2.toml
@@ -751,20 +825,19 @@ and by what is beside them (`place`). See the Recipes.
 
 | not in this version | what you can do instead (and what it costs) |
 |---|---|
-| **Expressions and arithmetic beyond add/set** (multiply, one prop from another, random numbers in data, "not equal" in `when`) | `add` a constant and `set` a constant; compare props with constants in `when` (`equals`, `at_least`, `at_most`). For a few fixed outcomes, write one `[[connect]]` per case with `when` conditions. For "any tool but Remove", write one connection per allowed value, or keep a flag prop that the buttons `set`. |
-| **Timers and delays** | No timer component. A patrol stepping on and off a trigger fires on a fixed period (`step_frames`); use its `pressed` signal as the tick. |
+| **Expressions and arithmetic beyond add/set** (multiply, one prop from another, random numbers in data, "not equal" in `when`) | `add` a constant and `set` a constant; compare props with constants in `when` (`equals`, `at_least`, `at_most`). For a few fixed outcomes, write one `[[connect]]` per case with `when` conditions. For "any tool but Remove", write one connection per allowed value, or keep a flag prop that the buttons `set`. Arithmetic and chance (`world.random(n)`, the world's one generator) are game code's. |
+| **Timers and delays** | No timer component. A patrol stepping on and off a trigger fires on a fixed period (`step_frames`); use its `pressed` signal as the tick. Game code counts steps itself (`world.frame()`, or an `age` prop it adds to): see "Game code in Rust". |
 | **Several independently controlled characters** (two players, co-op, switching characters, two people standing on plates at once) | Every enabled `mover` responds to the same input, so they move together. Use one mover; other characters are patrols or wanderers. Holding several plates at once is supported without characters: push crates onto them (`pushable`). |
 | **Pulling, lifting, or pushing several crates in a row** | A mover pushes one `pushable` one cell; a crate with another crate behind it does not move (reason `push`). |
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
 | **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`), flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
-| **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. |
+| **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. Game code does the same: `enable(id, false)`, then `spawn` the other look's prefab on its cell (a new entity, without the old one's name). |
 | **Turning things by less than a quarter turn, tilting the camera** | Entities turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
-| **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path is a question for Rust game code, which a `rwgpu new` project cannot load yet. |
+| **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path, or any rule that asks where things are, is game code's: see "Game code in Rust" (the road network answers the way along roads, `copy_on` what stands on a cell). |
 | **Dragging** (drag to build a row, drag to move a building) | Taps only: one tap, one `spawn`. Moving a building is clear (disable) and build again. |
 | **A signal when a `when` stops something** | `skipped` is logged but emits nothing. Write the opposite case as its own `[[connect]]` on the same signal. For prices use `cost` on the spawn instead: too few coins is then a refusal (`refused`, reason `funds`). |
 | **Terrain that blocks walking** | `build = false` only stops spawning; movers walk on every terrain. Put solid entities (`cells = [...]`) where they must not walk. |
 | **Deleting entities from the world's list** (removing what the player taps *is* supported, see above) | `disable` is the removal: a disabled copy takes no space, is not drawn and cannot be tapped, but stays in `inspect` (and keeps its id). |
-| **Rust game code in a `rwgpu new` project** | The engine supports Rust systems (`Game` trait), but `rwgpu new` makes data-only projects and the CLI cannot load Rust code yet. Everything above is data. |
 
 Behaviours worth knowing:
 - Draw-order ties (same cell and height) go to file order: later entities are drawn on top.
@@ -797,7 +870,7 @@ pub fn limits_md() -> String {
 #[cfg(test)]
 mod tests {
     use rwgpuengine_data::{Vfs, check_project};
-    use rwgpuengine_runtime::{DataOnly, run_playtest};
+    use rwgpuengine_runtime::{Game, run_playtest};
 
     use super::*;
 
@@ -813,7 +886,7 @@ mod tests {
         vfs.insert("tests/level2.toml", EXAMPLE_PLAYTEST);
         let report = check_project(&vfs);
         assert!(report.diagnostics.is_empty(), "{:#?}", report.diagnostics);
-        let run = run_playtest(&vfs, "tests/level2.toml", Box::new(DataOnly)).unwrap();
+        let run = run_playtest(&vfs, "tests/level2.toml", Game::data_only()).unwrap();
         assert!(run.failures.is_empty(), "{:#?}", run.failures);
         assert_eq!(run.shots.len(), 1);
         let md = project_agents_md("t");
@@ -875,7 +948,7 @@ solid = true
         );
         let report = check_project(&vfs);
         assert!(report.diagnostics.is_empty(), "{scene}\n{:#?}", report.diagnostics);
-        let run = run_playtest(&vfs, "tests/hud.toml", Box::new(DataOnly)).unwrap();
+        let run = run_playtest(&vfs, "tests/hud.toml", Game::data_only()).unwrap();
         assert!(run.failures.is_empty(), "{:#?}", run.failures);
         let warnings: Vec<&str> = run.shots[0].report.issues.iter().map(|d| d.code).collect();
         assert!(warnings.is_empty(), "{warnings:?}");

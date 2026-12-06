@@ -158,15 +158,30 @@ pub static COMMANDS: &[Command] = &[
                 "The template to start from (`rwgpu templates` lists them; E0009 for another name). Default: \
                  grid-builder.",
             ),
+            flag(
+                "--code",
+                None,
+                "Also make the folder the game's Rust crate: Cargo.toml, clippy.toml (the determinism lints), \
+                 rust-toolchain.toml (the engine's Rust, with wasm32), src/lib.rs (a system) and src/main.rs (the \
+                 game's own command).",
+            ),
+            flag(
+                "--engine",
+                Some("DIR"),
+                "With --code: the engine's source (a clone of the repository) for the crate's dependency. \
+                 Default: the public repository on GitHub.",
+            ),
             JSON,
         ],
         details: "Writes the template's starter project, rwgpu.toml, a starter scene, prefabs and a playtest, and an \
                   AGENTS.md generated for this rwgpu version, then checks the result. With no --template it is the \
-                  grid builder's (`grid-builder`).",
+                  grid builder's (`grid-builder`). With --code the project is also a Rust crate for game code \
+                  (AGENTS.md, \"Game code in Rust\"): run it with `cargo run -- test .`.",
         examples: &[
             "rwgpu new my-game",
             "rwgpu new games/maze --name \"Maze\"",
             "rwgpu new town --template grid-builder",
+            "rwgpu new traffic --code --engine ../rwgpuengine",
         ],
     },
     Command {
@@ -261,7 +276,8 @@ pub static COMMANDS: &[Command] = &[
             flag(
                 "--entity",
                 Some("NAME"),
-                "Only this entity (and, with --events, its events, every one of them written).",
+                "Only this entity, by name or `#ID` (a spawned copy has no name), and, with --events, its events \
+                 (every one of them written for a name, or an id there at the start).",
             ),
             flag("--component", Some("NAME"), "Only entities with this component (sprite, trigger, ...)."),
             flag("--events", None, "Include the event log: what happened and what was refused, and why."),

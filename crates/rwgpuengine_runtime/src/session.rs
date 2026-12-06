@@ -16,27 +16,7 @@ use rwgpuengine_render::{
     Camera, Frame, FrameReport, Painter, Projected, Projector, RenderList, View, build_report, list, pick, project,
     render,
 };
-use rwgpuengine_sim::{ActionSet, EventKind, InputFrame, Systems, Tap, World, dump};
-
-/// Rust game code plugged into a session (ADR 0006: data first, code
-/// where data runs out). Systems run every step after the built-ins.
-pub trait Game: Systems {
-    fn name(&self) -> &str {
-        "data-only"
-    }
-    /// Called once after the world is built, before frame 0 is stepped.
-    fn on_start(&mut self, _world: &mut World) {}
-    /// Extra state for `rwgpu inspect` (shown under "game").
-    fn inspect(&self, _world: &World) -> Json {
-        Json::Null
-    }
-}
-
-/// The default: no Rust code, everything comes from the files.
-#[derive(Debug, Default)]
-pub struct DataOnly;
-impl Systems for DataOnly {}
-impl Game for DataOnly {}
+use rwgpuengine_sim::{ActionSet, EventKind, Game, InputFrame, Tap, World, dump};
 
 /// What to load.
 #[derive(Clone, Debug, Default)]
@@ -117,7 +97,8 @@ pub struct Session {
     /// Warnings found while loading (the session still runs).
     pub warnings: Vec<Diagnostic>,
     script: Script,
-    game: Box<dyn Game>,
+    /// The game's code: its systems, of which the scene names those that run.
+    game: Game,
 }
 
 impl std::fmt::Debug for Session {
@@ -129,7 +110,7 @@ impl std::fmt::Debug for Session {
 impl Session {
     /// Load project, optional playtest and scene. On failure, returns every
     /// diagnostic (errors and warnings).
-    pub fn load(vfs: &Vfs, cfg: &SessionConfig, mut game: Box<dyn Game>) -> Result<Session, Vec<Diagnostic>> {
+    pub fn load(vfs: &Vfs, cfg: &SessionConfig, mut game: Game) -> Result<Session, Vec<Diagnostic>> {
         let (project, mut diags) = load_project(vfs);
         let Some(project) = project else {
             return Err(diags);
@@ -170,15 +151,23 @@ impl Session {
         }
         let mut loader = SceneLoader::new(vfs);
         let scene = loader.load_scene(&scene_path);
-        diags.extend(loader.diags);
-        let Some(scene) = scene else {
+        let Some(mut scene) = scene else {
+            diags.extend(loader.diags);
             return Err(diags);
         };
+        diags.extend(std::mem::take(&mut loader.diags));
+        // The game's code: the systems the scene names, and what they spawn.
+        let found = attach_game(&mut loader, &mut scene, &mut game, vfs);
+        let failed = found.iter().any(Diagnostic::is_error);
+        diags.extend(found);
+        if failed {
+            return Err(diags);
+        }
 
         let seed =
             cfg.seed.or_else(|| playtest.as_ref().and_then(|p| p.seed)).or(scene.seed).unwrap_or(project.sim.seed);
         let mut world = World::new(&scene, seed);
-        game.on_start(&mut world);
+        game.start(&mut world);
         let view = View::new(&project, &scene);
         let camera = Camera::new(&scene);
         let camera_bound = Bound::new(&world, camera.center);
@@ -188,6 +177,14 @@ impl Session {
 
     pub fn frame(&self) -> u64 {
         self.world.frame
+    }
+
+    /// An entity by its name, or by `#ID` (a copy spawned with no name).
+    pub fn lookup(&self, name: &str) -> Option<rwgpuengine_sim::EntityId> {
+        self.world.find(name).or_else(|| {
+            let id = name.strip_prefix('#')?.parse::<u32>().ok()?;
+            self.world.get(id).map(|e| e.id)
+        })
     }
 
     /// Frames the script wants to run (playtest `frames`), if any.
@@ -223,7 +220,7 @@ impl Session {
             down: down.union(live.down).union(live.pressed),
             taps: resolved,
         };
-        self.world.tick(&input, self.game.as_mut());
+        self.world.tick(&input, &mut self.game);
     }
 
     /// Name what the event log writes in full from now on (ADR 0027): each
@@ -357,8 +354,7 @@ impl Session {
     pub fn inspect(&self, opts: &InspectOptions) -> Json {
         let seen = self.projected(false);
         let frame = render(&seen);
-        let ids: Option<Vec<u32>> =
-            opts.entity.as_ref().map(|n| self.world.find(n).map(|id| vec![id]).unwrap_or_default());
+        let ids: Option<Vec<u32>> = opts.entity.as_ref().map(|n| self.lookup(n).map(|id| vec![id]).unwrap_or_default());
         let mut entities = Vec::new();
         for e in &self.world.entities {
             if ids.as_ref().is_some_and(|ids| !ids.contains(&e.id)) {
@@ -382,12 +378,11 @@ impl Session {
         if let Some(q) = &opts.place {
             out.set("place", self.place_json(q, &seen, &frame));
         }
-        let game = self.game.inspect(&self.world);
-        if !game.is_null() {
-            out.set("game", game);
+        if !self.game.is_data_only() {
+            out.set("game", self.game.to_json());
         }
         if opts.events {
-            let filter_id = opts.entity.as_ref().and_then(|n| self.world.find(n));
+            let filter_id = opts.entity.as_ref().and_then(|n| self.lookup(n));
             let events: Vec<Json> = self
                 .world
                 .events
@@ -412,6 +407,18 @@ impl Session {
             .with("input", self.playtest.as_ref().map(|p| p.path.clone()))
             .with("camera", self.camera_json())
             .with("game", self.game.name())
+            .with("systems", self.running_systems().iter().map(|s| Json::from(s.as_str())).collect::<Vec<_>>())
+    }
+
+    /// The game's code.
+    pub fn game(&self) -> &Game {
+        &self.game
+    }
+
+    /// The names of the systems that run in this scene, in the order they run
+    /// within a phase.
+    pub fn running_systems(&self) -> Vec<String> {
+        self.scene.systems.iter().filter(|n| self.game.systems().iter().any(|(s, _)| s == n)).cloned().collect()
     }
 
     /// The camera as it is now: `{ view, center, turn, zoom, bound }`, where
@@ -500,6 +507,51 @@ impl Session {
             }
         }
     }
+}
+
+/// Select the systems `scene` names and load the prefabs they spawn. Returns
+/// what was found: E0210 for a system the game does not have, and the
+/// prefabs' problems.
+fn attach_game(loader: &mut SceneLoader, scene: &mut SceneDef, game: &mut Game, vfs: &Vfs) -> Vec<Diagnostic> {
+    if let Err(unknown) = game.select(&scene.systems) {
+        return vec![unknown_systems(vfs, scene, game, &unknown)];
+    }
+    if game.runs_any() {
+        loader.code_templates(scene, game.spawned_prefabs());
+    }
+    std::mem::take(&mut loader.diags)
+}
+
+/// What a scene asks of a game's code, for `check` run by the game's own
+/// command: the problems [`Session::load`] would report about the game (none
+/// when the scene itself does not load: the data check reports that).
+pub fn check_game(vfs: &Vfs, scene_path: &str, mut game: Game) -> Vec<Diagnostic> {
+    let mut loader = SceneLoader::new(vfs);
+    let Some(mut scene) = loader.load_scene(scene_path) else { return Vec::new() };
+    loader.diags.clear();
+    attach_game(&mut loader, &mut scene, &mut game, vfs)
+}
+
+/// E0210: the scene names systems this program does not have.
+fn unknown_systems(vfs: &Vfs, scene: &SceneDef, game: &Game, unknown: &[String]) -> Diagnostic {
+    let src = rwgpuengine_core::diag::SourceFile::new(scene.path.clone(), vfs.get(&scene.path).unwrap_or_default());
+    let names = unknown.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+    let have: Vec<&str> = game.systems().iter().map(|(n, _)| *n).collect();
+    let (message, hint) = if game.is_data_only() {
+        (
+            format!("scene `{}` runs game code ({names}), and this program has none", scene.path),
+            "a project with Rust code is run by its own command, the engine's command line with the game's \
+             systems inside: `cargo run -- test .` in the folder with the game's Cargo.toml"
+                .to_string(),
+        )
+    } else {
+        let hint = match did_you_mean(&unknown[0], have.iter().copied()) {
+            Some(h) => h,
+            None => format!("`{}` has the systems {}", game.name(), have.join(", ")),
+        };
+        (format!("scene `{}` runs {names}, which game `{}` does not have", scene.path, game.name()), hint)
+    };
+    Diagnostic::new(&codes::UNKNOWN_SYSTEM, message).at(&src, scene.systems_span).hint(hint)
 }
 
 /// `inspect --place <prefab>[@x,y[,turn]]`.

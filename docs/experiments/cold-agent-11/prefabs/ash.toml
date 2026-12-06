@@ -1,0 +1,8 @@
+doc = "A burnt-out tree: a charred stump in grey ash. Nothing lights it again."
+tile = { color = "#4a4542" }
+
+[[shape]]                  # the stump
+kind = "cylinder"
+at = [0.38, 0.38, 0]
+size = [0.24, 0.24, 0.3]
+color = "#1c1a19"

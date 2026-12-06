@@ -259,6 +259,7 @@ The message says which limit and by how much:
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;
 - a list of more than 64 `[[shape]]` tables;
+- a scene's `systems` of more than 32 names;
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them.
 
@@ -269,6 +270,16 @@ read. Each is far above what the example games need; a town of 500,000
 actors is allowed. `rwgpu explain limits` lists every limit.
 
 Fix: make the named part smaller. This version cannot load a larger one.";
+
+    UNKNOWN_SYSTEM = "E0210", "unknown-system", Error, "A scene runs game code this program does not have",
+"The scene's `[scene] systems` names a system of Rust game code that the
+program running it does not have. `rwgpu` has no game code at all: a project
+with code is run by its own command, the engine's command line with the game's
+systems inside (`cargo run -- test .` in the project's folder). A game's own
+command has the systems its game registers, each under the name it gives.
+
+Fix: run the project with its own command, or correct the name: the message
+lists the systems this program has.";
 
     SOLID_OVERLAP = "W0201", "solid-overlap", Warning, "Two solid entities share a cell",
 "Two enabled solid entities start on the same grid cell (for an entity with a
@@ -398,6 +409,18 @@ against the drawn frame, so their number decides how long a frame takes.
 Fix: spread the taps over several frames (`frame = N`).
 `rwgpu explain limits` lists every limit.";
 
+    ROAD_LIMIT = "E0306", "road-limit", Error, "The road searches of one frame went too far",
+"Game code asked the road network for ways, and the searches it made in one
+frame reached more than 200000 road cells. A search is made once for each goal
+(the cells a walker is going to) and kept until a road changes; a frame where
+roads change and many different goals are asked for makes many. The rest of
+that frame's road questions answered `Cut` (nothing was looked for); the next
+frame asks again. An `error` event names the goal it stopped at.
+
+Fix: ask for fewer different goals (a walker going to a building asks for the
+road cells beside it, `roads_beside`, which every walker going there shares), or
+change roads less often. `rwgpu explain limits` lists every limit.";
+
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.
 
@@ -461,10 +484,31 @@ Fix: if the change is intended, update references with
 Fix: create it from the current output with `rwgpu test --update-refs`, then
 look at the image to confirm it is right before committing it.";
 
+    TARGETS_DIFFER = "E0404", "targets-differ", Error, "A playtest reached another state in the wasm build",
+"`rwgpu test` runs each playtest of a project with game code twice: natively,
+and in the game's web module (wasm32) under Node. The two reached different
+state hashes, so the game's code does something that is not the same on every
+machine: a platform's sine or a clock, a hash map's order, a number whose size
+depends on the machine (`usize` in arithmetic that wraps, a pointer), or random
+numbers from anywhere but the world's generator.
+
+Fix: run `cargo clippy` on the game's crate (its clippy.toml refuses the usual
+causes and names the owned function to use), and compare `rwgpu run --input
+<test> --hash-every 1` natively with the frame the message names.";
+
     NO_TESTS = "W0401", "no-tests", Warning, "No playtests found",
 "`rwgpu test` found no `.toml` files in `tests/`.
 
 Fix: add a playtest; see the playtest format in `rwgpu docs`.";
+
+    TARGETS_NOT_COMPARED = "W0402", "targets-not-compared", Warning, "The wasm build was not compared",
+"A project with game code is checked natively and in its web module (wasm32),
+and here the second run could not be made: Node is not installed, the
+`wasm32-unknown-unknown` target is missing, or the game's web module did not
+build. The playtests ran natively only.
+
+Fix: install Node and `rustup target add wasm32-unknown-unknown`; the message
+says which was missing. In CI (where `CI` is set) this is an error.";
 
     // ---- x05xx: the players ------------------------------------------------
     NO_GPU_ADAPTER = "E0501", "no-gpu-adapter", Error, "No graphics adapter",

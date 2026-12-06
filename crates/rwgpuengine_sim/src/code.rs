@@ -1,0 +1,527 @@
+//! Game code in Rust (ADR 0034): systems that run at named places of the
+//! step, and the one view of the world they get, [`Step`].
+//!
+//! A game with code is a crate that gives the engine a [`Game`]: its systems,
+//! each at a [`Phase`], and what the systems need from the world (the road
+//! network's prefabs, the prefabs they spawn). A scene names the systems that
+//! run in it (`[scene] systems`); a system named nowhere does not run.
+//!
+//! A system reads through [`Step`]: entities by id, name or prefab, props,
+//! the cell index's questions, the road network, this step's input. It
+//! changes things only through it too (a place, a prop, enabled, a spawn, a
+//! signal, an event), so the index follows, limits hold and the state hash
+//! covers what changed. A system keeps no state of its own (`step` takes
+//! `&self`): what it knows is in the world, where `rwgpu inspect` shows it.
+//!
+//! Places: a thing on cells stands on a cell ([`Step::cell`], [`Step::put`]);
+//! [`Step::at`] is the middle of the cells it covers, a point in the world's
+//! units (a cell is one unit; a cell's middle is its integer coordinates).
+//! Free things (piece E7.1) answer the same calls: `at` their point, `cell`
+//! the cell their point lies in.
+
+use rwgpuengine_core::json::Json;
+use rwgpuengine_data::PropValue;
+
+use crate::events::EventKind;
+use crate::input::InputFrame;
+use crate::world::{Entity, EntityId, Refusal, Systems, Way, World};
+
+/// A named place in the fixed order of the step (docs/architecture.md#the-step).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Phase {
+    /// After this step's input (taps resolved, `tapped` queued), before
+    /// movers, patrols and wanderers.
+    AfterInput,
+    /// After movers, patrols and wanderers, before triggers: a thing moved
+    /// here is on its plate this step.
+    AfterMovement,
+    /// After signal dispatch, at the end of the step. A signal emitted here is
+    /// dispatched in the next step.
+    AfterSignals,
+}
+
+impl Phase {
+    pub const ALL: [Phase; 3] = [Phase::AfterInput, Phase::AfterMovement, Phase::AfterSignals];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Phase::AfterInput => "after_input",
+            Phase::AfterMovement => "after_movement",
+            Phase::AfterSignals => "after_signals",
+        }
+    }
+}
+
+/// A system of game code: one rule the data cannot express.
+///
+/// ```
+/// use rwgpuengine_sim::code::{Phase, Step, System};
+///
+/// /// Every enabled copy of `drifter` moves one cell along +x every 10 steps.
+/// struct Drift;
+///
+/// impl System for Drift {
+///     const NAME: &'static str = "drift";
+///     const RUNS: Phase = Phase::AfterMovement;
+///     fn step(&self, world: &mut Step) {
+///         if world.frame() % 10 != 0 {
+///             return;
+///         }
+///         for id in world.with("drifter") {
+///             let [x, y] = world.cell(id);
+///             if world.blocker([x + 1, y], id).is_none() {
+///                 world.put(id, [x + 1, y]);
+///             }
+///         }
+///     }
+/// }
+/// ```
+pub trait System: 'static {
+    /// Its name: what a scene's `systems` lists, and what its events say.
+    const NAME: &'static str;
+    /// Where in the step it runs.
+    const RUNS: Phase;
+    /// One step of the rule.
+    fn step(&self, world: &mut Step);
+}
+
+/// A system with its type forgotten, so a game can hold several.
+trait Run {
+    fn run(&self, step: &mut Step);
+}
+
+impl<S: System> Run for S {
+    fn run(&self, step: &mut Step) {
+        System::step(self, step);
+    }
+}
+
+struct Registered {
+    name: &'static str,
+    phase: Phase,
+    system: Box<dyn Run>,
+    /// Named by the scene being played.
+    running: bool,
+}
+
+/// A game's code: its systems in the order they were added, and what they
+/// need from the world. Build one with [`Game::new`] and [`Game::system`].
+pub struct Game {
+    name: String,
+    systems: Vec<Registered>,
+    roads: Vec<String>,
+    spawns: Vec<String>,
+}
+
+impl std::fmt::Debug for Game {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.systems.iter().map(|s| s.name).collect();
+        f.debug_struct("Game").field("name", &self.name).field("systems", &names).finish()
+    }
+}
+
+impl Default for Game {
+    fn default() -> Game {
+        Game::data_only()
+    }
+}
+
+impl Game {
+    /// A game with no systems yet.
+    pub fn new(name: &str) -> Game {
+        Game { name: name.to_string(), systems: Vec::new(), roads: Vec::new(), spawns: Vec::new() }
+    }
+
+    /// No game code: everything comes from the files (what `rwgpu` runs).
+    pub fn data_only() -> Game {
+        Game::new("data-only")
+    }
+
+    /// Add a system. Within a phase, systems run in the order they are added.
+    ///
+    /// # Panics
+    /// If the game has a system of that name already.
+    pub fn system<S: System>(mut self, system: S) -> Game {
+        assert!(
+            self.systems.iter().all(|s| s.name != S::NAME),
+            "game `{}` has two systems named `{}`",
+            self.name,
+            S::NAME
+        );
+        self.systems.push(Registered { name: S::NAME, phase: S::RUNS, system: Box::new(system), running: false });
+        self
+    }
+
+    /// Name the prefabs that are roads: the cells their enabled copies take
+    /// up are the road network ([`Step::roads`]).
+    pub fn roads(mut self, prefabs: &[&str]) -> Game {
+        self.roads = prefabs.iter().map(|p| p.to_string()).collect();
+        self
+    }
+
+    /// Name the prefabs the systems spawn ([`Step::spawn`]): a scene that
+    /// runs the game's systems loads them, as it loads those its `spawn`
+    /// actions name.
+    pub fn spawns(mut self, prefabs: &[&str]) -> Game {
+        self.spawns = prefabs.iter().map(|p| p.to_string()).collect();
+        self
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Does it have no systems at all?
+    pub fn is_data_only(&self) -> bool {
+        self.systems.is_empty()
+    }
+
+    /// Every system's name and phase, in the order they were added.
+    pub fn systems(&self) -> Vec<(&'static str, Phase)> {
+        self.systems.iter().map(|s| (s.name, s.phase)).collect()
+    }
+
+    /// The prefabs its systems spawn ([`Game::spawns`]).
+    pub fn spawned_prefabs(&self) -> &[String] {
+        &self.spawns
+    }
+
+    /// Run the systems a scene names, and no other. `Err` lists the names
+    /// this game does not have.
+    pub fn select(&mut self, names: &[String]) -> Result<(), Vec<String>> {
+        let unknown: Vec<String> =
+            names.iter().filter(|n| !self.systems.iter().any(|s| s.name == n.as_str())).cloned().collect();
+        if !unknown.is_empty() {
+            return Err(unknown);
+        }
+        for s in &mut self.systems {
+            s.running = names.iter().any(|n| n == s.name);
+        }
+        Ok(())
+    }
+
+    /// Does any system run in the scene being played?
+    pub fn runs_any(&self) -> bool {
+        self.systems.iter().any(|s| s.running)
+    }
+
+    /// Before the first step: what the running systems need from the world.
+    pub fn start(&self, world: &mut World) {
+        world.set_code_runs(self.runs_any());
+        if self.runs_any() && !self.roads.is_empty() {
+            let roads: Vec<&str> = self.roads.iter().map(String::as_str).collect();
+            world.set_roads(&roads);
+        }
+    }
+
+    /// The game's code as `rwgpu inspect` and `run` show it.
+    pub fn to_json(&self) -> Json {
+        let systems: Vec<Json> = self
+            .systems
+            .iter()
+            .map(|s| Json::object().with("name", s.name).with("runs", s.phase.name()).with("running", s.running))
+            .collect();
+        let mut j = Json::object().with("name", self.name.as_str()).with("systems", systems);
+        if !self.roads.is_empty() {
+            j.set("roads", self.roads.iter().map(|r| Json::from(r.as_str())).collect::<Vec<_>>());
+        }
+        j
+    }
+}
+
+impl Systems for Game {
+    fn run(&mut self, phase: Phase, world: &mut World, input: &InputFrame) {
+        for s in self.systems.iter().filter(|s| s.running && s.phase == phase) {
+            let mut step = Step { world, input, system: s.name };
+            s.system.run(&mut step);
+        }
+    }
+}
+
+/// The world as one system sees it during one step: everything it may read,
+/// and the only ways it may change anything.
+pub struct Step<'w> {
+    world: &'w mut World,
+    input: &'w InputFrame,
+    system: &'static str,
+}
+
+impl std::fmt::Debug for Step<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Step").field("system", &self.system).field("frame", &self.world.frame).finish()
+    }
+}
+
+impl<'w> Step<'w> {
+    /// A step of `system` on `world`, for a test that calls one system
+    /// directly (a game's systems are called by [`Game`]).
+    pub fn new(world: &'w mut World, input: &'w InputFrame, system: &'static str) -> Step<'w> {
+        Step { world, input, system }
+    }
+
+    /// Run `system` once on `world`, as a step would at its phase: for a
+    /// unit test of one system.
+    pub fn run<S: System>(system: &S, world: &mut World, input: &InputFrame) {
+        system.step(&mut Step { world, input, system: S::NAME });
+    }
+
+    // ---- the step
+
+    /// The frame being stepped: the step from frame N to N + 1 sees N.
+    pub fn frame(&self) -> u64 {
+        self.world.frame
+    }
+
+    /// This step's input: actions pressed and held, taps resolved.
+    pub fn input(&self) -> &InputFrame {
+        self.input
+    }
+
+    /// A random number in `0..n` from the world's one generator, the only
+    /// source of chance (its state is in the state hash). `n` must be > 0.
+    pub fn random(&mut self, n: u32) -> u32 {
+        self.world.rng.below(n)
+    }
+
+    /// The whole world, read-only: for what the calls below do not cover.
+    pub fn world(&self) -> &World {
+        self.world
+    }
+
+    // ---- entities
+
+    /// The entity of this name.
+    pub fn find(&self, name: &str) -> Option<EntityId> {
+        self.world.find(name)
+    }
+
+    /// The enabled copies of `prefab`, in id order, from the index.
+    pub fn with(&self, prefab: &str) -> Vec<EntityId> {
+        self.world.enabled_copies(prefab)
+    }
+
+    /// Every copy of `prefab`, enabled or not, in id order: a walker indoors
+    /// is disabled and still walks out later.
+    pub fn copies(&self, prefab: &str) -> Vec<EntityId> {
+        self.world.all_copies(prefab)
+    }
+
+    /// An entity, read-only.
+    ///
+    /// # Panics
+    /// If there is no entity `id` (ids come from the world).
+    pub fn entity(&self, id: EntityId) -> &Entity {
+        &self.world.entities[id as usize]
+    }
+
+    pub fn enabled(&self, id: EntityId) -> bool {
+        self.entity(id).enabled
+    }
+
+    // ---- props
+
+    pub fn prop(&self, id: EntityId, name: &str) -> Option<&PropValue> {
+        self.world.get(id)?.props.get(name)
+    }
+
+    /// An integer prop.
+    pub fn int(&self, id: EntityId, name: &str) -> Option<i64> {
+        match self.prop(id, name)? {
+            PropValue::Int(i) => Some(*i),
+            _ => None,
+        }
+    }
+
+    /// A number prop (integer or float).
+    pub fn number(&self, id: EntityId, name: &str) -> Option<f64> {
+        self.prop(id, name)?.as_num()
+    }
+
+    /// A text prop.
+    pub fn text(&self, id: EntityId, name: &str) -> Option<&str> {
+        match self.prop(id, name)? {
+            PropValue::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// A true-or-false prop.
+    pub fn flag(&self, id: EntityId, name: &str) -> Option<bool> {
+        match self.prop(id, name)? {
+            PropValue::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    /// Set a prop. A prop keeps its type: setting another type is refused
+    /// with an `error` event (E0207) and returns false. A prop the entity
+    /// does not have is added. A value that really changes makes the entity
+    /// emit `changed`, if a `[[connect]]` listens (labels show it at once).
+    pub fn set(&mut self, id: EntityId, name: &str, value: impl Into<PropValue>) -> bool {
+        self.world.set_by_code(id, name, value.into(), self.system)
+    }
+
+    // ---- places and the cell index
+
+    /// The cell it stands on (for a footprint, the covered cell with the
+    /// lowest x and y).
+    pub fn cell(&self, id: EntityId) -> [i32; 2] {
+        self.entity(id).cell()
+    }
+
+    /// The middle of the cells it covers, in the world's units.
+    pub fn at(&self, id: EntityId) -> [f64; 2] {
+        let e = self.entity(id);
+        let [x, y] = e.cell();
+        let [w, h] = e.footprint;
+        [f64::from(x) + f64::from(w.max(1) - 1) / 2.0, f64::from(y) + f64::from(h.max(1) - 1) / 2.0]
+    }
+
+    /// Stand it on `cell` (its height stays), and log `moved` if the event
+    /// is wanted. Nothing is checked: ask [`Step::blocker`] first if it
+    /// matters. The index follows.
+    pub fn put(&mut self, id: EntityId, cell: [i32; 2]) {
+        self.world.put_by_code(id, cell, self.system);
+    }
+
+    /// What stops `mover` entering `cell`: an enabled solid, pushable or
+    /// actor covering it (the cell index's answer).
+    pub fn blocker(&self, cell: [i32; 2], mover: EntityId) -> Option<EntityId> {
+        self.world.blocker_at(cell, mover).map(|(id, _)| id)
+    }
+
+    /// What takes up `cell` for placement, if anything.
+    pub fn taken(&self, cell: [i32; 2]) -> Option<EntityId> {
+        self.world.taken_by(cell)
+    }
+
+    /// The first enabled copy of one of `prefabs` that takes up `cell`.
+    pub fn copy_on(&self, cell: [i32; 2], prefabs: &[&str]) -> Option<EntityId> {
+        let names: Vec<String> = prefabs.iter().map(|p| p.to_string()).collect();
+        self.world.copy_on(cell, &names)
+    }
+
+    /// Is `cell` on the ground (always, in a world without one)?
+    pub fn inside(&self, cell: [i32; 2]) -> bool {
+        self.world.ground.as_ref().is_none_or(|g| g.contains(cell))
+    }
+
+    /// The terrain of `cell`, in a scene with a ground map.
+    pub fn terrain(&self, cell: [i32; 2]) -> Option<&str> {
+        let g = self.world.ground.as_ref().filter(|g| g.has_map)?;
+        g.terrain_at(cell).map(|t| t.name.as_str())
+    }
+
+    /// The road network: the cells of the prefabs the game named as roads.
+    pub fn roads(&mut self) -> Roads<'_, 'w> {
+        Roads { step: self }
+    }
+
+    // ---- changes
+
+    /// Switch an entity on or off (an `action` event, as `enable` writes).
+    pub fn enable(&mut self, id: EntityId, on: bool) {
+        self.world.enable_by_code(id, on, self.system);
+    }
+
+    /// Place a new copy of `prefab` with its back corner on `cell`, turned as
+    /// the prefab is, if it fits as a `spawn` would (inside the ground, a
+    /// terrain it may stand on, nothing in the way, its `place` rules). The
+    /// prefab must be one the game spawns ([`Game::spawns`]) or a scene's
+    /// `spawn` names. `Err` says why not; nothing is paid.
+    pub fn spawn(&mut self, prefab: &str, cell: [i32; 2]) -> Result<EntityId, Refusal> {
+        let turn = self.world.template(prefab).map_or(0, |t| t.turn);
+        self.world.spawn_by_code(prefab, cell, turn, self.system)
+    }
+
+    /// [`Step::spawn`], turned `quarter_turns` quarter turns.
+    pub fn spawn_turned(&mut self, prefab: &str, cell: [i32; 2], quarter_turns: u8) -> Result<EntityId, Refusal> {
+        self.world.spawn_by_code(prefab, cell, quarter_turns % 4, self.system)
+    }
+
+    /// Add a copy of `prefab` on `cell` with no placement rule checked (as
+    /// [`Step::put`] checks nothing): for a walker or a cart, which stands on
+    /// a road cell that a road takes up. Counts, `spawned` and the event log
+    /// follow as for a spawn.
+    pub fn spawn_unchecked(&mut self, prefab: &str, cell: [i32; 2]) -> Result<EntityId, Refusal> {
+        self.world.spawn_unchecked_by_code(prefab, cell, self.system)
+    }
+
+    /// Turn `id` to face `quarter_turns` quarter turns from +x toward +y
+    /// (0 to 3), as `turn` in a file does: its shapes turn about the middle
+    /// of its cells, and a footprint of w x h covers h x w at an odd turn.
+    pub fn turn(&mut self, id: EntityId, quarter_turns: u8) {
+        self.world.turn_by_code(id, quarter_turns);
+    }
+
+    /// Emit a signal from `id`, as a data rule would: the `[[connect]]`
+    /// tables that listen run in this step's dispatch (or the next step's,
+    /// from [`Phase::AfterSignals`]).
+    pub fn emit(&mut self, id: EntityId, signal: &str) {
+        self.world.emit_by_code(id, signal);
+    }
+
+    /// Say something about `id`: a `custom` event, written only if asked for
+    /// (the first 256 of a step, or a watch on it). `word` is what a playtest
+    /// matches: `[[expect]] event = "custom", entity = "ana", signal = "waits"`.
+    pub fn say(&mut self, id: EntityId, word: &str) {
+        self.say_with(id, None, word, |_| String::new());
+    }
+
+    /// [`Step::say`] with another party and a detail, built only if the
+    /// event is written.
+    pub fn say_with(
+        &mut self,
+        id: EntityId,
+        other: Option<EntityId>,
+        word: &str,
+        detail: impl FnOnce(&World) -> String,
+    ) {
+        let system = self.system;
+        self.world.log_with(EventKind::Custom, Some(id), other, |w| {
+            let who = w.get(id).map_or_else(|| format!("#{id}"), Entity::describe);
+            let detail = detail(w);
+            let detail = if detail.is_empty() { String::new() } else { format!(": {detail}") };
+            let mut data = Json::object().with("signal", word).with("system", system);
+            if let Some(o) = other {
+                data.set("other", o);
+            }
+            (format!("{who} {word}{detail} ({system})"), data)
+        });
+    }
+}
+
+/// The road network, asked from a [`Step`] ([`Step::roads`]).
+pub struct Roads<'s, 'w> {
+    step: &'s mut Step<'w>,
+}
+
+impl std::fmt::Debug for Roads<'_, '_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Roads").field("prefabs", &self.step.world.road_prefabs()).finish()
+    }
+}
+
+impl Roads<'_, '_> {
+    /// The way from `from` toward `goal` (cells; those that are road cells
+    /// count) along the roads: the next cell, [`Way::Here`] on a goal cell,
+    /// [`Way::NoWay`], or [`Way::Cut`] past the step's limit on searches.
+    pub fn toward(&mut self, from: [i32; 2], goal: &[[i32; 2]]) -> Way {
+        self.step.world.way(from, goal)
+    }
+
+    /// How many cells along the roads `from` is from `goal`.
+    pub fn distance(&mut self, from: [i32; 2], goal: &[[i32; 2]]) -> Option<u32> {
+        self.step.world.road_distance(from, goal)
+    }
+
+    /// The road cells beside entity `id`: its doors.
+    pub fn beside(&self, id: EntityId) -> Vec<[i32; 2]> {
+        self.step.world.roads_beside(id)
+    }
+
+    /// Is `cell` a road cell?
+    pub fn is_road(&self, cell: [i32; 2]) -> bool {
+        self.step.world.is_road(cell)
+    }
+}

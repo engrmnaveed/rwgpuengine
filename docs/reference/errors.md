@@ -29,6 +29,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0207](#e0207) | `prop-type` | Value does not fit the prop's type |
 | [E0208](#e0208) | `unknown-terrain` | Unknown terrain |
 | [E0209](#e0209) | `too-large` | Larger than the engine allows |
+| [E0210](#e0210) | `unknown-system` | A scene runs game code this program does not have |
 | [W0201](#w0201) | `solid-overlap` | Two solid entities share a cell |
 | [W0202](#w0202) | `outside-ground` | Entity is outside the ground |
 | [W0203](#w0203) | `signal-never-emitted` | Connected signal is never emitted |
@@ -43,6 +44,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0303](#e0303) | `count-limit` | Too many count changes in one frame |
 | [E0304](#e0304) | `entity-limit` | Too many entities in the world |
 | [E0305](#e0305) | `tap-limit` | Too many taps in one frame |
+| [E0306](#e0306) | `road-limit` | The road searches of one frame went too far |
 | [W0301](#w0301) | `offscreen` | Entity is drawn entirely off-screen |
 | [W0302](#w0302) | `occluded` | Sprite is mostly hidden |
 | [W0303](#w0303) | `clipped` | Entity is partly off-screen |
@@ -51,7 +53,9 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0401](#e0401) | `expect-failed` | Playtest expectation failed |
 | [E0402](#e0402) | `image-mismatch` | Screenshot differs from reference image |
 | [E0403](#e0403) | `reference-missing` | Reference image not found |
+| [E0404](#e0404) | `targets-differ` | A playtest reached another state in the wasm build |
 | [W0401](#w0401) | `no-tests` | No playtests found |
+| [W0402](#w0402) | `targets-not-compared` | The wasm build was not compared |
 | [E0501](#e0501) | `no-gpu-adapter` | No graphics adapter |
 | [E0502](#e0502) | `no-window-system` | No window system |
 | [E0503](#e0503) | `gpu-failed` | The graphics device failed |
@@ -344,6 +348,7 @@ The message says which limit and by how much:
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;
 - a list of more than 64 `[[shape]]` tables;
+- a scene's `systems` of more than 32 names;
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them.
 
@@ -354,6 +359,19 @@ read. Each is far above what the example games need; a town of 500,000
 actors is allowed. `rwgpu explain limits` lists every limit.
 
 Fix: make the named part smaller. This version cannot load a larger one.
+
+## E0210
+
+**A scene runs game code this program does not have** (`unknown-system`, error)
+
+The scene's `[scene] systems` names a system of Rust game code that the
+program running it does not have. `rwgpu` has no game code at all: a project
+with code is run by its own command, the engine's command line with the game's
+systems inside (`cargo run -- test .` in the project's folder). A game's own
+command has the systems its game registers, each under the name it gives.
+
+Fix: run the project with its own command, or correct the name: the message
+lists the systems this program has.
 
 ## W0201
 
@@ -524,6 +542,21 @@ against the drawn frame, so their number decides how long a frame takes.
 Fix: spread the taps over several frames (`frame = N`).
 `rwgpu explain limits` lists every limit.
 
+## E0306
+
+**The road searches of one frame went too far** (`road-limit`, error)
+
+Game code asked the road network for ways, and the searches it made in one
+frame reached more than 200000 road cells. A search is made once for each goal
+(the cells a walker is going to) and kept until a road changes; a frame where
+roads change and many different goals are asked for makes many. The rest of
+that frame's road questions answered `Cut` (nothing was looked for); the next
+frame asks again. An `error` event names the goal it stopped at.
+
+Fix: ask for fewer different goals (a walker going to a building asks for the
+road cells beside it, `roads_beside`, which every walker going there shares), or
+change roads less often. `rwgpu explain limits` lists every limit.
+
 ## W0301
 
 **Entity is drawn entirely off-screen** (`offscreen`, warning)
@@ -610,6 +643,21 @@ A playtest `[[shot]]` names a reference image that does not exist yet.
 Fix: create it from the current output with `rwgpu test --update-refs`, then
 look at the image to confirm it is right before committing it.
 
+## E0404
+
+**A playtest reached another state in the wasm build** (`targets-differ`, error)
+
+`rwgpu test` runs each playtest of a project with game code twice: natively,
+and in the game's web module (wasm32) under Node. The two reached different
+state hashes, so the game's code does something that is not the same on every
+machine: a platform's sine or a clock, a hash map's order, a number whose size
+depends on the machine (`usize` in arithmetic that wraps, a pointer), or random
+numbers from anywhere but the world's generator.
+
+Fix: run `cargo clippy` on the game's crate (its clippy.toml refuses the usual
+causes and names the owned function to use), and compare `rwgpu run --input
+<test> --hash-every 1` natively with the frame the message names.
+
 ## W0401
 
 **No playtests found** (`no-tests`, warning)
@@ -617,6 +665,18 @@ look at the image to confirm it is right before committing it.
 `rwgpu test` found no `.toml` files in `tests/`.
 
 Fix: add a playtest; see the playtest format in `rwgpu docs`.
+
+## W0402
+
+**The wasm build was not compared** (`targets-not-compared`, warning)
+
+A project with game code is checked natively and in its web module (wasm32),
+and here the second run could not be made: Node is not installed, the
+`wasm32-unknown-unknown` target is missing, or the game's web module did not
+build. The playtests ran natively only.
+
+Fix: install Node and `rustup target add wasm32-unknown-unknown`; the message
+says which was missing. In CI (where `CI` is set) this is an error.
 
 ## E0501
 

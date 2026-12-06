@@ -1,0 +1,162 @@
+# While it burns, every 10 steps, each standing tree beside a fire (up, down,
+# left, right) catches fire with a chance of one in two. `spark` (2, 5) is lit
+# in step 5, so it rolls for its four neighbours in steps 15, 25 and 35; a tree
+# it lights in step 15 rolls in steps 25, 35 and 45. The world's seed (1) fixes
+# every roll, so the counts below are exact.
+
+[test]
+doc = "The fire spreads every 10 steps, to the four trees beside it, each with a chance of one in two."
+scene = "scenes/main.toml"
+frames = 300
+
+[[input]]
+frame = 5
+tap = [224, 187]          # the tree `spark` at (2, 5)
+
+# Steps 6 to 14: no roll before a fire has burned 10 steps.
+[[expect]]
+frame = 15
+event = "custom"
+prefab = "tree"
+signal = "catches"
+at_most = 0
+
+[[expect]]
+frame = 15
+event = "custom"
+prefab = "tree"
+signal = "spared"
+at_most = 0
+
+[[expect]]
+frame = 15
+entity = "hud"
+props = { standing = 99, burning = 1 }
+
+# Step 15: one roll for each of the four trees beside it: (1, 5) catches, three are spared.
+[[expect]]
+frame = 16
+event = "custom"
+prefab = "tree"
+signal = "catches"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 16
+event = "custom"
+prefab = "tree"
+signal = "spared"
+at_least = 3
+at_most = 3
+
+[[expect]]
+frame = 16
+prefab = "fire"
+pos = [1, 5]
+count = 1
+
+[[expect]]
+frame = 16
+prefab = "tree"
+pos = [2, 4]
+count = 1
+
+[[expect]]
+frame = 16
+prefab = "tree"
+pos = [2, 6]
+count = 1
+
+[[expect]]
+frame = 16
+prefab = "tree"
+pos = [3, 5]
+count = 1
+
+[[expect]]
+frame = 16
+entity = "hud"
+props = { standing = 98, burning = 2, burnt = 0 }
+
+# Steps 16 to 24: no rolls between the tenths.
+[[expect]]
+frame = 25
+event = "custom"
+prefab = "tree"
+signal = "catches"
+at_most = 1
+
+[[expect]]
+frame = 25
+event = "custom"
+prefab = "tree"
+signal = "spared"
+at_most = 3
+
+[[expect]]
+frame = 25
+entity = "hud"
+props = { standing = 98, burning = 2 }
+
+# Step 25: `spark` (20 steps) rolls again for its three standing neighbours and
+# spares them; (1, 5) (10 steps) lights all three of its own: (1, 4), (1, 6), (0, 5).
+[[expect]]
+frame = 26
+event = "custom"
+prefab = "tree"
+signal = "catches"
+at_least = 4
+at_most = 4
+
+[[expect]]
+frame = 26
+event = "custom"
+prefab = "tree"
+signal = "spared"
+at_least = 6
+at_most = 6
+
+[[expect]]
+frame = 26
+prefab = "fire"
+pos = [1, 4]
+count = 1
+
+[[expect]]
+frame = 26
+prefab = "fire"
+pos = [1, 6]
+count = 1
+
+[[expect]]
+frame = 26
+prefab = "fire"
+pos = [0, 5]
+count = 1
+
+[[expect]]
+frame = 26
+entity = "hud"
+props = { standing = 95, burning = 5, burnt = 0 }
+
+# The whole fire: 102 rolls, 49 caught (one in two, near enough), every tree
+# west of the firebreak burnt, none east of it.
+[[expect]]
+event = "custom"
+prefab = "tree"
+signal = "catches"
+at_least = 49
+at_most = 49
+
+[[expect]]
+event = "custom"
+prefab = "tree"
+signal = "spared"
+at_least = 53
+at_most = 53
+
+[[expect]]
+entity = "hud"
+props = { standing = 50, burning = 0, burnt = 50 }
+text = "Standing: 50  Burning: 0  Burnt: 50"

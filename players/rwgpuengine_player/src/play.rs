@@ -293,12 +293,12 @@ pub fn pan_move(session: &Session, d: [f32; 2]) -> Option<CameraMove> {
 mod tests {
     use super::*;
     use rwgpuengine_data::Vfs;
-    use rwgpuengine_runtime::{DataOnly, SessionConfig};
+    use rwgpuengine_runtime::{Game, SessionConfig};
 
     fn example(name: &str) -> Session {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples").join(name);
         let vfs = Vfs::from_dir(&dir).expect("example");
-        Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).expect("loads")
+        Session::load(&vfs, &SessionConfig::default(), Game::data_only()).expect("loads")
     }
 
     fn town() -> Session {

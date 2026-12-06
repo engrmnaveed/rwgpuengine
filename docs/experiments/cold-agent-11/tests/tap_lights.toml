@@ -1,0 +1,75 @@
+# Tapping a tree sets it on fire. The tap at frame 5 is applied by step 5, so
+# frame 5 is before it and frame 6 after it.
+
+[test]
+doc = "A tap on a standing tree sets it on fire: the tree goes, a fire takes its cell, the counts follow."
+scene = "scenes/main.toml"
+frames = 10
+
+[[input]]
+frame = 5
+tap = [224, 187]          # the tree `spark` at (2, 5): `inspect --entity spark`, field tap
+
+[[expect]]
+frame = 5
+entity = "spark"
+enabled = true
+
+[[expect]]
+frame = 5
+prefab = "fire"
+count = 0
+
+[[expect]]
+frame = 5
+entity = "hud"
+props = { standing = 100, burning = 0, burnt = 0 }
+text = "Standing: 100  Burning: 0  Burnt: 0"
+
+[[expect]]
+frame = 5
+event = "custom"
+entity = "spark"
+signal = "lit"
+at_most = 0
+
+[[expect]]
+frame = 6
+event = "tap"
+entity = "spark"
+
+[[expect]]
+frame = 6
+event = "custom"
+entity = "spark"
+signal = "lit"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 6
+entity = "spark"
+enabled = false
+
+[[expect]]
+frame = 6
+prefab = "tree"
+pos = [2, 5]
+count = 0
+
+[[expect]]
+frame = 6
+prefab = "fire"
+pos = [2, 5]
+count = 1
+
+[[expect]]
+frame = 6
+prefab = "fire"
+count = 1
+
+[[expect]]
+frame = 6
+entity = "hud"
+props = { standing = 99, burning = 1, burnt = 0 }
+text = "Standing: 99  Burning: 1  Burnt: 0"

@@ -10,6 +10,11 @@ pull request that changes the architecture changes this page too.
 
 ```text
                 ┌──────────────────────────────────────────────────────────────┐
+ game code      │ rwgpuengine      the one crate a game with code depends on:   │
+                │                  System, Phase, Step, Game; `main` (the game's │
+                │                  own command), `web_module!`, `testing`        │
+                └───────────────┬──────────────────────────────┬───────────────┘
+                ┌───────────────▼──────────────────────────────▼───────────────┐
  agent surface  │ rwgpuengine_cli   `rwgpu` binary + library: commands, --json,       │
                 │             help/docs from registries, serve, export web       │
                 │ rwgpuengine_web   wasm32 cdylib, C ABI for web/player.js (the CPU player) │
@@ -37,6 +42,7 @@ pull request that changes the architecture changes this page too.
                 └──────────────────────────────────────────────────────────────┘
  rented         toml_edit (parsing) · png (encode/decode)
  templates      templates/NAME: template.toml + starter/, held inside rwgpu (rwgpuengine_cli::templates)
+ games          examples/river_town: a project and a crate (game code), the root workspace's member
  dev tooling    xtask: the gates (ci, gpu) and the budgets (budgets.rs), release builds (dist), benches,
                 the generated docs, the link check and the project view (docs, site); AGENTS.md lists its
                 commands
@@ -59,6 +65,9 @@ its own gate, `cargo xtask gpu` ([ADR 0021](decisions/0021-wgpu-renderer-held-to
  │                  wasm32, the web player on a │────► rwgpuengine_runtime (Session::step, render_list,
  │                  canvas. The clock, keys and │                           move_camera, Presenter)
  │                  taps; steps the Session     │
+ │ river_town_player River Town's native player │────► rwgpuengine_player  (main_with_game, web::use_game)
+ │                  and web player: the engine's │────► river_town          (its game code, examples/river_town)
+ │                  players with its game code   │
  │ gpu_check        draws every reference scene │────► rwgpuengine_runtime (sessions of the example games)
  │                  with both renderers and     │────► rwgpuengine_render  (the reference picture, owners)
  │                  compares the pictures;      │
@@ -85,9 +94,11 @@ web host ([ADR 0025](decisions/0025-rwgpu-export-web.md)).
 | `rwgpuengine_render` | the camera, the render list, the CPU reference renderer, frame report, picking, PNG | change the world |
 | `rwgpuengine_runtime` | sessions, scripted input, playtests, the `Game` trait | touch the filesystem (the CLI does) |
 | `rwgpuengine_cli` | commands, output envelope, docs generation, templates, dev server, the web players' lookup and `export web` | contain engine logic |
-| `rwgpuengine_web` | the CPU player's wasm C ABI | contain engine logic |
+| `rwgpuengine_web` | the CPU player's wasm C ABI; `use_game` for a game's own module | contain engine logic |
+| `rwgpuengine` | what a game with code depends on, re-exported: the interface, `main` (natively `main_with`), `web_module!` (the CPU module with the game), `testing` | contain engine logic, depend on the players' half |
 | `rwgpuengine_gpu` (players) | the render list drawn with wgpu: frame, copy to bytes, show on a target | open a window, block, decide what a frame looks like (the reference does) |
 | `rwgpuengine_player` (players) | `rwgpu-player`: the window, the clock, keys, taps and camera gestures, `--headless` and `--screenshot`; the web player (`web`, for wasm32) and its page | have a game rule or a visual feature (the engine and the reference do), load a project its own way |
+| `river_town_player` (players) | River Town's players: `river-town-player`, and the web module with its code (ADR 0034) | hold anything but the game's start |
 | `gpu_check` (players) | the scenes both renderers draw, the comparison, frame times | be depended on |
 
 ## Data flow of one command
@@ -167,6 +178,8 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `scan.rs` | every question of the index answered by looking at everything: the definition, used by checks only |
 | `taps.rs`, `movement.rs`, `triggers.rs`, `signals.rs`, `actions.rs` | the parts of a step |
 | `placement.rs`, `payment.rs`, `counting.rs` | `spawn` and `can_place` (the cells, then a prefab's `place` rules), a spawn's cost, `counts` props |
+| `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
+| `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -179,7 +192,9 @@ No rule looks at every entity. The world keeps, beside the entities:
 - **a fact per entity** (24 bytes: cell, footprint, and whether it is enabled, takes space, is solid, an
   actor, pushable), so a question about space never reads the entity;
 - **who has each behavior**, in id order: whose turn it is in each part of the step;
-- **enabled copies per prefab**, and who counts each prefab, for `counts`;
+- **enabled copies per prefab**, and who counts each prefab, for `counts`; **every copy of each prefab**, in
+  id order, for game code (`Step::with`, `Step::copies`);
+- **how many times a road changed**: the road network keeps its distance fields until then (ADR 0034);
 - **routes**: for a signal and where it came from, the connections that listen.
 
 "What stops a move onto this cell?", "who stands on this plate?", "is there room for a house?" and "who
@@ -203,14 +218,15 @@ panics where they differ.
 1. **input** — log pressed actions; each resolved tap logs `tap`/`tap_miss` and emits `tapped`. A tap that
    hits no entity over a ground cell is a ground tap: the ground emits `tapped` with that cell, if a
    `[[connect]] from = "ground"` listens.
-2. **movers** — one cell per direction input, gated by `step_frames` cooldown; a mover walking into a
+2. **game code `AfterInput`** — the game's systems of this phase that the scene names (ADR 0034).
+3. **movers** — one cell per direction input, gated by `step_frames` cooldown; a mover walking into a
    `pushable` pushes it one cell if the cell beyond is free (ADR 0012).
-3. **patrols** — step toward the next path cell every `step_frames`.
-4. **wanderers** — one RNG draw each, in entity order.
-5. **custom systems** — Rust game code (`Game: Systems`).
-6. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
+4. **patrols** — step toward the next path cell every `step_frames`.
+5. **wanderers** — one RNG draw each, in entity order.
+6. **game code `AfterMovement`**.
+7. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
    `on_exit`.
-7. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
+8. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
    connection first checks its `when` conditions against the current state, once (logging `skipped` for each
    action if one fails), then applies its actions in order: `enable`/`disable`/`toggle`, `add`/`set` on a
    prop, or `spawn`; a refused spawn stops the rest of its `actions` list (ADR 0015). A spawn with a `cost`
@@ -225,8 +241,9 @@ panics where they differ.
    step), if a connection listens. A refused placement makes the signal's source (the ground, or the emitter)
    emit `refused` with the reason (and, for `touching`, the rule that failed), which `when = [{ reason =
    ... }]` and `missing` test. After every spawn, enable,
-   disable or toggle (and once before dispatch, for custom systems), `counts` props are brought up to date:
+   disable or toggle (and once before dispatch, for game code), `counts` props are brought up to date:
    each change logs `counted` and makes its owner emit `changed` (ADR 0014).
+9. **game code `AfterSignals`** — a signal it emits is dispatched in the next step.
 
 Then the step's `omitted` events are written (below) and `frame += 1`. Frame N is the state after N steps;
 input scheduled at frame N is applied by step N.
@@ -244,6 +261,7 @@ A game file must not be able to make one step do unbounded work, or the world gr
 | `counts` props changed per step | 10,000 | E0303 |
 | entities in a world | 1,000,000 | E0304 |
 | taps per step (the rest are not picked) | 256 | E0305 |
+| road cells game code's road searches reach per step | 200,000 | E0306 |
 
 A step that reaches one stops there (`World::cut_step`): the signals still queued are dropped and an `error`
 event says what was cut off. The world keeps what it reached (`World::limits_hit`); the session turns that
@@ -280,6 +298,12 @@ ADR 0005 has the full contract. In short: fixed timestep; one PCG32 RNG drawn in
 only IEEE-exact operations (clippy bans libm transcendental functions); `BTreeMap` only (clippy bans
 `HashMap`/`HashSet`); no wall-clock time in the engine; integer rasterization. `World::state_hash()` and
 `Frame::image_hash()` (FNV-1a 64) make equality a one-line check.
+
+Code the engine did not write, a game's own (ADR 0034), is held by three layers: the game crate's
+`clippy.toml` (written by `rwgpu new --code`) refuses a clock, a hash map and a platform's sine and names
+the owned function; chance comes only from the world's generator (`Step::random`); and the game's own
+`test` plays every playtest natively and in the game's web module under Node and compares the state hashes
+(E0404).
 
 Verified on 2026-11-25 ([audit](audits/2026-11-25-architecture-audit.md), section 3.1): all nine example
 playtests reach the same state hashes on aarch64 and x86-64 macOS, aarch64 and x86-64 Linux, and wasm32, and
@@ -484,11 +508,23 @@ paths in `cargo xtask gpu`; `cargo xtask pages` proves the folder the Pages work
 
 ## Extension points
 
-- **Rust game code**: implement `rwgpuengine_runtime::Game` (a `Systems` with `name`, `on_start`, `inspect`)
-  and ship a binary that calls `rwgpuengine_cli::main_with(args, &|| Box::new(MyGame))`. It runs after the
-  built-ins each step and can read entities (`world.entities`), change them (`world.get_mut(id)`), and emit
-  signals. How game code reaches the web, and hot-patching, are open ([Q7](open-questions.md)); piece E6 of
-the plan builds game code in Rust.
+- **Rust game code** ([ADR 0034](decisions/0034-game-code-in-rust.md)): a crate in the project's folder that
+  depends on `rwgpuengine` and gives a `Game`: systems (`System`: a name, a `Phase`, `step(&self, &mut
+  Step)`), the prefabs that are roads, the prefabs it spawns. A scene runs the systems its `[scene]
+  systems` names. `Step` reads entities, props, the cell index, the road network and the step's input, and
+  changes the world only through calls that keep the index, the counts, the limits and the event log. The
+  crate builds into the game's own command (`rwgpuengine::main`, `main_with`), its CPU web module
+  (`web_module!`; the page calls `rwgpu_use_game`), and, through a crate in `players/`, its native player
+  (`main_with_game`) and WebGPU module (`web::use_game` from a start function).
+
+```text
+ examples/river_town/        project files (rwgpu.toml, scenes, prefabs, tests) + Cargo.toml, src/, clippy.toml
+   cargo run -p river_town -- test examples/river_town
+     ├─ every playtest natively (Session with river_town::game())
+     └─ cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib
+          └─ node targets.mjs: every playtest in the module ──► the state hashes equal, or E0404
+ players/river_town_player/  river-town-player (native window), and the WebGPU module (wasm-bindgen start)
+```
 - **New component**: add a `Spec` + `Field` in `rwgpuengine_data::schema`, decode it in `defs.rs`, give
   `Entity` a field (`world/entity.rs`), add its behavior in the module of `world/` it belongs to and to
   `World::tick`, tell the index if it decides what blocks, takes space or holds a plate (`world/index.rs`),

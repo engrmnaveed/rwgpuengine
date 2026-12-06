@@ -10,7 +10,8 @@ use rwgpuengine_data::{ExpectDef, PlaytestDef, ShotDef, Vfs};
 use rwgpuengine_render::{Frame, FrameReport};
 use rwgpuengine_sim::{EventKind, Watch};
 
-use crate::session::{Game, Session, SessionConfig};
+use crate::session::{Session, SessionConfig};
+use rwgpuengine_sim::Game;
 
 /// A frame captured for a `[[shot]]`.
 #[derive(Debug)]
@@ -37,7 +38,7 @@ pub struct PlaytestRun {
 }
 
 /// Run a playtest to its last frame. `Err` if it cannot be loaded.
-pub fn run_playtest(vfs: &Vfs, path: &str, game: Box<dyn Game>) -> Result<PlaytestRun, Vec<Diagnostic>> {
+pub fn run_playtest(vfs: &Vfs, path: &str, game: Game) -> Result<PlaytestRun, Vec<Diagnostic>> {
     let cfg = SessionConfig { script: Some(path.to_string()), ..SessionConfig::default() };
     let mut session = Session::load(vfs, &cfg, game)?;
     let def = session.playtest.clone().expect("playtest session");

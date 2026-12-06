@@ -1,0 +1,150 @@
+[test]
+doc = "River Town's people and carts, as game code (src/lib.rs): every house beside a road gets a person who walks to the workplace with the fewest workers, over the bridge from the far bank; the house whose road joins nothing finds no work. Then a day: the shift, the walk home, the grain cart to the mill, the mill grinding, the flour cart to the market, the first sale."
+scene = "scenes/streets.toml"
+frames = 960
+
+# ---- step 0: settle. Seven houses get a person each, in id order, each at
+# the workplace with the fewest workers then (farm, mill, market, workshop,
+# farm, mill, market); the lone house finds none.
+
+[[expect]]
+frame = 1
+prefab = "person"
+count = 7
+
+[[expect]]
+frame = 1
+event = "custom"
+signal = "moves_in"
+at_least = 7
+at_most = 7
+
+[[expect]]
+frame = 1
+entity = "lone_house"
+event = "custom"
+signal = "no_work"
+
+[[expect]]
+frame = 1
+entity = "lone_house"
+props = { residents = 0, no_work = true }
+
+[[expect]]
+frame = 1
+entity = "house_g"
+props = { residents = 1 }
+
+[[expect]]
+frame = 1
+entity = "farm"
+props = { workers = 2 }
+
+[[expect]]
+frame = 1
+entity = "workshop"
+props = { workers = 1 }
+
+[[expect]]
+frame = 1
+entity = "tally"
+text = "Grain 0  Flour 0  Sold 0  Tools 0\nPeople 7: 7 out, 0 at work"
+
+# ---- walking to work: house_f's person crosses the bridge at frame 60, and
+# by frame 200 everyone is inside at work
+
+[[expect]]
+frame = 60
+prefab = "person"
+pos = [10, 10]
+count = 1
+
+[[expect]]
+frame = 60
+prefab = "person"
+pos = [10, 3]
+count = 2
+
+[[expect]]
+frame = 200
+prefab = "person"
+count = 0
+
+[[expect]]
+frame = 200
+entity = "tally"
+props = { working = 7, walking = 0 }
+
+[[expect]]
+frame = 200
+event = "custom"
+signal = "arrives"
+at_least = 7
+at_most = 7
+
+# ---- the grain cart: a full load of 3 at frame 181, to the mill's door on
+# the lane, unloaded at frame 337
+
+[[expect]]
+frame = 200
+entity = "grain_cart"
+pos = [4, 3]
+props = { load = 3, state = "going" }
+
+[[expect]]
+frame = 338
+entity = "grain_cart"
+event = "custom"
+signal = "unloads"
+
+[[expect]]
+frame = 338
+entity = "mill"
+props = { grain = 3, flour = 0 }
+
+# ---- the mill grinds three, and the flour cart takes them to the market
+
+[[expect]]
+frame = 452
+entity = "mill"
+props = { grain = 0, flour = 0 }
+
+[[expect]]
+frame = 452
+entity = "flour_cart"
+props = { load = 3, state = "going" }
+
+[[expect]]
+frame = 562
+entity = "market"
+props = { flour = 3, sold = 0 }
+
+# ---- going home: at frame 480 one person is on the street
+
+[[expect]]
+frame = 480
+prefab = "person"
+pos = [16, 3]
+count = 1
+
+[[expect]]
+frame = 480
+entity = "tally"
+props = { walking = 1, working = 5 }
+
+# ---- the first sale, when the market's people are back at work
+
+[[expect]]
+entity = "market"
+props = { flour = 2, sold = 1 }
+
+[[expect]]
+entity = "market"
+event = "custom"
+signal = "sells"
+at_least = 1
+at_most = 1
+
+[[shot]]
+frame = 60
+reference = "tests/refs/streets.png"

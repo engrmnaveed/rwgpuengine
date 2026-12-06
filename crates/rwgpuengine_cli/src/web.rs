@@ -395,6 +395,59 @@ pub fn game(vfs: &Vfs) -> Game {
     Game { vfs: out, why, unread, project_json }
 }
 
+/// The scenes of a project that run game code (`[scene] systems`), in path
+/// order: their game needs its own web module (ADR 0034).
+pub fn scenes_with_code(vfs: &Vfs) -> Vec<String> {
+    let mut loader = rwgpuengine_data::SceneLoader::new(vfs);
+    let scenes: Vec<String> = vfs.paths_under("scenes", ".toml").map(str::to_string).collect();
+    scenes.into_iter().filter(|p| loader.load_scene(p).is_some_and(|s| !s.systems.is_empty())).collect()
+}
+
+/// Does a CPU player's module carry a game's code: does it export
+/// `rwgpu_use_game` (`rwgpuengine::web_module!`)? `None` when the bytes are
+/// not a wasm module.
+pub fn module_has_game(wasm: &[u8]) -> Option<bool> {
+    Some(wasm_exports(wasm)?.iter().any(|n| n == "rwgpu_use_game"))
+}
+
+/// The names a wasm module exports, from its export section.
+fn wasm_exports(wasm: &[u8]) -> Option<Vec<String>> {
+    fn leb(b: &[u8], at: &mut usize) -> Option<u64> {
+        let mut n = 0u64;
+        for shift in (0..64).step_by(7) {
+            let byte = *b.get(*at)?;
+            *at += 1;
+            n |= u64::from(byte & 0x7f) << shift;
+            if byte & 0x80 == 0 {
+                return Some(n);
+            }
+        }
+        None
+    }
+    if wasm.get(..4)? != b"\0asm" {
+        return None;
+    }
+    let mut at = 8;
+    while at < wasm.len() {
+        let id = wasm[at];
+        at += 1;
+        let size = leb(wasm, &mut at)? as usize;
+        let end = at.checked_add(size)?;
+        if id == 7 {
+            let mut names = Vec::new();
+            for _ in 0..leb(wasm, &mut at)? {
+                let len = leb(wasm, &mut at)? as usize;
+                names.push(String::from_utf8_lossy(wasm.get(at..at.checked_add(len)?)?).into_owned());
+                at += len + 1;
+                leb(wasm, &mut at)?;
+            }
+            return Some(names);
+        }
+        at = end;
+    }
+    Some(Vec::new())
+}
+
 /// FNV-1a 64 of a file's bytes, as `rwgpu` writes state and image hashes.
 pub fn file_hash(bytes: &[u8]) -> String {
     hash::hex(Hasher64::new().bytes(bytes).finish())

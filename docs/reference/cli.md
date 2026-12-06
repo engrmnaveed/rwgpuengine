@@ -34,14 +34,17 @@ Arguments:
 Flags:
   --name NAME        Project name (default: the folder name).
   --template NAME    The template to start from (`rwgpu templates` lists them; E0009 for another name). Default: grid-builder.
+  --code             Also make the folder the game's Rust crate: Cargo.toml, clippy.toml (the determinism lints), rust-toolchain.toml (the engine's Rust, with wasm32), src/lib.rs (a system) and src/main.rs (the game's own command).
+  --engine DIR       With --code: the engine's source (a clone of the repository) for the crate's dependency. Default: the public repository on GitHub.
   --json             Print one JSON object on stdout instead of text.
 
-Writes the template's starter project, rwgpu.toml, a starter scene, prefabs and a playtest, and an AGENTS.md generated for this rwgpu version, then checks the result. With no --template it is the grid builder's (`grid-builder`).
+Writes the template's starter project, rwgpu.toml, a starter scene, prefabs and a playtest, and an AGENTS.md generated for this rwgpu version, then checks the result. With no --template it is the grid builder's (`grid-builder`). With --code the project is also a Rust crate for game code (AGENTS.md, "Game code in Rust"): run it with `cargo run -- test .`.
 
 Examples:
   rwgpu new my-game
   rwgpu new games/maze --name "Maze"
   rwgpu new town --template grid-builder
+  rwgpu new traffic --code --engine ../rwgpuengine
 ```
 
 ## rwgpu templates
@@ -153,7 +156,7 @@ Flags:
   --frame N          Frame to inspect. Default: the playtest's last frame, else 0.
   --input FILE       Drive the scene with a playtest's [[input]] (and use its scene and seed).
   --seed N           Override the random seed.
-  --entity NAME      Only this entity (and, with --events, its events, every one of them written).
+  --entity NAME      Only this entity, by name or `#ID` (a spawned copy has no name), and, with --events, its events (every one of them written for a name, or an id there at the start).
   --component NAME   Only entities with this component (sprite, trigger, ...).
   --events           Include the event log: what happened and what was refused, and why.
   --since N          With --events: only events from frame N on.

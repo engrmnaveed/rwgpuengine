@@ -1,0 +1,41 @@
+doc = "A cart: carries goods along the roads from the building named `from` to the one named `to` and back (game code: system `carts`). `goods` is the prop it takes from one and adds to the other, `load` what it carries, `state` load, going or back. Turned toward where it drives; at no turn it faces +x."
+props = { from = "", to = "", goods = "", load = 0, state = "load" }
+
+# The bed.
+[[shape]]
+kind = "box"
+at = [0.12, 0.26, 0.14]
+size = [0.76, 0.48, 0.2]
+color = "#8a5a32"
+
+# Four wheels, a little apart from the bed's sides.
+[[shape]]
+kind = "box"
+at = [0.2, 0.18, 0.0625]
+size = [0.18, 0.06, 0.18]
+color = "#3a2a1a"
+
+[[shape]]
+kind = "box"
+at = [0.62, 0.18, 0.0625]
+size = [0.18, 0.06, 0.18]
+color = "#3a2a1a"
+
+[[shape]]
+kind = "box"
+at = [0.2, 0.76, 0.0625]
+size = [0.18, 0.06, 0.18]
+color = "#3a2a1a"
+
+[[shape]]
+kind = "box"
+at = [0.62, 0.76, 0.0625]
+size = [0.18, 0.06, 0.18]
+color = "#3a2a1a"
+
+# The shaft in front.
+[[shape]]
+kind = "box"
+at = [0.88, 0.47, 0.2]
+size = [0.1, 0.06, 0.04]
+color = "#6b4a2a"

@@ -16,7 +16,7 @@ use rwgpuengine_data::Vfs;
 use rwgpuengine_player::clock::Watch;
 use rwgpuengine_player::{Gpu, Player, gpu};
 use rwgpuengine_render::{project, render};
-use rwgpuengine_runtime::{DataOnly, Session, SessionConfig};
+use rwgpuengine_runtime::{Session, SessionConfig};
 
 use crate::{Args, compare, write_pictures};
 
@@ -43,7 +43,7 @@ pub fn check(root: &Path, a: &Args) -> Result<Vec<Replayed>, String> {
             let name = format!("{example}/{test}");
             let cfg = SessionConfig { script: Some(test.clone()), ..Default::default() };
             let load = || {
-                Session::load(&vfs, &cfg, Box::new(DataOnly))
+                Session::load(&vfs, &cfg, crate::game_for(example))
                     .map_err(|d| format!("{name}: {}", d.iter().map(|d| d.render_human()).collect::<String>()))
             };
             // The engine by itself: what `rwgpu run` and `rwgpu test` reach.

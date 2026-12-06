@@ -30,7 +30,7 @@ use rwgpuengine_core::hash;
 use rwgpuengine_core::json::Json;
 use rwgpuengine_data::Vfs;
 use rwgpuengine_gpu::{FrameCopy, Options, Renderer, wgpu};
-use rwgpuengine_runtime::{DataOnly, LiveInput, Presenter, Session, SessionConfig};
+use rwgpuengine_runtime::{Game, LiveInput, Presenter, Session, SessionConfig};
 use rwgpuengine_sim::dump;
 use wasm_bindgen::prelude::*;
 
@@ -112,6 +112,8 @@ impl Play {
 }
 
 struct Web {
+    /// The game's code ([`use_game`]); data only when none was given.
+    game: Option<fn() -> Game>,
     vfs: Option<Vfs>,
     canvas: Option<Canvas>,
     /// Why the CPU reference renderer shows the game, once it does.
@@ -152,6 +154,12 @@ fn with<R>(f: impl FnOnce(&mut Web) -> R) -> R {
     WEB.with(|w| f(&mut w.borrow_mut()))
 }
 
+/// Run every session with this game's code (ADR 0034). A game's own web
+/// player calls it from its start function, before the page starts a game.
+pub fn use_game(game: fn() -> Game) {
+    with(|w| w.game = Some(game));
+}
+
 fn problems(diags: &[Diagnostic]) -> String {
     Json::object()
         .with("ok", diags.is_empty())
@@ -172,6 +180,7 @@ fn describe(info: &wgpu::AdapterInfo) -> String {
 impl Web {
     fn new() -> Web {
         Web {
+            game: None,
             vfs: None,
             canvas: None,
             fallback: None,
@@ -513,7 +522,8 @@ pub fn start(scene: &str, input: &str) -> bool {
             script: Some(input.to_string()).filter(|x| !x.is_empty()),
             seed: None,
         };
-        match Session::load(vfs, &cfg, Box::new(DataOnly)) {
+        let game = w.game.map_or_else(Game::data_only, |f| f());
+        match Session::load(vfs, &cfg, game) {
             Ok(session) => {
                 w.out = problems(&session.warnings);
                 w.begin(session);

@@ -68,6 +68,9 @@ pub fn serve(p: &Parsed) -> Outcome {
                 Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
                 Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),
             };
+            if let Some(d) = crate::export::game_module_missing(&player, &loc.vfs) {
+                return Outcome::failed(vec![d]).with_root(&loc.root);
+            }
             let which = format!("{}; {}", display_path(&loc.root), player.describe());
             (Site::Project { root: loc.root.clone(), player: player.files() }, Some(loc.root), which)
         }

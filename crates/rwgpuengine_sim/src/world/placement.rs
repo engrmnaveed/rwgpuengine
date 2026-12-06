@@ -114,7 +114,7 @@ impl World {
     }
 
     /// The first entity, in id order, that takes up `cell` for placement.
-    fn taking(&self, cell: [i32; 2]) -> Option<EntityId> {
+    pub(super) fn taking(&self, cell: [i32; 2]) -> Option<EntityId> {
         let found = self.index.taking(cell);
         if self.checking() {
             let scanned = scan::taking(&self.entities, cell);

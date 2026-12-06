@@ -164,6 +164,8 @@ async function instantiate(url) {
 async function main() {
   ctx = $('screen').getContext('2d');
   w = (await instantiate('player.wasm')).exports;
+  // A game's own module carries its Rust code (ADR 0034): it says so first.
+  if (w.rwgpu_use_game) w.rwgpu_use_game();
   const project = await (await fetch('project.json', { cache: 'no-store' })).json();
   $('project').textContent = `${project.name || '?'} · rwgpu ${project.version}`;
   if (project.name) document.title = project.name;
