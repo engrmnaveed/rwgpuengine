@@ -83,6 +83,29 @@
       },
       "additionalProperties": false
     },
+    "look": {
+      "type": "object",
+      "description": "The open world's look (ADR 0037): the time of day, and whether it rained. Only in an `open-world` project.",
+      "properties": {
+        "hour": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 24.0,
+          "description": "The hour the scene starts at: 13 is early afternoon, 22 night. Default: 13."
+        },
+        "minutes_per_second": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1440.0,
+          "description": "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. Default: 0."
+        },
+        "wet": {
+          "type": "boolean",
+          "description": "The streets are wet: it has rained. Default: false."
+        }
+      },
+      "additionalProperties": false
+    },
     "ground": {
       "type": "object",
       "description": "A rectangle of floor cells; also the bounds movers stay inside.",
@@ -573,6 +596,16 @@
                 "glass": {
                   "type": "boolean",
                   "description": "Its material is glass. Drawn as its color until the look's piece. Default: false."
+                },
+                "texture": {
+                  "enum": ["plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers", "planks", "shopfront", "stripes", "dirt"],
+                  "description": "The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color."
+                },
+                "glow": {
+                  "type": "number",
+                  "minimum": 0.0,
+                  "maximum": 50.0,
+                  "description": "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. Default: 0."
                 }
               },
               "additionalProperties": false
@@ -728,6 +761,16 @@
                       "glass": {
                         "type": "boolean",
                         "description": "Its material is glass. Drawn as its color until the look's piece. Default: false."
+                      },
+                      "texture": {
+                        "enum": ["plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers", "planks", "shopfront", "stripes", "dirt"],
+                        "description": "The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color."
+                      },
+                      "glow": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 50.0,
+                        "description": "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. Default: 0."
                       }
                     },
                     "additionalProperties": false

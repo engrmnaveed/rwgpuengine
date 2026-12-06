@@ -258,6 +258,8 @@ impl Ctx<'_, '_> {
             angle: f.num("angle") as f32,
             axis: Axis::parse(&f.str("axis")).unwrap_or_default(),
             glass: f.bool("glass"),
+            texture: f.opt_str("texture").and_then(|t| schema::TEXTURES.iter().position(|n| *n == t)).unwrap_or(0) as u8,
+            glow: f.num("glow") as f32,
             ..ShapeMore::default()
         };
         let only = |key: &'static str, which: ShapeKind| (t.has(key) && kind != which).then_some((key, which));

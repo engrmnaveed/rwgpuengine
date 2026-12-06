@@ -159,6 +159,10 @@ impl Session {
             return Err(diags);
         };
         diags.extend(std::mem::take(&mut loader.diags));
+        if let Some(d) = rwgpuengine_data::look_in_template(vfs, &project, &scene) {
+            diags.push(d);
+            return Err(diags);
+        }
         // The game's code: the systems the scene names, and what they spawn.
         let found = attach_game(&mut loader, &mut scene, &mut game, vfs);
         let failed = found.iter().any(Diagnostic::is_error);

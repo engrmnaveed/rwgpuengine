@@ -79,6 +79,14 @@
 /// other line is the same. The
 /// cases under `model/` came with it, and `examples/model_catalog`, run A's
 /// five models written again (no diagnostic).
+///
+/// The look (piece E7.3, ADR 0037): three pins are newer by two words, the
+/// keys `texture` and `glow` among a `[[shape]]`'s keys in the hint of an
+/// unknown key (`shape/unknown-key-no-hint`, `shape/all`,
+/// `shape/prefab-invalid`); a script compared their records with main's,
+/// those two words taken out: every line is the same byte for byte. A
+/// project's `template` and a scene's `[look]` print only where they are
+/// written, so every other pin holds. The cases under `look/` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -417,7 +425,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("shape/turn-wrong", "f3121882131ff2fa"),
     ("shape/color-wrong", "a983e47cbe84694e"),
     ("shape/unknown-key-hint", "0891ed3dca5ab577"),
-    ("shape/unknown-key-no-hint", "6a07c857796d8994"),
+    ("shape/unknown-key-no-hint", "4ea66d2d9fb2a520"),
     ("shape/not-tables", "e23979a947dd498c"),
     ("shape/outside", "833d0de3732471a8"),
     ("shape/outside-allowed", "f77d9472b94fb73c"),
@@ -428,14 +436,14 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("shape/on-screen", "5ef2dcf4875f77a3"),
     ("shape/cells-checked-once", "da9a8dfa33d75531"),
     ("shape/with-block", "d3466d828e326f5a"),
-    ("shape/all", "196f32fd5d7a9557"),
+    ("shape/all", "b5047e9b0ee8a03e"),
     ("shape/prefab", "e9417fb3a483aeb9"),
     ("shape/prefab-warnings", "f077c037b70ade21"),
     ("shape/prefab-warnings-unused", "8c834f1da8e6db39"),
     ("shape/prefab-warnings-allowed", "dbfa0a1a55c7dcd4"),
     ("shape/prefab-warnings-entity-allow", "258f96be6e5dfb5a"),
     ("shape/prefab-see-through", "4340bf59524b5098"),
-    ("shape/prefab-invalid", "772c804c75ee064d"),
+    ("shape/prefab-invalid", "17533f12fd2e62f7"),
     ("shape/prefab-own-footprint", "425535b73d750eab"),
     ("shape/prefab-own-list", "f7eaf743cef6ee70"),
     ("shape/prefab-spawned", "ede6c88cb451020d"),
@@ -729,4 +737,10 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("model/prefab", "f5c36b0f96ffea72"),
     ("model/prefab-unknown-kind", "7fddd2ab5a923eb4"),
     ("model/prefab-missing-names", "d002ea2b653b47fe"),
+    ("look/open-world", "385ba5204cdf3928"),
+    ("look/lit", "93c294798d432000"),
+    ("look/wrong", "f63adb648b605c36"),
+    ("look/grid-builder", "a004ff8b16be2e51"),
+    ("look/template-unknown", "ae3b3ce7db1c4bbf"),
+    ("look/template-far", "a7fe3ff80b9dd272"),
 ];

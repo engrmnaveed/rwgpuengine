@@ -27,6 +27,7 @@ Project identity.
 | `name` | string | **required** | Project name. |
 | `engine` | string | — | rwgpu version the project targets, e.g. "0.1". `check` warns (W0205) if the running rwgpu differs. |
 | `main_scene` | path | `"scenes/main.toml"` | Scene used when a command is given no scene. |
+| `template` | grid-builder \| open-world | `"grid-builder"` | The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog. |
 
 ### `[display]`
 
@@ -70,6 +71,7 @@ A level: ground, entities and the connections between their signals.
 |---|---|---|---|
 | `scene` | table: scene.scene | — | Scene metadata. |
 | `camera` | table: scene.camera | — | What part of the world is on screen. |
+| `look` | table: look | — | The open world's look (ADR 0037): the time of day, and whether it rained. Only in an `open-world` project. |
 | `ground` | table: scene.ground | — | A rectangle of floor cells; also the bounds movers stay inside. |
 | `terrain` | [[terrain]] | — | Kinds of ground used by `[ground] map`, one `[[terrain]]` table each (grass, water, ...). |
 | `entity` | [[entity]] | — | Things in the world, one `[[entity]]` table each. |
@@ -292,6 +294,8 @@ One solid of an entity's shape list: a `kind` that fills the box from `at` to `a
 | `part` | name | — | The `[[part]]` it belongs to: it turns with that part in a pose. Without one it is the body's. |
 | `paint` | integer 0–31 | — | Take its color from each copy's palette: the color in this place of the list (0 is the first). The model needs `palettes`. |
 | `glass` | bool | `false` | Its material is glass. Drawn as its color until the look's piece. |
+| `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color. |
+| `glow` | number 0–50 | `0` | How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. |
 
 ### `sprite`
 

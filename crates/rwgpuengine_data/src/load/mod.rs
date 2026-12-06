@@ -87,6 +87,24 @@ pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
     (if ok && !has_errors { Some(project) } else { None }, diags)
 }
 
+/// E0105: a scene's `[look]` is the open-world template's (ADR 0037); a
+/// project of another template draws as it always has, so says so.
+pub fn look_in_template(vfs: &Vfs, project: &ProjectDef, scene: &SceneDef) -> Option<Diagnostic> {
+    let look = scene.look.as_ref()?;
+    if project.open_world() {
+        return None;
+    }
+    let src = rwgpuengine_core::diag::SourceFile::new(scene.path.clone(), vfs.get(&scene.path).unwrap_or_default());
+    Some(
+        Diagnostic::new(
+            &codes::INVALID_VALUE,
+            format!("scene `{}` has a [look], and this project's template is `{}`", scene.path, project.template),
+        )
+        .at(&src, look.span)
+        .hint("the look is the open-world template's: set `template = \"open-world\"` under [project] in rwgpu.toml, or remove [look]"),
+    )
+}
+
 /// "0.1.0" -> "0.1"
 pub fn major_minor(version: &str) -> String {
     version.split('.').take(2).collect::<Vec<_>>().join(".")
@@ -124,6 +142,9 @@ pub fn check_project(vfs: &Vfs) -> CheckReport {
     let mut scenes: BTreeMap<String, Option<SceneDef>> = BTreeMap::new();
     for path in &scene_paths {
         let scene = loader.load_scene(path);
+        if let (Some(p), Some(s)) = (&project, &scene) {
+            diagnostics.extend(look_in_template(vfs, p, s));
+        }
         scenes.insert(path.clone(), scene);
     }
     let prefabs = loader.prefab_names();
