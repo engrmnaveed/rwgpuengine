@@ -180,7 +180,7 @@ What the proposal holds, and what each would mean for the studio. All of it is a
 | Models and textures as files, named in a list with address, hash and licence, fetched into a folder git ignores | files that are not text, perhaps large | a browser of these files with previews, sizes, licences and whether each is fetched |
 | The look: textures, a sun with shadows, a sky, lamps at night, fog | a time of day; a picture that costs more to draw | a control for the time of day; the frame time against its budget |
 | Two pictures of one frame: the CPU reference's, exact on every machine, and the GPU's, held to it within a tolerance | two pictures to compare | a switch between them; picture differences that understand a tolerance |
-| Physics on the ground plane: a car that drives and collides, a person stopped by walls | bodies | a view that draws them over the game |
+| Physics on the ground plane: a car that drives and collides, a person stopped by walls (built, E7.4) | bodies | a view that draws them over the game |
 | People in parts that swing as they walk | figures that move | a preview of a figure moving |
 | A sound list beside the list of things to draw | what sounds now, with loudness and pitch | that list in the World screen; playback in the live view |
 | A district from a plan of text, loaded in parts as the player moves | a city too large for one screen | a map to move about on; progress while loading |
