@@ -155,8 +155,9 @@ graphics, through a template with budgets of its own. **A study has measured it*
 of it is built. The same day the owner said that the reference game **needs more realism** than the
 study's pictures, which were models written as text with textures made by rule. A second study (piece
 E9, its [report](../../proposals/open-world/realism.md)) then drew the same street at four levels of
-realism; the level it recommends needs no file, and the owner has not chosen yet. So leave room for
-models and textures as files in a project, each with its source and its licence, without assuming them.
+realism; the owner asked to go beyond its highest level, and a third study (piece E10) measures how. So
+leave room for models and textures as files in a project, each with its source and its licence,
+without assuming them.
 
 What the proposal holds, and what each would mean for the studio. All of it is proposed, none approved:
 

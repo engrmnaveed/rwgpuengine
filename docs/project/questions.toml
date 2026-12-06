@@ -159,7 +159,7 @@ record = "proposals/open-world.md"
 
 [[question]]
 id = "Q33"
-state = "waiting"
+state = "open"
 title = "Which level of realism does the open-world reference game aim for?"
 context = """
 Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
@@ -176,14 +176,12 @@ all. Every level stays exact: the CPU reference draws it with the same bytes on 
 stays within 1 to 6 levels of it on 99.9 % of pixels.
 """
 recommendation = """
-**Level 3, with its textures made by rule and its corner shadow at half size**, as the report
-recommends: the first level that reads as a real street, no file to fetch or license, inside the 4 ms
-frame of Q30 (only just), and exact. Its cost is memory: 240 MB on the GPU against the 200 MB Q30
-proposed. If photographs are wanted, hold them at 512 x 512, by the list of Q28. The supervisor adds:
-level 3 is still well short of the owner's yardstick. Leafy trees, people who walk like people,
-buildings that are not boxes, the street reflected in glass and wet roads, and wear are the next level
-up, not measured (section 7 of the report). The answer also settles where art comes from (Q28), the
-parts of the look (Q29) and the game's choice L4, "all art is text" (Q31).
+**Decide on the pictures of piece E10.** The owner asked to go beyond level 3 (decision Q33-beyond,
+below). E10 builds a level 4 on level 3 by rule, on the same street, part by part, each with its cost:
+buildings that are not boxes, trees with leaves, people who walk like people, the street reflected in
+glass and wet roads, wear, light that fills shadows, smaller targets for memory. The owner then chooses
+which parts the reference game takes. The answer also settles where art comes from (Q28), the parts of
+the look (Q29) and the game's choice L4, "all art is text" (Q31).
 """
 blocks = "E7"
 record = "proposals/open-world/realism.md"
@@ -206,6 +204,7 @@ with every texture made by rule is close to level 3 with photographs, so text fi
 study proposed. No car or person could be fetched as a file by a program (Poly Haven has neither), so
 E9 wrote them again as text. If photographs are wanted, they come at 512 x 512 by a list with each
 file's source, hash and licence, fetched into a folder git ignores, as E9's `realism/fetch.sh` does.
+The owner then asked to go beyond level 3 (Q33-beyond): piece E10 says whether that needs any file.
 """
 blocks = "E7"
 record = "proposals/open-world/records/README.md"
@@ -827,3 +826,17 @@ strongest model, E6's interface, E7.1 and E7.3, run on Opus. Until now a piece o
 owner's yes; with none left, a piece waits only for the owner's answers to its questions.
 """
 record = "roadmap.md"
+
+[[decision]]
+id = "Q33-beyond"
+answers = "Q33"
+part = true
+date = "2026-12-06"
+by = "owner"
+decision = """
+**The open-world reference game aims beyond level 3 of realism** (owner, answering "Which level of
+realism should the open-world reference game aim for?" with "Go beyond level 3"; the other answer
+offered was level 3 with textures made by rule, the report's recommendation). How far, part by part
+and at what cost, is shown first with pictures (piece E10).
+"""
+record = "proposals/open-world/realism.md"
