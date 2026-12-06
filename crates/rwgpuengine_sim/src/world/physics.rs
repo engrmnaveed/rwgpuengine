@@ -1,0 +1,435 @@
+//! Bodies on the ground plane (ADR 0038): free things with a `body`, which
+//! the physics moves. Owned and simple, as the study's spike was: no rented
+//! library, level ground, nothing that tumbles or stacks.
+//!
+//! A step's part (after wanderers, before the `AfterMovement` systems):
+//!
+//! 1. **Each body goes**, in id order. One that drives (`drive`) answers its
+//!    throttle and steering as a car does: pushed along its heading or
+//!    braked, turned as it rolls, sliding sideways only as its grip allows.
+//!    Any other goes a share of the way to the velocity its driver wants
+//!    (`Step::walk`) and faces that way. Then it moves its velocity.
+//! 2. **Each body is pushed out of what it overlaps**, twice, in id order:
+//!    the blockers on cells around it (solid, pushable or actors: their cells
+//!    as boxes), the ground's edge, then each other body after it in id
+//!    order, once a pair. Two bodies share the push and trade speed by their
+//!    masses; a thing on cells or the edge does not move. A body loses its
+//!    speed into what it hit and keeps `bounce` of it as speed away.
+//!
+//! A contact that was not there in the step before, at [`HIT_SPEED`] or
+//! faster, is a `hit` in the event log. Leaning on a wall, or pushing a
+//! person along, is one hit when it starts, not one a step.
+//!
+//! The cell index is the broad phase: a body asks it what stands on the
+//! cells its circle touches, and one more all round, then measures each
+//! exactly. In checking builds a scan of every entity says what it touches
+//! too, and the two must agree. Every number is `f64`, every operation exact
+//! (`+ - * /`, `sqrt`, comparisons) or the owned sine, cosine and arc tangent.
+
+use rwgpuengine_core::json::Json;
+use rwgpuengine_core::limits::CONTACT_TESTS_PER_STEP;
+use rwgpuengine_core::math::{atan2_deg, sin_cos_deg64};
+use rwgpuengine_data::cell_of;
+
+use super::index::Kind;
+use super::{Entity, EntityId, World};
+use crate::events::EventKind;
+
+/// Slower than this into what it meets, in metres a second, a body rests
+/// against it: no `hit` is written.
+pub const HIT_SPEED: f64 = 0.5;
+/// Times a step pushes bodies out of what they overlap.
+const PASSES: usize = 2;
+/// The share of the way to its wanted velocity a body without `drive` goes
+/// each step.
+const WALK_REACH: f64 = 0.3;
+/// A car turns less at speed: its turning is divided by 1 + this times its
+/// speed in metres a second.
+const STEER_FADE: f64 = 0.08;
+
+/// An outline on the ground plane, in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Outline {
+    Circle {
+        mid: [f64; 2],
+        r: f64,
+    },
+    /// A box whose length lies along `axis` (of unit length).
+    Box {
+        mid: [f64; 2],
+        half: [f64; 2],
+        axis: [f64; 2],
+    },
+}
+
+fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+/// What stops a body, besides other bodies: an enabled thing on cells that is
+/// solid, pushable or an actor (what stops a mover).
+pub(super) fn is_blocker(e: &Entity) -> bool {
+    let actor = e.mover.is_some() || e.patrol.is_some() || e.wander.is_some();
+    e.enabled && e.free.is_none() && e.screen_pos.is_none() && (e.solid || e.pushable || actor)
+}
+
+/// Is `e` a body the physics moves?
+pub(super) fn is_body(e: &Entity) -> bool {
+    e.enabled && e.free.is_some() && e.body.is_some()
+}
+
+/// The outline of a body, or of the cells a thing on cells covers.
+pub(super) fn outline(e: &Entity, cell: f64) -> Outline {
+    if let (Some(f), Some(b)) = (&e.free, &e.body) {
+        let mid = [f.at[0], f.at[1]];
+        return match b.def.size() {
+            None => Outline::Circle { mid, r: f.radius },
+            Some([l, w]) => {
+                let (s, c) = sin_cos_deg64(f.heading);
+                Outline::Box { mid, half: [l / 2.0, w / 2.0], axis: [c, s] }
+            }
+        };
+    }
+    // Cell x spans (x - 0.5) to (x + 0.5) cells, in metres.
+    let [x, y] = e.cell();
+    let [w, h] = e.footprint;
+    let lo = [(f64::from(x) - 0.5) * cell, (f64::from(y) - 0.5) * cell];
+    let hi = [(f64::from(x) + f64::from(w) - 0.5) * cell, (f64::from(y) + f64::from(h) - 0.5) * cell];
+    Outline::Box {
+        mid: [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0],
+        half: [(hi[0] - lo[0]) / 2.0, (hi[1] - lo[1]) / 2.0],
+        axis: [1.0, 0.0],
+    }
+}
+
+/// If `a` overlaps `b`: the direction to push `a` out along (of unit
+/// length) and how deep it is in.
+pub(super) fn touch(a: Outline, b: Outline) -> Option<([f64; 2], f64)> {
+    match (a, b) {
+        (Outline::Circle { mid: p, r: ra }, Outline::Circle { mid: q, r: rb }) => {
+            let d = [p[0] - q[0], p[1] - q[1]];
+            let (d2, r) = (dot(d, d), ra + rb);
+            if d2 >= r * r {
+                return None;
+            }
+            let len = d2.sqrt();
+            if len <= 1e-9 {
+                return Some(([1.0, 0.0], r));
+            }
+            Some(([d[0] / len, d[1] / len], r - len))
+        }
+        (Outline::Circle { mid, r }, Outline::Box { mid: bm, half, axis }) => circle_box(mid, r, bm, half, axis),
+        (Outline::Box { mid, half, axis }, Outline::Circle { mid: cm, r }) => {
+            circle_box(cm, r, mid, half, axis).map(|(n, d)| ([-n[0], -n[1]], d))
+        }
+        (Outline::Box { mid: am, half: ah, axis: ax }, Outline::Box { mid: bm, half: bh, axis: bx }) => {
+            // Each box's two directions; the shallowest overlap is the way out.
+            let (ay, by) = ([-ax[1], ax[0]], [-bx[1], bx[0]]);
+            let d = [am[0] - bm[0], am[1] - bm[1]];
+            let mut best: Option<([f64; 2], f64)> = None;
+            for n in [ax, ay, bx, by] {
+                let ra = (dot(ax, n) * ah[0]).abs() + (dot(ay, n) * ah[1]).abs();
+                let rb = (dot(bx, n) * bh[0]).abs() + (dot(by, n) * bh[1]).abs();
+                let dist = dot(d, n);
+                let depth = ra + rb - dist.abs();
+                if depth <= 0.0 {
+                    return None;
+                }
+                if best.is_none_or(|(_, deepest)| depth < deepest) {
+                    best = Some((if dist < 0.0 { [-n[0], -n[1]] } else { n }, depth));
+                }
+            }
+            best
+        }
+    }
+}
+
+fn circle_box(c: [f64; 2], r: f64, mid: [f64; 2], half: [f64; 2], axis: [f64; 2]) -> Option<([f64; 2], f64)> {
+    let side = [-axis[1], axis[0]];
+    let d = [c[0] - mid[0], c[1] - mid[1]];
+    let (lx, ly) = (dot(d, axis), dot(d, side));
+    let (ex, ey) = (lx - lx.clamp(-half[0], half[0]), ly - ly.clamp(-half[1], half[1]));
+    let d2 = ex * ex + ey * ey;
+    if d2 >= r * r {
+        return None;
+    }
+    let world = |x: f64, y: f64| [axis[0] * x + side[0] * y, axis[1] * x + side[1] * y];
+    if d2 > 1e-18 {
+        let len = d2.sqrt();
+        return Some((world(ex / len, ey / len), r - len));
+    }
+    // Its middle is inside the box: out through the nearest side.
+    let (dx, dy) = (half[0] - lx.abs(), half[1] - ly.abs());
+    let sign = |v: f64| if v < 0.0 { -1.0 } else { 1.0 };
+    Some(if dx < dy { (world(sign(lx), 0.0), dx + r) } else { (world(0.0, sign(ly)), dy + r) })
+}
+
+/// How far an outline reaches from its middle along x and along y.
+fn extent(o: Outline) -> [f64; 2] {
+    match o {
+        Outline::Circle { r, .. } => [r, r],
+        Outline::Box { half, axis, .. } => [
+            (axis[0] * half[0]).abs() + (axis[1] * half[1]).abs(),
+            (axis[1] * half[0]).abs() + (axis[0] * half[1]).abs(),
+        ],
+    }
+}
+
+/// Degrees in -180 to 180.
+fn wrap(degrees: f64) -> f64 {
+    degrees - 360.0 * ((degrees + 180.0) / 360.0).floor()
+}
+
+/// What a body ran into.
+#[derive(Clone, Copy)]
+enum Against {
+    Thing,
+    Body,
+    Edge,
+}
+
+impl Against {
+    fn word(self) -> &'static str {
+        match self {
+            Against::Thing => "thing",
+            Against::Body => "body",
+            Against::Edge => "edge",
+        }
+    }
+}
+
+impl World {
+    /// The physics' part of a step: every enabled body goes, then is pushed
+    /// out of what it overlaps (the module's documentation says how).
+    pub(super) fn run_bodies(&mut self) {
+        let ids = self.enabled_with(Kind::Body);
+        self.contacts_now.clear();
+        for &id in &ids {
+            self.go(id);
+        }
+        'passes: for _ in 0..PASSES {
+            for &id in &ids {
+                if self.work.contacts_cut {
+                    break 'passes;
+                }
+                self.collide(id);
+            }
+        }
+        std::mem::swap(&mut self.contacts, &mut self.contacts_now);
+    }
+
+    /// Body `id` answers its driver, then moves its velocity for one step.
+    fn go(&mut self, id: EntityId) {
+        let dt = self.step_seconds;
+        let e = &mut self.entities.0[id as usize];
+        let (Some(f), Some(b)) = (e.free.as_mut(), e.body.as_mut()) else { return };
+        let v = b.velocity;
+        b.velocity = match b.drive {
+            Some(d) => {
+                let (s, c) = sin_cos_deg64(f.heading);
+                let (fwd, left) = ([c, s], [-s, c]);
+                let mut along = dot(v, fwd);
+                let side = dot(v, left) * (1.0 - d.grip);
+                let [throttle, steer] = b.wish;
+                // A throttle against the way it rolls is a brake, down to a stop.
+                if throttle != 0.0 && (along == 0.0 || (throttle > 0.0) == (along > 0.0)) {
+                    along += throttle * d.power * dt;
+                } else if throttle != 0.0 {
+                    let slow = throttle.abs() * d.brake * dt;
+                    along = if along > 0.0 { (along - slow).max(0.0) } else { (along + slow).min(0.0) };
+                }
+                along -= along * d.drag * dt;
+                along = along.clamp(-d.reverse, d.top);
+                // Degrees a metre at full lock, times metres a second, less at speed.
+                let turn = steer * d.steer * along / (1.0 + along.abs() * STEER_FADE);
+                f.heading = wrap(f.heading + turn * dt);
+                [fwd[0] * along + left[0] * side, fwd[1] * along + left[1] * side]
+            }
+            None => {
+                let w = b.wish;
+                if w != [0.0, 0.0] {
+                    f.heading = atan2_deg(w[1], w[0]);
+                }
+                [v[0] + (w[0] - v[0]) * WALK_REACH, v[1] + (w[1] - v[1]) * WALK_REACH]
+            }
+        };
+        let v = b.velocity;
+        let at = [f.at[0] + v[0] * dt, f.at[1] + v[1] * dt, f.at[2]];
+        if !self.put_free(id, at)
+            && let Some(b) = self.entities.0[id as usize].body.as_mut()
+        {
+            // Too far out (2^30 cells): it stops where it was.
+            b.velocity = [0.0, 0.0];
+        }
+    }
+
+    /// Push body `id` out of what it overlaps: the blockers on cells around
+    /// it, the ground's edge, then each body after it in id order.
+    fn collide(&mut self, id: EntityId) {
+        let cell = self.cell;
+        let (at, reach) = match &self.entities[id as usize].free {
+            Some(f) => ([f.at[0], f.at[1]], f.radius),
+            None => return,
+        };
+        let lo = cell_of([at[0] - reach, at[1] - reach], cell).map(|v| v.saturating_sub(1));
+        let hi = cell_of([at[0] + reach, at[1] + reach], cell).map(|v| v.saturating_add(1));
+        let mut near = std::mem::take(&mut self.near_buffer);
+        self.index.obstacles(lo, hi, id, &mut near);
+        if self.checking() {
+            self.check_contacts(id, &near);
+        }
+        // Things on cells first, then the bodies after it.
+        for bodies in [false, true] {
+            for &other in &near {
+                let is_body = self.entities[other as usize].body.is_some();
+                if is_body != bodies || (is_body && other < id) {
+                    continue;
+                }
+                if !self.count_contact(id, other) {
+                    self.near_buffer = near;
+                    return;
+                }
+                let me = outline(&self.entities[id as usize], cell);
+                let it = outline(&self.entities[other as usize], cell);
+                if let Some((n, depth)) = touch(me, it) {
+                    if is_body {
+                        self.push_pair(id, other, n, depth);
+                    } else {
+                        self.push_off(id, Some(other), n, depth, Against::Thing);
+                    }
+                }
+            }
+            if !bodies {
+                self.push_off_edge(id);
+            }
+        }
+        self.near_buffer = near;
+    }
+
+    /// One more contact tested in this step: false, with an `error` event,
+    /// once the step has tested [`CONTACT_TESTS_PER_STEP`].
+    fn count_contact(&mut self, id: EntityId, other: EntityId) -> bool {
+        self.work.contact_tests += 1;
+        if self.work.contact_tests as u64 <= CONTACT_TESTS_PER_STEP.value {
+            return true;
+        }
+        let limit = CONTACT_TESTS_PER_STEP.value;
+        let msg = format!(
+            "the bodies of one step tested more than {limit} contacts (the last {} against {}); the rest of this \
+             step's collisions were not looked at (E0308)",
+            self.describe(id),
+            self.describe(other)
+        );
+        self.reached(&CONTACT_TESTS_PER_STEP, &msg);
+        let data = Json::object().with("code", "E0308");
+        self.write(EventKind::Error, Some(id), Some(other), msg, data);
+        self.work.contacts_cut = true;
+        false
+    }
+
+    /// Keep body `id` on the ground: its edge stops it as a wall would.
+    fn push_off_edge(&mut self, id: EntityId) {
+        let Some(size) = self.ground.as_ref().map(|g| g.size) else { return };
+        let cell = self.cell;
+        let lo = [-0.5 * cell, -0.5 * cell];
+        let hi = [(f64::from(size[0]) - 0.5) * cell, (f64::from(size[1]) - 0.5) * cell];
+        for axis in 0..2 {
+            let o = outline(&self.entities[id as usize], cell);
+            let mid = match o {
+                Outline::Circle { mid, .. } | Outline::Box { mid, .. } => mid,
+            };
+            let reach = extent(o)[axis];
+            let n = |sign: f64| if axis == 0 { [sign, 0.0] } else { [0.0, sign] };
+            if mid[axis] - reach < lo[axis] {
+                self.push_off(id, None, n(1.0), lo[axis] - (mid[axis] - reach), Against::Edge);
+            } else if mid[axis] + reach > hi[axis] {
+                self.push_off(id, None, n(-1.0), mid[axis] + reach - hi[axis], Against::Edge);
+            }
+        }
+    }
+
+    /// Push body `id` out along `n` by `depth`, off something that does not
+    /// move, and take away its speed into it.
+    fn push_off(&mut self, id: EntityId, other: Option<EntityId>, n: [f64; 2], depth: f64, against: Against) {
+        let e = &mut self.entities.0[id as usize];
+        let (Some(f), Some(b)) = (e.free.as_ref(), e.body.as_mut()) else { return };
+        let at = [f.at[0] + n[0] * depth, f.at[1] + n[1] * depth, f.at[2]];
+        let into = dot(b.velocity, n);
+        let mut speed = 0.0;
+        if into < 0.0 {
+            speed = -into;
+            let k = (1.0 + b.def.bounce) * into;
+            b.velocity = [b.velocity[0] - n[0] * k, b.velocity[1] - n[1] * k];
+        }
+        self.put_free(id, at);
+        self.hit(id, other, speed, against);
+    }
+
+    /// Bodies `a` and `b` overlap by `depth` along `n` (from `b` toward `a`):
+    /// each gives way, and they trade speed, by the other's mass.
+    fn push_pair(&mut self, a: EntityId, b: EntityId, n: [f64; 2], depth: f64) {
+        let state = |w: &World, id: EntityId| {
+            let e = &w.entities[id as usize];
+            let (f, body) = (e.free.expect("a body is free"), e.body.expect("a body"));
+            ([f.at[0], f.at[1], f.at[2]], body.velocity, 1.0 / body.def.mass, body.def.bounce)
+        };
+        let (pa, va, wa, ea) = state(self, a);
+        let (pb, vb, wb, eb) = state(self, b);
+        let sum = wa + wb;
+        let (sa, sb) = (depth * wa / sum, depth * wb / sum);
+        // Closing speed along `n`, and each one's own speed into the other.
+        let closing = dot([va[0] - vb[0], va[1] - vb[1]], n);
+        let (into_a, into_b) = (-dot(va, n), dot(vb, n));
+        let (mut va, mut vb) = (va, vb);
+        if closing < 0.0 {
+            let impulse = -(1.0 + ea.min(eb)) * closing / sum;
+            va = [va[0] + n[0] * impulse * wa, va[1] + n[1] * impulse * wa];
+            vb = [vb[0] - n[0] * impulse * wb, vb[1] - n[1] * impulse * wb];
+        }
+        for (id, v) in [(a, va), (b, vb)] {
+            if let Some(body) = self.entities.0[id as usize].body.as_mut() {
+                body.velocity = v;
+            }
+        }
+        self.put_free(a, [pa[0] + n[0] * sa, pa[1] + n[1] * sa, pa[2]]);
+        self.put_free(b, [pb[0] - n[0] * sb, pb[1] - n[1] * sb, pb[2]]);
+        // The one that ran into the other says so; of two as fast, the first.
+        let (striker, struck) = if into_b > into_a { (b, a) } else { (a, b) };
+        self.hit(striker, Some(struck), if closing < 0.0 { -closing } else { 0.0 }, Against::Body);
+    }
+
+    /// Note the contact, and write a `hit` if it is new since the last step,
+    /// `speed` makes it one and the event is wanted.
+    fn hit(&mut self, id: EntityId, other: Option<EntityId>, speed: f64, against: Against) {
+        let key = match (against, other) {
+            (Against::Body, Some(o)) => (id.min(o), id.max(o)),
+            (_, o) => (id, o.unwrap_or(EntityId::MAX)),
+        };
+        // New: not touching a step before, nor yet in this one (two passes).
+        let new = self.contacts_now.insert(key) && !self.contacts.contains(&key);
+        if !new || speed < HIT_SPEED || !self.wants(EventKind::Hit, Some(id), other) {
+            return;
+        }
+        let what = match other {
+            Some(o) => self.describe(o),
+            None => "the ground's edge".to_string(),
+        };
+        let msg = format!("{} hit {what} at {speed:.1} m/s", self.describe(id));
+        let data = Json::object().with("speed", speed).with("against", against.word());
+        self.write(EventKind::Hit, Some(id), other, msg, data);
+    }
+
+    /// Checking builds: what body `id` touches, from the index's candidates
+    /// and from a scan of every entity, must be the same.
+    fn check_contacts(&self, id: EntityId, near: &[EntityId]) {
+        let cell = self.cell;
+        let me = outline(&self.entities[id as usize], cell);
+        let touching = |ids: &mut dyn Iterator<Item = EntityId>| -> Vec<EntityId> {
+            ids.filter(|o| touch(me, outline(&self.entities[*o as usize], cell)).is_some()).collect()
+        };
+        let found = touching(&mut near.iter().copied());
+        let scanned =
+            touching(&mut self.entities.iter().filter(|e| e.id != id && (is_body(e) || is_blocker(e))).map(|e| e.id));
+        assert_eq!(found, scanned, "the index and the scan disagree on what body #{id} touches");
+    }
+}

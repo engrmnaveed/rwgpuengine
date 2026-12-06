@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use rwgpuengine_data::{
-    BlockDef, EntityDef, LabelDef, LabelPart, PatrolDef, PropValue, SpriteDef, TileDef, TriggerDef, WanderDef,
-    footprint_cells, parse_label, round_cell,
+    BlockDef, BodyDef, DriveDef, EntityDef, LabelDef, LabelPart, PatrolDef, PropValue, SpriteDef, TileDef, TriggerDef,
+    WanderDef, footprint_cells, parse_label, round_cell,
 };
 
 use super::{EntityId, World};
@@ -56,6 +56,20 @@ pub struct Free {
     pub radius: f64,
 }
 
+/// A free thing that the physics moves (ADR 0038): what it is, and how it
+/// is moving. `f64`, changed by exact operations only.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Body {
+    pub def: BodyDef,
+    /// It drives like a car: how it answers its throttle and steering.
+    pub drive: Option<DriveDef>,
+    /// Metres a second, on the ground plane.
+    pub velocity: [f64; 2],
+    /// What its driver wants, until game code says otherwise. With `drive`:
+    /// `[throttle, steering]`, each -1 to 1. Without: the velocity to reach.
+    pub wish: [f64; 2],
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entity {
     pub id: EntityId,
@@ -94,6 +108,8 @@ pub struct Entity {
     /// It stands free (`at`), not on cells. Then `pos` is its point in the
     /// renderer's units (a cell is one), kept by the world from `at`.
     pub free: Option<Free>,
+    /// The physics moves it (a free thing with `body`, ADR 0038).
+    pub body: Option<Body>,
 }
 
 impl Entity {
@@ -255,10 +271,18 @@ impl std::fmt::Debug for EntityMut<'_> {
 /// A runtime entity from its definition. `shapes` is the place of its shape
 /// list in the world's; `cell` the metres of a cell (for a free thing).
 pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, cell: f64) -> Entity {
+    let radius = def.radius.unwrap_or(rwgpuengine_data::DEFAULT_RADIUS);
     let free = def.at.map(|at| Free {
         at,
         heading: def.heading.unwrap_or(0.0),
-        radius: def.radius.unwrap_or(rwgpuengine_data::DEFAULT_RADIUS),
+        // A box reaches half its diagonal: the index and `near` take that.
+        radius: def.body.map_or(radius, |b| b.reach(radius)),
+    });
+    let body = def.body.filter(|_| free.is_some()).map(|b| Body {
+        def: b,
+        drive: def.drive,
+        velocity: [0.0, 0.0],
+        wish: [0.0, 0.0],
     });
     Entity {
         id,
@@ -284,6 +308,7 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, ce
         allow: def.allow.clone(),
         shapes,
         free,
+        body,
     }
 }
 

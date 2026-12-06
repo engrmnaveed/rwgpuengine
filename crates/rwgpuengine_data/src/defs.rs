@@ -293,6 +293,45 @@ pub struct EntityDef {
     pub heading: Option<f64>,
     /// `radius`, as written (metres; a free thing's body).
     pub radius: Option<f64>,
+    /// `body`: the physics moves it (ADR 0038).
+    pub body: Option<BodyDef>,
+    /// `drive`: its body drives like a car (ADR 0038).
+    pub drive: Option<DriveDef>,
+}
+
+/// A free thing's physical body (`body`, ADR 0038).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyDef {
+    /// `length` and `width` in metres, as written: a box turned with its
+    /// heading when both are; the circle of the entity's `radius` when neither.
+    pub length: Option<f64>,
+    pub width: Option<f64>,
+    pub mass: f64,
+    pub bounce: f64,
+}
+
+impl BodyDef {
+    /// A box's `[length, width]`, if it is one.
+    pub fn size(&self) -> Option<[f64; 2]> {
+        Some([self.length?, self.width?])
+    }
+
+    /// How far it reaches from its point: half a box's diagonal, else `radius`.
+    pub fn reach(&self, radius: f64) -> f64 {
+        self.size().map_or(radius, |[l, w]| (l * l + w * w).sqrt() / 2.0)
+    }
+}
+
+/// How a body drives (`drive`, ADR 0038): metres, seconds and degrees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DriveDef {
+    pub power: f64,
+    pub brake: f64,
+    pub top: f64,
+    pub reverse: f64,
+    pub steer: f64,
+    pub grip: f64,
+    pub drag: f64,
 }
 
 /// A free thing's body when its `radius` is not written, in metres.
@@ -378,6 +417,12 @@ impl std::fmt::Debug for EntityDef {
         }
         if let Some(r) = &self.radius {
             d.field("radius", r);
+        }
+        if let Some(b) = &self.body {
+            d.field("body", b);
+        }
+        if let Some(v) = &self.drive {
+            d.field("drive", v);
         }
         d.finish()
     }
@@ -1406,6 +1451,27 @@ pub(crate) fn decode_entity(
         at: f.opt_point("at"),
         heading: f.opt_num("heading"),
         radius: f.opt_num("radius"),
+        body: comp("body").map(|t| {
+            let b = Fields::new(t, &schema::BODY);
+            BodyDef {
+                length: b.opt_num("length"),
+                width: b.opt_num("width"),
+                mass: b.num("mass"),
+                bounce: b.num("bounce"),
+            }
+        }),
+        drive: comp("drive").map(|t| {
+            let d = Fields::new(t, &schema::DRIVE);
+            DriveDef {
+                power: d.num("power"),
+                brake: d.num("brake"),
+                top: d.num("top"),
+                reverse: d.num("reverse"),
+                steer: d.num("steer"),
+                grip: d.num("grip"),
+                drag: d.num("drag"),
+            }
+        }),
     }
 }
 

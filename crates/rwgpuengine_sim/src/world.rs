@@ -12,7 +12,7 @@
 //! is not part of the state hash. `scan.rs` holds the same questions
 //! answered by looking at everything, as the definition the index is held to.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -35,6 +35,7 @@ mod index;
 mod movement;
 mod near;
 mod payment;
+mod physics;
 mod placement;
 mod roads;
 mod scan;
@@ -43,8 +44,9 @@ mod taps;
 mod triggers;
 mod wiring;
 
-pub use entity::{Entities, Entity, EntityMut, Free, Mover, Patrol, Trigger, Wander};
+pub use entity::{Body, Entities, Entity, EntityMut, Free, Mover, Patrol, Trigger, Wander};
 pub use index::IndexStats;
+pub use physics::HIT_SPEED;
 pub use placement::Refusal;
 pub use roads::Way;
 pub use wiring::{Act, Condition, Connection, Cost, Source, Target, Turn};
@@ -92,6 +94,10 @@ struct Work {
     near_cells: usize,
     /// They reached their limit: they answer nothing more in this step.
     near_cut: bool,
+    /// Contacts the physics tested ([`limits::CONTACT_TESTS_PER_STEP`]).
+    contact_tests: usize,
+    /// They reached their limit: no more collisions in this step.
+    contacts_cut: bool,
 }
 
 /// Game code: what the world calls at each [`Phase`] of a step
@@ -119,6 +125,18 @@ pub struct World {
     /// Metres a cell (`[scene] cell`): how free things' points lie on the
     /// cells (ADR 0035). Part of the world's state.
     pub cell: f64,
+    /// Seconds a step takes (`1 / [sim] tick_rate`; 1/60 unless the session
+    /// says): what the physics multiplies speeds by (ADR 0038).
+    pub step_seconds: f64,
+    /// What the physics asked the index for, kept so that a step allocates
+    /// it once.
+    near_buffer: Vec<EntityId>,
+    /// The contacts of the last step and of this one, as (body, what it
+    /// touched) pairs (two bodies: the lower id first; the ground's edge:
+    /// `EntityId::MAX`). Only the event log reads them: a `hit` is a contact
+    /// that was not there a step before. Not part of the state.
+    contacts: BTreeSet<(EntityId, EntityId)>,
+    contacts_now: BTreeSet<(EntityId, EntityId)>,
     /// The ground with its terrain (placement rules read it).
     pub ground: Option<GroundDef>,
     /// The scene's `[[connect]]` tables, in file order ([`World::connections`]).
@@ -186,6 +204,10 @@ impl World {
             rng: Rng::new(seed),
             index: Index::build(&entities, bounds, scene.cell),
             cell: scene.cell,
+            step_seconds: 1.0 / 60.0,
+            near_buffer: Vec::new(),
+            contacts: BTreeSet::new(),
+            contacts_now: BTreeSet::new(),
             routes: Routes::build(&connections),
             entities: Entities(entities),
             bounds,
@@ -243,6 +265,12 @@ impl World {
 
     pub fn by_name(&self, name: &str) -> Option<&Entity> {
         self.find(name).and_then(|id| self.get(id))
+    }
+
+    /// Steps of `1 / rate` seconds (`[sim] tick_rate`): what the physics
+    /// multiplies speeds by. The session sets it from the project.
+    pub fn set_tick_rate(&mut self, rate: u32) {
+        self.step_seconds = 1.0 / f64::from(rate.max(1));
     }
 
     /// Say that game code runs in this scene (`Game::start`). It changes only
@@ -324,6 +352,7 @@ impl World {
                         Kind::Patrol => e.patrol.is_some(),
                         Kind::Wander => e.wander.is_some(),
                         Kind::Trigger => e.trigger.is_some(),
+                        Kind::Body => e.body.is_some() && e.free.is_some(),
                     }
             });
             assert_eq!(ids, scanned, "the index and the scan disagree on the enabled entities with a {kind:?}");
@@ -413,7 +442,7 @@ impl World {
     }
 
     fn per_actor(kind: EventKind) -> bool {
-        matches!(kind, EventKind::Moved | EventKind::Blocked | EventKind::Trigger | EventKind::Custom)
+        matches!(kind, EventKind::Moved | EventKind::Blocked | EventKind::Trigger | EventKind::Custom | EventKind::Hit)
     }
 
     /// Will an event of a per-actor kind about `entity` (and `other`) be
@@ -449,6 +478,7 @@ impl World {
         self.run_movers(input);
         self.run_patrols();
         self.run_wanders();
+        self.run_bodies();
         systems.run(Phase::AfterMovement, self, input);
         self.run_triggers();
         self.dispatch_signals();

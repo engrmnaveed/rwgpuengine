@@ -153,6 +153,18 @@ pub const NEAR_CELLS_PER_STEP: Limit = Limit {
     ),
 };
 
+/// Contacts the physics tests in one step (ADR 0038).
+pub const CONTACT_TESTS_PER_STEP: Limit = Limit {
+    name: "contacts tested per step",
+    value: 500_000,
+    applies: Applies::Step,
+    code: Some(&codes::CONTACT_LIMIT),
+    doc: crate::cli_text(
+        "Pairs the physics tests in one step: each body against each thing entered on the cells around it, \
+          twice a step. Past it, the step's collisions stop there and bodies may overlap until the next step.",
+    ),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -435,6 +447,7 @@ pub const ALL: &[&Limit] = &[
     &TAPS_PER_STEP,
     &ROAD_CELLS_PER_STEP,
     &NEAR_CELLS_PER_STEP,
+    &CONTACT_TESTS_PER_STEP,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

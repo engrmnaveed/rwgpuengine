@@ -1,0 +1,3 @@
+doc = "A brick wall a metre and a half high: it stops the car and the people."
+block = { color = "#a0574a", top = "#c4796b", height = 1.5 }
+solid = true

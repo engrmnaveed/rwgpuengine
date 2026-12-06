@@ -1,0 +1,28 @@
+# A car driven by keys (ADR 0038, piece E7.4): game code
+# (ADR 0034) that drives a car and walks two people, bodies the physics moves.
+#
+#   cargo run -p car_yard -- test examples/car_yard   # its playtests, natively and in wasm
+#   cargo test -p car_yard                         # the systems' unit tests
+[package]
+name = "car_yard"
+description = "A car driven by keys in a walled yard: bodies on the ground plane (ADR 0038) moved by game code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# The game's own command: `rwgpu` with the yard's systems inside.
+[[bin]]
+name = "car-yard"
+path = "src/main.rs"
+
+[dependencies]
+rwgpuengine.workspace = true
+
+[lints]
+workspace = true

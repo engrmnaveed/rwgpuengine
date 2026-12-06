@@ -170,6 +170,7 @@ impl Session {
         let seed =
             cfg.seed.or_else(|| playtest.as_ref().and_then(|p| p.seed)).or(scene.seed).unwrap_or(project.sim.seed);
         let mut world = World::new(&scene, seed);
+        world.set_tick_rate(project.sim.tick_rate);
         game.start(&mut world);
         let view = View::new(&project, &scene);
         let camera = Camera::new(&scene);

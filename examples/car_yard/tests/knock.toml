@@ -1,0 +1,73 @@
+[test]
+doc = "Up for a second, then the car coasts and turns right (clockwise as the view shows it, toward +y) into bo's path. It scrapes the south wall and bumps bo at 2.2 m/s: bo, 80 kg against 1200, is pushed aside and slides round the car as he walks on. The event log says what the car hit, and that bo hit nothing."
+scene = "scenes/yard.toml"
+frames = 300
+
+[[input]]
+frame = 1
+hold = "up"
+for = 60
+
+[[input]]
+frame = 80
+hold = "right"
+for = 30
+
+# ---- what the car hit: the south wall, then bo at step 172; bo and ann hit nothing
+
+[[expect]]
+frame = 172
+event = "hit"
+entity = "car"
+other = "bo"
+at_most = 0
+
+[[expect]]
+frame = 173
+event = "hit"
+entity = "car"
+other = "bo"
+at_least = 1
+
+[[expect]]
+frame = 173
+event = "hit"
+entity = "car"
+other = "south_wall"
+at_least = 1
+
+[[expect]]
+frame = 300
+event = "hit"
+entity = "bo"
+at_most = 0
+
+[[expect]]
+frame = 300
+event = "hit"
+entity = "ann"
+at_most = 0
+
+# ---- where they are at the end, exactly as `inspect` prints it
+
+[[expect]]
+frame = 300
+entity = "car"
+at = [13.11969659895095, 12.170610976546463]
+heading = 55.78772731371887
+
+[[expect]]
+frame = 300
+entity = "bo"
+at = [14.175173999656305, 11.588741490930534]
+heading = 180
+
+[[expect]]
+frame = 300
+entity = "ann"
+at = [19.945555555555575, 3]
+heading = 0
+
+[[shot]]
+frame = 200
+reference = "tests/refs/knock.png"

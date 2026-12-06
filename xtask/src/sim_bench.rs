@@ -12,6 +12,10 @@
 //! - `build`: `n` trees, a job that counts them, and 64 taps on the ground
 //!   every frame that each try to place a hut. "Is there room?" and "how
 //!   many are there?"
+//! - `bodies`: `n` bodies (ADR 0038), half cars and half people, on the
+//!   streets of a district of solid blocks, as the study's spike drove them:
+//!   what each wants drawn again every 40 steps, outside the timed step.
+//!   "What does this body touch?"
 //!
 //! The worlds are built from definitions. With `--loader` they are made from
 //! their scene text instead, through the loader (`load-bench` writes the same
@@ -31,7 +35,7 @@ use rwgpuengine_sim::{InputFrame, NoSystems, Tap, Watch, World};
 
 use crate::Result;
 
-const KINDS: [&str; 5] = ["town", "bare", "plates", "wired", "build"];
+const KINDS: [&str; 6] = ["town", "bare", "plates", "wired", "build", "bodies"];
 const SIZES: [usize; 4] = [1_000, 5_000, 20_000, 50_000];
 /// Ground taps per frame in the `build` world.
 const TAPS: usize = 64;
@@ -188,8 +192,66 @@ prop = "tries"
     Ok((scene, 33))
 }
 
+/// Cells of a block of the `bodies` district, and of a street between two.
+const BLOCK: usize = 4;
+const STREET: usize = 3;
+
+/// `n` bodies on the streets of a district of solid blocks, cells of 2 m:
+/// cars of 4.4 by 1.8 m along the streets, people of 0.3 m on their sides.
+pub fn bodies(n: usize) -> Result<(SceneDef, u64)> {
+    let pitch = BLOCK + STREET;
+    let blocks = ((n as f64 / 8.0).sqrt().ceil() as usize).max(1);
+    let side = blocks * pitch + STREET;
+    let mut scene = load(
+        format!(
+            "[scene]\nname = \"district\"\ncell = 2\n\n[ground]\nsize = [{side}, {side}]\n\n\
+             [[entity]]\npos = [0, 0]\nfootprint = [{BLOCK}, {BLOCK}]\nblock = {{}}\nsolid = true\n\n\
+             [[entity]]\nat = [0, 0]\nbody = {{ length = 4.4, width = 1.8, mass = 1200 }}\ndrive = {{}}\n\n\
+             [[entity]]\nat = [0, 0]\nradius = 0.3\nbody = {{ mass = 80 }}\n"
+        ),
+        &[],
+    )?;
+    let (block, car, person) = (scene.entities[0].clone(), scene.entities[1].clone(), scene.entities[2].clone());
+    scene.entities.clear();
+    for by in 0..blocks {
+        for bx in 0..blocks {
+            scene.entities.push(at(&block, bx * pitch + STREET, by * pitch + STREET));
+        }
+    }
+    let mut rng = Rng::new(20_261_206);
+    let cell = 2.0;
+    for i in 0..n {
+        // A street: along x or along y, between two rows of blocks; a lane on it.
+        let line = rng.below(blocks as u32 + 1) as f64 * pitch as f64 + 1.0;
+        let along = rng.below((side * 10) as u32) as f64 / 10.0;
+        let lane = if i % 2 == 0 { 0.4 } else { 1.1 } * if rng.below(2) == 0 { 1.0 } else { -1.0 };
+        let (x, y, heading) = if rng.below(2) == 0 { (along, line + lane, 0.0) } else { (line + lane, along, 90.0) };
+        let mut def = if i % 2 == 0 { car.clone() } else { person.clone() };
+        def.at = Some([x * cell, y * cell, 0.0]);
+        def.heading = Some(if lane < 0.0 { heading + 180.0 } else { heading });
+        scene.entities.push(def);
+    }
+    Ok((scene, 41))
+}
+
+/// What the `bodies` world's drivers and walkers want, drawn again: a car's
+/// throttle and steering, a person's velocity. Outside the timed step.
+fn draw_wishes(world: &mut World, rng: &mut Rng) {
+    for id in 0..world.entities.len() as u32 {
+        let Some(body) = world.get(id).and_then(|e| e.body) else { continue };
+        if body.drive.is_some() {
+            let (t, s) = (rng.range_i32(-300, 1000), rng.range_i32(-1000, 1000));
+            world.drive(id, f64::from(t) / 1000.0, f64::from(s) / 1000.0);
+        } else {
+            let (vx, vy) = (rng.range_i32(-1400, 1400), rng.range_i32(-1400, 1400));
+            world.walk(id, [f64::from(vx) / 1000.0, f64::from(vy) / 1000.0]);
+        }
+    }
+}
+
 fn scene(kind: &str, n: usize) -> Result<(SceneDef, u64)> {
     match kind {
+        "bodies" => bodies(n),
         "town" => town(n),
         "bare" => bare(n),
         "plates" => plates(n),
@@ -249,6 +311,9 @@ fn measure(kind: &str, n: usize, steps: Option<u32>, all: bool, loader: bool) ->
                     }
                 })
                 .collect();
+        }
+        if kind == "bodies" && done.is_multiple_of(40) {
+            draw_wishes(&mut world, &mut taps);
         }
         let start = Instant::now();
         world.tick(&input, &mut NoSystems);

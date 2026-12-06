@@ -444,6 +444,32 @@ impl<'w> Step<'w> {
         }
     }
 
+    /// Drive body `id` (one with `drive`, ADR 0038): `throttle` -1 to 1 pushes
+    /// it along its heading, or brakes it when it opposes the way it rolls;
+    /// `steering` -1 to 1 turns it toward +y (positive) as it rolls. Kept until
+    /// changed. False for anything else (a body without `drive`: [`Step::walk`]).
+    pub fn drive(&mut self, id: EntityId, throttle: f64, steering: f64) -> bool {
+        self.world.drive(id, throttle, steering)
+    }
+
+    /// Walk body `id` (one without `drive`): the velocity to reach, metres a
+    /// second; it goes a share of the way each step, faces that way, and is
+    /// stopped by what it walks into. `[0.0, 0.0]` stops it. Kept until
+    /// changed. False for anything else (a car: [`Step::drive`]).
+    pub fn walk(&mut self, id: EntityId, velocity: [f64; 2]) -> bool {
+        self.world.walk(id, velocity)
+    }
+
+    /// Its velocity in metres a second: a body's; 0 for anything else.
+    pub fn velocity(&self, id: EntityId) -> [f64; 2] {
+        self.entity(id).body.map_or([0.0, 0.0], |b| b.velocity)
+    }
+
+    /// Does the physics move it (a free thing with `body`)?
+    pub fn has_body(&self, id: EntityId) -> bool {
+        self.entity(id).body.is_some()
+    }
+
     /// Who is within `distance` metres of `point`, measured to the edge of
     /// each one's body (a free thing's circle, the cells a thing on cells
     /// covers), in id order: a question to the cell index. `None` past the

@@ -1,0 +1,24 @@
+# car_yard — a car driven by keys (ADR 0038, piece E7.4): a walled yard with
+# bollards, a car that drives like one (arrow keys: up to go, down to brake and
+# back up, left and right to steer) and two people pacing, all bodies the
+# physics moves on the ground plane. Game code drives and walks them
+# (src/lib.rs), so this is a game with code: its own command plays it
+# (`cargo run -p car_yard -- test examples/car_yard`) and plain `rwgpu`
+# refuses its scene (E0210).
+#
+# The car and the person are copies of examples/model_catalog's, with what the
+# physics needs added; the head of each says so.
+
+[project]
+name = "car-yard"
+engine = "0.1"
+main_scene = "scenes/yard.toml"
+
+[display]
+width = 960
+height = 540
+background = "#243042"
+
+[sim]
+tick_rate = 60
+seed = 1
