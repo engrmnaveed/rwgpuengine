@@ -168,6 +168,23 @@ for the answers to its own questions.
 
 **Blocks:** E6, E7. **Pieces that wait for it:** E6 (Game code in Rust), E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
 
+### Q34. Keep a few budget rows for the engine as a whole, beside each template's table?
+
+On 2026-11-30 the owner decided that a budget is not a hard limit of the engine but belongs to a
+template. Piece E2 split `budgets.toml` that way ([ADR 0033](decisions/0033-templates-and-their-budgets.md)):
+the grid builder's table holds the rows measured on its games (the web module, its frame and step times,
+River Town's, the players' frame and download). A few rows stay the engine's and hold for every template:
+the largest file git tracks, the size of `rwgpu`, the crates and proc macros of the runtime every template
+carries (zero proc macros is ADR 0004), the rebuild after an edit, the players' workspace's crates, proc
+macros and clean build, and how far the GPU may draw from the CPU reference on the engine's own scenes.
+
+_Recommendation:_ **Yes.** These rows measure what every template carries, not what a kind of game needs: one `rwgpu` holds
+every starter, and one runtime runs every game. Raising one stays the owner's call, as every budget's
+does. The open-world study adds no crate to the agent's half; if a template ever needs more, the
+question comes back with the measurement.
+
+**Blocks:** nothing. **Record:** [decisions/0033-templates-and-their-budgets.md](decisions/0033-templates-and-their-budgets.md).
+
 ## Open, decided with later work
 
 ### Q5. Text rendering

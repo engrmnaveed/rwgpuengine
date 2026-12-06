@@ -171,7 +171,7 @@ links = [
 id = "E1"
 track = "E"
 title = "What exists, put in order"
-what = "The replay link that opened with a black frame: fixed on 2026-11-30, and the browser check now reads the screen of a paused page. Still to do: River Town on the public site; a playtest input that taps a cell, and a report of the rules no playtest fired (Q18)."
+what = "The replay link that opened with a black frame: fixed on 2026-11-30, and the browser check now reads the screen of a paused page. Still to do: River Town on the public site; a playtest input that taps a cell, and a report of the rules no playtest fired (Q18); and the browser check's paused replay should report a page that failed to load, as its playtests do (a Windows runner's `net::ERR_NO_BUFFER_SPACE` on 2026-12-06 showed as a crash in the check)."
 done_when = "The gate checks a replay link in a browser. The site shows both games."
 runs_on = "Opus, small pieces"
 waits_for = "the owner's yes to publish (Q19)"
@@ -183,8 +183,11 @@ track = "E"
 title = "Templates and their budgets"
 what = "A template is a folder with one file that names the kind of game, the parts of the engine it uses, its budgets and its reference game, and with its starter project. `rwgpu templates` lists them; `rwgpu new --template NAME` starts from one. `budgets.toml` holds a table per template. ADR 0033 is written with the build."
 done_when = "`rwgpu new --template grid-builder` writes today's starter and passes `check`. The gate checks the grid builder against today's numbers, unchanged. A second template in the tests carries other numbers and fails only on its own."
-runs_on = "Opus, as the sub-session `templates` (branch `templates`)"
-state = "active"
+runs_on = "Opus"
+state = "done"
+done = "2026-12-06"
+measured = "`rwgpu new --template grid-builder` writes today's starter byte for byte (its AGENTS.md gains the two lines of the new command and code); the 24 budget numbers unchanged, split into the engine's rows and the grid builder's table; a test template fails only on its own rows; a time row over its limit is measured again, three attempts at most; `rwgpu` 2,451,696 bytes, the web module 691,286."
+links = ["decisions/0033-templates-and-their-budgets.md"]
 
 [[piece]]
 id = "E3"
@@ -320,7 +323,7 @@ links = ["architecture.md"]
 text = "**E1**, the replay link, then the two playtest aids."
 
 [[order]]
-text = "**E2**, templates and their budgets."
+text = "**E2**, templates and their budgets, is done ([ADR 0033](decisions/0033-templates-and-their-budgets.md)): the open world's table waits for Q30."
 
 [[order]]
 text = "**E3**, versions and releases. The studio's update flow needs it."
