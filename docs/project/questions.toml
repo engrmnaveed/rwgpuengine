@@ -162,95 +162,8 @@ blocks = "E7"
 record = "proposals/open-world.md"
 
 [[question]]
-id = "Q33"
-state = "waiting"
-title = "Which level of realism does the open-world reference game aim for?"
-context = """
-Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
-1920 x 1080 on the reference machine: its [report](proposals/open-world/realism.md), and the levels side
-by side [by day](proposals/open-world/pictures/realism/levels-street-day.jpg), [at
-night](proposals/open-world/pictures/realism/levels-street-night.jpg), and [with photographs or textures
-made by rule](proposals/open-world/pictures/realism/photographs-or-rule.jpg). Level 0 is the study's: 0.90
-ms a frame, 93 MB on the GPU. Level 1 puts photographed CC0 textures on the same models: 0.98 ms, 188 MB,
-11 MB of files, and from a step back little changes. Level 2 adds a dark night lit by lamps and windows,
-shadow in corners, relief, glass that shows the sky, clouds, and detail made by rule on buildings and
-streets: 3.24 ms, 417 MB. Level 3 writes cars, people and trees again as text: 3.98 ms, 429 MB. Level 3
-with every texture made by rule and the corner shadow at half size: 3.38 ms and 240 MB, with no file at
-all. Every level stays exact: the CPU reference draws it with the same bytes on three targets, and the GPU
-stays within 1 to 6 levels of it on 99.9 % of pixels. The owner asked to go beyond level 3 (decision
-Q33-beyond). Piece E10 then built a level 4 on level 3 by rule, in eight parts each on or off: its
-[report](proposals/open-world/realism-beyond-3.md), [level 3 beside level 4 by
-day](proposals/open-world/pictures/realism-beyond-3/l3-l4-street-day.jpg), [from a
-roof](proposals/open-world/pictures/realism-beyond-3/l3-l4-roof-day.jpg), [a wet
-night](proposals/open-world/pictures/realism-beyond-3/L4-street-wet.jpg) and [a person
-walking](proposals/open-world/pictures/realism-beyond-3/walk-strip.jpg). Buildings that are not boxes
-(mansards, bays, setbacks, turrets), detail by distance, skinned people who walk, reflections of the
-street in glass and wet roads, light and smaller targets cost what level 3 costs: 3.36 ms, 304 MB.
-Leaves cut out of cards add 0.65 ms (4.14 ms with every part); a wet night with reflections is 4.22 ms
-at best. Wear is hardly seen. Every part stays exact, and none needs a file.
-"""
-recommendation = """
-**Take six parts of level 4 now: buildings, detail by distance, skinned people, reflections, light and
-smaller targets**, as E10's report recommends: together they cost what level 3 costs, fit the 4 ms frame
-of Q30 by day and at night, stay exact and need no file. Take the leaves once they cost less (cards
-near, crowns far, not yet built); leave wear as made. Two things are the owner's: whether a wet night may
-cost more than 4 ms (4.22 ms at best), and memory, 304 MB on the GPU against the 200 MB Q30 proposed.
-The supervisor adds: level 4 is nearer the owner's yardstick by its skyline, its people and its wet
-night, and still short of it: streets without life, one kind of district, clean materials, plain
-people, one tree, simple light (section 6 of the report). The answer also settles where art comes from
-(Q28), the parts of the look (Q29) and the game's choice L4, "all art is text" (Q31).
-"""
-blocks = "E7"
-record = "proposals/open-world/realism.md"
-
-[[question]]
-id = "Q28"
-state = "open"
-title = "Where the models and textures of a realistic game come from (the study's point W4)"
-context = """
-Three agents that had never seen the tools each made a car, a house, a tree, a lamp and a person. Written
-as shapes in text: 5 of 5 in 9 minutes, 21,595 bytes, one style. From open-licence files: 5 of 5 in about
-14 minutes after 40.7 MB of downloads, a toy set by one author. From a generator that needs no account: 3
-of 5, each over 100,000 triangles with no texture, then a quota. The
-[picture](proposals/open-world/pictures/assets-three-ways.jpg) shows the three rows. The owner then
-decided that the reference game needs more realism than the study's pictures (Q28-realism, below).
-"""
-recommendation = """
-**Settled by the answer to Q33.** Piece E9 found that photographs add grain, not realism: level 3
-with every texture made by rule is close to level 3 with photographs, so text first can stand, as the
-study proposed. No car or person could be fetched as a file by a program (Poly Haven has neither), so
-E9 wrote them again as text. If photographs are wanted, they come at 512 x 512 by a list with each
-file's source, hash and licence, fetched into a folder git ignores, as E9's `realism/fetch.sh` does.
-The owner then asked to go beyond level 3 (Q33-beyond); piece E10's level 4 needs no file either: its
-leaves are a layer made by rule, and its people's skeleton and walk are text and rule.
-"""
-blocks = "E7"
-record = "proposals/open-world/records/README.md"
-
-[[question]]
-id = "Q29"
-state = "open"
-title = "The look: textures made by rule, a sun with shadows, a sky, lamps at night, fog? (W5)"
-context = """
-In the study's spike a district of 393,540 triangles with all of these draws in 0.75 to 1.03 ms at
-1920 x 1080 on the reference machine and in 1.2 to 2.0 ms in a browser; shadows are half of it. No crate
-is added. Not in it: see-through things, reflections, a glow around lamps, a bump on a surface, shadow in
-corners. The study says of its own pictures that the colors and light were tuned for an hour.
-"""
-recommendation = """
-**Yes.** Each part is written twice, for the CPU reference and for the GPU, which is what keeps Q21's
-answer true. The parts left out are decided one by one, each with a picture, when a game needs them.
-Piece E9 measured the parts left out: a dark night lit by lamps and windows, shadow in corners, relief,
-glass that shows the sky, clouds, a glow and a curve for bright light (level 2 of its
-[report](proposals/open-world/realism.md)). Each is written twice and held to the CPU reference within
-1 to 5 levels on 99.9 % of pixels; the corner shadow is most of the cost. Settled by the answer to Q33.
-"""
-blocks = "E7"
-record = "proposals/open-world.md"
-
-[[question]]
 id = "Q30"
-state = "open"
+state = "waiting"
 title = "The template `open-world` and its budgets? (W6)"
 context = """
 Proposed limits, each three to five times what the spikes measured: a GPU frame of the reference district
@@ -259,20 +172,22 @@ Proposed limits, each three to five times what the spikes measured: a GPU frame 
 half. The grid builder's budgets are untouched.
 """
 recommendation = """
-**Yes.** They become the template's rows when piece E2 gives budgets their home per template, and they
-tighten as the pieces are built.
-Piece E9 measured them per level: the 4 ms frame holds level 3 only with the corner shadow at half size
-(3.38 ms), and 200 MB on the GPU holds no level above 1 (level 3 by rule: 240 MB with 1 sample, 323 MB
-with 4). If the owner chooses level 3 (Q33), the memory row rises or the frame's targets shrink, which
-is not measured. Level 4 (piece E10): six parts at 3.36 ms and 304 MB, every part 4.14 ms and 297 MB,
-a wet night with reflections 4.22 ms at best. Decided after Q33.
+**Yes, with two rows changed for the look the owner chose (Q33).** GPU memory 400 MB in place of 200:
+level 4 with its six parts holds 304 MB with 1 sample and 387 MB with 4, and the row comes down when
+E7.5 builds the near versions only for blocks within reach and vertices of 20 bytes (section 7 of E10's
+[report](proposals/open-world/realism-beyond-3.md)). A wet night 5 ms (measured 4.22), unless E7.3 draws
+its reflections at half size inside 4 ms. The others stand as proposed: a GPU frame of 4 ms by day and at
+night (measured 3.36), 6 ms in a browser (not yet measured at level 4), a CPU reference frame of 1,000 ms
+(measured 534), a step with 1,000 bodies 2 ms, 1 s from the files to the first frame, 2,000,000 bytes to
+download, no crate added. They become the template's rows when piece E2 gives budgets their home per
+template, and they tighten as the pieces are built.
 """
 blocks = "E7"
 record = "proposals/open-world.md"
 
 [[question]]
 id = "Q31"
-state = "open"
+state = "waiting"
 title = "The reference game: Lantern Quarter, a courier's night shift in one district? (W7)"
 context = """
 An original game: one district of a port city, 6 by 5 blocks; a courier carries parcels on foot and at
@@ -283,8 +198,7 @@ choices for the owner, L1 to L6.
 recommendation = """
 **Yes, with the owner's changes.** It is the owner's game to shape. It needs everything the template has
 to prove (a car, a person, traffic, day and night) and little else.
-Its choice L4, "all art is text", can stand if the owner takes piece E9's recommendation (Q33): level 3
-with every texture made by rule needs no file. The spec is revised after Q33.
+Its choice L4, "all art is text", stands with the look the owner chose (decision Q31-art).
 """
 blocks = "E7"
 record = "games/lantern-quarter.md"
@@ -859,3 +773,56 @@ offered was level 3 with textures made by rule, the report's recommendation). Ho
 and at what cost, is shown first with pictures (piece E10).
 """
 record = "proposals/open-world/realism.md"
+
+[[decision]]
+id = "Q33"
+date = "2026-12-06"
+by = "owner"
+decision = """
+**The open-world reference game aims at level 4 with six parts** (owner, answering "Which level-4 parts
+should the reference game take?" with "Six recommended"; the other answer offered was every part). On
+level 3 with textures made by rule at 512 x 512 and the corner shadow at half size: buildings that are
+not boxes, detail by distance, skinned people who walk, reflections of the street in glass and wet
+roads, light that fills shadows, and smaller targets. Measured 3.36 ms a frame at 1920 x 1080 and 304
+MB on the GPU, exact, no file. Leaves cut out of cards come back when they cost less (cards near, crowns
+far, measured in E7.3); wear is not taken as made.
+"""
+record = "proposals/open-world/realism-beyond-3.md"
+
+[[decision]]
+id = "Q28"
+date = "2026-12-06"
+by = "owner"
+decision = """
+**The reference game's models and textures are text and rule, with no file**, settled by the owner's
+answer to Q33, as its recommendation said it would be: level 4 with its six parts needs none. The
+study's W4 holds as proposed: models written as text first; when a later game brings files, they come
+by a list with each file's source, hash and licence, fetched into a folder git ignores; no generator is
+built.
+"""
+record = "proposals/open-world/realism-beyond-3.md"
+
+[[decision]]
+id = "Q29"
+date = "2026-12-06"
+by = "owner"
+decision = """
+**The look of the open-world template is level 4's, as chosen in Q33**, settled by that answer: the
+study's textures made by rule, a sun with shadows, a sky, lamps at night and fog; E9's dark night lit by
+lamps and windows, shadow in corners at half size, glass that shows the sky, clouds, a glow and a curve
+for bright light; E10's reflections from the frame with a wet night, and its light. Each part is
+written twice, for the CPU reference and the GPU, and held by the answer to Q21.
+"""
+record = "proposals/open-world/realism.md"
+
+[[decision]]
+id = "Q31-art"
+answers = "Q31"
+part = true
+date = "2026-12-06"
+by = "owner"
+decision = """
+**Lantern Quarter's choice L4, "all art is text", stands**, settled by the owner's answer to Q33: the
+look chosen needs no file. The rest of the game's draft waits for the owner.
+"""
+record = "games/lantern-quarter.md"

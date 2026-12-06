@@ -157,10 +157,12 @@ study's pictures, which were models written as text with textures made by rule. 
 E9, its [report](../../proposals/open-world/realism.md)) then drew the same street at four levels of
 realism; the owner asked to go beyond its highest level, and a third study (piece E10, its
 [report](../../proposals/open-world/realism-beyond-3.md)) built a level 4 in parts: buildings that are
-not boxes, leaves, people on skeletons who walk, reflections on a wet night. None of it needs a file,
-and the owner has not chosen its parts yet. So leave room for models and textures as files in a
-project, each with its source and its licence, without assuming them; and for a night after rain as a
-time of day.
+not boxes, leaves, people on skeletons who walk, reflections on a wet night. The owner chose six of its
+parts for the reference game: buildings that are not boxes, detail by distance, people who walk,
+reflections and a wet night, light, and smaller targets; leaves wait until they cost less. None of it
+needs a file, so the reference game has none. Still leave room for models and textures as files in a
+project, each with its source and its licence, for other games; and for a night after rain as a time
+of day.
 
 What the proposal holds, and what each would mean for the studio. All of it is proposed, none approved:
 
@@ -178,7 +180,7 @@ What the proposal holds, and what each would mean for the studio. All of it is p
 | Game code that rebuilds in 0.13 to 0.29 s after an edit (measured) | a short build | the "building" state, shown briefly |
 
 Its reference game is drafted as [Lantern Quarter](../../games/lantern-quarter.md), a courier's night shift
-in one district. The draft says "all art is text"; that stands or changes with the level the owner chooses.
+in one district. The draft says "all art is text", which the owner's choice of look keeps.
 
 **The studio leaves room for:** three areas that a grid builder's project leaves empty: **Files** (models,
 textures, sounds, with their licences), **Map** (a large world from above), and **Look** (the two
