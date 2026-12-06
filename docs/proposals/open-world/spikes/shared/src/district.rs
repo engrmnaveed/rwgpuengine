@@ -664,7 +664,10 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                     }
                     // A parapet round the roof, machines on it.
                     o.add(Kind::Box, [-0.2, back - 0.2, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
-                    o.add(Kind::Box, [-0.2, d, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
+                    // At level 4 the back parapet stands 2 cm into the lot behind: where a taller
+                    // neighbour's side wall runs along the lot's back, the parapet's face lay in that
+                    // wall's plane, and the two renderers broke the tie apart (two pixels at the roof).
+                    o.add(Kind::Box, [-0.2, if l4.on { d + 0.02 } else { d }, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
                     for k in 0..(2 + extra.below(3)) {
                         o.add(Kind::Box, [w * 0.1 + k as f32 * 2.1, d * 0.62, h + 0.5], [1.4, 1.1, 0.9], metal);
                     }

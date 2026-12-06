@@ -103,3 +103,8 @@ pub fn structure(a: &[u32], b: &[u32], w: usize, h: usize) -> (usize, usize) {
     }
     (apart, inside)
 }
+
+/// The pixels where two maps of owners differ away from an edge of the first: (x, y, first, second).
+pub fn off_edge(a: &[u32], b: &[u32], w: usize, h: usize) -> Vec<(usize, usize, u32, u32)> {
+    (0..w * h).filter(|&i| a[i] != b[i] && !on_edge(a, w, h, i % w, i / w)).map(|i| (i % w, i / w, a[i], b[i])).collect()
+}

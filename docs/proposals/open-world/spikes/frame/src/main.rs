@@ -413,6 +413,10 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
         println!("| {cam_name} | {time} | {cpu_ms:.0} ms | {apart} | {inside} | {:016x} | {} |", fnv1a64(&reference.rgba), look.row());
         write_png(&format!("{out_dir}/cpu-L{n}-{cam_name}-{time}.png"), w, h, &reference.rgba);
         if std::env::var("SPIKE_DIFF").is_ok_and(|v| v == "1") {
+            for (x, y, a, b) in compare::off_edge(&reference.owner, &owners, w as usize, h as usize) {
+                let name = |o: u32| [o.wrapping_sub(1), o].map(|k| scene.owners.get(k as usize).cloned().unwrap_or_default());
+                println!("off an edge: {cam_name} {time} at ({x}, {y}): CPU {a:#x} {:?}, GPU {b:#x} {:?}", name(a), name(b));
+            }
             // Where the two pictures are more than 8 levels apart: red on the CPU's picture, darkened.
             let mut mark = reference.rgba.clone();
             for (k, (a, b)) in reference.rgba.chunks_exact(4).zip(rgba.chunks_exact(4)).enumerate() {
