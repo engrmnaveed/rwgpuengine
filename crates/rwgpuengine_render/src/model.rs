@@ -85,7 +85,9 @@ impl Model {
     pub fn height(&self) -> f32 {
         let [fw, fh] = self.footprint.map(|v| v as f32);
         let (w, h) = if self.turn.is_multiple_of(2) { (fw, fh) } else { (fh, fw) };
-        self.shapes.iter().map(|s| s.reach(w, h).1[2]).fold(0.0, f32::max)
+        // ADR 0029's sum for a plain shape: the render list asks this of every instance.
+        let top = |s: &ShapeDef| if s.more.is_none() { s.at[2] + s.size[2] } else { s.reach(w, h).1[2] };
+        self.shapes.iter().map(top).fold(0.0, f32::max)
     }
 }
 

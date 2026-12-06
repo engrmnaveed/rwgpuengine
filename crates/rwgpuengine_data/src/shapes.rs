@@ -339,7 +339,7 @@ impl Ctx<'_, '_> {
             self.error(
                 Diagnostic::new(
                     &codes::INVALID_VALUE,
-                    format!("this {} reaches {:?} cells along x, y and z: each must be above 0 and at most 64", kind.name(), size),
+                    format!("this {} has nothing to fill, or more than 64 cells, along x, y or z", kind.name()),
                 )
                 .at(self.src, span)
                 .hint("a flat outline or section has nothing to fill: give it some width, height and depth"),

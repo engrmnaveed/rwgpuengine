@@ -132,14 +132,16 @@ Flags:
   --compare FILE     Compare with a reference PNG; exit 1 if it differs (writes <out>.diff.png).
   --max-diff N       With --compare: pixels allowed to differ (default 0).
   --report           Print the frame report (always included with --json).
+  --pose PART=DEG,... Turn the named `[[part]]`s of every model that has them, each by its degrees about its pivot (E0212 for a part no model has). The world does not change.
   --json             Print one JSON object on stdout instead of text.
 
-The picture is drawn by a deterministic CPU renderer, in 3D, from the camera as it is at that frame: identical pixels on every machine. The frame report lists each entity's screen rectangle, visible pixels and what covers it, and flags off-screen (W0301), hidden (W0302) and clipped (W0303) entities.
+The picture is drawn by a deterministic CPU renderer, in 3D, from the camera as it is at that frame: identical pixels on every machine. The frame report lists each entity's screen rectangle, visible pixels and what covers it, and flags off-screen (W0301), hidden (W0302) and clipped (W0303) entities. `--pose` shows a model's parts turned, as a walk or a wave would turn them: an agent sees a limb swung without running anything.
 
 Examples:
   rwgpu shot
   rwgpu shot --input tests/walkthrough.toml --report
   rwgpu shot --frame 120 --out a.png --json
+  rwgpu shot --pose leg_l=30,leg_r=-30,arm_l=-20
 ```
 
 ## rwgpu inspect

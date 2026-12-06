@@ -40,10 +40,12 @@ impl Written<'_> {
 
 /// Every rule, on a list where it is written.
 pub(crate) fn list(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out: &mut dyn FnMut(Diagnostic)) {
-    // A table counted out into many solids is reported once.
-    let mut told = std::collections::BTreeSet::new();
+    // A table counted out into many solids is reported once (a list, not a set: a set of a new
+    // key type costs the web module more than these few lookups cost a check).
+    let mut told: Vec<u16> = Vec::new();
     for s in shapes {
-        if s.color.a < 255 && told.insert(s.source) {
+        if s.color.a < 255 && !told.contains(&s.source) {
+            told.push(s.source);
             out(Diagnostic::new(
                 &codes::INVALID_VALUE,
                 format!("the `color` of a shape cannot be see-through, found \"{}\"", s.color.to_hex()),
@@ -56,11 +58,12 @@ pub(crate) fn list(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out: &
     if w.allows(codes::SHAPES_IN_ONE_PLANE.code) {
         return;
     }
-    let mut told = std::collections::BTreeSet::new();
+    let mut told: Vec<(u16, u16)> = Vec::new();
     for (j, s) in shapes.iter().enumerate() {
         if let Some(i) = shapes[..j].iter().position(|o| shared_plane(o, s))
-            && told.insert((shapes[i].source, s.source))
+            && !told.contains(&(shapes[i].source, s.source))
         {
+            told.push((shapes[i].source, s.source));
             out(Diagnostic::new(
                 &codes::SHAPES_IN_ONE_PLANE,
                 format!(
@@ -84,11 +87,12 @@ pub(crate) fn inside(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out:
     }
     // Sizes are written in decimals: a sum of two may be a hair past a whole cell.
     const SLACK: f64 = 1.0e-4;
-    let mut told = std::collections::BTreeSet::new();
+    let mut told: Vec<u16> = Vec::new();
     for s in shapes {
         let (lo, hi) = s.reach(footprint[0] as f32, footprint[1] as f32);
         let outside = |k: usize| (lo[k] as f64) < -SLACK || hi[k] as f64 > footprint[k] as f64 + SLACK;
-        if (outside(0) || outside(1)) && told.insert(s.source) {
+        if (outside(0) || outside(1)) && !told.contains(&s.source) {
+            told.push(s.source);
             out(Diagnostic::new(
                 &codes::SHAPE_OUTSIDE_FOOTPRINT,
                 format!(

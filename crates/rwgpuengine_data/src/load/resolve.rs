@@ -326,8 +326,8 @@ fn entities<'p>(
     let mut tables = Vec::new();
     let mut names: BTreeMap<String, usize> = BTreeMap::new();
     let mut sizes = Sizes::default();
-    // How many copies of each model have been painted so far.
-    let mut painted: BTreeMap<usize, usize> = BTreeMap::new();
+    // How many copies of each model have been painted so far (by the address of its lists).
+    let mut painted: Vec<(usize, usize)> = Vec::new();
     for (item, node) in root.array("entity").unwrap_or(&[]).iter().enumerate() {
         let Some(t) = node.as_table() else { continue };
         let at = |step| At::Entity(item, step);
@@ -360,9 +360,12 @@ fn entities<'p>(
         let mut next_paint = || {
             lists.as_ref().map(|l| {
                 let key = Arc::as_ptr(l) as *const () as usize;
-                let nth = painted.entry(key).or_insert(0);
-                *nth += 1;
-                crate::shapes::painted(l, palette, *nth - 1)
+                let at = painted.iter().position(|p| p.0 == key).unwrap_or_else(|| {
+                    painted.push((key, 0));
+                    painted.len() - 1
+                });
+                painted[at].1 += 1;
+                crate::shapes::painted(l, palette, painted[at].1 - 1)
             })
         };
         let origin = Origin { file: path.to_string(), line: src.locate(node.span.start).0, span: node.span };
