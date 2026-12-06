@@ -29,6 +29,7 @@
 // This tool measures wall-clock time on purpose; the ban is for the engine.
 #![allow(clippy::disallowed_methods)]
 
+mod probe;
 mod player;
 mod scenes;
 #[path = "../../../xtask/src/town.rs"]
@@ -407,6 +408,8 @@ fn run() -> Result<bool, String> {
     }
     let gpu = gpu()?;
     println!("adapter: {}", describe(&gpu.info));
+    // The macOS runner's fault (ADR 0037): which kinds of draw this adapter draws right.
+    println!("{}", probe::draws(&gpu.device, &gpu.queue));
     let mut scenes = match a.random {
         0 => scenes::all(&root())?,
         // As many of boxes, tiles and cards, as many of shapes, and as many of models.
