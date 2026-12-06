@@ -2199,10 +2199,11 @@ fn ty_schema(ty: &Ty) -> Json {
             .with("type", "array")
             .with(
                 "items",
-                Json::object().with("type", "array").with("items", ty_schema(&Ty::Color)).with("minItems", 1).with(
-                    "maxItems",
-                    limit.value,
-                ),
+                Json::object()
+                    .with("type", "array")
+                    .with("items", ty_schema(&Ty::Color))
+                    .with("minItems", 1)
+                    .with("maxItems", limit.value),
             )
             .with("minItems", 1)
             .with("maxItems", limit.value),

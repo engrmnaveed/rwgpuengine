@@ -633,8 +633,9 @@ impl ShapeDef {
         let (sin, cos) = rwgpuengine_core::math::sin_cos_deg64(f64::from(m.angle));
         let mid: [f64; 3] = std::array::from_fn(|k| f64::from(self.at[k]) + f64::from(self.size[k]) / 2.0);
         for c in 0..8 {
-            let mut p: [f64; 3] =
-                std::array::from_fn(|k| f64::from(self.at[k]) + if c >> k & 1 == 1 { f64::from(self.size[k]) } else { 0.0 });
+            let mut p: [f64; 3] = std::array::from_fn(|k| {
+                f64::from(self.at[k]) + if c >> k & 1 == 1 { f64::from(self.size[k]) } else { 0.0 }
+            });
             if m.angle != 0.0 {
                 p = turn_about(p, mid, m.axis, sin, cos);
             }

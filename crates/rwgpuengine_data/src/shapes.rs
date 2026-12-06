@@ -135,13 +135,16 @@ impl Ctx<'_, '_> {
                     let Some(group) = self.groups.iter().find(|g| g.0 == name).map(|g| g.1) else {
                         let names: Vec<&str> = self.groups.iter().map(|g| g.0).collect();
                         self.error(
-                            Diagnostic::new(&codes::UNKNOWN_GROUP, format!("this model has no [[group]] named `{name}`"))
-                                .at(self.src, t.value_span("group", node.span))
-                                .hint(if names.is_empty() {
-                                    "add a [[group]] with this `name` and its shapes beside the shape list".into()
-                                } else {
-                                    format!("its groups are {}", names.join(", "))
-                                }),
+                            Diagnostic::new(
+                                &codes::UNKNOWN_GROUP,
+                                format!("this model has no [[group]] named `{name}`"),
+                            )
+                            .at(self.src, t.value_span("group", node.span))
+                            .hint(if names.is_empty() {
+                                "add a [[group]] with this `name` and its shapes beside the shape list".into()
+                            } else {
+                                format!("its groups are {}", names.join(", "))
+                            }),
                         );
                         break;
                     };
@@ -180,7 +183,16 @@ impl Ctx<'_, '_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn push(&mut self, shape: &ShapeDef, mask: u8, part: Option<usize>, source: u16, paint: Option<u8>, node: &Node, t: &Table) {
+    fn push(
+        &mut self,
+        shape: &ShapeDef,
+        mask: u8,
+        part: Option<usize>,
+        source: u16,
+        paint: Option<u8>,
+        node: &Node,
+        t: &Table,
+    ) {
         if self.shapes.len() >= limits::SHAPES_IN_A_MODEL.get() {
             self.error(
                 Diagnostic::new(
@@ -255,9 +267,12 @@ impl Ctx<'_, '_> {
             .or(only("top", ShapeKind::Cone))
         {
             self.error(
-                Diagnostic::new(&codes::INVALID_VALUE, format!("only a {} has `{key}`, not a {}", which.name(), kind.name()))
-                    .at(self.src, t.key_span(key, span))
-                    .hint(format!("remove `{key}`, or make the shape a `{}`", which.name())),
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!("only a {} has `{key}`, not a {}", which.name(), kind.name()),
+                )
+                .at(self.src, t.key_span(key, span))
+                .hint(format!("remove `{key}`, or make the shape a `{}`", which.name())),
             );
             return None;
         }
@@ -269,7 +284,10 @@ impl Ctx<'_, '_> {
                 let depth = f.num("depth") as f32;
                 let (lo, hi) = bounds(&corners);
                 let (corners, _) = self.simple(corners, outline.span, "outline")?;
-                more.outline = corners.iter().map(|c| [(c[0] - lo[0]) / (hi[0] - lo[0]), (c[1] - lo[1]) / (hi[1] - lo[1])]).collect();
+                more.outline = corners
+                    .iter()
+                    .map(|c| [(c[0] - lo[0]) / (hi[0] - lo[0]), (c[1] - lo[1]) / (hi[1] - lo[1])])
+                    .collect();
                 ([at[0] + lo[0], at[1], at[2] + lo[1]], [hi[0] - lo[0], depth, hi[1] - lo[1]])
             }
             ShapeKind::Loft => {
@@ -286,7 +304,8 @@ impl Ctx<'_, '_> {
                 // A mirror along y on the middle line makes each section whole: its half, then
                 // that half reflected back, the corners on the line once.
                 let mid = self.middle[1] - at[1];
-                let on = |r: &Vec<[f32; 2]>| r.first().is_some_and(|p| p[0] == mid) && r.last().is_some_and(|p| p[0] == mid);
+                let on =
+                    |r: &Vec<[f32; 2]>| r.first().is_some_and(|p| p[0] == mid) && r.last().is_some_and(|p| p[0] == mid);
                 if own.contains(&2) && sections.iter().all(|(_, r)| on(r)) {
                     for (_, ring) in &mut sections {
                         let back: Vec<[f32; 2]> =
@@ -297,9 +316,12 @@ impl Ctx<'_, '_> {
                 }
                 if sections.windows(2).any(|w| w[1].0 <= w[0].0) {
                     self.error(
-                        Diagnostic::new(&codes::INVALID_VALUE, "a loft's sections go along +x, each further than the last")
-                            .at(self.src, node.span)
-                            .hint("order the sections by their first number, with no two at one x"),
+                        Diagnostic::new(
+                            &codes::INVALID_VALUE,
+                            "a loft's sections go along +x, each further than the last",
+                        )
+                        .at(self.src, node.span)
+                        .hint("order the sections by their first number, with no two at one x"),
                     );
                     return None;
                 }
@@ -323,7 +345,14 @@ impl Ctx<'_, '_> {
                 }
                 more.sections = rings
                     .into_iter()
-                    .map(|(x, r)| (x, r.iter().map(|p| [(p[0] - lo[0]) / (hi[0] - lo[0]), (p[1] - lo[1]) / (hi[1] - lo[1])]).collect()))
+                    .map(|(x, r)| {
+                        (
+                            x,
+                            r.iter()
+                                .map(|p| [(p[0] - lo[0]) / (hi[0] - lo[0]), (p[1] - lo[1]) / (hi[1] - lo[1])])
+                                .collect(),
+                        )
+                    })
                     .collect();
                 ([at[0] + x0, at[1] + lo[0], at[2] + lo[1]], [x1 - x0, hi[0] - lo[0], hi[1] - lo[1]])
             }
@@ -355,13 +384,13 @@ impl Ctx<'_, '_> {
 
     fn needs<T>(&mut self, kind: ShapeKind, key: &str, span: Span) -> Option<T> {
         self.error(
-            Diagnostic::new(&codes::MISSING_KEY, format!("a {} needs `{key}`", kind.name()))
-                .at(self.src, span)
-                .hint(if key == "outline" {
+            Diagnostic::new(&codes::MISSING_KEY, format!("a {} needs `{key}`", kind.name())).at(self.src, span).hint(
+                if key == "outline" {
                     "add `outline = [[x, z], ...]`: its corners in cells from `at`"
                 } else {
                     "add `sections = [[x, [y, z], ...], ...]`: two sections or more"
-                }),
+                },
+            ),
         );
         None
     }
@@ -461,7 +490,10 @@ fn crosses((a, b): ([f32; 2], [f32; 2]), (c, d): ([f32; 2], [f32; 2])) -> bool {
     if d1 * d2 < 0 && d3 * d4 < 0 {
         return true;
     }
-    (d1 == 0 && within(c, d, a)) || (d2 == 0 && within(c, d, b)) || (d3 == 0 && within(a, b, c)) || (d4 == 0 && within(a, b, d))
+    (d1 == 0 && within(c, d, a))
+        || (d2 == 0 && within(c, d, b))
+        || (d3 == 0 && within(a, b, c))
+        || (d4 == 0 && within(a, b, d))
 }
 
 /// A model's lists, from the table that holds its `shape` list (a prefab
@@ -476,7 +508,8 @@ pub(crate) fn decode(t: &Table, src: &SourceFile, out: &mut dyn FnMut(Diagnostic
     // What the schema refused has been reported: no list is made of a model with it.
     let mut quiet = Vec::new();
     let mut checker = schema::Checker { src, diags: &mut quiet };
-    let palettes_ok = t.get("palettes").is_none_or(|n| checker.value(n, &schema::Ty::Palettes(&limits::MODEL_TABLES), "palettes"));
+    let palettes_ok =
+        t.get("palettes").is_none_or(|n| checker.value(n, &schema::Ty::Palettes(&limits::MODEL_TABLES), "palettes"));
     let parts_ok = tables("part").iter().all(|n| n.as_table().is_some_and(|p| checker.table(p, &schema::PART, n.span)));
     let groups_ok = tables("group").iter().all(|n| n.as_table().is_some_and(|g| g.str("name").is_some()));
     if !(palettes_ok && parts_ok && groups_ok) {
@@ -518,9 +551,12 @@ pub(crate) fn decode(t: &Table, src: &SourceFile, out: &mut dyn FnMut(Diagnostic
             }
             if ctx.chain(k).len() > ctx.parts.len() {
                 ctx.error(
-                    Diagnostic::new(&codes::INVALID_VALUE, format!("the part `{}` hangs from itself", ctx.parts[k].name))
-                        .at(src, span)
-                        .hint("each part hangs from one nearer the body; the first hangs from none"),
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("the part `{}` hangs from itself", ctx.parts[k].name),
+                    )
+                    .at(src, span)
+                    .hint("each part hangs from one nearer the body; the first hangs from none"),
                 );
             }
         }
@@ -540,10 +576,7 @@ pub(crate) fn decode(t: &Table, src: &SourceFile, out: &mut dyn FnMut(Diagnostic
             })
             .collect()
     };
-    let lists: Vec<Arc<[ShapeDef]>> = if palettes.is_empty() {
-        vec![painted(None)]
-    } else {
-        palettes.iter().map(|p| painted(Some(p))).collect()
-    };
+    let lists: Vec<Arc<[ShapeDef]>> =
+        if palettes.is_empty() { vec![painted(None)] } else { palettes.iter().map(|p| painted(Some(p))).collect() };
     Some(lists.into())
 }

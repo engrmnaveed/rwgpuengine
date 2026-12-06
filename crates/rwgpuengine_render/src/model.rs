@@ -515,7 +515,9 @@ fn caps(outline: &[[f32; 2]]) -> Vec<Vec<u32>> {
             turn(p(a), p(b), p(c)) > 0.0
                 && left.iter().all(|&d| {
                     d == a || d == b || d == c || {
-                        let inside = turn(p(a), p(b), p(d)) >= 0.0 && turn(p(b), p(c), p(d)) >= 0.0 && turn(p(c), p(a), p(d)) >= 0.0;
+                        let inside = turn(p(a), p(b), p(d)) >= 0.0
+                            && turn(p(b), p(c), p(d)) >= 0.0
+                            && turn(p(c), p(a), p(d)) >= 0.0;
                         !inside
                     }
                 })
@@ -549,10 +551,14 @@ mod tests {
     fn shape(kind: ShapeKind, at: [f32; 3], size: [f32; 3], turn: u8) -> ShapeDef {
         // A prism and a loft need their corners; every other kind is as plain as ADR 0029's.
         let more = match kind {
-            ShapeKind::Prism => {
-                with(ShapeMore { outline: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 0.6], [0.5, 1.0], [0.0, 0.6]], ..ShapeMore::default() })
-            }
-            ShapeKind::Loft => with(ShapeMore { sections: vec![(0.0, ring(0.1)), (0.5, ring(0.0)), (1.0, ring(0.2))], ..ShapeMore::default() }),
+            ShapeKind::Prism => with(ShapeMore {
+                outline: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 0.6], [0.5, 1.0], [0.0, 0.6]],
+                ..ShapeMore::default()
+            }),
+            ShapeKind::Loft => with(ShapeMore {
+                sections: vec![(0.0, ring(0.1)), (0.5, ring(0.0)), (1.0, ring(0.2))],
+                ..ShapeMore::default()
+            }),
             _ => None,
         };
         ShapeDef { kind, at, size, color: Rgba::rgb(200, 100, 50), turn, more, source: 0 }
@@ -572,7 +578,8 @@ mod tests {
             let p = |k: usize| b.points[ids[k] as usize].map(f64::from);
             for k in 1..ids.len() - 1 {
                 let (a, c, d) = (p(0), p(k), p(k + 1));
-                volume += a[0] * (c[1] * d[2] - c[2] * d[1]) - a[1] * (c[0] * d[2] - c[2] * d[0]) + a[2] * (c[0] * d[1] - c[1] * d[0]);
+                volume += a[0] * (c[1] * d[2] - c[2] * d[1]) - a[1] * (c[0] * d[2] - c[2] * d[0])
+                    + a[2] * (c[0] * d[1] - c[1] * d[0]);
             }
         }
         assert!(edges.values().all(|n| *n == 0), "{what}: an edge is open");
@@ -604,7 +611,16 @@ mod tests {
         cases.push(("a cone with a flat top".into(), cone.clone()));
         let mut notch = shape(ShapeKind::Prism, [0.0; 3], [3.0, 1.0, 2.0], 0);
         notch.more = with(ShapeMore {
-            outline: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.6, 1.0], [0.6, 0.4], [0.3, 0.4], [0.3, 1.0], [0.0, 1.0]],
+            outline: vec![
+                [0.0, 0.0],
+                [1.0, 0.0],
+                [1.0, 1.0],
+                [0.6, 1.0],
+                [0.6, 0.4],
+                [0.3, 0.4],
+                [0.3, 1.0],
+                [0.0, 1.0],
+            ],
             ..ShapeMore::default()
         });
         cases.push(("a prism with a notch".into(), notch.clone()));
@@ -639,7 +655,8 @@ mod tests {
                 (1..c.len() - 1)
                     .map(|k| {
                         let (a, p, q) = (c[0], c[k], c[k + 1]);
-                        ((p[0] - a[0]) as f64 * (q[2] - a[2]) as f64 - (q[0] - a[0]) as f64 * (p[2] - a[2]) as f64) / 2.0
+                        ((p[0] - a[0]) as f64 * (q[2] - a[2]) as f64 - (q[0] - a[0]) as f64 * (p[2] - a[2]) as f64)
+                            / 2.0
                     })
                     .sum::<f64>()
             })

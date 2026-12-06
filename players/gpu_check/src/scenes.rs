@@ -976,7 +976,8 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     rule(&mut out, "shapes", SHAPES, &CAMERAS, false)?;
     rule(&mut out, "models", MODELS, &CAMERAS, false)?;
     // The doll walking: each part turned, in every view.
-    let walk = Pose(vec![("leg_l".into(), 30.0), ("leg_r".into(), -25.0), ("arm_l".into(), -40.0), ("arm_r".into(), 35.0)]);
+    let walk =
+        Pose(vec![("leg_l".into(), 30.0), ("leg_r".into(), -25.0), ("arm_l".into(), -40.0), ("arm_r".into(), 35.0)]);
     let mut posed = Vec::new();
     rule(&mut posed, "models posed", MODELS, &CAMERAS, false)?;
     for mut s in posed {
@@ -1034,7 +1035,13 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
         let mut s = match rng.below(6) {
             0 => format!("kind = \"sphere\", size = [{}, {}, {}]", e(sx), e(sy), e(high.min(8))),
             1 => format!("kind = \"capsule\", size = [{}, {}, {}]", e(sx), e(sy), e(high)),
-            2 => format!("kind = \"cone\", size = [{}, {}, {}], top = {}", e(sx), e(sy), e(high), rng.range_i32(1, 7) as f32 / 8.0),
+            2 => format!(
+                "kind = \"cone\", size = [{}, {}, {}], top = {}",
+                e(sx),
+                e(sy),
+                e(high),
+                rng.range_i32(1, 7) as f32 / 8.0
+            ),
             3 => {
                 let o = OUTLINES[rng.below(OUTLINES.len() as u32) as usize];
                 // Scaled by fractions, so no two corners fall on one point.
@@ -1055,7 +1062,11 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
                     let ring: Vec<String> = (0..n)
                         .map(|k| {
                             let (sin, cos) = rwgpuengine_core::math::sin_cos_deg64(f64::from(k) * 360.0 / f64::from(n));
-                            format!("[{}, {}]", (f64::from(r) * (1.0 + cos) / 16.0), (f64::from(r) * (1.0 + sin) / 16.0))
+                            format!(
+                                "[{}, {}]",
+                                (f64::from(r) * (1.0 + cos) / 16.0),
+                                (f64::from(r) * (1.0 + sin) / 16.0)
+                            )
                         })
                         .collect();
                     sections.push(format!("[{}, {}]", e(x), ring.join(", ")));

@@ -252,7 +252,13 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
             };
             if !models.get(*slot as usize).is_some_and(fits) {
                 *slot = models.iter().position(fits).unwrap_or_else(|| {
-                    models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn, heading: None, pose: None });
+                    models.push(Model {
+                        shapes: shapes.clone(),
+                        footprint: e.footprint,
+                        turn,
+                        heading: None,
+                        pose: None,
+                    });
                     models.len() - 1
                 }) as u32;
             }

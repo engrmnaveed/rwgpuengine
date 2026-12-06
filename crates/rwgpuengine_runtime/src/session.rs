@@ -175,7 +175,19 @@ impl Session {
         let camera = Camera::new(&scene);
         let camera_bound = Bound::new(&world, camera.center);
         let script = Script::new(playtest.as_ref().map(|p| p.inputs.clone()).unwrap_or_default());
-        Ok(Session { project, scene, playtest, world, view, camera, camera_bound, warnings: diags, pose: None, script, game })
+        Ok(Session {
+            project,
+            scene,
+            playtest,
+            world,
+            view,
+            camera,
+            camera_bound,
+            warnings: diags,
+            pose: None,
+            script,
+            game,
+        })
     }
 
     pub fn frame(&self) -> u64 {

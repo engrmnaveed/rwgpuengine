@@ -161,7 +161,7 @@ and is left out):
 | | main | this branch | limit |
 |---|---|---|---|
 | `web.wasm_bytes` | 716,530 | 767,249 | 800,000 |
-| `cli.binary_bytes` (`rwgpu`) | 2,601,984 | 2,686,016 | 3,000,000 |
+| `cli.binary_bytes` (`rwgpu`) | 2,601,984 | 2,669,632 | 3,000,000 |
 | `time.render_frame_us` | 1,448, 1,429 | 1,450 | 6,000 |
 | `time.reference_town_frame_us` | 4,874, 4,856 | 4,848 | 20,000 |
 | `time.load_check_ms` | 82, 84 | 84 | 250 |
