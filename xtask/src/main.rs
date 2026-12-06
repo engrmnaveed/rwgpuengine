@@ -180,12 +180,13 @@ fn ci() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 5] = [
+const EXAMPLES: [&str; 6] = [
     "examples/iso_garden",
     "examples/coin_vault",
     "examples/tiny_town",
     "examples/river_town",
     "examples/tiny_town_stroll",
+    "examples/model_catalog",
 ];
 
 /// An example with game code in Rust (ADR 0034). Every gate plays it with

@@ -1008,8 +1008,9 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
 /// A random scene of models of ADR 0036, from a generator of its own: the new
 /// kinds, a cone with a flat top, shapes at an angle about each axis, mirrors,
 /// palettes, free things, and a figure whose parts are turned. Each shape has
-/// a cell of its own, a margin in from its edges, and a mirror reflects it into
-/// the half its cell is not in, so no two faces of a list share a plane.
+/// a cell of its own, a margin in from its edges and a nudge of its own (one at
+/// an angle may lean into the next cell), and a mirrored thing has shapes in
+/// its first half only, so no two faces of a list share a plane.
 pub fn random_models(seed: u64) -> Result<Scene, String> {
     use rwgpuengine_core::rng::Rng;
     let mut rng = Rng::new(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4D4F_4445_4C53);
@@ -1025,7 +1026,9 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
         &[[0, 0], [6, 0], [6, 6], [4, 6], [4, 2], [2, 2], [2, 6], [0, 6]],
         &[[0, 0], [2, 0], [2, 1], [4, 1], [4, 0], [6, 0], [6, 4], [3, 6], [0, 4]],
     ];
-    let solid = |rng: &mut Rng, at: [i32; 3], room: i32| -> String {
+    // `at` in eighths of a cell, and a nudge of its own in 64ths: shapes at an angle can
+    // lean into a neighbour's cell, and no two may then have sides in one plane.
+    let solid = |rng: &mut Rng, at: [i32; 3], room: i32, nudge: i32| -> String {
         let (sx, sy) = (rng.range_i32(2, room), rng.range_i32(2, room));
         let high = rng.range_i32(2, 14);
         let mut s = match rng.below(6) {
@@ -1034,9 +1037,12 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
             2 => format!("kind = \"cone\", size = [{}, {}, {}], top = {}", e(sx), e(sy), e(high), rng.range_i32(1, 7) as f32 / 8.0),
             3 => {
                 let o = OUTLINES[rng.below(OUTLINES.len() as u32) as usize];
-                let (kx, kz) = (rng.range_i32(1, 2), rng.range_i32(1, 2));
-                let corners: Vec<String> =
-                    o.iter().map(|c| format!("[{}, {}]", e(c[0] * kx * room / 12), e(c[1] * kz * room / 8))).collect();
+                // Scaled by fractions, so no two corners fall on one point.
+                let kz = rng.range_i32(1, 3);
+                let corners: Vec<String> = o
+                    .iter()
+                    .map(|c| format!("[{}, {}]", c[0] as f32 * room as f32 / 48.0, c[1] as f32 * kz as f32 / 16.0))
+                    .collect();
                 format!("kind = \"prism\", outline = [{}], depth = {}", corners.join(", "), e(sy))
             }
             4 => {
@@ -1063,7 +1069,8 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
             let axis = ["x", "y", "z"][rng.below(3) as usize];
             s.push_str(&format!(", angle = {}, axis = \"{axis}\"", rng.range_i32(-60, 60)));
         }
-        format!("{{ {s}, at = [{}, {}, {}], color = {} }}", e(at[0]), e(at[1]), e(at[2]), color(rng))
+        let (x, y) = (at[0] as f32 / 8.0 + nudge as f32 / 64.0, at[1] as f32 / 8.0 + nudge as f32 / 64.0);
+        format!("{{ {s}, at = [{x}, {y}, {}], color = {} }}", e(at[2]), color(rng))
     };
     let mut taken = vec![false; (size * size) as usize];
     for k in 0..rng.range_i32(4, 9) {
@@ -1088,19 +1095,22 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
         let footprint = if fw * fh == 1 { String::new() } else { format!("footprint = [{fw}, {fh}]\n") };
         let turned = if turn == 0 { String::new() } else { format!("turn = {}\n", turn * 90) };
         let enabled = if rng.below(10) == 0 { "enabled = false\n" } else { "" };
+        // A third of those two cells wide or deep are mirrored: their shapes stand in
+        // the first half only, so the other half holds nothing but the reflections.
+        let mirror = match rng.below(3) {
+            0 if fw == 2 => Some("x"),
+            0 if fh == 2 => Some("y"),
+            _ => None,
+        };
         let mut list = Vec::new();
         for cy in 0..fh {
             for cx in 0..fw {
-                if rng.below(4) == 0 {
+                if (mirror == Some("x") && cx > 0) || (mirror == Some("y") && cy > 0) || rng.below(4) == 0 {
                     continue;
                 }
-                let mut one = solid(&mut rng, [8 * cx + 1, 8 * cy + 1, 0], 6);
-                // A mirror into the half this cell is not in.
-                let (half_x, half_y) = (fw > 1 && cx < fw / 2 && fw % 2 == 0, fh > 1 && cy < fh / 2 && fh % 2 == 0);
-                match (half_x, half_y, rng.below(3)) {
-                    (true, _, 0) => one = one.replace(" }", ", mirror = \"x\" }"),
-                    (_, true, 1) => one = one.replace(" }", ", mirror = \"y\" }"),
-                    _ => {}
+                let mut one = solid(&mut rng, [8 * cx + 1, 8 * cy + 1, 0], 6, list.len() as i32);
+                if let Some(axis) = mirror {
+                    one = one.replacen(", color = ", &format!(", mirror = \"{axis}\", color = "), 1);
                 }
                 list.push(one);
             }
@@ -1126,7 +1136,7 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
             continue;
         }
         if k == 0 {
-            let one = solid(&mut rng, [2, 2, 0], 4);
+            let one = solid(&mut rng, [2, 2, 0], 4, 0);
             scene.push_str(&format!(
                 "\n[[entity]]\nname = \"free\"\nat = [{x}, {y}]\nheading = {}\nradius = 0.4\nallow = [\"W0208\"]\nshape = [{one}]\n",
                 f64::from(rng.below(3600)) / 10.0 - 180.0
