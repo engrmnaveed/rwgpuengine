@@ -66,6 +66,11 @@ pub const CURVE2: u32 = 1024;
 /// A glow around bright lights.
 pub const BLOOM: u32 = 2048;
 pub const LOOK2: u32 = NIGHT2 | AO | RELIEF | GLASS | SKY2 | CURVE2 | BLOOM;
+/// Level 4 (part `reflect`): what glass and wet ground reflect is taken from the frame itself
+/// where the frame holds it, and from the sky where it does not.
+pub const REFLECT: u32 = 4096;
+/// Level 4: the ground is wet (`Env::wet`): darker, glossy, with puddles and the lamps in it.
+pub const WET: u32 = 8192;
 
 /// The light of one time of day. Colors are linear light.
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +96,8 @@ pub struct Env {
     /// Level 2: how strong a lamp is, and how brightly a lit window shines.
     pub lamp_gain: f32,
     pub window_glow: f32,
+    /// Level 4: how wet the ground is, 0 to 1 (with the flag `WET`).
+    pub wet: f32,
 }
 
 /// What level 2 adds to an `Env` of level 0: nothing, unless its flags ask.
@@ -113,6 +120,7 @@ impl Env {
             bloom: PLAIN.2,
             lamp_gain: PLAIN.3,
             window_glow: PLAIN.4,
+            wet: 0.0,
         }
     }
     pub fn dusk() -> Env {
@@ -131,6 +139,7 @@ impl Env {
             bloom: PLAIN.2,
             lamp_gain: PLAIN.3,
             window_glow: PLAIN.4,
+            wet: 0.0,
         }
     }
     pub fn night() -> Env {
@@ -149,6 +158,7 @@ impl Env {
             bloom: PLAIN.2,
             lamp_gain: PLAIN.3,
             window_glow: PLAIN.4,
+            wet: 0.0,
         }
     }
     /// Level 2's day: the same sun, a sky with clouds, an exposure for the filmic curve.
@@ -189,6 +199,7 @@ impl Env {
             bloom: 0.3,
             lamp_gain: 14.0,
             window_glow: 0.7,
+            wet: 0.0,
         }
     }
 }

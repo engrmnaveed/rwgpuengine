@@ -445,6 +445,7 @@ impl Reference<'_> {
         let px = 2.0 * self.cam.tan_y / h as f32;
         let exposure = if env.flags & CURVE2 != 0 { env.exposure } else { 1.0 };
         let mut lin = vec![[0.0f32; 3]; w * h];
+        let mut kr = vec![0.0f32; w * h];
         // SPIKE_DEBUG=ao: the shadow in corners alone, as grey.
         let debug_ao = std::env::var("SPIKE_DEBUG").is_ok_and(|v| v == "ao");
         for y in 0..h {
@@ -477,12 +478,46 @@ impl Reference<'_> {
                     let relief = if env.flags & RELIEF != 0 && !textures.relief.is_empty() { textures.sample_relief(mat.texture as usize, uv[0], uv[1], rho2) } else { [0.5, 0.5, 0.0, 0.0] };
                     let along_fwd = dot(sub(pos, self.cam.eye), self.cam.fwd);
                     let lit = if env.flags & SHADOW != 0 { shadow(shadows, pos, n, env, along_fwd) } else { 1.0 };
-                    look2::shade2(env, &self.cam, mat, texel, relief, pos, n, lit, ao[i], lamps, grid, textures, px)
+                    let (c, k) = look2::shade2(env, &self.cam, mat, texel, relief, pos, n, lit, ao[i], lamps, grid, textures, px);
+                    kr[i] = k;
+                    c
                 };
                 lin[i] = [c[0] * exposure, c[1] * exposure, c[2] * exposure];
                 if debug_ao {
                     lin[i] = [ao[i] * 0.6; 3];
                 }
+            }
+        }
+        if env.flags & REFLECT != 0 {
+            // Level 4: the reflection pass over the frame's own light.
+            let base = lin.clone();
+            let hz = [env.horizon[0] * exposure, env.horizon[1] * exposure, env.horizon[2] * exposure];
+            for i in 0..w * h {
+                let k = kr[i];
+                if k <= 0.0 {
+                    continue;
+                }
+                let (x, y) = (i % w, i / w);
+                let nx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
+                let ny = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
+                let p = [0, 1, 2].map(|a| self.cam.eye[a] + self.cam.ray(nx, ny)[a] * along[i]);
+                let n = normal[i];
+                let to_eye = sub(self.cam.eye, p);
+                let dist = dot(to_eye, to_eye).sqrt();
+                let v = [to_eye[0] / dist, to_eye[1] / dist, to_eye[2] / dist];
+                let nv = dot(n, v);
+                let r = [n[0] * 2.0 * nv - v[0], n[1] * 2.0 * nv - v[1], n[2] * 2.0 * nv - v[2]];
+                let fb = look2::reflected(env, r, textures, self.cam.eye, px);
+                let mut refl = [fb[0] * exposure, fb[1] * exposure, fb[2] * exposure];
+                if let Some((hit, fade)) = look2::ssr(&self.cam, &along, &base, p, r) {
+                    refl = [0, 1, 2].map(|a| refl[a] + (hit[a] - refl[a]) * fade);
+                }
+                if env.flags & FOG != 0 {
+                    let fo = dist * env.fog;
+                    let keep = 1.0 / (1.0 + fo * fo * 3.0);
+                    refl = [0, 1, 2].map(|a| hz[a] + (refl[a] - hz[a]) * keep);
+                }
+                lin[i] = [0, 1, 2].map(|a| base[i][a] * (1.0 - k) + refl[a] * k);
             }
         }
         if env.flags & BLOOM != 0 {

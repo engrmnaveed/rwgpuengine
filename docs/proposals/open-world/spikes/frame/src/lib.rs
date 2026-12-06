@@ -137,6 +137,8 @@ struct Level2 {
     down_binds: Vec<wgpu::BindGroup>,
     up_binds: Vec<wgpu::BindGroup>,
     final_bind: wgpu::BindGroup,
+    /// Level 4's reflection pass: from the frame's light to a second target the glow then reads.
+    ssr: Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::TextureView)>,
 }
 
 pub const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -574,6 +576,9 @@ impl Gpu {
                 (lw, lh) = ((lw / 2).max(1), (lh / 2).max(1));
                 sizes.push((lw, lh));
             }
+            // Level 4: the reflection pass and its target; the glow and the curve read that target.
+            let reflect = ow_shared::level::get().has(ow_shared::level::REFLECT);
+            let hdr2 = reflect.then(|| made(w, h, HDR, 1));
             let downs: Vec<wgpu::TextureView> = sizes.iter().map(|&(a, b)| made(a, b, HDR, 1)).collect();
             let ups: Vec<wgpu::TextureView> = sizes[..sizes.len() - 1].iter().rev().map(|&(a, b)| made(a, b, HDR, 1)).collect();
             let dummy = sampled_target(device, 1, 1, AO_FORMAT, 1).create_view(&Default::default());
@@ -590,7 +595,8 @@ impl Gpu {
             };
             let ao_bind = post(&pre_normal, &dummy, &pre_depth);
             let blur_bind = post(&ao_raw, &dummy, &pre_depth);
-            let mut down_binds = vec![post(&hdr, &dummy, &pre_depth)];
+            let lit = hdr2.as_ref().unwrap_or(&hdr);
+            let mut down_binds = vec![post(lit, &dummy, &pre_depth)];
             for k in 1..downs.len() {
                 down_binds.push(post(&downs[k - 1], &dummy, &pre_depth));
             }
@@ -602,9 +608,14 @@ impl Gpu {
                 let coarse = if k == 0 { &downs[n - 1] } else { &ups[k - 1] };
                 up_binds.push(post(fine, coarse, &pre_depth));
             }
-            let final_bind = post(&hdr, ups.last().unwrap_or(&downs[0]), &pre_depth);
+            let final_bind = post(lit, ups.last().unwrap_or(&downs[0]), &pre_depth);
+            let ssr = hdr2.as_ref().map(|out| {
+                let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), Some(&layout1), Some(&post_layout)], immediate_size: 0 });
+                let pipe = pipe_t("vs_full", "fs_ssr", None, None, &[], &target_of(HDR), one, &pl);
+                (pipe, post(&hdr, &pre_normal, &pre_depth), out.clone())
+            });
             l2_bytes = counted.get();
-            Level2 { pre_pipe, pre_normal, pre_depth, ao_pipe, blur_pipe, ao_raw, ao: ao_view.clone(), ao_bind, blur_bind, main_pipe: main2, sky_pipe: sky2, hdr, hdr_msaa, down_first, down, up, fin, downs, ups, down_binds, up_binds, final_bind }
+            Level2 { pre_pipe, pre_normal, pre_depth, ao_pipe, blur_pipe, ao_raw, ao: ao_view.clone(), ao_bind, blur_bind, main_pipe: main2, sky_pipe: sky2, hdr, hdr_msaa, down_first, down, up, fin, downs, ups, down_binds, up_binds, final_bind, ssr }
         });
         if level2 {
             l2_bytes += aw as u64 * ah as u64 * 4;
@@ -676,7 +687,7 @@ impl Gpu {
             bytes.extend(v.to_le_bytes());
         }
         bytes.extend(f32s(&[env.exposure, env.clouds, env.bloom, cam.near, env.lamp_gain, env.window_glow, self.tex_size as f32, self.ao_scale as f32]));
-        for v in [self.skin.0, self.skin.1, 0, 0] {
+        for v in [self.skin.0, self.skin.1, env.wet.to_bits(), 0] {
             bytes.extend(v.to_le_bytes());
         }
         assert_eq!(bytes.len(), 448, "the globals' size");
@@ -923,6 +934,27 @@ impl Gpu {
             pass.set_pipeline(&l2.sky_pipe);
             pass.draw(0..3, 0..1);
             counts.draws += 1;
+        }
+        if let Some((pipe, bind, out)) = &l2.ssr {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: out,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, &self.bind0, &[]);
+            pass.set_bind_group(1, &self.bind1, &[]);
+            pass.set_bind_group(2, bind, &[]);
+            pass.draw(0..3, 0..1);
+            counts.full_passes += 1;
         }
         if env.flags & BLOOM != 0 && env.bloom > 0.0 {
             for (k, view) in l2.downs.iter().enumerate() {

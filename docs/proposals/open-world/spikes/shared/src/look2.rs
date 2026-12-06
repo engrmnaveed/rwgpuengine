@@ -110,8 +110,31 @@ pub fn sky2(env: &Env, dir: [f32; 3], textures: &Textures, eye: [f32; 3], px: f3
 /// The clouds' layer in the texture array (the last of `tex::EXTRA`).
 pub const CLOUDS: usize = crate::tex::TEXTURES.len() + crate::tex::EXTRA.len() - 1;
 
+/// What glass or wet ground reflects where the frame does not hold it: the sky, and below the
+/// horizon and just above it the street and its far side.
+pub fn reflected(env: &Env, r: [f32; 3], textures: &Textures, eye: [f32; 3], px: f32) -> [f32; 3] {
+    let street = sc(add(sc(env.sun, 0.22 * (1.0 - env.night)), env.sky), 0.32);
+    let up = smooth(-0.02, 0.2, r[2]);
+    let sky = if up > 0.0 { sky2(env, norm([r[0], r[1], r[2].max(0.001)]), textures, eye, px) } else { street };
+    lerp3(street, sky, up)
+}
+
+/// Level 4: puddles by rule, a smooth value from 0 to 1 over cells of 2.5 m (whole numbers hashed
+/// at the cells' corners, eased between them).
+pub fn puddles(x: f32, y: f32) -> f32 {
+    let (fx, fy) = (x / 2.5, y / 2.5);
+    let (ix, iy) = (fx.floor(), fy.floor());
+    let (tx, ty) = (fx - ix, fy - iy);
+    let h = |a: f32, b: f32| (crate::tex::hash(a as i32 as u32, b as i32 as u32, 733) & 1023) as f32 / 1023.0;
+    let (sx, sy) = (tx * tx * (3.0 - 2.0 * tx), ty * ty * (3.0 - 2.0 * ty));
+    let top = h(ix, iy) + (h(ix + 1.0, iy) - h(ix, iy)) * sx;
+    let bot = h(ix, iy + 1.0) + (h(ix + 1.0, iy + 1.0) - h(ix, iy + 1.0)) * sx;
+    top + (bot - top) * sy
+}
+
 /// One surface point to linear light, level 2. `relief` is the relief texel as sampled, `ao` the
-/// shadow in corners (1: open), `px` the angle one pixel covers.
+/// shadow in corners (1: open), `px` the angle one pixel covers. With level 4's `REFLECT` the
+/// second number is how much of the point is its reflection, left for the reflection pass.
 #[allow(clippy::too_many_arguments)]
 pub fn shade2(
     env: &Env,
@@ -127,7 +150,7 @@ pub fn shade2(
     grid: &LampGrid,
     textures: &Textures,
     px: f32,
-) -> [f32; 3] {
+) -> ([f32; 3], f32) {
     let f = env.flags;
     let tint = [mat.color[0] as f32 / 255.0, mat.color[1] as f32 / 255.0, mat.color[2] as f32 / 255.0];
     let own = (texel[3] * 2.0).min(1.0);
@@ -139,6 +162,12 @@ pub fn shade2(
         let base = texel[k] * (tint[k] + (1.0 - tint[k]) * own) * dim;
         albedo[k] = base * base;
     }
+    // Level 4: wet ground darkens and turns glossy, more in its puddles.
+    let wet = if f & WET != 0 && ng[2] > 0.9 && pos[2] < 0.4 { env.wet } else { 0.0 };
+    let pud = if wet > 0.0 { smooth(0.5, 0.7, puddles(pos[0], pos[1])) } else { 0.0 };
+    if wet > 0.0 {
+        albedo = sc(albedo, 1.0 - 0.5 * wet);
+    }
     let (mut n, mut rough) = (ng, mat.rough);
     if f & RELIEF != 0 && relief[3] > 0.5 {
         let (u, v) = axes(ng);
@@ -146,6 +175,9 @@ pub fn shade2(
         let tz = (1.0 - tx * tx - ty * ty).max(0.0).sqrt();
         n = norm(add(add(sc(u, tx), sc(v, ty)), sc(ng, tz)));
         rough = relief[2];
+    }
+    if wet > 0.0 {
+        rough = (rough * (1.0 - wet * (0.6 + 0.4 * pud))).max(0.04);
     }
     let to_eye = sub(cam.eye, pos);
     let dist = dot(to_eye, to_eye).sqrt();
@@ -177,18 +209,23 @@ pub fn shade2(
     for k in 0..3 {
         c[k] = albedo[k] * (env.sun[k] * ndl * lit + amb[k]) + env.sun[k] * spec;
     }
-    if glassy > 0.0 {
-        // The sky in the glass; below the horizon, and just above it, the street and the far side.
+    let mut kr = 0.0;
+    if glassy > 0.0 || wet > 0.0 {
+        // The sky in the glass (or the wet ground); below the horizon, and just above it, the
+        // street and the far side.
         let nv = dot(n, v);
         let r = sub(sc(n, 2.0 * nv), v);
-        let street = sc(add(sc(env.sun, 0.22 * (1.0 - env.night)), env.sky), 0.32);
-        let up = smooth(-0.02, 0.2, r[2]);
-        let sky = if up > 0.0 { sky2(env, norm([r[0], r[1], r[2].max(0.001)]), textures, cam.eye, px) } else { street };
-        let refl = lerp3(street, sky, up);
         let cv = (1.0 - nv.max(0.0)).max(0.0);
         let cv2 = cv * cv;
-        let k = glassy * (0.14 + 0.86 * (0.04 + 0.96 * cv2 * cv2 * cv)) * (1.0 - 0.7 * shine * env.night);
-        c = lerp3(c, refl, k);
+        let fr = 0.04 + 0.96 * cv2 * cv2 * cv;
+        let k_glass = glassy * (0.14 + 0.86 * fr) * (1.0 - 0.7 * shine * env.night);
+        let k_wet = wet * (0.06 + 0.46 * pud) * (0.25 + 0.75 * fr);
+        let k = k_glass.max(k_wet);
+        if f & REFLECT != 0 {
+            kr = k;
+        } else {
+            c = lerp3(c, reflected(env, r, textures, cam.eye, px), k);
+        }
     }
     if f & LAMPS != 0 && env.night > 0.0 {
         for &li in grid.at(pos[0], pos[1]) {
@@ -214,6 +251,21 @@ pub fn shade2(
                 for ch in 0..3 {
                     c[ch] += albedo[ch] * l.color[ch] * k * env.night;
                 }
+                if wet > 0.0 {
+                    // The lamp in the wet ground: a sharp shine, stronger in the puddles.
+                    let dl = d2.sqrt().max(1e-4);
+                    let hl = norm(add(sc(d, 1.0 / dl), v));
+                    let mut s = dot(n, hl).max(0.0);
+                    for _ in 0..7 {
+                        s *= s;
+                    }
+                    let x = d2 / r2;
+                    let w = (1.0 - x * x) * (1.0 - x * x);
+                    let shine = s * (1.5 + 4.5 * pud) * wet * w * env.night * env.lamp_gain * 4.0 / (d2 + 1.0);
+                    for ch in 0..3 {
+                        c[ch] += l.color[ch] * shine;
+                    }
+                }
             }
         }
     }
@@ -228,7 +280,52 @@ pub fn shade2(
             c[k] = env.horizon[k] + (c[k] - env.horizon[k]) * keep;
         }
     }
-    c
+    (c, kr)
+}
+
+/// Level 4: what a reflective pixel sees, from the frame itself: the reflected ray is walked
+/// through the frame, steps growing, until it passes behind what the frame holds there (then four
+/// halvings find the place); the frame's light at that place, faded toward the frame's edges.
+/// `light` is the frame's exposed light. `None` when the ray leaves the frame or finds nothing.
+pub fn ssr(cam: &Camera, along: &[f32], light: &[[f32; 3]], p: [f32; 3], r: [f32; 3]) -> Option<([f32; 3], f32)> {
+    let (w, h) = (cam.w as usize, cam.h as usize);
+    let (tx, ty) = (cam.tan_y * cam.aspect(), cam.tan_y);
+    let probe = |t: f32| -> Option<(usize, f32, f32, f32)> {
+        let q = add(p, sc(r, t));
+        let d = sub(q, cam.eye);
+        let a = dot(d, cam.fwd);
+        if a <= cam.near {
+            return None;
+        }
+        let sx = dot(d, cam.right) / (a * tx);
+        let sy = dot(d, cam.up) / (a * ty);
+        let px = ((sx * 0.5 + 0.5) * w as f32).floor();
+        let py = ((0.5 - sy * 0.5) * h as f32).floor();
+        if px < 0.0 || py < 0.0 || px >= w as f32 || py >= h as f32 {
+            return None;
+        }
+        Some((py as usize * w + px as usize, a, sx.abs().max(sy.abs()), along[py as usize * w + px as usize]))
+    };
+    let behind = |a: f32, scene: f32, t: f32| scene > 0.0 && a > scene + 0.02 && a - scene < (t * 0.08).max(0.4);
+    let (mut prev, mut t) = (0.0f32, 0.25f32);
+    for _ in 0..40 {
+        let (_, a, _, scene) = probe(t)?;
+        if behind(a, scene, t) {
+            let (mut lo, mut hi) = (prev, t);
+            for _ in 0..4 {
+                let mid = (lo + hi) * 0.5;
+                match probe(mid) {
+                    Some((_, a, _, scene)) if behind(a, scene, mid) => hi = mid,
+                    _ => lo = mid,
+                }
+            }
+            let (i, _, edge, _) = probe(hi)?;
+            return Some((light[i], 1.0 - smooth(0.85, 1.0, edge)));
+        }
+        prev = t;
+        t = t * 1.15 + 0.05;
+    }
+    None
 }
 
 /// Linear light, already exposed, to the stored byte: Hill's fit of the ACES curve with its two

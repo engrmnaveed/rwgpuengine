@@ -1305,13 +1305,20 @@ pub fn camera(plan: &Plan, name: &str, w: u32, h: u32) -> Option<Camera> {
 
 pub fn time_of_day(name: &str) -> Option<crate::scene::Env> {
     use crate::scene::Env;
-    if crate::level::get().look() {
-        return Some(match name {
+    let level = crate::level::get();
+    if level.look() {
+        let mut env = match name {
             "day" => Env::day2(),
             "dusk" => Env::dusk2(),
             "night" => Env::night2(),
+            // Level 4: a night after rain.
+            "wet" if level.n >= 4 => Env { flags: Env::night2().flags | crate::scene::WET, wet: 1.0, ..Env::night2() },
             _ => return None,
-        });
+        };
+        if level.has(crate::level::REFLECT) {
+            env.flags |= crate::scene::REFLECT;
+        }
+        return Some(env);
     }
     Some(match name {
         "day" => crate::scene::Env::day(),

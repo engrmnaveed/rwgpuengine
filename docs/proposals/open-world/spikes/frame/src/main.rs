@@ -379,7 +379,11 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
     // Pictures as a person would see them: 4 samples, 8x anisotropic filtering, 1280 x 720.
     let (w, h) = (1280u32, 720u32);
     let gpu4 = Gpu::new(device, queue, scene, textures, w, h, 4, 8);
-    for (cam_name, time) in [("street", "day"), ("street", "dusk"), ("street", "night"), ("corner", "day"), ("corner", "night"), ("roof", "day"), ("roof", "night")] {
+    let mut views = vec![("street", "day"), ("street", "dusk"), ("street", "night"), ("corner", "day"), ("corner", "night"), ("roof", "day"), ("roof", "night")];
+    if n >= 4 {
+        views.push(("street", "wet"));
+    }
+    for (cam_name, time) in views {
         let cam = district::camera(plan, cam_name, w, h).unwrap();
         let (rgba, _) = run.pixels(&gpu4, &cam, &district::time_of_day(time).unwrap());
         write_png(&format!("{out_dir}/gpu-L{n}-{cam_name}-{time}.png"), w, h, &rgba);
@@ -389,7 +393,11 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
     println!("\n## The CPU reference at {w} x {h} against the GPU's frame (1 sample)");
     println!("| camera | time | CPU reference | owners apart | of them not on an edge | CPU picture | look: GPU against CPU reference |");
     println!("|---|---|---|---|---|---|---|");
-    for (cam_name, time) in shots {
+    let mut compared = shots.to_vec();
+    if n >= 4 {
+        compared.push(("street", "wet"));
+    }
+    for (cam_name, time) in compared {
         let cam = district::camera(plan, cam_name, w, h).unwrap();
         let env = district::time_of_day(time).unwrap();
         let t = Instant::now();

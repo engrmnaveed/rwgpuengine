@@ -238,6 +238,46 @@ fn sky(fc: vec4<f32>) -> vec3<f32> {
 // ---------------------------------------------------------------------------------------------
 // Level 2 (piece E9): `shared/src/look2.rs` written again, the same formulas in the same order.
 const NIGHT2: u32 = 32u;
+const REFLECT: u32 = 4096u;
+const WET: u32 = 8192u;
+// Level 4: how much of this pixel is its reflection, left for the reflection pass.
+var<private> refl_k: f32 = 0.0;
+
+fn hash3(x: u32, y: u32, seed: u32) -> u32 {
+  var h = (x * 0x9E3779B1u) ^ (y * 0x85EBCA77u) ^ (seed * 0xC2B2AE3Du);
+  h = h ^ (h >> 15u);
+  h = h * 0x2C1B3C6Du;
+  h = h ^ (h >> 12u);
+  h = h * 0x297A2D39u;
+  return h ^ (h >> 15u);
+}
+// `look2::puddles`.
+fn puddles(x: f32, y: f32) -> f32 {
+  let fx = x / 2.5;
+  let fy = y / 2.5;
+  let ix = floor(fx);
+  let iy = floor(fy);
+  let tx = fx - ix;
+  let ty = fy - iy;
+  let h00 = f32(hash3(bitcast<u32>(i32(ix)), bitcast<u32>(i32(iy)), 733u) & 1023u) / 1023.0;
+  let h10 = f32(hash3(bitcast<u32>(i32(ix + 1.0)), bitcast<u32>(i32(iy)), 733u) & 1023u) / 1023.0;
+  let h01 = f32(hash3(bitcast<u32>(i32(ix)), bitcast<u32>(i32(iy + 1.0)), 733u) & 1023u) / 1023.0;
+  let h11 = f32(hash3(bitcast<u32>(i32(ix + 1.0)), bitcast<u32>(i32(iy + 1.0)), 733u) & 1023u) / 1023.0;
+  let sx = tx * tx * (3.0 - 2.0 * tx);
+  let sy = ty * ty * (3.0 - 2.0 * ty);
+  let top = h00 + (h10 - h00) * sx;
+  let bot = h01 + (h11 - h01) * sx;
+  return top + (bot - top) * sy;
+}
+// `look2::reflected`.
+fn reflected(r: vec3<f32>, px: f32) -> vec3<f32> {
+  let night = g.sun_dir.w;
+  let street = (g.sun.rgb * (0.22 * (1.0 - night)) + g.sky.rgb) * 0.32;
+  let up = smooth01(-0.02, 0.2, r.z);
+  var sky = street;
+  if (up > 0.0) { sky = sky2(normalize(vec3<f32>(r.x, r.y, max(r.z, 0.001))), px); }
+  return mix(street, sky, up);
+}
 const AO: u32 = 64u;
 const RELIEF: u32 = 128u;
 const GLASS: u32 = 256u;
@@ -316,8 +356,12 @@ fn look2(i: VOut) -> vec3<f32> {
   if ((flags & GLASS) != 0u) { glassy = max(own, select(0.0, 1.0, m.color_rough.a < 0.15)); }
   let dim = 1.0 - shine * (1.0 - night) * 0.8;
   let base = texel.rgb * (tint + (vec3<f32>(1.0) - tint) * own) * dim;
-  let albedo = base * base;
+  var albedo = base * base;
   let ng = normalize(i.n);
+  var wet = 0.0;
+  if ((flags & WET) != 0u && ng.z > 0.9 && i.pos.z < 0.4) { wet = bitcast<f32>(g.skin.z); }
+  var pud = 0.0;
+  if (wet > 0.0) { pud = smooth01(0.5, 0.7, puddles(i.pos.x, i.pos.y)); albedo = albedo * (1.0 - 0.5 * wet); }
   var n = ng;
   var rough = m.color_rough.a;
   if ((flags & RELIEF) != 0u && sampled_relief.a > 0.5) {
@@ -329,6 +373,7 @@ fn look2(i: VOut) -> vec3<f32> {
     n = normalize(u * tx + v * ty + ng * tz);
     rough = sampled_relief.b;
   }
+  if (wet > 0.0) { rough = max(rough * (1.0 - wet * (0.6 + 0.4 * pud)), 0.04); }
   let to_eye = g.eye.xyz - i.pos;
   let dist = sqrt(dot(to_eye, to_eye));
   let v = to_eye * (1.0 / dist);
@@ -355,18 +400,21 @@ fn look2(i: VOut) -> vec3<f32> {
   let spec = (e + 2.0) / 8.0 * sp * fres * ndl * lit;
   var c = albedo * (g.sun.rgb * ndl * lit + amb) + g.sun.rgb * spec;
   let px = 2.0 * g.eye.w / g.up.w;
-  if (glassy > 0.0) {
+  refl_k = 0.0;
+  if (glassy > 0.0 || wet > 0.0) {
     let nv = dot(n, v);
     let r = n * (2.0 * nv) - v;
-    let street = (g.sun.rgb * (0.22 * (1.0 - night)) + g.sky.rgb) * 0.32;
-    let up = smooth01(-0.02, 0.2, r.z);
-    var sky = street;
-    if (up > 0.0) { sky = sky2(normalize(vec3<f32>(r.x, r.y, max(r.z, 0.001))), px); }
-    let refl = mix(street, sky, up);
     let cv = max(1.0 - max(nv, 0.0), 0.0);
     let cv2 = cv * cv;
-    let k = glassy * (0.14 + 0.86 * (0.04 + 0.96 * cv2 * cv2 * cv)) * (1.0 - 0.7 * shine * night);
-    c = mix(c, refl, k);
+    let fr = 0.04 + 0.96 * cv2 * cv2 * cv;
+    let k_glass = glassy * (0.14 + 0.86 * fr) * (1.0 - 0.7 * shine * night);
+    let k_wet = wet * (0.06 + 0.46 * pud) * (0.25 + 0.75 * fr);
+    let k = max(k_glass, k_wet);
+    if ((flags & REFLECT) != 0u) {
+      refl_k = k;
+    } else {
+      c = mix(c, reflected(r, px), k);
+    }
   }
   if ((flags & LAMPS) != 0u && night > 0.0) {
     let cx = floor((i.pos.x - g.grid.x) / g.grid.z);
@@ -393,6 +441,15 @@ fn look2(i: VOut) -> vec3<f32> {
             kk = fall * fall * (max(dot(n, d) / max(sqrt(d2), 1e-4), 0.0) * 0.85 + 0.15);
           }
           c += albedo * l.color.rgb * (kk * night);
+          if (wet > 0.0) {
+            let dl = max(sqrt(d2), 1e-4);
+            let hl = normalize(d * (1.0 / dl) + v);
+            var sp2 = max(dot(n, hl), 0.0);
+            for (var q = 0; q < 7; q++) { sp2 = sp2 * sp2; }
+            let x = d2 / r2;
+            let w = (1.0 - x * x) * (1.0 - x * x);
+            c += l.color.rgb * (sp2 * (1.5 + 4.5 * pud) * wet * w * night * g.look2.x * 4.0 / (d2 + 1.0));
+          }
         }
       }
     }
@@ -414,13 +471,16 @@ fn exposed(c: vec3<f32>) -> vec4<f32> {
   return vec4<f32>(x, 1.0);
 }
 
+// The frame's light with the pixel's reflectance in alpha (0 unless level 4's reflections are on;
+// nothing below level 4 reads alpha).
+fn with_k(c: vec4<f32>) -> vec4<f32> { return vec4<f32>(c.rgb, refl_k); }
 @fragment fn fs_hdr(i: VOut) -> FOut {
   var o: FOut;
-  o.color = exposed(look2(i));
+  o.color = with_k(exposed(look2(i)));
   o.id = i.owner;
   return o;
 }
-@fragment fn fs_hdr_color(i: VOut) -> @location(0) vec4<f32> { return exposed(look2(i)); }
+@fragment fn fs_hdr_color(i: VOut) -> @location(0) vec4<f32> { return with_k(exposed(look2(i))); }
 
 fn sky_dir(fc: vec4<f32>) -> vec3<f32> {
   let nx = fc.x / g.right.w * 2.0 - 1.0;
@@ -638,15 +698,94 @@ fn cut(i: VOut) -> bool {
 
 @fragment fn fs_hdr_cut(i: VOut) -> FOut {
   var o: FOut;
-  o.color = exposed(look2(i));
+  o.color = with_k(exposed(look2(i)));
   o.id = i.owner;
   if (cut(i)) { discard; }
   return o;
 }
 @fragment fn fs_hdr_color_cut(i: VOut) -> @location(0) vec4<f32> {
-  let c = exposed(look2(i));
+  let c = with_k(exposed(look2(i)));
   if (cut(i)) { discard; }
   return c;
+}
+
+// Level 4, part `reflect`: the reflection pass (`look2::ssr` and the CPU reference's pass).
+// post_a: the frame's exposed light with each pixel's reflectance in alpha; post_b: the prepass's
+// normals; post_depth: the prepass's depth.
+fn ssr_probe(p: vec3<f32>, r: vec3<f32>, t: f32) -> vec4<f32> {
+  // x: the pixel's index (-1 off the frame), y: the point's distance along the view, z: how near
+  // the frame's edge, w: the frame's distance at that pixel.
+  let w = g.right.w;
+  let h = g.up.w;
+  let tx = g.eye.w * g.fwd.w;
+  let ty = g.eye.w;
+  let q = p + r * t;
+  let d = q - g.eye.xyz;
+  let a = dot(d, g.fwd.xyz);
+  if (a <= g.look.w) { return vec4<f32>(-1.0, 0.0, 0.0, 0.0); }
+  let sx = dot(d, g.right.xyz) / (a * tx);
+  let sy = dot(d, g.up.xyz) / (a * ty);
+  let px = floor((sx * 0.5 + 0.5) * w);
+  let py = floor((0.5 - sy * 0.5) * h);
+  if (px < 0.0 || py < 0.0 || px >= w || py >= h) { return vec4<f32>(-1.0, 0.0, 0.0, 0.0); }
+  return vec4<f32>(py * w + px, a, max(abs(sx), abs(sy)), along_at(vec2<i32>(i32(px), i32(py))));
+}
+fn ssr_behind(a: f32, scene: f32, t: f32) -> bool {
+  return scene > 0.0 && a > scene + 0.02 && a - scene < max(t * 0.08, 0.4);
+}
+@fragment fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  let xy = vec2<i32>(fc.xy);
+  let base = textureLoad(post_a, xy, 0);
+  let k = base.a;
+  if (k <= 0.0) { return vec4<f32>(base.rgb, 1.0); }
+  let al = along_at(xy);
+  if (al <= 0.0) { return vec4<f32>(base.rgb, 1.0); }
+  let w = g.right.w;
+  let h = g.up.w;
+  let nx = fc.x / w * 2.0 - 1.0;
+  let ny = 1.0 - fc.y / h * 2.0;
+  let ray = g.fwd.xyz + g.right.xyz * (nx * g.eye.w * g.fwd.w) + g.up.xyz * (ny * g.eye.w);
+  let p = g.eye.xyz + ray * al;
+  let n = textureLoad(post_b, xy, 0).xyz;
+  let to_eye = g.eye.xyz - p;
+  let dist = sqrt(dot(to_eye, to_eye));
+  let v = to_eye / dist;
+  let nv = dot(n, v);
+  let r = n * (2.0 * nv) - v;
+  var ex = 1.0;
+  if ((g.grid_n.w & CURVE2) != 0u) { ex = g.look.x; }
+  var refl = reflected(r, 2.0 * g.eye.w / g.up.w) * ex;
+  var prev = 0.0;
+  var t = 0.25;
+  for (var s = 0; s < 40; s++) {
+    let pr = ssr_probe(p, r, t);
+    if (pr.x < 0.0) { break; }
+    if (ssr_behind(pr.y, pr.w, t)) {
+      var lo = prev;
+      var hi = t;
+      for (var b = 0; b < 4; b++) {
+        let mid = (lo + hi) * 0.5;
+        let pm = ssr_probe(p, r, mid);
+        if (pm.x >= 0.0 && ssr_behind(pm.y, pm.w, mid)) { hi = mid; } else { lo = mid; }
+      }
+      let ph = ssr_probe(p, r, hi);
+      if (ph.x >= 0.0) {
+        let i = u32(ph.x);
+        let hit = textureLoad(post_a, vec2<i32>(i32(i % u32(w)), i32(i / u32(w))), 0).rgb;
+        refl = refl + (hit - refl) * (1.0 - smooth01(0.85, 1.0, ph.z));
+      }
+      break;
+    }
+    prev = t;
+    t = t * 1.15 + 0.05;
+  }
+  if ((g.grid_n.w & FOG) != 0u) {
+    let fo = dist * g.sun.w;
+    let keep = 1.0 / (1.0 + fo * fo * 3.0);
+    let hz = g.horizon.rgb * ex;
+    refl = hz + (refl - hz) * keep;
+  }
+  return vec4<f32>(base.rgb * (1.0 - k) + refl * k, 1.0);
 }
 @fragment fn fs_pre_cut(i: VOut) -> @location(0) vec4<f32> {
   if (cut(i)) { discard; }
