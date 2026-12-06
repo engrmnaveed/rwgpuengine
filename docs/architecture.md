@@ -196,7 +196,10 @@ of the step every body goes, then is pushed out of what it overlaps, twice: the 
 order, the two giving way and trading speed by mass. `f64` and exact operations, as free places. A contact
 new since the last step at 0.5 m/s or faster is a `hit` event (a per-actor kind); the contacts of the last
 step are kept for that alone and are not part of the state. Seconds a step: `1 / [sim] tick_rate`
-(`World::step_seconds`). The state hash includes a body only where there is one.
+(`World::step_seconds`). The state hash includes a body only where there is one. Bodies are the open-world
+template's ([ADR 0037](decisions/0037-the-look-and-its-tolerance.md)): `world/physics.rs` is the sim's feature
+`physics`, on in `rwgpu`, the players and the open world's web module and off in the grid builder's, and a
+body in a project of another template is E0105 (`rwgpuengine_data::in_template`).
 
 `world.rs` is the world, how it is built and the order of a step. The rules are in `world/`, one module per
 responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md)):
@@ -545,8 +548,9 @@ game ([vision](vision.md#templates)), a folder of the repository:
 A test in `rwgpuengine_cli` holds the list inside `rwgpu` to the folders; `cargo xtask budgets`,
 `repo-check` and `gpu` read `budgets.toml` and check it against the templates: each names a table, each
 table has a template, each reference game is an example the gate plays. A measurement of one template's
-own (its CPU web module: the grid builder's without the look, the open world's with it,
-`rwgpuengine_web_open_world.wasm` next to `rwgpu`) is held by that template's row only
+own (its CPU web module: the grid builder's without the look and the physics, the open world's with
+both, `rwgpuengine_web_open_world.wasm` next to `rwgpu`; a game with code's, by its template) is held by
+that template's row only
 (`Measured::add_for`); `rwgpu serve` and `export web` take the CPU module of the project's template.
 
 ## The web player

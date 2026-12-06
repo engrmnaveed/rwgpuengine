@@ -87,22 +87,44 @@ pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
     (if ok && !has_errors { Some(project) } else { None }, diags)
 }
 
-/// E0105: a scene's `[look]` is the open-world template's (ADR 0037); a
-/// project of another template draws as it always has, so says so.
-pub fn look_in_template(vfs: &Vfs, project: &ProjectDef, scene: &SceneDef) -> Option<Diagnostic> {
-    let look = scene.look.as_ref()?;
+/// E0105: what only the open-world template has (ADR 0037), in a project of
+/// another: a scene's `[look]`, and a `body` (ADR 0038), which only its web
+/// module can move. A project of the grid builder draws and plays as it
+/// always has, in every program, so says so.
+pub fn in_template(vfs: &Vfs, project: &ProjectDef, scene: &SceneDef) -> Vec<Diagnostic> {
     if project.open_world() {
-        return None;
+        return Vec::new();
     }
+    let mut out = Vec::new();
     let src = rwgpuengine_core::diag::SourceFile::new(scene.path.clone(), vfs.get(&scene.path).unwrap_or_default());
-    Some(
-        Diagnostic::new(
+    let fix = "set `template = \"open-world\"` under [project] in rwgpu.toml";
+    if let Some(look) = &scene.look {
+        out.push(
+            Diagnostic::new(
+                &codes::INVALID_VALUE,
+                format!("scene `{}` has a [look], and this project's template is `{}`", scene.path, project.template),
+            )
+            .at(&src, look.span)
+            .hint(format!("the look is the open-world template's: {fix}, or remove [look]")),
+        );
+    }
+    let bodies: Vec<&defs::EntityDef> = scene.entities.iter().filter(|e| e.body.is_some()).collect();
+    if let Some(first) = bodies.first() {
+        let who = first.name.clone().or_else(|| first.prefab.clone()).map_or("an entity".into(), |n| format!("`{n}`"));
+        let mut d = Diagnostic::new(
             &codes::INVALID_VALUE,
-            format!("scene `{}` has a [look], and this project's template is `{}`", scene.path, project.template),
+            format!("{who} has a `body`, and this project's template is `{}`", project.template),
         )
-        .at(&src, look.span)
-        .hint("the look is the open-world template's: set `template = \"open-world\"` under [project] in rwgpu.toml, or remove [look]"),
-    )
+        .hint(format!("bodies are the open-world template's, whose web module has the physics: {fix}"));
+        if first.origin.file == scene.path {
+            d = d.at(&src, first.origin.span);
+        }
+        if bodies.len() > 1 {
+            d = d.note(format!("{} entities of this scene have a body", bodies.len()));
+        }
+        out.push(d);
+    }
+    out
 }
 
 /// "0.1.0" -> "0.1"
@@ -143,7 +165,7 @@ pub fn check_project(vfs: &Vfs) -> CheckReport {
     for path in &scene_paths {
         let scene = loader.load_scene(path);
         if let (Some(p), Some(s)) = (&project, &scene) {
-            diagnostics.extend(look_in_template(vfs, p, s));
+            diagnostics.extend(in_template(vfs, p, s));
         }
         scenes.insert(path.clone(), scene);
     }

@@ -35,6 +35,7 @@ mod index;
 mod movement;
 mod near;
 mod payment;
+#[cfg(feature = "physics")]
 mod physics;
 mod placement;
 mod roads;
@@ -46,6 +47,7 @@ mod wiring;
 
 pub use entity::{Body, Entities, Entity, EntityMut, Free, Mover, Patrol, Trigger, Wander};
 pub use index::IndexStats;
+#[cfg(feature = "physics")]
 pub use physics::HIT_SPEED;
 pub use placement::Refusal;
 pub use roads::Way;
@@ -95,8 +97,12 @@ struct Work {
     /// They reached their limit: they answer nothing more in this step.
     near_cut: bool,
     /// Contacts the physics tested ([`limits::CONTACT_TESTS_PER_STEP`]).
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contact_tests: usize,
     /// They reached their limit: no more collisions in this step.
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contacts_cut: bool,
 }
 
@@ -130,6 +136,8 @@ pub struct World {
     pub step_seconds: f64,
     /// What the physics asked the index for, kept so that a step allocates
     /// it once.
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     near_buffer: Vec<EntityId>,
     /// The contacts of the last step and of this one, each a body and what it
     /// touched in one number, the body in the high half (two bodies: the
@@ -139,9 +147,17 @@ pub struct World {
     /// `contacts[..contacts_split]`, this step's current pass starts at
     /// `contacts_pass`. Only the event log reads them: a `hit` is a contact
     /// that was not there a step before. Not part of the state.
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contacts: Vec<u64>,
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contacts_split: usize,
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contacts_now: Vec<u64>,
+    // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contacts_pass: usize,
     /// The ground with its terrain (placement rules read it).
     pub ground: Option<GroundDef>,
@@ -486,6 +502,9 @@ impl World {
         self.run_movers(input);
         self.run_patrols();
         self.run_wanders();
+        // Bodies (ADR 0038): a program without the physics plays no body
+        // (`rwgpuengine_data::in_template` keeps them in open worlds).
+        #[cfg(feature = "physics")]
         self.run_bodies();
         systems.run(Phase::AfterMovement, self, input);
         self.run_triggers();

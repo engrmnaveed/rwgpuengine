@@ -1,6 +1,8 @@
 //! Bodies on the ground plane (ADR 0038): free things the physics moves,
 //! `body` and `drive`. A group of its own: the groups of `files.rs` are in
-//! `everything`, whose pin is older than bodies.
+//! `everything`, whose pin is older than bodies. Bodies are the open-world
+//! template's (ADR 0037): every case is a project of that template, but
+//! `body/grid-builder`, which is the rule.
 
 use super::*;
 
@@ -61,5 +63,9 @@ pub(super) fn body_cases() -> Vec<Case> {
         "limits/body-box-exactly",
         scene_with("[[entity]]\nname = \"bus\"\nat = [3.5, 2.5]\nbody = { length = 14.9, width = 1 }\n"),
     ));
+    // Every case above in an open world, where bodies belong (ADR 0037).
+    let mut v: Vec<Case> = v.into_iter().map(|c| Case { vfs: open_world(c.vfs), ..c }).collect();
+    // A body in a project of the grid builder: E0105, its web module has no physics.
+    v.push(case("body/grid-builder", scene_with(BODY_SNIPS[0].1)));
     v
 }

@@ -17,6 +17,8 @@ rwgpuengine_render.workspace = true
 [features]
 # The open world's look (ADR 0037), drawn by the CPU reference.
 look = ["rwgpuengine_render/look"]
+# Bodies on the ground plane (ADR 0038), the open world's too.
+physics = ["rwgpuengine_sim/physics"]
 
 [lints]
 workspace = true

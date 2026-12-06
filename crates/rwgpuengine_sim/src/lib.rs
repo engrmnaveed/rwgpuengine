@@ -32,7 +32,7 @@ mod equivalence;
 mod free_tests;
 #[cfg(test)]
 mod oracle;
-#[cfg(test)]
+#[cfg(all(test, feature = "physics"))]
 mod physics_tests;
 #[cfg(test)]
 mod place_tests;

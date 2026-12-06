@@ -5,6 +5,16 @@ use super::*;
 
 pub(super) const PROJECT: &str = "[project]\nname = \"corpus\"\n";
 
+/// The base project made from the open-world template (ADR 0037): looks and
+/// bodies are that template's.
+pub(super) const OPEN_WORLD: &str = "[project]\nname = \"corpus\"\ntemplate = \"open-world\"\n";
+
+/// The same files in a project of the open-world template.
+pub(super) fn open_world(mut vfs: Vfs) -> Vfs {
+    vfs.insert("rwgpu.toml", OPEN_WORLD);
+    vfs
+}
+
 pub(super) const GROUND: &str = r##"[scene]
 name = "corpus"
 doc = "Every format the loader checks, with no problem in it."

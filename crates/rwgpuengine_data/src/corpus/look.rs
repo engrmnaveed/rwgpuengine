@@ -3,9 +3,6 @@
 
 use super::*;
 
-/// The base project, made from the open-world template.
-const OPEN_WORLD: &str = "[project]\nname = \"corpus\"\ntemplate = \"open-world\"\n";
-
 /// A lamp and a wall with textures, lit at dusk.
 const LIT: &str = "[look]\nhour = 19.5\nminutes_per_second = 2\n\n[[entity]]\nname = \"lamp\"\npos = [6, 1]\nshape = [{ kind = \"cylinder\", at = [0.45, 0.45, 0], size = [0.1, 0.1, 2], texture = \"metal\" }, { kind = \"sphere\", at = [0.35, 0.35, 2], size = [0.3, 0.3, 0.3], color = \"#ffe0a0\", glow = 4 }]\n\n[[entity]]\nname = \"shop\"\npos = [6, 3]\nshape = [{ kind = \"box\", at = [0, 0.05, 0], size = [1, 0.95, 2], texture = \"brick\" }, { kind = \"box\", at = [0.05, 0, 0.2], size = [0.9, 0.05, 0.8], texture = \"shopfront\", color = \"#ffffff\" }]\n";
 

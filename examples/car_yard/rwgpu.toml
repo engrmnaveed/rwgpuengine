@@ -8,11 +8,16 @@
 #
 # The car and the person are copies of examples/model_catalog's, with what the
 # physics needs added; the head of each says so.
+#
+# An open world (template "open-world", ADR 0037): bodies are that template's,
+# whose web module has the physics. Its scene has no `[look]`, so it is drawn
+# as before.
 
 [project]
 name = "car-yard"
 engine = "0.1"
 main_scene = "scenes/yard.toml"
+template = "open-world"
 
 [display]
 width = 960

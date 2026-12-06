@@ -12,5 +12,11 @@ publish.workspace = true
 rwgpuengine_core.workspace = true
 rwgpuengine_data.workspace = true
 
+[features]
+# Bodies on the ground plane (ADR 0038): the open-world template's, on in
+# `rwgpu`, the players and the open world's web module (ADR 0037); off in
+# the grid builder's web module, which plays no body.
+physics = []
+
 [lints]
 workspace = true

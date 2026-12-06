@@ -1000,9 +1000,16 @@ fn look(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
 
 pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     let mut out = Vec::new();
-    for name in
-        ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "car_yard", "street"]
-    {
+    for name in [
+        "iso_garden",
+        "coin_vault",
+        "tiny_town",
+        "river_town",
+        "tiny_town_stroll",
+        "model_catalog",
+        "car_yard",
+        "street",
+    ] {
         example(&mut out, root, name)?;
     }
     look(&mut out, root)?;

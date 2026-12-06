@@ -100,6 +100,13 @@
 /// only where they are written, so every other pin holds. The cases under
 /// `look/` came with it, and `examples/street`, the open-world template's
 /// reference game (no diagnostic).
+///
+/// Bodies are the open-world template's (ADR 0037, with ADR 0038 on main
+/// first): `examples/car_yard` is an open-world project now, and every case
+/// under `body/` and `limits/body-box*` runs in a project of that template.
+/// Their records equal those before line for line but the project's (its
+/// definition prints `template`), a script compared them; `body/grid-builder`
+/// came with it, a body in a project of the grid builder (E0105).
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -107,7 +114,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/river_town", "164e1efeaecc40a3"),
     ("examples/tiny_town_stroll", "02a3220af82a6766"),
     ("examples/model_catalog", "871deb9ce8ceb98a"),
-    ("examples/car_yard", "6aa822ba764642c4"),
+    ("examples/car_yard", "d4e5aabc7df08d36"),
     ("examples/street", "538b03b9b3f593b3"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
@@ -567,24 +574,25 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("free/cell-small-too-far", "2ed5a07472bc2e73"),
     ("free/expect", "1c30f2ba199f9a2c"),
     ("free/expect-wrong", "9afe0b89cad972af"),
-    ("body/circle", "95327bc6b20c6518"),
-    ("body/car", "979d414c79d30f39"),
-    ("body/defaults", "bcb9c646e41cde4d"),
-    ("body/drive-defaults", "d4869aba5f6b532a"),
-    ("body/on-cells", "d820cbb2324d3341"),
-    ("body/drive-on-cells", "46c84d3e6ada3347"),
-    ("body/drive-without-body", "7e0de46d82657579"),
-    ("body/one-side", "e25cd6b855f382c7"),
-    ("body/box-and-radius", "235a048ae6a9ab55"),
-    ("body/values-wrong", "c4a02ef4f507e27d"),
-    ("body/unknown-key-hint", "9a95c17e3105bd8a"),
-    ("body/not-a-table", "06ad4277b8acc34e"),
-    ("body/all", "9b8c3c75799d4a4d"),
-    ("body/prefab", "c9606b93491e47b3"),
-    ("body/prefab-on-cells", "557062b059c3632f"),
-    ("body/expect-hit", "5cbed1267e400c82"),
-    ("limits/body-box", "e32c7eeddcc65a06"),
-    ("limits/body-box-exactly", "1dbf4520584a5575"),
+    ("body/circle", "999ead4528b70ccf"),
+    ("body/car", "275728f64f451fe2"),
+    ("body/defaults", "38d1de0a019284ee"),
+    ("body/drive-defaults", "54b7ef6cdd294a79"),
+    ("body/on-cells", "b679ecf39cd8f64c"),
+    ("body/drive-on-cells", "bddf0fb9663eee38"),
+    ("body/drive-without-body", "524bb842f3e72dd4"),
+    ("body/one-side", "daf255a037c9e06e"),
+    ("body/box-and-radius", "d1cd8d7795028e74"),
+    ("body/values-wrong", "ae8609df5790536a"),
+    ("body/unknown-key-hint", "ad137a6dfe73776f"),
+    ("body/not-a-table", "591f0a73124032f9"),
+    ("body/all", "e24cacf6813311c2"),
+    ("body/prefab", "5ece31f6c3bdb798"),
+    ("body/prefab-on-cells", "53e086b6a8f508b2"),
+    ("body/expect-hit", "ef72170cacce2ba3"),
+    ("limits/body-box", "1fface5dac39e7f5"),
+    ("limits/body-box-exactly", "eeaecd4cbf1859ce"),
+    ("body/grid-builder", "ff56398c9900a879"),
     ("everything", "c6ec919df726dec5"),
     ("tests/a-valid-project", "ee60916e978d9580"),
     ("tests/missing-prefab", "63bab07b03a580ed"),

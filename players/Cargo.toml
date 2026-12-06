@@ -27,7 +27,7 @@ rwgpuengine_data = { path = "../crates/rwgpuengine_data" }
 # reference's, and the browser's fallback paints it.
 rwgpuengine_render = { path = "../crates/rwgpuengine_render", features = ["look"] }
 rwgpuengine_sim = { path = "../crates/rwgpuengine_sim" }
-rwgpuengine_runtime = { path = "../crates/rwgpuengine_runtime", features = ["look"] }
+rwgpuengine_runtime = { path = "../crates/rwgpuengine_runtime", features = ["look", "physics"] }
 # The command line's library, for what a player shares with `rwgpu`: the
 # arguments of `rwgpu play`, finding and loading a project, and printing
 # results and diagnostics. Only its library is built here, never `rwgpu`.

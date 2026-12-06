@@ -193,10 +193,11 @@ river_town_folder_bytes = 1_600_000
 # and the wet night are not measured yet (see each row).
 
 [template.open-world.web]
-# rwgpuengine_web.wasm with the look built in (`--features look`): the open
-# world's CPU module (ADR 0037). Measured 799,070 bytes on 2026-12-07, the
-# grid builder's, without the look, 772,455 built the same way. The limit
-# leaves a fifth for the rest of the look (E9's and E10's parts).
+# rwgpuengine_web.wasm with the look and the physics built in (`--features
+# open-world`): the open world's CPU module (ADR 0037), and a game's of this
+# template with its code (car_yard). Measured 815,342 bytes on 2026-12-07
+# (car_yard's 752,293); the grid builder's, without either, 779,224. The
+# limit leaves a fifth for the rest of the look (E9's and E10's parts).
 wasm_bytes = 1_000_000
 
 [template.open-world.time]

@@ -105,6 +105,16 @@ pub mod testing {
             TestWorld { vfs }
         }
 
+        /// The project's template (ADR 0033), for a game of another than the
+        /// grid builder: `template("open-world")` for one with bodies or a
+        /// `[look]` (ADR 0037).
+        pub fn template(mut self, name: &str) -> TestWorld {
+            let project =
+                format!("[project]\nname = \"test\"\nmain_scene = \"scenes/test.toml\"\ntemplate = \"{name}\"\n");
+            self.vfs.insert("rwgpu.toml", project);
+            self
+        }
+
         /// Add a prefab file: `prefab("house", "footprint = [2, 2]\n...")`.
         pub fn prefab(mut self, name: &str, text: &str) -> TestWorld {
             self.vfs.insert(format!("prefabs/{name}.toml"), text);

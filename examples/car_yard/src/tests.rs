@@ -7,7 +7,10 @@ use rwgpuengine::{Action, EntityId, EventKind, Session};
 use super::*;
 
 fn yard() -> Session {
-    TestWorld::new(include_str!("../scenes/yard.toml")).prefabs_from(env!("CARGO_MANIFEST_DIR")).start(game())
+    TestWorld::new(include_str!("../scenes/yard.toml"))
+        .template("open-world")
+        .prefabs_from(env!("CARGO_MANIFEST_DIR"))
+        .start(game())
 }
 
 fn find(s: &Session, name: &str) -> EntityId {

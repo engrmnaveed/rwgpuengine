@@ -727,7 +727,8 @@ each at a named place of the step. The project is then also a Rust crate, in the
   comparisons, which give the same bits everywhere. Run `cargo clippy`.
 - **Unit tests** build a small world from text and call one system (`testing::call`; a system that reads
   input: `testing::call_with(&system, &mut s.world, &testing::tap_on(id))`, or `tap_ground(cell)`; a seed:
-  `[scene] seed = N` in the test's scene):
+  `[scene] seed = N` in the test's scene; an open world's bodies or `[look]`:
+  `TestWorld::new(scene).template("open-world")`):
 
 ```rust
 // src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`
