@@ -498,7 +498,8 @@ mod tests {
         assert_eq!(b.tightest("time.sim_step_us"), Some(2_000));
         assert_eq!(b.tightest("tablet.startup_ms"), None, "0 is not enforced yet");
         assert_eq!(b.tightest("deps.proc_macro_crates"), Some(0), "0 proc macros is the policy");
-        assert!(b.check_templates(&[template("grid-builder", "grid-builder")]).is_empty());
+        let held: Vec<TemplateDef> = rwgpuengine_cli::templates::ALL.iter().map(|t| t.def().unwrap()).collect();
+        assert!(b.check_templates(&held).is_empty(), "{:#?}", b.check_templates(&held));
         // Every row the gates measure has a home in the file.
         for r in ROWS {
             assert!(!b.holders(r).is_empty(), "{} is in no table of budgets.toml", r.name());
