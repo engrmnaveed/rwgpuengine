@@ -1,8 +1,9 @@
 # Lantern Quarter — reference game 3 (draft spec)
 
-> **Status: a draft for the owner, 2026-11-30. Nothing is decided and nothing is built.** It is the
+> **Status: approved by the owner on 2026-12-06 (decision Q31), with its choices L1 to L6 as proposed.
+> Nothing is built.** Drafted on 2026-11-30. It is the
 > reference game of the template the [open-world proposal](../proposals/open-world.md) puts forward (its
-> point W7), in the form of [River Town's spec](river-town.md). When the owner has changed and approved it,
+> point W7), in the form of [River Town's spec](river-town.md). Approved,
 > this page is the source of truth for what the game is. Original design: its own city, name, people,
 > vehicles and art. Nothing of an existing game is copied, named or imitated.
 
