@@ -1,0 +1,29 @@
+[package]
+name = "river_town_player"
+description = "River Town's players (ADR 0034): the native player and the WebGPU web player with River Town's game code inside, as rwgpuengine_player with the game's systems."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# `cargo xtask gpu` and `cargo xtask dist` build it next to `rwgpu-player`.
+[[bin]]
+name = "river-town-player"
+path = "src/main.rs"
+
+[dependencies]
+rwgpuengine_player.workspace = true
+# The game's code, from the agent's half (examples/river_town).
+river_town.workspace = true
+
+# In a browser: a start function that hands the game to the web player.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

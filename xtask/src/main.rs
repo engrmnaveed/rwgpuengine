@@ -182,15 +182,44 @@ fn ci() -> Result {
 
 const EXAMPLES: [&str; 4] = ["examples/iso_garden", "examples/coin_vault", "examples/tiny_town", "examples/river_town"];
 
-/// The examples with game code in Rust (ADR 0034): the example, its crate
-/// (the `Cargo.toml` in its folder) and the crate's command, `rwgpu` with the
-/// game's systems inside. Every gate plays these with their own command and
-/// their own web module.
-const GAMES: [(&str, &str, &str); 1] = [("examples/river_town", "river_town", "river-town")];
+/// An example with game code in Rust (ADR 0034). Every gate plays it with
+/// its own command, its own web modules and its own native player.
+struct GameCode {
+    example: &'static str,
+    /// Its crate: the `Cargo.toml` in the example's folder (the agent's half).
+    package: &'static str,
+    /// The crate's command: `rwgpu` with the game's systems inside.
+    command: &'static str,
+    /// Its players' crate in the players' workspace, and its native player.
+    player: &'static str,
+    player_program: &'static str,
+}
+
+const GAMES: [GameCode; 1] = [GameCode {
+    example: "examples/river_town",
+    package: "river_town",
+    command: "river-town",
+    player: "river_town_player",
+    player_program: "river-town-player",
+}];
 
 /// An example's crate and command, if it has game code.
 fn game_of(example: &str) -> Option<(&'static str, &'static str)> {
-    GAMES.iter().find(|g| g.0 == example).map(|g| (g.1, g.2))
+    game_code(example).map(|g| (g.package, g.command))
+}
+
+fn game_code(example: &str) -> Option<&'static GameCode> {
+    GAMES.iter().find(|g| g.example == example)
+}
+
+/// A command of the agent's half built in debug, as `cargo build` leaves it.
+fn debug_command(name: &str) -> PathBuf {
+    root().join("target/debug").join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+}
+
+/// An example's folder name: `river_town` for `examples/river_town`.
+fn example_name(example: &str) -> &str {
+    example.rsplit('/').next().unwrap_or(example)
 }
 
 /// A game's web module (the CPU web player with its code), built as a
@@ -546,7 +575,8 @@ fn release_cli() -> Result<PathBuf> {
 
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
-const PLAYER_PROGRAMS: [&str; 2] = ["gpu_check", "rwgpu-player"];
+/// The native player of each game with code (GAMES) is one of them.
+const PLAYER_PROGRAMS: [&str; 3] = ["gpu_check", "rwgpu-player", "river-town-player"];
 
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
     let built_s = built.to_string_lossy();
@@ -877,7 +907,7 @@ fn budgets() -> Result {
     let mut wasm_bytes = file_size(&wasm)?;
     cli_texts::check(&wasm)?;
     // A game with code ships its own module (ADR 0034): the row holds it too.
-    for (example, package, _) in GAMES {
+    for GameCode { example, package, .. } in &GAMES {
         let game = game_web(package)?;
         let bytes = file_size(&game)?;
         eprintln!("{example}'s web module, with its game code: {bytes} bytes (the engine's alone: {wasm_bytes})");
@@ -1146,7 +1176,18 @@ fn gpu(args: &[String]) -> Result {
     run_in(
         &players,
         "cargo",
-        &["fmt", "--check", "-p", "rwgpuengine_gpu", "-p", "rwgpuengine_player", "-p", "gpu_check"],
+        &[
+            "fmt",
+            "--check",
+            "-p",
+            "rwgpuengine_gpu",
+            "-p",
+            "rwgpuengine_player",
+            "-p",
+            "gpu_check",
+            "-p",
+            "river_town_player",
+        ],
     )?;
     step("players: clippy (native)");
     run_in(&players, "cargo", &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])?;
@@ -1157,6 +1198,8 @@ fn gpu(args: &[String]) -> Result {
         "rwgpuengine_gpu",
         "-p",
         "rwgpuengine_player",
+        "-p",
+        "river_town_player",
         "--target",
         "wasm32-unknown-unknown",
         "--",
@@ -1237,19 +1280,44 @@ fn gpu(args: &[String]) -> Result {
     let px_limit = b.engine("players.pixels_apart");
     match web::build(&machine) {
         Ok(dir) => {
-            m.add("players.web_download_bytes", web::download_bytes(&dir)?);
+            let mut download = web::download_bytes(&dir)?;
             cli_texts::check(&dir.join("rwgpu_web_bg.wasm"))?;
+            // Each game with code: its own web player, the engine's page around a module with its code
+            // (ADR 0034), held to the same row.
+            let mut games = Vec::new();
+            for g in &GAMES {
+                let gdir = web::build_game(&machine, g.player, example_name(g.example))?;
+                let bytes = web::download_bytes(&gdir)?;
+                eprintln!("{}'s web player, with its game code: {bytes} bytes (the engine's: {download})", g.example);
+                cli_texts::check(&gdir.join("rwgpu_web_bg.wasm"))?;
+                download = download.max(bytes);
+                games.push((g, gdir));
+            }
+            m.add("players.web_download_bytes", download);
             if let Ok(expected) = &played {
-                let rwgpu = root().join("target/debug").join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
-                browser = web::check(&dir, &rwgpu, &exe, expected, px_limit, &web::Served::Serve);
+                // Who plays what: the engine's player and `rwgpu` the examples without code, each game's
+                // own player and command the game's.
+                let mut runs = vec![web::Run {
+                    player: dir.clone(),
+                    command: debug_command("rwgpu"),
+                    expected: expected.iter().filter(|e| game_code(e.example).is_none()).cloned().collect(),
+                }];
+                for (g, gdir) in &games {
+                    runs.push(web::Run {
+                        player: gdir.clone(),
+                        command: debug_command(g.command),
+                        expected: expected.iter().filter(|e| e.example == g.example).cloned().collect(),
+                    });
+                }
+                browser = web::check_runs(&runs, &exe, px_limit, &web::Served::Serve);
                 let start = Instant::now();
                 let mut river_town = None;
-                exported = export_folders(&rwgpu, &dir, &machine).and_then(|folders| {
+                exported = export_folders(&runs, &machine).and_then(|folders| {
                     river_town = Some(folder_bytes(&folders.join("river_town"))?);
                     let mut all = web::Measured::default();
                     for base in ["/", PAGES_BASE] {
                         let served = web::Served::Export { folders: &folders, base };
-                        let m = web::check(&dir, &rwgpu, &exe, expected, px_limit, &served)?;
+                        let m = web::check_runs(&runs, &exe, px_limit, &served)?;
                         all.ran |= m.ran;
                         all.pixels_apart = all.pixels_apart.max(m.pixels_apart);
                         all.summary.extend(m.summary);
@@ -1296,20 +1364,26 @@ fn gpu(args: &[String]) -> Result {
 }
 
 /// Every example exported by `rwgpu` (the debug build, which finds the
-/// workspace's WebGPU player, `player`) into
-/// `target/web-check-export/folders/<name>`, for the browser check; and proved
-/// like any export: it took that player, a second export naming it gives the
-/// same bytes, and no file holds a path of this machine (ADR 0025).
-fn export_folders(rwgpu: &Path, player: &Path, machine: &dist::Machine) -> Result<PathBuf> {
+/// workspace's WebGPU player) into `target/web-check-export/folders/<name>`,
+/// for the browser check; and proved like any export: it took that player, a
+/// second export naming it gives the same bytes, and no file holds a path of
+/// this machine (ADR 0025). A game with code is exported by its own command
+/// with its own web player, named (ADR 0034).
+fn export_folders(runs: &[web::Run], machine: &dist::Machine) -> Result<PathBuf> {
     step("rwgpu export web: every example with the WebGPU player");
     let top = root().join("target/web-check-export");
     let _ = std::fs::remove_dir_all(&top);
     let (folders, named) = (top.join("folders"), top.join("named"));
     for example in EXAMPLES {
-        let name = Path::new(example).file_name().and_then(|n| n.to_str()).ok_or("example name")?;
-        let json = export_web(rwgpu, example, &folders.join(name), None)?;
-        expect_player(&json, "webgpu", player)?;
-        export_web(rwgpu, example, &named.join(name), Some(("--web-player", player)))?;
+        let name = example_name(example);
+        let run =
+            runs.iter().find(|r| r.expected.iter().any(|e| e.example == example)).ok_or("an example no run plays")?;
+        let json = match game_code(example) {
+            None => export_web(&run.command, example, &folders.join(name), None)?,
+            Some(_) => export_web(&run.command, example, &folders.join(name), Some(("--web-player", &run.player)))?,
+        };
+        expect_player(&json, "webgpu", &run.player)?;
+        export_web(&run.command, example, &named.join(name), Some(("--web-player", &run.player)))?;
         let files = same_folders(&folders.join(name), &named.join(name))?;
         dist::check_artifacts(machine, &root(), &files)?;
     }
@@ -1329,8 +1403,22 @@ fn player_programs(built: &Path, pixels_apart: i64, window: bool) -> Result<Vec<
     let bin = built.join("release");
     let player = bin.join(format!("rwgpu-player{}", std::env::consts::EXE_SUFFIX)).to_string_lossy().into_owned();
     run("cargo", &["build", "--quiet", "--bin", "rwgpu"])?;
-    let rwgpu = root().join("target/debug").join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
-    let rwgpu = rwgpu.to_string_lossy().into_owned();
+    let rwgpu = debug_command("rwgpu").to_string_lossy().into_owned();
+    // A game with code: its own command for `test`, its own player for the replay.
+    for g in &GAMES {
+        run("cargo", &["build", "--quiet", "-p", g.package, "--bin", g.command])?;
+    }
+    let programs = |example: &str| -> (String, String) {
+        match game_code(example) {
+            Some(g) => (
+                debug_command(g.command).to_string_lossy().into_owned(),
+                bin.join(format!("{}{}", g.player_program, std::env::consts::EXE_SUFFIX))
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            None => (rwgpu.clone(), player.clone()),
+        }
+    };
     let json = |program: &str, args: &[&str], path: Option<&Path>| -> Result<Json> {
         let mut cmd = Command::new(program);
         cmd.args(args).current_dir(root());
@@ -1352,27 +1440,30 @@ fn player_programs(built: &Path, pixels_apart: i64, window: bool) -> Result<Vec<
     let field = |j: &Json, k: &str| j.get(k).map(|v| v.as_str().map_or_else(|| v.to_compact(), str::to_string));
     let mut expected = Vec::new();
     for example in EXAMPLES {
-        let tests = json(&rwgpu, &["test", example, "--json"], None)?;
+        let (command, program) = programs(example);
+        let tests = json(&command, &["test", example, "--json"], None)?;
+        let shown = Path::new(&program).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         for t in tests.get("tests").and_then(Json::as_array).unwrap_or(&[]) {
             let (path, hash) = (field(t, "path").unwrap_or_default(), field(t, "state_hash").unwrap_or_default());
-            let got = json(&player, &[example, "--input", &path, "--headless", "--json"], None)?;
+            let got = json(&program, &[example, "--input", &path, "--headless", "--json"], None)?;
             let ok = field(&got, "state_hash").as_deref() == Some(hash.as_str())
                 && field(&got, "frame") == field(t, "frames");
             eprintln!(
-                "{} {example}/{path}: rwgpu test {hash}, rwgpu-player {} at frame {} ({} frames drawn)",
+                "{} {example}/{path}: test {hash}, {shown} {} at frame {} ({} frames drawn)",
                 if ok { "ok  " } else { "FAIL" },
                 field(&got, "state_hash").unwrap_or_default(),
                 field(&got, "frame").unwrap_or_default(),
                 field(&got, "frames_drawn").unwrap_or_default(),
             );
             if !ok {
-                return Err(format!("rwgpu-player does not reach `rwgpu test`'s state for {example}/{path}"));
+                return Err(format!("{shown} does not reach `test`'s state for {example}/{path}"));
             }
             let frames = field(t, "frames").unwrap_or_default();
             expected.push(web::Expected { example, test: path, frames, state: hash });
         }
     }
-    let last = expected.last().cloned().ok_or("no example playtests")?;
+    // The last playtest of an example without game code: what the generic player plays.
+    let last = expected.iter().rev().find(|e| game_code(e.example).is_none()).cloned().ok_or("no example playtests")?;
     let (example, path, hash) = (last.example, last.test, last.state);
     let got = json(&rwgpu, &["play", example, "--input", &path, "--headless", "--json"], Some(&bin))?;
     if field(&got, "state_hash").as_deref() != Some(hash.as_str()) {

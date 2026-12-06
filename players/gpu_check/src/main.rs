@@ -44,6 +44,15 @@ use rwgpuengine_render::{Frame, Projected, RenderList, image::encode_png, projec
 
 use scenes::Scene;
 
+/// The game code an example runs with (ADR 0034): its own for an example
+/// with code, none for the rest.
+pub fn game_for(example: &str) -> rwgpuengine_runtime::Game {
+    match example {
+        "river_town" => river_town::game(),
+        _ => rwgpuengine_runtime::Game::data_only(),
+    }
+}
+
 fn main() -> ExitCode {
     match run() {
         Ok(true) => ExitCode::SUCCESS,

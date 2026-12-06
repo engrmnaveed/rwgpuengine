@@ -16,7 +16,7 @@ use std::path::Path;
 
 use rwgpuengine_data::Vfs;
 use rwgpuengine_render::{project, render};
-use rwgpuengine_runtime::{Game, Session, SessionConfig};
+use rwgpuengine_runtime::{Session, SessionConfig};
 
 use crate::{Args, compare, write_pictures};
 
@@ -38,7 +38,7 @@ pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), 
         let label = file.strip_suffix(".rgba").unwrap_or(file);
         let vfs = Vfs::from_dir(&root.join("examples").join(example)).map_err(|e| format!("{name}: {e}"))?;
         let cfg = SessionConfig { script: Some(test.to_string()), ..Default::default() };
-        let mut session = Session::load(&vfs, &cfg, Game::data_only())
+        let mut session = Session::load(&vfs, &cfg, crate::game_for(example))
             .map_err(|d| format!("{name}: {}", d.iter().map(|d| d.render_human()).collect::<String>()))?;
         session.run_to(frame);
         let seen = project(&session.render_list(false));
