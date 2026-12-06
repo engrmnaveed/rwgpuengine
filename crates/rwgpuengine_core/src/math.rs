@@ -156,8 +156,9 @@ mod tests {
             ((-0.0, 3.0), 0.0),
         ];
         for ((y, x), want) in cases {
+            let want: f64 = want;
             let got = atan2_deg(y, x);
-            assert_eq!(got.to_bits(), (want as f64).to_bits(), "atan2_deg({y}, {x}) = {got}");
+            assert_eq!(got.to_bits(), want.to_bits(), "atan2_deg({y}, {x}) = {got}");
         }
     }
 

@@ -15,10 +15,7 @@ pub(super) const FREE_SNIPS: &[(&str, &str)] = &[
     ("decimals", "[[entity]]\nname = \"tenth\"\nat = [0.1, 0.2, 0.3]\nheading = 0.1\nradius = 0.1\nsprite = {}\n"),
     ("with-pos", "[[entity]]\nname = \"both\"\nat = [1, 1]\npos = [1, 1]\nsprite = {}\n"),
     ("with-cells", "[[entity]]\nat = [1, 1]\ncells = [[0, 2], [1, 2]]\nsprite = {}\n"),
-    (
-        "cell-parts",
-        "[[entity]]\nname = \"cart\"\nat = [1, 1]\nmover = {}\nsolid = true\nturn = 90\nblock = {}\n",
-    ),
+    ("cell-parts", "[[entity]]\nname = \"cart\"\nat = [1, 1]\nmover = {}\nsolid = true\nturn = 90\nblock = {}\n"),
     ("trigger", "[[entity]]\nname = \"gate\"\nat = [1, 1]\ntrigger = { on_enter = \"in\" }\ntile = {}\n"),
     ("on-screen", "[[entity]]\nname = \"badge\"\nat = [1, 1]\nscreen_pos = [4, 4]\nlabel = { text = \"x\" }\n"),
     ("heading-on-cells", "[[entity]]\nname = \"rock\"\npos = [1, 2]\nheading = 45\nradius = 0.5\nblock = {}\n"),

@@ -131,6 +131,19 @@
             "maxItems": 3,
             "description": "Expected position: the entity's `pos`. With `prefab`, copies whose `pos` is this cell: the back corner of the footprint as covered, the cell with the lowest x and y, at any turn."
           },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 3,
+            "description": "Expected place of a free thing, in metres, exactly: write what `rwgpu inspect` prints (the shortest text that reads back as the same number)."
+          },
+          "heading": {
+            "type": "number",
+            "description": "Expected heading of a free thing in degrees, exactly."
+          },
           "enabled": {
             "type": "boolean",
             "description": "Expected enabled state."

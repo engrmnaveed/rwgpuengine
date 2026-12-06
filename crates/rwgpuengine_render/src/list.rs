@@ -15,6 +15,7 @@
 //!   point: a world entity's `sprite` or `label`.
 //! - The overlay is the 2D layer of screen entities, drawn last.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rwgpuengine_core::color::Rgba;
@@ -173,6 +174,9 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
     let mut models: Vec<Model> = Vec::new();
     // The model of each shape list at each turn, once it is in the list.
     let mut model_of = vec![[u32::MAX; 4]; world.shapes.len()];
+    // The model of each shape list in each footprint at each heading, for
+    // free things: as many as there are headings, so looked up, not searched.
+    let mut free_models = FreeModels::new();
     let mut seq = 0;
     for e in &world.entities {
         if !draw::in_world(e) || !(e.enabled || include_disabled) {
@@ -180,7 +184,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
         }
         seq += 1;
         if e.free.is_some() {
-            free_thing(world, e, seq, &mut instances, &mut cards, &mut models);
+            free_thing(world, e, seq, &mut instances, &mut cards, &mut models, &mut free_models);
             continue;
         }
         let [x, y, z] = e.pos;
@@ -251,6 +255,9 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
 /// A free thing (ADR 0035): its shapes as a model turned to its heading,
 /// in the square about its point that holds them at every heading, and its
 /// sprite and label standing on its point.
+/// A free model's slot by its shape list, its footprint and its heading's bits.
+type FreeModels = BTreeMap<(u32, [i32; 2], u64), usize>;
+
 fn free_thing(
     world: &World,
     e: &rwgpuengine_sim::Entity,
@@ -258,15 +265,16 @@ fn free_thing(
     instances: &mut Vec<Instance>,
     cards: &mut Vec<Card>,
     models: &mut Vec<Model>,
+    free_models: &mut FreeModels,
 ) {
     let Some(f) = &e.free else { return };
     let [x, y, z] = e.pos;
     let cell = e.cell();
     let mut top = z;
-    if let Some(shapes) = e.shapes.and_then(|n| world.shapes.get(n as usize)) {
+    if let Some((n, shapes)) = e.shapes.and_then(|n| Some((n, world.shapes.get(n as usize)?))) {
         let heading = Some(f.heading);
-        let fits = |m: &Model| Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.heading == heading;
-        let slot = models.iter().position(fits).unwrap_or_else(|| {
+        // In the order first met, as the models of things on cells are.
+        let slot = *free_models.entry((n, e.footprint, f.heading.to_bits())).or_insert_with(|| {
             models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn: 0, heading });
             models.len() - 1
         });

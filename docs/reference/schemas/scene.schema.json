@@ -23,6 +23,12 @@
           "maximum": 9223372036854775807,
           "description": "Overrides the project seed for this scene."
         },
+        "cell": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 1000000.0,
+          "description": "Metres a cell: how a free thing's `at` (metres) lies on the cells. Cell [x, y] is the square of this side whose middle is at [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. Default: 1."
+        },
         "systems": {
           "type": "array",
           "items": {
@@ -479,6 +485,27 @@
           "turn": {
             "enum": [0, 90, 180, 270],
             "description": "Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. Default: 0."
+          },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 3,
+            "description": "Stands free, off the grid, at this point in metres [x, y] or [x, y, z] (ADR 0035): moved by game code, drawn at any `heading`, found by the cell index in every cell its body (`radius`) touches. Instead of `pos`. A free thing has no cell rules: no mover, patrol, wander, trigger, solid, pushable, tile or block, and no `turn`."
+          },
+          "heading": {
+            "type": "number",
+            "minimum": -1000000.0,
+            "maximum": 1000000.0,
+            "description": "A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. Default: 0."
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1000000.0,
+            "description": "A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and \"who is near\" measures to its edge. Only with `at`. Default: 0.25."
           }
         },
         "additionalProperties": false

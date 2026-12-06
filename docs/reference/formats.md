@@ -84,6 +84,7 @@ Scene metadata.
 | `name` | string | — | Display name. Default: the file name. |
 | `doc` | string | — | What the scene is for. |
 | `seed` | integer ≥ 0 | — | Overrides the project seed for this scene. |
+| `cell` | number 0.001–1000000 | `1` | Metres a cell: how a free thing's `at` (metres) lies on the cells. Cell [x, y] is the square of this side whose middle is at [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. |
 | `systems` | ["...", ...] | — | The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none. |
 
 ### `[camera]`
@@ -149,6 +150,9 @@ A thing in the world. Starts from an optional prefab; keys here override it (com
 | `allow` | ["W....", ...] | — | Warning codes that are intended for this entity and should not be reported, e.g. `["W0201"]` for deliberately stacked solids. Errors cannot be allowed. |
 | `shape` | [[shape]] | — | What it is built of: solids with flat colors, one `[[shape]]` table each (in a scene: `[[entity.shape]]`, or `shape = [{ ... }]`). A list here replaces the prefab's. |
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. |
+| `at` | [x, y, z?] | — | Stands free, off the grid, at this point in metres [x, y] or [x, y, z] (ADR 0035): moved by game code, drawn at any `heading`, found by the cell index in every cell its body (`radius`) touches. Instead of `pos`. A free thing has no cell rules: no mover, patrol, wander, trigger, solid, pushable, tile or block, and no `turn`. |
+| `heading` | number -1000000–1000000 | `0` | A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. |
+| `radius` | number 0–1000000 | `0.25` | A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and "who is near" measures to its edge. Only with `at`. |
 
 ### `[[connect]]`
 
@@ -229,6 +233,8 @@ A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus
 | `allow` | ["W....", ...] | — | Warning codes that are intended for this entity and should not be reported, e.g. `["W0201"]` for deliberately stacked solids. Errors cannot be allowed. |
 | `shape` | [[shape]] | — | What it is built of: solids with flat colors, one `[[shape]]` table each (in a scene: `[[entity.shape]]`, or `shape = [{ ... }]`). A list here replaces the prefab's. |
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. |
+| `heading` | number -1000000–1000000 | `0` | A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. |
+| `radius` | number 0–1000000 | `0.25` | A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and "who is near" measures to its edge. Only with `at`. |
 | `place` | table: place \| [{ place }, ...] | — | Where a `spawn` may place a copy, besides inside the ground on free cells: `place = { on = ["river"], touching = ["road", "bridge"] }`. A list of such tables is several rules, and every one must hold. |
 
 
@@ -385,6 +391,8 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `frame` | integer ≥ 0 | — | When to check. Default: the last frame. |
 | `entity` | name | — | Entity to check, by name. |
 | `pos` | [x, y, z?] | — | Expected position: the entity's `pos`. With `prefab`, copies whose `pos` is this cell: the back corner of the footprint as covered, the cell with the lowest x and y, at any turn. |
+| `at` | [x, y, z?] | — | Expected place of a free thing, in metres, exactly: write what `rwgpu inspect` prints (the shortest text that reads back as the same number). |
+| `heading` | number | — | Expected heading of a free thing in degrees, exactly. |
 | `enabled` | bool | — | Expected enabled state. |
 | `solid` | bool | — | Expected solid state. |
 | `props` | table | — | Expected values of these props (others are ignored). |
@@ -456,6 +464,7 @@ single values are in the tables above.
 | cells covered in a scene | 4194304 | load | E0209 | Cells the entities of one scene cover, each `footprint` counted in full (2048 x 2048). The scene is read up to the [[entity]] table that goes over. |
 | prefab bytes copied in a scene | 134217728 | load | E0209 | Bytes of prefab files copied into the entities of one scene: each prefab's size, once for every entity made from it (128 MiB). The scene is read up to the [[entity]] table that goes over. |
 | cells of a spawned copy | 256 | load | E0209 | Cells that a prefab a `spawn` places may cover, its `footprint` x by y (16 x 16): placing a copy looks at each one. A scene that spawns a larger one is refused at the spawn. |
+| cells a free body can touch | 256 | load | E0209 | Cells of the cell index that a free thing's body (a circle of `radius`) can touch wherever it stands (16 x 16, a radius of up to 7.5 cells): every move of it leaves and enters each one. A larger `radius`, or a smaller `[scene] cell`, is refused. |
 | characters in a name | 128 | load | E0209 | Characters in a name or in a key. A file with a longer one is not read past its schema check. |
 | tables in a playtest | 100000 | load | E0209 | `[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run. |
 | shapes in a list | 64 | load | E0209 | `[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past its schema check. |
@@ -468,6 +477,7 @@ single values are in the tables above.
 | entities in a world | 1000000 | step | E0304 | Entities a world may hold, spawned ones included (no entity is ever removed). A spawn beyond it is not placed; the step stops there and drops the signals still queued. |
 | taps per step | 256 | step | E0305 | Taps applied in one step, from a playtest or a player. The first ones are applied in order; the rest are not looked at. |
 | road cells searched per step | 200000 | step | E0306 | Road cells the searches of game code's road questions reach in one step (a search is made once for a goal and kept until a road changes). Past it, the road network answers `Cut` for the rest of the step. |
+| cells searched for near things per step | 250000 | step | E0307 | Cells of the cell index that game code's questions "who is within this distance of this point" look at in one step (a question looks at the cells its circle touches, and one more all round). Past it, the question answers nothing for the rest of the step. |
 | events of one kind per step | 256 | events | — | `moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest are counted, one `omitted` event per kind says how many, and the entities a run watches (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and always written. |
 | events kept | 100000 | events | — | Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask for an earlier frame (`--frame`, `--since`) to see them. |
 
@@ -530,6 +540,16 @@ turn when the copy is placed: `turn = { entity = "tool", prop = "facing" }`, an 
 (whole quarter turns count and the number wraps, so a Turn button is one `add` of 90). The turned footprint
 is what is checked against the ground, the terrain and what stands there, and
 `rwgpu inspect --place workshop@3,4,90` answers for a turned copy.
+
+**Free places.** A thing stands on cells (`pos`, `turn`, `footprint`), as above, or **stands free**, off the
+grid: `at = [x, y]` (or `[x, y, z]`) in metres instead of `pos`, `heading` in degrees at any angle (from +x
+toward +y, as `turn`; 0 when not written), and a body, a circle of `radius` metres (0.25). `[scene] cell` is
+how many metres a cell is (1 when not written): cell [x, y] is the square of that side whose middle is at
+[x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. A free thing is drawn
+at its point and heading (its shapes turn about the middle of its footprint) and is found by game code's
+`near`; it blocks nothing, takes no cell and has none of the cell rules: no mover, patrol, wander, trigger,
+solid, pushable, tile, block or `turn` (E0105). **Only game code moves it** (see "Game code in Rust").
+`rwgpu inspect` prints `at` and `heading` as the shortest text that reads back as the same number.
 
 **Spawning.** `action = "spawn"` with `prefab` places a new copy of the prefab where the signal happened: on
 the tapped cell for `from = "ground"`, else on the emitter's cell (its back corner there). Every covered cell

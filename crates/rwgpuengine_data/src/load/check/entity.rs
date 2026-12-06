@@ -119,10 +119,7 @@ pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cel
                 ),
             )
             .at(src, place)
-            .hint(format!(
-                "a `radius` of at most {} metres, or larger cells (`[scene] cell = {cell}`)",
-                7.5 * cell
-            )),
+            .hint(format!("a `radius` of at most {} metres, or larger cells (`[scene] cell = {cell}`)", 7.5 * cell)),
         );
     }
 }

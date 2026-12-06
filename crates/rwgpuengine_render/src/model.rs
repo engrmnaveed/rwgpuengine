@@ -336,6 +336,42 @@ mod tests {
     }
 
     #[test]
+    fn a_free_thing_at_a_right_angle_is_the_thing_on_cells_at_that_quarter_turn() {
+        // Heading and `turn` both go from +x toward +y (ADR 0035): heading 90 k
+        // is k quarter turns, its square's middle on the footprint's middle.
+        for kind in ShapeKind::ALL {
+            for own in 0..4 {
+                let s = shape(kind, [0.5, 0.25, 0.5], [2.0, 1.5, 1.25], own);
+                for turn in 0..4u8 {
+                    let covered = if turn % 2 == 0 { [3, 2] } else { [2, 3] };
+                    let on_cells = bake(&model(vec![s], covered, turn), &Light::DEFAULT);
+                    let free = Model { heading: Some(f64::from(turn) * 90.0), ..model(vec![s], [3, 2], 0) };
+                    let half = free_half([3, 2]);
+                    let off = [half - f64::from(covered[0]) / 2.0, half - f64::from(covered[1]) / 2.0];
+                    let free = bake(&free, &Light::DEFAULT);
+                    let what = format!("{kind:?} turned {own}, at {turn} quarter turns");
+                    assert_eq!(
+                        (free.points.len(), free.corners, free.faces.len()),
+                        (on_cells.points.len(), on_cells.corners.clone(), on_cells.faces.len()),
+                        "{what}"
+                    );
+                    for (p, q) in free.points.iter().zip(&on_cells.points) {
+                        let moved = [f64::from(p[0]) - off[0], f64::from(p[1]) - off[1], f64::from(p[2])];
+                        assert!(
+                            moved.iter().zip(q).all(|(a, b)| (a - f64::from(*b)).abs() < 1e-5),
+                            "{what}: {moved:?} {q:?}"
+                        );
+                    }
+                    for (f, g) in free.faces.iter().zip(&on_cells.faces) {
+                        let (a, b) = ([f.color.r, f.color.g, f.color.b], [g.color.r, g.color.g, g.color.b]);
+                        assert!(a.iter().zip(&b).all(|(x, y)| x.abs_diff(*y) <= 1), "{what}: {a:?} {b:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_box_has_the_faces_and_colors_of_a_block() {
         let light = Light::DEFAULT;
         let s = shape(ShapeKind::Box, [0.25, 0.5, 0.0], [1.5, 1.0, 2.0], 0);
