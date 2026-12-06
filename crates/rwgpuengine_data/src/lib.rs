@@ -8,11 +8,13 @@
 //! - [`schema`]: the format registry: validation, defaults, JSON Schema, docs.
 //! - [`defs`]: typed definitions the simulation is built from.
 //! - [`load`]: the virtual file set, loaders and `check_project`.
+//! - [`template`]: a template's file (ADR 0033), read by `rwgpu` and the gate.
 
 pub mod defs;
 pub mod load;
 pub mod node;
 pub mod schema;
+pub mod template;
 
 pub use defs::*;
 pub use load::{CheckReport, PROJECT_FILE, SceneLoader, Vfs, check_project, load_playtest, load_project};

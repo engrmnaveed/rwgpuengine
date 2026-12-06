@@ -37,14 +37,25 @@ fn section(out: &mut String, h: &str, title: &str, intro: &str, specs: &[&Spec])
     }
 }
 
-/// File format reference.
+/// File format reference: a project's files, then the engine's own
+/// template file (not in a project's AGENTS.md, which holds only the first).
 pub fn formats_markdown() -> String {
-    format!(
+    let mut out = format!(
         "{GENERATED}\n# rwgpu {} file formats\n\nAll files are TOML. Unknown keys are errors (E0103), never ignored. \
          Paths are relative to the project root (the folder with rwgpu.toml).\n{}",
         rwgpuengine_core::ENGINE_VERSION,
         formats_body("##")
-    )
+    );
+    section(
+        &mut out,
+        "##",
+        "Templates: templates/NAME/template.toml",
+        "Not a file of a game project: a file of the engine's repository (ADR 0033). Each template's folder holds \
+         it and the starter project, the folder `starter`; both are held inside `rwgpu`, and `rwgpu templates` \
+         lists them.",
+        &[&schema::TEMPLATE_FILE, &schema::TEMPLATE],
+    );
+    out
 }
 
 /// Format sections with headings at level `h` (`"##"`), specs one deeper.
@@ -793,7 +804,7 @@ mod tests {
     #[test]
     fn the_agents_md_example_really_works() {
         let mut vfs = Vfs::new();
-        for (path, text) in crate::commands::template_files("t") {
+        for (path, text) in crate::templates::GRID_BUILDER.files("t") {
             if path.ends_with(".toml") {
                 vfs.insert(path, text);
             }

@@ -1,0 +1,12 @@
+# The grid builder, the engine's first template (docs/decisions/0033-templates-and-their-budgets.md).
+# `rwgpu new` starts from it when no template is named. Its starter project is the folder `starter`
+# beside this file; its budgets are the table [template.grid-builder] of budgets.toml.
+# Reference: `rwgpu explain template`.
+
+[template]
+name = "grid-builder"
+kind = "A builder on a grid"
+about = "A 3D world of simple shapes on a grid of cells, seen through an isometric or a perspective camera: builders, puzzles and small towns, played in a browser on a tablet as well as in a window."
+parts = ["grid", "shapes", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player"]
+budgets = "grid-builder"
+reference_game = "examples/river_town"
