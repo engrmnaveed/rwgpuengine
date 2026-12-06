@@ -510,7 +510,12 @@ impl Pack {
     }
     /// Reads `textures.pack` from the level's folder of fetched files.
     pub fn from_level() -> Result<Pack, String> {
-        let dir = crate::level::get().assets.clone().ok_or("levels 1 and above need SPIKE_ASSETS, the folder `realism/fetch.sh` filled")?;
+        let level = crate::level::get();
+        if level.rule_textures && level.assets.is_none() {
+            // Made by rule in the process: no file at all (level 4's default).
+            return Ok(build_rule(512));
+        }
+        let dir = level.assets.clone().ok_or("levels 1 to 3 need SPIKE_ASSETS, the folder `realism/fetch.sh` filled")?;
         let path = format!("{dir}/textures.pack");
         let b = std::fs::read(&path).map_err(|e| format!("cannot read {path}: {e} (make it with `ow realism pack {dir}`)"))?;
         Pack::from_bytes(&b)

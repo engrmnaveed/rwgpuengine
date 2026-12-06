@@ -386,7 +386,6 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
     }
     // The CPU reference: structure and look, against the GPU's frame with 1 sample.
     let gpu1 = Gpu::new(device, queue, scene, textures, w, h, 1, 1);
-    let flat = scene.flat();
     println!("\n## The CPU reference at {w} x {h} against the GPU's frame (1 sample)");
     println!("| camera | time | CPU reference | owners apart | of them not on an edge | CPU picture | look: GPU against CPU reference |");
     println!("|---|---|---|---|---|---|---|");
@@ -394,7 +393,7 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
         let cam = district::camera(plan, cam_name, w, h).unwrap();
         let env = district::time_of_day(time).unwrap();
         let t = Instant::now();
-        let reference = refcpu::render_flat(scene, &flat, cam, &env, textures);
+        let reference = refcpu::render_flat(scene, &scene.flat_for(&cam), cam, &env, textures);
         let cpu_ms = t.elapsed().as_secs_f64() * 1e3;
         let (rgba, owners) = run.pixels(&gpu1, &cam, &env);
         let (apart, inside) = compare::structure(&reference.owner, &owners, w as usize, h as usize);

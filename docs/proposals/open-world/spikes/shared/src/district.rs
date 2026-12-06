@@ -386,10 +386,10 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let roof = o.mat(pick(&mut rng, &["#9a5342", "#5f646b", "#84463a"]), "tiles", 0.8, 0.0);
             let door_bay = rng.below((w / BAY) as u32) as f32;
             let door = o.mat(pick(&mut rng, &["#3d2a20", "#27412f", "#5a2424", "#2a3550"]), "planks", 0.6, 0.0);
-            let l2 = crate::level::get().look() && detail == 0;
+            let l2 = crate::level::get().look() && detail != 1;
             o.add(Kind::Box, if l2 { [0.0, REC, 0.0] } else { [0.0, 0.0, 0.0] }, if l2 { [w, d - REC, h] } else { [w, d, h] }, wall);
             o.add(Kind::Roof, [0.0, -0.35, h], [w, d + 0.7, 2.3], roof);
-            if detail == 0 {
+            if detail != 1 {
                 let brick = o.mat("#a8644e", "brick", 0.9, 0.0);
                 let stone = o.mat("#b9b5ad", "concrete", 0.9, 0.0);
                 if l2 {
@@ -432,12 +432,12 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let wall = o.mat(pick(&mut rng, &["#d8cdb8", "#c7b9a2", "#b9c2c4", "#dfd2c2", "#c9a48c"]), "windows", 0.9, 0.0);
             let front = o.mat(pick(&mut rng, &["#3f4a52", "#5b4636", "#2f4f45", "#6a3030", "#3a3f66"]), "shopfront", 0.5, 0.0);
             let cap = o.mat("#8c8c88", "concrete", 0.9, 0.0);
-            let l2 = crate::level::get().look() && detail == 0;
+            let l2 = crate::level::get().look() && detail != 1;
             o.add(Kind::Box, [0.0, 0.0, 0.0], [w, d, BAY], front);
             o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
             let cap = if l2 { o.mat(["#8c8c88", "#7a746c", "#9a958c", "#6f7276", "#857a6e"][(lot.seed % 5) as usize], "concrete", 0.9, 0.0) } else { cap };
             o.add(Kind::Box, [0.0, -0.15, h], [w, d + 0.3, 0.35], cap);
-            if detail == 0 {
+            if detail != 1 {
                 let sign = o.mat(pick(&mut rng, &["#e04a3a", "#2e8fd0", "#f0b429", "#39a86b", "#d95fa5", "#f2f2f2"]), "plain", 0.5, 1.6);
                 let awning = o.mat(pick(&mut rng, &["#b33a2e", "#2f6f9a", "#2f7a55", "#c98a1e"]), "stripes", 0.8, 0.0);
                 let metal = o.mat("#9aa0a4", "metal", 0.4, 0.0);
@@ -479,12 +479,12 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let wall = o.mat(pick(&mut rng, &["#a9bac7", "#c2bcb0", "#93a0ac", "#cfd3d6", "#b0a595"]), "windows", 0.6, 0.0);
             let lobby = o.mat("#2c3338", "shopfront", 0.3, 0.0);
             let cap = o.mat("#7d7f80", "concrete", 0.9, 0.0);
-            let l2 = crate::level::get().look() && detail == 0;
+            let l2 = crate::level::get().look() && detail != 1;
             o.add(Kind::Box, [0.0, 0.0, 0.0], [w, d, BAY], lobby);
             o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
             let cap = if l2 { o.mat(["#7d7f80", "#6c6964", "#8e8a84", "#62666a", "#77706a"][(lot.seed % 5) as usize], "concrete", 0.9, 0.0) } else { cap };
             o.add(Kind::Box, [-0.2, -0.2, h], [w + 0.4, d + 0.4, 0.5], cap);
-            if detail == 0 {
+            if detail != 1 {
                 let metal = o.mat("#9aa0a4", "metal", 0.4, 0.0);
                 let dark = o.mat("#3a3f44", "metal", 0.4, 0.0);
                 o.add(Kind::Box, [w * 0.5 - 2.4, -1.8, BAY - 0.25], [4.8, 1.8, 0.22], dark);
@@ -609,7 +609,7 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
         if zone == Zone::Park {
             let grass = o.mat("#5f9440", "grass", 1.0, 0.0);
             o.add(Kind::Box, [lo[0] + 1.0, lo[1] + 1.0, KERB], [bw - 2.0, bh - 2.0, 0.05], grass);
-            if crate::level::get().look() && detail == 0 {
+            if crate::level::get().look() && detail != 1 {
                 // Level 2: paths across the park, crossing in its middle.
                 let path = o.mat("#b8a684", "dirt", 1.0, 0.0);
                 o.add(Kind::Box, [lo[0] + 1.0, lo[1] + bh / 2.0 - 1.5, KERB], [bw - 2.0, 3.0, 0.07], path);
@@ -634,7 +634,7 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
         if let Some((at, radius, c)) = kit.lamp_light {
             lamps.push(Lamp { pos: xf.point(at), radius, color: c });
         }
-        if detail == 0 {
+        if detail != 1 {
             let owner = scene.owner(format!("lamp {bx}.{by}.{n}"));
             mesh.append(&kit.lamp, &xf, owner - 1);
         }
@@ -649,7 +649,7 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
             }
         }
         let owner = scene.owner(format!("tree {bx}.{by}.{n}"));
-        if detail == 0 || n % 2 == 0 {
+        if detail != 1 || n % 2 == 0 {
             mesh.append(&kit.tree, &xf, owner - 1);
         }
     };
@@ -665,13 +665,13 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
             }
         }
     }
-    if crate::level::get().look() && detail == 0 {
+    if crate::level::get().look() && detail != 1 {
         let things = street_things(plan, scene, bx, by);
         let owner = scene.owner(format!("street things {bx}.{by}"));
         mesh.append(&things, &Xf::ID, owner - 1);
     }
     let (clo, chi) = mesh.bounds();
-    Chunk { mesh, lo: clo, hi: chi }
+    Chunk { mesh, lo: clo, hi: chi, band: 0 }
 }
 
 /// Level 2: what stands on a block's pavement besides lamps and trees, made by rule: kerb stones,
@@ -847,7 +847,7 @@ pub fn roads(plan: &Plan, scene: &mut Scene) -> Chunk {
         v.owner = owner - 1;
     }
     let (lo, hi) = mesh.bounds();
-    Chunk { mesh, lo, hi }
+    Chunk { mesh, lo, hi, band: 0 }
 }
 
 /// The five moving parts of a walking person at a point of its stride (`phase` in turns).
@@ -872,10 +872,28 @@ pub fn build_with(plan: &Plan, kit: &Kit, detail: u32) -> (Scene, Installed) {
     let mut lamps = Vec::new();
     let r = roads(plan, &mut scene);
     scene.chunks.push(r);
+    let by_distance = crate::level::get().has(crate::level::DISTANCE) && detail == 0;
     for by in 0..plan.blocks[1] {
         for bx in 0..plan.blocks[0] {
-            let c = block(plan, &mut scene, &installed, bx, by, detail, &mut lamps);
-            scene.chunks.push(c);
+            if !by_distance {
+                let c = block(plan, &mut scene, &installed, bx, by, detail, &mut lamps);
+                scene.chunks.push(c);
+                continue;
+            }
+            // Level 4: the block three times, near (detail 0), full (2) and bare (1), each drawn
+            // only at its distance; the three name their things alike, so an owner is one thing.
+            let start = scene.owners.len();
+            let mut near = block(plan, &mut scene, &installed, bx, by, 0, &mut lamps);
+            let named = scene.owners.clone();
+            near.band = 1;
+            scene.chunks.push(near);
+            for (detail, band) in [(2, 2), (1, 3)] {
+                scene.owners.truncate(start);
+                let mut c = block(plan, &mut scene, &installed, bx, by, detail, &mut Vec::new());
+                c.band = band;
+                scene.chunks.push(c);
+            }
+            scene.owners = named;
         }
     }
     for by in 0..plan.blocks[1] {

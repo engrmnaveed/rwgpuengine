@@ -266,6 +266,37 @@ pub struct Chunk {
     pub mesh: Mesh,
     pub lo: [f32; 3],
     pub hi: [f32; 3],
+    /// Level 4's detail by distance: 0 always drawn; 1 near, 2 full, 3 bare, each drawn only at
+    /// its distance from the camera (`band_for`).
+    pub band: u8,
+}
+
+/// Level 4: within this many metres of the camera a block is drawn near (all its detail); within
+/// `FULL_UNTIL` with level 2's detail; beyond, bare.
+pub const NEAR_UNTIL: f32 = 90.0;
+pub const FULL_UNTIL: f32 = 260.0;
+
+/// The band a box is drawn in from `eye`: by the distance to its nearest point.
+pub fn band_for(eye: [f32; 3], lo: [f32; 3], hi: [f32; 3]) -> u8 {
+    let mut d2 = 0.0;
+    for k in 0..3 {
+        let d = (lo[k] - eye[k]).max(eye[k] - hi[k]).max(0.0);
+        d2 += d * d;
+    }
+    if d2 < NEAR_UNTIL * NEAR_UNTIL {
+        1
+    } else if d2 < FULL_UNTIL * FULL_UNTIL {
+        2
+    } else {
+        3
+    }
+}
+
+impl Chunk {
+    /// Whether this chunk is drawn from `eye` (both renderers ask the same question).
+    pub fn shown(&self, eye: [f32; 3]) -> bool {
+        self.band == 0 || self.band == band_for(eye, self.lo, self.hi)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -303,9 +334,19 @@ impl Scene {
     }
     /// Everything as one mesh in world coordinates: what the CPU reference draws.
     pub fn flat(&self) -> Mesh {
+        self.flat_from(None)
+    }
+    /// What the CPU reference draws from `cam`: with level 4's detail by distance, the band of each
+    /// block that the camera's distance asks for.
+    pub fn flat_for(&self, cam: &Camera) -> Mesh {
+        self.flat_from(Some(cam.eye))
+    }
+    fn flat_from(&self, eye: Option<[f32; 3]>) -> Mesh {
         let mut all = Mesh::default();
         for c in &self.chunks {
-            all.append(&c.mesh, &Xf::ID, u32::MAX);
+            if eye.is_none_or(|e| c.shown(e)) {
+                all.append(&c.mesh, &Xf::ID, u32::MAX);
+            }
         }
         for i in &self.insts {
             all.append(&self.models[i.model as usize], &i.xf, i.owner);

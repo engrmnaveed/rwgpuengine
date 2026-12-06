@@ -44,6 +44,18 @@ struct Draw {
     instances: std::ops::Range<u32>,
     /// The box a chunk fills; `None` for copies of a model (never culled here).
     bounds: Option<([f32; 3], [f32; 3])>,
+    /// Level 4's detail by distance: the chunk's band (0: always drawn).
+    band: u8,
+}
+
+impl Draw {
+    /// Whether this draw is drawn from `eye`: the question `Chunk::shown` asks.
+    fn shown(&self, eye: [f32; 3]) -> bool {
+        match self.bounds {
+            Some((lo, hi)) if self.band != 0 => self.band == ow_shared::scene::band_for(eye, lo, hi),
+            _ => true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -275,7 +287,9 @@ impl Gpu {
         let inst = instance_bytes(scene, variant);
         for c in &scene.chunks {
             let (indices, base_vertex) = add(&c.mesh, &mut verts, &mut idx);
-            draws.push(Draw { indices, base_vertex, instances: 0..1, bounds: Some(c.mesh.bounds()) });
+            // The band is chosen from the chunk's own box, as `Chunk::shown` does.
+            let bounds = if c.band == 0 { c.mesh.bounds() } else { (c.lo, c.hi) };
+            draws.push(Draw { indices, base_vertex, instances: 0..1, bounds: Some(bounds), band: c.band });
         }
         let mut n_inst = 1u32;
         for (k, m) in scene.models.iter().enumerate() {
@@ -283,7 +297,7 @@ impl Gpu {
             let first = n_inst;
             n_inst += scene.insts.iter().filter(|i| i.model as usize == k).count() as u32;
             if n_inst > first {
-                draws.push(Draw { indices, base_vertex, instances: first..n_inst, bounds: None });
+                draws.push(Draw { indices, base_vertex, instances: first..n_inst, bounds: None, band: 0 });
             }
         }
         let mesh_bytes = (verts.len() + idx.len() + inst.len()) as u64;
@@ -615,6 +629,9 @@ impl Gpu {
                 pass.set_vertex_buffer(1, self.inst.slice(..));
                 pass.set_index_buffer(self.ib.slice(..), wgpu::IndexFormat::Uint32);
                 for d in &self.draws {
+                    if !d.shown(cam.eye) {
+                        continue;
+                    }
                     // A chunk whose box lies wholly beside this map's square casts nothing into it.
                     if let Some((lo, hi)) = d.bounds {
                         let (mut min, mut max) = ([f32::MAX; 2], [f32::MIN; 2]);
@@ -682,6 +699,9 @@ impl Gpu {
             let side = |a: [f32; 3], s: f32, t: f32| [cam.fwd[0] * t + a[0] * s, cam.fwd[1] * t + a[1] * s, cam.fwd[2] * t + a[2] * s];
             let planes = [side(cam.right, 1.0, tx), side(cam.right, -1.0, tx), side(cam.up, 1.0, cam.tan_y), side(cam.up, -1.0, cam.tan_y), cam.fwd];
             for d in &self.draws {
+                if !d.shown(cam.eye) {
+                    continue;
+                }
                 if let Some((lo, hi)) = d.bounds {
                     let outside = planes.iter().any(|n| {
                         // The corner of the box that lies farthest along the plane's direction.
@@ -710,6 +730,7 @@ impl Gpu {
         let planes = [side(cam.right, 1.0, tx), side(cam.right, -1.0, tx), side(cam.up, 1.0, cam.tan_y), side(cam.up, -1.0, cam.tan_y), cam.fwd];
         self.draws
             .iter()
+            .filter(|d| d.shown(cam.eye))
             .filter(|d| {
                 let Some((lo, hi)) = d.bounds else { return true };
                 !planes.iter().any(|n| {

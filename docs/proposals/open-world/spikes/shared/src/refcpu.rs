@@ -592,7 +592,7 @@ pub fn encode(c: [f32; 3]) -> [u8; 3] {
 
 /// The whole reference frame of a scene.
 pub fn render(scene: &Scene, cam: Camera, env: &Env, textures: &Textures) -> Picture {
-    render_flat(scene, &scene.flat(), cam, env, textures)
+    render_flat(scene, &scene.flat_for(&cam), cam, env, textures)
 }
 
 /// [`render`] with the scene's mesh already flattened (`scene.flat()`), for several frames.
