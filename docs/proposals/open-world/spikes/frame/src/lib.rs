@@ -103,6 +103,8 @@ pub struct Gpu {
     skin: (u32, u32),
     /// Level 4's leaf cards are cut out (the shadow passes then bind the materials).
     leaves: bool,
+    /// Level 4's part `memory`: normals in 8 bits.
+    bytes8: bool,
     /// Bytes held on the GPU: meshes, textures, shadow maps, the frame's own targets.
     pub mesh_bytes: u64,
     pub texture_bytes: u64,
@@ -144,6 +146,9 @@ struct Level2 {
 pub const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const NORMALS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+/// Level 4's part `memory`: the same targets in 8 bits.
+const NORMALS8: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+const AO8: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 fn sampled_target(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat, samples: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
@@ -161,6 +166,7 @@ fn sampled_target(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFo
 fn bytes_per_pixel(f: wgpu::TextureFormat) -> u64 {
     match f {
         wgpu::TextureFormat::Rgba16Float => 8,
+        wgpu::TextureFormat::R8Unorm => 1,
         _ => 4,
     }
 }
@@ -329,12 +335,17 @@ impl Gpu {
         let tex_view = tex.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
         // Level 2: the relief beside the colors, and the shadow in corners the main pass reads.
         let level2 = ow_shared::level::get().look() && !textures.relief.is_empty();
+        // Level 4's part `memory`: with every layer made by rule the relief is flat everywhere,
+        // so none is held; the corner shadow and the normals are kept in 8 bits.
+        let bytes8 = ow_shared::level::get().has(ow_shared::level::MEMORY);
+        let relief_held = level2 && !(bytes8 && ow_shared::level::get().rule_textures);
+        let (normals_format, ao_format) = if bytes8 { (NORMALS8, AO8) } else { (NORMALS, AO_FORMAT) };
         let dummy_layers = vec![vec![vec![128u8, 128, 0, 0]]];
-        let relief = layer_array(device, queue, if level2 { size } else { 1 }, if level2 { &textures.relief } else { &dummy_layers });
+        let relief = layer_array(device, queue, if relief_held { size } else { 1 }, if relief_held { &textures.relief } else { &dummy_layers });
         let relief_view = relief.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
         let ao_scale = if ow_shared::level::get().ao_half { 2 } else { 1 };
         let (aw, ah) = (w.div_ceil(ao_scale), h.div_ceil(ao_scale));
-        let ao_tex = if level2 { sampled_target(device, aw, ah, AO_FORMAT, 1) } else { sampled_target(device, 1, 1, AO_FORMAT, 1) };
+        let ao_tex = if level2 { sampled_target(device, aw, ah, ao_format, 1) } else { sampled_target(device, 1, 1, AO_FORMAT, 1) };
         let ao_view = ao_tex.create_view(&Default::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -547,7 +558,13 @@ impl Gpu {
             let one = wgpu::MultisampleState::default();
             let ms = wgpu::MultisampleState { count: samples, ..Default::default() };
             let target_of = |format: wgpu::TextureFormat| [Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })];
-            let pre_pipe = pipe_t("vs", if leaves { "fs_pre_cut" } else { "fs_pre" }, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(NORMALS), one, &main_layout);
+            let pre_fs = match (bytes8, leaves) {
+                (false, false) => "fs_pre",
+                (false, true) => "fs_pre_cut",
+                (true, false) => "fs_pre8",
+                (true, true) => "fs_pre8_cut",
+            };
+            let pre_pipe = pipe_t("vs", pre_fs, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(normals_format), one, &main_layout);
             let main_fs = match (samples == 1, leaves) {
                 (true, false) => "fs_hdr",
                 (false, false) => "fs_hdr_color",
@@ -557,7 +574,7 @@ impl Gpu {
             let main2 = pipe_t("vs", main_fs, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, hdr_targets, ms, &main_layout);
             let sky2 = pipe_t("vs_sky", if samples == 1 { "fs_sky_hdr" } else { "fs_sky_hdr_color" }, None, depth_state(at_the_back, false), &[], hdr_targets, ms, &main_layout);
             let full = |fs: &str, format: wgpu::TextureFormat| pipe_t("vs_full", fs, None, None, &[], &target_of(format), one, &post_pl);
-            let (ao_pipe, blur_pipe) = (full("fs_ao", AO_FORMAT), full("fs_ao_blur", AO_FORMAT));
+            let (ao_pipe, blur_pipe) = (full("fs_ao", ao_format), full("fs_ao_blur", ao_format));
             let (down_first, down, up, fin) = (full("fs_down_first", HDR), full("fs_down", HDR), full("fs_up", HDR), full("fs_final", COLOR));
             // Targets, and the bytes they hold.
             let counted = std::cell::Cell::new(0u64);
@@ -565,9 +582,9 @@ impl Gpu {
                 counted.set(counted.get() + w as u64 * h as u64 * bytes_per_pixel(format) * n as u64);
                 sampled_target(device, w, h, format, n).create_view(&Default::default())
             };
-            let pre_normal = made(w, h, NORMALS, 1);
+            let pre_normal = made(w, h, normals_format, 1);
             let pre_depth = made(w, h, DEPTH, 1);
-            let ao_raw = made(aw, ah, AO_FORMAT, 1);
+            let ao_raw = made(aw, ah, ao_format, 1);
             let hdr = made(w, h, HDR, 1);
             let hdr_msaa = (samples > 1).then(|| made(w, h, HDR, samples));
             let mut sizes = Vec::new();
@@ -618,7 +635,7 @@ impl Gpu {
             Level2 { pre_pipe, pre_normal, pre_depth, ao_pipe, blur_pipe, ao_raw, ao: ao_view.clone(), ao_bind, blur_bind, main_pipe: main2, sky_pipe: sky2, hdr, hdr_msaa, down_first, down, up, fin, downs, ups, down_binds, up_binds, final_bind, ssr }
         });
         if level2 {
-            l2_bytes += aw as u64 * ah as u64 * 4;
+            l2_bytes += aw as u64 * ah as u64 * bytes_per_pixel(ao_format);
         }
         Gpu {
             w,
@@ -649,8 +666,9 @@ impl Gpu {
             ao_scale,
             skin: (skin_first, per_copy),
             leaves,
+            bytes8,
             mesh_bytes,
-            texture_bytes: textures.bytes() as u64 + if level2 { textures.relief_bytes() as u64 } else { 0 },
+            texture_bytes: textures.bytes() as u64 + if relief_held { textures.relief_bytes() as u64 } else { 0 },
             shadow_bytes: 2 * (SHADOW_SIZE as u64) * (SHADOW_SIZE as u64) * 4,
             // The color, then the owners and the depth (1 sample), or the depth and the color of
             // every sample (4 samples; at level 2 the color of every sample is in `l2_bytes`).
@@ -687,7 +705,7 @@ impl Gpu {
             bytes.extend(v.to_le_bytes());
         }
         bytes.extend(f32s(&[env.exposure, env.clouds, env.bloom, cam.near, env.lamp_gain, env.window_glow, self.tex_size as f32, self.ao_scale as f32]));
-        for v in [self.skin.0, self.skin.1, env.wet.to_bits(), 0] {
+        for v in [self.skin.0, self.skin.1, env.wet.to_bits(), self.bytes8 as u32] {
             bytes.extend(v.to_le_bytes());
         }
         assert_eq!(bytes.len(), 448, "the globals' size");

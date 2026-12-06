@@ -19,7 +19,7 @@ struct Globals {
   grid_n: vec4<u32>,   // cells along x, along y, shadow map size, flags
   look: vec4<f32>,     // level 2: exposure, clouds, bloom, the camera's near plane
   look2: vec4<f32>,    // level 2: lamp gain, window glow, the texture layers' size, the corner shadow's scale (1 or 2)
-  skin: vec4<u32>,     // level 4: the first skinned copy's instance, bones a copy, 0, 0
+  skin: vec4<u32>,     // level 4: the first skinned copy's instance, bones a copy, the wet's bits, normals in 8 bits
 };
 struct Material { color_rough: vec4<f32>, tex_glow: vec4<f32> };
 struct Lamp { pos_radius: vec4<f32>, color: vec4<f32> };
@@ -251,18 +251,39 @@ fn hash3(x: u32, y: u32, seed: u32) -> u32 {
   h = h * 0x297A2D39u;
   return h ^ (h >> 15u);
 }
+const WEAR: u32 = 16384u;
+const LIGHT: u32 = 32768u;
 // `look2::puddles`.
-fn puddles(x: f32, y: f32) -> f32 {
-  let fx = x / 2.5;
-  let fy = y / 2.5;
+fn puddles(x: f32, y: f32) -> f32 { return noise2(x / 2.5, y / 2.5, 733u); }
+// `look2::wear`.
+fn wear(pos: vec3<f32>, ng: vec3<f32>) -> f32 {
+  if (abs(ng.z) < 0.3) {
+    let along = pos.x * abs(ng.y) + pos.y * abs(ng.x);
+    let foot = (1.0 - smooth01(0.0, 1.5, pos.z - 0.15)) * (0.22 + 0.12 * noise2(along / 1.7, 0.5, 761u));
+    let streak = smooth01(0.55, 0.9, noise2(along / 0.32, pos.z / 3.8, 767u)) * 0.16;
+    return max(foot, streak);
+  } else if (ng.z > 0.9) {
+    return smooth01(0.35, 0.8, noise2(pos.x / 6.0, pos.y / 6.0, 773u)) * 0.18;
+  }
+  return 0.0;
+}
+// `look2::haze_colour`.
+fn haze_colour(v: vec3<f32>) -> vec3<f32> {
+  if ((g.grid_n.w & LIGHT) == 0u) { return g.horizon.rgb; }
+  let toward = max(-dot(v, g.sun_dir.xyz), 0.0);
+  let t2 = toward * toward;
+  return g.horizon.rgb + g.sun.rgb * (0.06 * t2 * t2 * (1.0 - g.sun_dir.w));
+}
+// `look2::noise2`.
+fn noise2(fx: f32, fy: f32, seed: u32) -> f32 {
   let ix = floor(fx);
   let iy = floor(fy);
   let tx = fx - ix;
   let ty = fy - iy;
-  let h00 = f32(hash3(bitcast<u32>(i32(ix)), bitcast<u32>(i32(iy)), 733u) & 1023u) / 1023.0;
-  let h10 = f32(hash3(bitcast<u32>(i32(ix + 1.0)), bitcast<u32>(i32(iy)), 733u) & 1023u) / 1023.0;
-  let h01 = f32(hash3(bitcast<u32>(i32(ix)), bitcast<u32>(i32(iy + 1.0)), 733u) & 1023u) / 1023.0;
-  let h11 = f32(hash3(bitcast<u32>(i32(ix + 1.0)), bitcast<u32>(i32(iy + 1.0)), 733u) & 1023u) / 1023.0;
+  let h00 = f32(hash3(bitcast<u32>(i32(ix)), bitcast<u32>(i32(iy)), seed) & 1023u) / 1023.0;
+  let h10 = f32(hash3(bitcast<u32>(i32(ix + 1.0)), bitcast<u32>(i32(iy)), seed) & 1023u) / 1023.0;
+  let h01 = f32(hash3(bitcast<u32>(i32(ix)), bitcast<u32>(i32(iy + 1.0)), seed) & 1023u) / 1023.0;
+  let h11 = f32(hash3(bitcast<u32>(i32(ix + 1.0)), bitcast<u32>(i32(iy + 1.0)), seed) & 1023u) / 1023.0;
   let sx = tx * tx * (3.0 - 2.0 * tx);
   let sy = ty * ty * (3.0 - 2.0 * ty);
   let top = h00 + (h10 - h00) * sx;
@@ -362,6 +383,7 @@ fn look2(i: VOut) -> vec3<f32> {
   if ((flags & WET) != 0u && ng.z > 0.9 && i.pos.z < 0.4) { wet = bitcast<f32>(g.skin.z); }
   var pud = 0.0;
   if (wet > 0.0) { pud = smooth01(0.5, 0.7, puddles(i.pos.x, i.pos.y)); albedo = albedo * (1.0 - 0.5 * wet); }
+  if ((flags & WEAR) != 0u) { albedo = albedo * (1.0 - wear(i.pos, ng)); }
   var n = ng;
   var rough = m.color_rough.a;
   if ((flags & RELIEF) != 0u && sampled_relief.a > 0.5) {
@@ -380,9 +402,14 @@ fn look2(i: VOut) -> vec3<f32> {
   let ndl = min(max(dot(n, g.sun_dir.xyz), 0.0), max(dot(ng, g.sun_dir.xyz), 0.0) * 4.0);
   var occ = 1.0;
   if ((flags & AO) != 0u) { occ = textureLoad(ao_tex, vec2<i32>(i.clip.xy) / i32(g.look2.w), 0).r; }
-  let amb = mix(g.ground.rgb, g.sky.rgb, n.z * 0.5 + 0.5) * occ;
+  var amb = mix(g.ground.rgb, g.sky.rgb, n.z * 0.5 + 0.5) * occ;
   var lit = 1.0;
   if ((flags & SHADOW) != 0u) { lit = shadow(i.pos, ng, dot(i.pos - g.eye.xyz, g.fwd.xyz)); }
+  if ((flags & LIGHT) != 0u) {
+    let bounce = 0.28 * max(g.sun_dir.z, 0.0) * (0.5 - 0.5 * n.z) * (1.0 - night);
+    amb = amb + g.sun.rgb * (bounce * occ);
+    amb = amb * (1.0 + 0.25 * (1.0 - lit) * (1.0 - night));
+  }
   let hv = normalize(g.sun_dir.xyz + v);
   let s = max(dot(n, hv), 0.0);
   let gloss = 1.0 - rough;
@@ -460,7 +487,8 @@ fn look2(i: VOut) -> vec3<f32> {
   if ((flags & FOG) != 0u) {
     let fo = dist * g.sun.w;
     let keep = 1.0 / (1.0 + fo * fo * 3.0);
-    c = g.horizon.rgb + (c - g.horizon.rgb) * keep;
+    let haze = haze_colour(v);
+    c = haze + (c - haze) * keep;
   }
   return c;
 }
@@ -497,8 +525,19 @@ fn sky_dir(fc: vec4<f32>) -> vec3<f32> {
   return exposed(sky2(sky_dir(fc), 2.0 * g.eye.w / g.up.w));
 }
 
-// The prepass: each pixel's normal, for the shadow in corners (depth is the pass's own).
+// The prepass: each pixel's normal, for the shadow in corners (depth is the pass's own). Level
+// 4's part `memory` stores it in 8 bits, from -1..1 to 0..1 (`look2::q8_normal`).
 @fragment fn fs_pre(i: VOut) -> @location(0) vec4<f32> { return vec4<f32>(normalize(i.n), 1.0); }
+@fragment fn fs_pre8(i: VOut) -> @location(0) vec4<f32> { return vec4<f32>(normalize(i.n) * 0.5 + 0.5, 1.0); }
+@fragment fn fs_pre8_cut(i: VOut) -> @location(0) vec4<f32> {
+  if (cut(i)) { discard; }
+  return vec4<f32>(normalize(i.n) * 0.5 + 0.5, 1.0);
+}
+// The normal as the prepass stored it: 8 bits from 0..1 back to -1..1 when look2.w's sign says so.
+fn decoded(n: vec3<f32>) -> vec3<f32> {
+  if (g.skin.w != 0u) { return n * 2.0 - 1.0; }
+  return n;
+}
 
 // Passes over the whole frame: the corner shadow, its blur, the glow, the curve.
 @group(2) @binding(0) var post_a: texture_2d<f32>;
@@ -552,7 +591,7 @@ fn along_at(p: vec2<i32>) -> f32 {
   let ny = 1.0 - (f32(full.y) + 0.5) / h * 2.0;
   let ray = g.fwd.xyz + g.right.xyz * (nx * tx) + g.up.xyz * (ny * ty);
   let p = g.eye.xyz + ray * a;
-  let n = textureLoad(post_a, full, 0).xyz;
+  let n = decoded(textureLoad(post_a, full, 0).xyz);
   let radius = AO_RADIUS * (1.0 + a * 0.02);
   let bias = 0.03 + a * 0.002;
   let u0 = axes_u(n);
@@ -746,7 +785,7 @@ fn ssr_behind(a: f32, scene: f32, t: f32) -> bool {
   let ny = 1.0 - fc.y / h * 2.0;
   let ray = g.fwd.xyz + g.right.xyz * (nx * g.eye.w * g.fwd.w) + g.up.xyz * (ny * g.eye.w);
   let p = g.eye.xyz + ray * al;
-  let n = textureLoad(post_b, xy, 0).xyz;
+  let n = decoded(textureLoad(post_b, xy, 0).xyz);
   let to_eye = g.eye.xyz - p;
   let dist = sqrt(dot(to_eye, to_eye));
   let v = to_eye / dist;
@@ -782,7 +821,7 @@ fn ssr_behind(a: f32, scene: f32, t: f32) -> bool {
   if ((g.grid_n.w & FOG) != 0u) {
     let fo = dist * g.sun.w;
     let keep = 1.0 / (1.0 + fo * fo * 3.0);
-    let hz = g.horizon.rgb * ex;
+    let hz = haze_colour(v) * ex;
     refl = hz + (refl - hz) * keep;
   }
   return vec4<f32>(base.rgb * (1.0 - k) + refl * k, 1.0);

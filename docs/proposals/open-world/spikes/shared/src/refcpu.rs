@@ -441,7 +441,11 @@ impl Reference<'_> {
                 along[i] = self.cam.near / self.g.depth[i];
             }
         }
-        let ao = if env.flags & AO != 0 { look2::ssao(&self.cam, &along, &normal, crate::level::get().ao_half) } else { vec![1.0; w * h] };
+        // Level 4's part `memory` keeps the prepass's normals and the corner shadow in 8 bits:
+        // the reference reads them as the GPU stores them, for the corner shadow and the reflections.
+        let bytes = crate::level::get().has(crate::level::MEMORY);
+        let normal_q: Vec<[f32; 3]> = if bytes { normal.iter().map(|n| look2::q8_normal(*n)).collect() } else { normal.clone() };
+        let ao = if env.flags & AO != 0 { look2::ssao_q(&self.cam, &along, &normal_q, crate::level::get().ao_half, bytes) } else { vec![1.0; w * h] };
         let px = 2.0 * self.cam.tan_y / h as f32;
         let exposure = if env.flags & CURVE2 != 0 { env.exposure } else { 1.0 };
         let mut lin = vec![[0.0f32; 3]; w * h];
@@ -491,7 +495,6 @@ impl Reference<'_> {
         if env.flags & REFLECT != 0 {
             // Level 4: the reflection pass over the frame's own light.
             let base = lin.clone();
-            let hz = [env.horizon[0] * exposure, env.horizon[1] * exposure, env.horizon[2] * exposure];
             for i in 0..w * h {
                 let k = kr[i];
                 if k <= 0.0 {
@@ -501,7 +504,7 @@ impl Reference<'_> {
                 let nx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
                 let ny = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
                 let p = [0, 1, 2].map(|a| self.cam.eye[a] + self.cam.ray(nx, ny)[a] * along[i]);
-                let n = normal[i];
+                let n = normal_q[i];
                 let to_eye = sub(self.cam.eye, p);
                 let dist = dot(to_eye, to_eye).sqrt();
                 let v = [to_eye[0] / dist, to_eye[1] / dist, to_eye[2] / dist];
@@ -515,6 +518,8 @@ impl Reference<'_> {
                 if env.flags & FOG != 0 {
                     let fo = dist * env.fog;
                     let keep = 1.0 / (1.0 + fo * fo * 3.0);
+                    let hc = look2::haze_colour(env, v, env.flags);
+                    let hz = [hc[0] * exposure, hc[1] * exposure, hc[2] * exposure];
                     refl = [0, 1, 2].map(|a| hz[a] + (refl[a] - hz[a]) * keep);
                 }
                 lin[i] = [0, 1, 2].map(|a| base[i][a] * (1.0 - k) + refl[a] * k);

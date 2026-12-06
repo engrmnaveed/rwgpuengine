@@ -122,10 +122,30 @@ pub fn reflected(env: &Env, r: [f32; 3], textures: &Textures, eye: [f32; 3], px:
 /// Level 4: puddles by rule, a smooth value from 0 to 1 over cells of 2.5 m (whole numbers hashed
 /// at the cells' corners, eased between them).
 pub fn puddles(x: f32, y: f32) -> f32 {
-    let (fx, fy) = (x / 2.5, y / 2.5);
+    noise2(x / 2.5, y / 2.5, 733)
+}
+
+/// Level 4 (part `wear`): how much darker a surface is from wear, by rule. On a wall: dirt rising
+/// from its foot for about a metre and a half, and streaks down it (noise narrow across the wall
+/// and long down it). On the ground: grime in patches of several metres.
+pub fn wear(pos: [f32; 3], ng: [f32; 3]) -> f32 {
+    if ng[2].abs() < 0.3 {
+        let along = pos[0] * ng[1].abs() + pos[1] * ng[0].abs();
+        let foot = (1.0 - smooth(0.0, 1.5, pos[2] - 0.15)) * (0.22 + 0.12 * noise2(along / 1.7, 0.5, 761));
+        let streak = smooth(0.55, 0.9, noise2(along / 0.32, pos[2] / 3.8, 767)) * 0.16;
+        foot.max(streak)
+    } else if ng[2] > 0.9 {
+        smooth(0.35, 0.8, noise2(pos[0] / 6.0, pos[1] / 6.0, 773)) * 0.18
+    } else {
+        0.0
+    }
+}
+
+/// Smooth noise by rule from 0 to 1: whole-number hashes at the corners of unit cells, eased.
+pub fn noise2(fx: f32, fy: f32, seed: u32) -> f32 {
     let (ix, iy) = (fx.floor(), fy.floor());
     let (tx, ty) = (fx - ix, fy - iy);
-    let h = |a: f32, b: f32| (crate::tex::hash(a as i32 as u32, b as i32 as u32, 733) & 1023) as f32 / 1023.0;
+    let h = |a: f32, b: f32| (crate::tex::hash(a as i32 as u32, b as i32 as u32, seed) & 1023) as f32 / 1023.0;
     let (sx, sy) = (tx * tx * (3.0 - 2.0 * tx), ty * ty * (3.0 - 2.0 * ty));
     let top = h(ix, iy) + (h(ix + 1.0, iy) - h(ix, iy)) * sx;
     let bot = h(ix, iy + 1.0) + (h(ix + 1.0, iy + 1.0) - h(ix, iy + 1.0)) * sx;
@@ -168,6 +188,9 @@ pub fn shade2(
     if wet > 0.0 {
         albedo = sc(albedo, 1.0 - 0.5 * wet);
     }
+    if f & WEAR != 0 {
+        albedo = sc(albedo, 1.0 - wear(pos, ng));
+    }
     let (mut n, mut rough) = (ng, mat.rough);
     if f & RELIEF != 0 && relief[3] > 0.5 {
         let (u, v) = axes(ng);
@@ -185,7 +208,14 @@ pub fn shade2(
     // A slope of the relief never lights a face that looks away from the sun.
     let ndl = dot(n, env.sun_dir).max(0.0).min(dot(ng, env.sun_dir).max(0.0) * 4.0);
     let occ = if f & AO != 0 { ao } else { 1.0 };
-    let amb = sc(lerp3(env.ground, env.sky, n[2] * 0.5 + 0.5), occ);
+    let mut amb = sc(lerp3(env.ground, env.sky, n[2] * 0.5 + 0.5), occ);
+    if f & LIGHT != 0 {
+        // Light from the sunlit ground onto faces that look down or sideways, and more of the sky
+        // where the sun does not reach.
+        let bounce = 0.28 * env.sun_dir[2].max(0.0) * (0.5 - 0.5 * n[2]) * (1.0 - env.night);
+        amb = add(amb, sc(env.sun, bounce * occ));
+        amb = sc(amb, 1.0 + 0.25 * (1.0 - lit) * (1.0 - env.night));
+    }
     // The sun's shine: a power that follows the roughness, with Schlick's Fresnel.
     let half = norm(add(env.sun_dir, v));
     let s = dot(n, half).max(0.0);
@@ -276,11 +306,22 @@ pub fn shade2(
     if f & FOG != 0 {
         let fo = dist * env.fog;
         let keep = 1.0 / (1.0 + fo * fo * 3.0);
+        let haze = haze_colour(env, v, f);
         for k in 0..3 {
-            c[k] = env.horizon[k] + (c[k] - env.horizon[k]) * keep;
+            c[k] = haze[k] + (c[k] - haze[k]) * keep;
         }
     }
     (c, kr)
+}
+
+/// The fog's color: the horizon's, and with level 4's `LIGHT` a share of the sun's toward the sun.
+pub fn haze_colour(env: &Env, v: [f32; 3], f: u32) -> [f32; 3] {
+    if f & LIGHT == 0 {
+        return env.horizon;
+    }
+    let toward = (-dot(v, env.sun_dir)).max(0.0);
+    let t2 = toward * toward;
+    add(env.horizon, sc(env.sun, 0.06 * t2 * t2 * (1.0 - env.night)))
 }
 
 /// Level 4: what a reflective pixel sees, from the frame itself: the reflected ray is walked
@@ -366,6 +407,22 @@ pub fn encode2(x: [f32; 3]) -> [u8; 3] {
 /// With `half` (`SPIKE_AO=half`), each pixel of a frame half the size each way stands for the
 /// frame's pixel at twice its place, and every pixel of the frame reads the nearest of them.
 pub fn ssao(cam: &Camera, along: &[f32], normal: &[[f32; 3]], half: bool) -> Vec<f32> {
+    ssao_q(cam, along, normal, half, false)
+}
+
+/// A value from 0 to 1 as an 8-bit target stores it (level 4's part `memory`).
+pub fn q8(x: f32) -> f32 {
+    (x.clamp(0.0, 1.0) * 255.0 + 0.5).floor() / 255.0
+}
+
+/// A normal as level 4's 8-bit normal target stores it: each part from -1..1 to 0..1, in 8 bits.
+pub fn q8_normal(n: [f32; 3]) -> [f32; 3] {
+    n.map(|x| q8(x * 0.5 + 0.5) * 2.0 - 1.0)
+}
+
+/// [`ssao`]; with `bytes` (level 4's part `memory`) the raw and the blurred shadow are stored in 8
+/// bits, as the GPU's 8-bit targets hold them.
+pub fn ssao_q(cam: &Camera, along: &[f32], normal: &[[f32; 3]], half: bool, bytes: bool) -> Vec<f32> {
     let (w, h) = (cam.w as usize, cam.h as usize);
     let s = if half { 2 } else { 1 };
     let (hw, hh) = (w.div_ceil(s), h.div_ceil(s));
@@ -383,10 +440,16 @@ pub fn ssao(cam: &Camera, along: &[f32], normal: &[[f32; 3]], half: bool) -> Vec
             let nx = ((x * s) as f32 + 0.5) / w as f32 * 2.0 - 1.0;
             let ny = 1.0 - ((y * s) as f32 + 0.5) / h as f32 * 2.0;
             let p = add(cam.eye, sc(cam.ray(nx, ny), a));
-            raw[y * hw + x] = occlusion(cam, along, w, h, p, normal[i], a, x, y, tx, ty);
+            let o = occlusion(cam, along, w, h, p, normal[i], a, x, y, tx, ty);
+            raw[y * hw + x] = if bytes { q8(o) } else { o };
         }
     }
-    let blurred = blur(&raw, &small, hw, hh);
+    let mut blurred = blur(&raw, &small, hw, hh);
+    if bytes {
+        for b in &mut blurred {
+            *b = q8(*b);
+        }
+    }
     if !half {
         return blurred;
     }

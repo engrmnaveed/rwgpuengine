@@ -1318,6 +1318,12 @@ pub fn time_of_day(name: &str) -> Option<crate::scene::Env> {
         if level.has(crate::level::REFLECT) {
             env.flags |= crate::scene::REFLECT;
         }
+        if level.has(crate::level::WEAR) {
+            env.flags |= crate::scene::WEAR;
+        }
+        if level.has(crate::level::LIGHT) {
+            env.flags |= crate::scene::LIGHT;
+        }
         return Some(env);
     }
     Some(match name {

@@ -71,6 +71,11 @@ pub const LOOK2: u32 = NIGHT2 | AO | RELIEF | GLASS | SKY2 | CURVE2 | BLOOM;
 pub const REFLECT: u32 = 4096;
 /// Level 4: the ground is wet (`Env::wet`): darker, glossy, with puddles and the lamps in it.
 pub const WET: u32 = 8192;
+/// Level 4 (part `wear`): dirt at the foot of walls, streaks down them, grime on the ground.
+pub const WEAR: u32 = 16384;
+/// Level 4 (part `light`): light from the sunlit ground onto walls, more sky in the shadows, a
+/// haze that takes the sun's color toward the sun.
+pub const LIGHT: u32 = 32768;
 
 /// The light of one time of day. Colors are linear light.
 #[derive(Clone, Copy, Debug)]
