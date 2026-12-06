@@ -161,6 +161,8 @@ A thing in the world. Starts from an optional prefab; keys here override it (com
 | `at` | [x, y, z?] | — | Stands free, off the grid, at this point in metres [x, y] or [x, y, z] (ADR 0035): moved by game code, drawn at any `heading`, found by the cell index in every cell its body (`radius`) touches. Instead of `pos`. A free thing has no cell rules: no mover, patrol, wander, trigger, solid, pushable, tile or block, and no `turn`. |
 | `heading` | number -1000000–1000000 | `0` | A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. |
 | `radius` | number 0–1000000 | `0.25` | A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and "who is near" measures to its edge. Only with `at`. |
+| `body` | table: body | — | Moved by the physics on the ground plane (ADR 0038): a velocity, collisions with solid things on cells, with the ground's edge and with other bodies. Only with `at`. |
+| `drive` | table: drive | — | Drives like a car: game code gives a throttle and a steering (`Step::drive`), and this says how it answers. Only with `body`. |
 
 ### `[[connect]]`
 
@@ -247,6 +249,8 @@ A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. |
 | `heading` | number -1000000–1000000 | `0` | A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. |
 | `radius` | number 0–1000000 | `0.25` | A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and "who is near" measures to its edge. Only with `at`. |
+| `body` | table: body | — | Moved by the physics on the ground plane (ADR 0038): a velocity, collisions with solid things on cells, with the ground's edge and with other bodies. Only with `at`. |
+| `drive` | table: drive | — | Drives like a car: game code gives a throttle and a steering (`Step::drive`), and this says how it answers. Only with `body`. |
 | `place` | table: place \| [{ place }, ...] | — | Where a `spawn` may place a copy, besides inside the ground on free cells: `place = { on = ["river"], touching = ["road", "bridge"] }`. A list of such tables is several rules, and every one must hold. |
 
 
@@ -358,6 +362,31 @@ Text drawn with rwgpu's built-in pixel font (printable ASCII; `\n` starts a new 
 | `scale` | integer 1–8 | `1` | Pixel size of the font: 2 doubles it. |
 | `offset` | [x, y] | `[0, 0]` | Shift in pixels [right, down]. |
 
+### `body`
+
+A free thing the physics moves on the ground plane (ADR 0038). Every step it goes its velocity, then is pushed out of what it overlaps: solid, pushable and actor things on cells (their cells as boxes), the ground's edge, and other bodies. A hit faster than 0.5 m/s writes a `hit` event that names what it hit. A circle of the entity's `radius`, or a box of `length` by `width` turned with its `heading`. Game code gives it a velocity to reach (`Step::walk`), or a throttle and a steering if it has `drive`.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `length` | number 0.01–1000 | — | A box this long along its heading, in metres, with `width`. Without the two, the body is the circle of `radius`. A box reaches as far as half its diagonal: the cell index and `near` take that as its radius. |
+| `width` | number 0.01–1000 | — | The box's width across its heading, in metres. |
+| `mass` | number 0.001–1000000000 | `1` | In a collision of two bodies each gives way, and changes speed, in proportion to the other's mass: a car of 1200 moves a person of 80 and hardly notices. |
+| `bounce` | number 0–1 | `0.2` | The share of its speed into what it hits that it keeps as speed away from it: 0 stops dead. |
+
+### `drive`
+
+How a body drives like a car (ADR 0038). Game code sets a throttle and a steering, each -1 to 1 (`Step::drive`); the throttle pushes it along its heading, or brakes it when it opposes the way it rolls, and the steering turns it as it rolls. It slides sideways only as much as its `grip` allows.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `power` | number 0–1000 | `6` | Speeding up at full throttle, metres a second each second. |
+| `brake` | number 0–1000 | `12` | Slowing down at full brake, metres a second each second. |
+| `top` | number 0–1000 | `28` | The fastest it goes forward, metres a second. |
+| `reverse` | number 0–1000 | `6` | The fastest it goes backward, metres a second. |
+| `steer` | number 0–3600 | `32` | Degrees it turns for each metre it rolls at full lock, slowly; at speed it turns less, as a car does. |
+| `grip` | number 0–1 | `0.2` | The share of its sideways slide it loses each step: 1 never slides, 0 slides like ice. |
+| `drag` | number 0–100 | `0.15` | The share of its speed it loses each second as it rolls. |
+
 
 ## Playtests: tests/*.toml
 
@@ -426,7 +455,7 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `text` | string | — | Expected label text as shown, with placeholders filled in (`"Coins: 3/3"`). |
 | `prefab` | name | — | Without `event`: count the enabled entities made from this prefab (placed or spawned), optionally only those at `pos`, checked with `count` (at least one when absent). With `event`: only count events about the prefab: its spawns, refused spawns (`blocked`) and skipped spawns, and events whose subject is a copy of it (`event = "skipped", prefab = "barn"` = barn spawns stopped by a `when`). |
 | `count` | integer ≥ 0 | — | With `prefab`: exactly this many. `count = 0` with `pos` asserts nothing of that prefab stands there. |
-| `event` | input \| tap \| tap_miss \| moved \| blocked \| trigger \| signal \| action \| skipped \| spawned \| counted \| error \| custom \| omitted | — | Count events of this kind that happened before `frame`. |
+| `event` | input \| tap \| tap_miss \| moved \| blocked \| trigger \| signal \| action \| skipped \| spawned \| counted \| error \| custom \| omitted \| hit | — | Count events of this kind that happened before `frame`. |
 | `other` | name | — | With `event`: only events whose other party is this entity (the blocker of `blocked`, the actor of `trigger`, the emitter of `action`). |
 | `signal` | name | — | With `event`: only count events about this signal. |
 | `reason` | solid \| actor \| edge \| area \| cooldown \| push \| terrain \| occupied \| touching \| funds | — | With `event = "blocked"`: only count refusals for this reason (e.g. `solid`, not `cooldown`; `push` = a pushable could not be pushed; `terrain`/`occupied`/`edge` = a spawn could not be placed; `funds` = it could not be paid for). |
@@ -509,6 +538,7 @@ single values are in the tables above.
 | taps per step | 256 | step | E0305 | Taps applied in one step, from a playtest or a player. The first ones are applied in order; the rest are not looked at. |
 | road cells searched per step | 200000 | step | E0306 | Road cells the searches of game code's road questions reach in one step (a search is made once for a goal and kept until a road changes). Past it, the road network answers `Cut` for the rest of the step. |
 | cells searched for near things per step | 250000 | step | E0307 | Cells of the cell index that game code's questions "who is within this distance of this point" look at in one step (a question looks at the cells its circle touches, and one more all round). Past it, the question answers nothing for the rest of the step. |
+| contacts tested per step | 500000 | step | E0308 | Pairs the physics tests in one step: each body against each thing entered on the cells around it, twice a step. Past it, the step's collisions stop there and bodies may overlap until the next step. |
 | events of one kind per step | 256 | events | — | `moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest are counted, one `omitted` event per kind says how many, and the entities a run watches (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and always written. |
 | events kept | 100000 | events | — | Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask for an earlier frame (`--frame`, `--since`) to see them. |
 
@@ -603,8 +633,29 @@ how many metres a cell is (1 when not written): cell [x, y] is the square of tha
 [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. A free thing is drawn
 at its point and heading (its shapes turn about the middle of its footprint) and is found by game code's
 `near`; it blocks nothing, takes no cell and has none of the cell rules: no mover, patrol, wander, trigger,
-solid, pushable, tile, block or `turn` (E0105). **Only game code moves it** (see "Game code in Rust").
+solid, pushable, tile, block or `turn` (E0105). **Only game code moves it** (see "Game code in Rust"),
+by putting it somewhere or, with a `body`, by saying where its driver wants to go.
 `rwgpu inspect` prints `at` and `heading` as the shortest text that reads back as the same number.
+
+**Bodies.** A free thing with `body` is moved by the physics on the ground plane (ADR 0038): every step it
+goes its velocity, then is pushed out of what it overlaps. Solid, pushable and actor things on cells stop it
+(their cells as boxes), so do the ground's edge and other bodies; two bodies push each other apart and trade
+speed by their `mass` (a car of 1200 hardly notices a person of 80), and a body keeps `bounce` of its speed
+into what it hit (0.2). A body is the circle of `radius`, or a box of `length` by `width` metres turned with
+its `heading` (a car, its nose toward +x at heading 0). `drive` makes it drive like a car: game code sets a
+throttle and a steering (`world.drive(id, throttle, steering)`, each -1 to 1; a throttle against the way it
+rolls brakes it, then reverses it), and `power`, `brake`, `top`, `reverse`, `steer`, `grip` and `drag` say
+how it answers. Without `drive`, game code sets the velocity it walks toward (`world.walk(id, [vx, vy])`,
+metres a second). A contact that is new this step at 0.5 m/s or faster writes a `hit` event naming what was
+hit (`other`; none for the ground's edge); leaning on a wall writes nothing more. Level ground only: nothing
+jumps, climbs a slope, tumbles or stacks. Example: `examples/car_yard` in the engine's repository.
+
+```toml
+# prefabs/car.toml: a box 4.4 by 1.8 m that drives
+footprint = [5, 2]        # its shapes, written with the nose toward +x
+body = { length = 4.4, width = 1.8, mass = 1200 }
+drive = {}              # the defaults: 6 m/s each second at full throttle, 28 m/s at most
+```
 
 **Spawning.** `action = "spawn"` with `prefab` places a new copy of the prefab where the signal happened: on
 the tapped cell for `from = "ground"`, else on the emitter's cell (its back corner there). Every covered cell
@@ -659,7 +710,7 @@ they stand: it cannot count only those in one place or in a row (see the limits)
 
 **Events.** Every step logs what happened and what was refused, with a sentence and structured fields.
 Read them with `rwgpu inspect --events` or `rwgpu run --events`; `rwgpu explain events` prints this table.
-In a step with more than 256 `moved` events (or `blocked` events of moves, `trigger` or `custom` events),
+In a step with more than 256 `moved` events (or `blocked` events of moves, `trigger`, `custom` or `hit` events),
 the first 256 of that kind are written and the others counted: an `omitted` event at the end of the step
 says how many, and `event_counts` counts every event that happened, written or not (`events_omitted` the
 ones not written). Watching writes everything about an entity whatever the count: `--watch NAME` on
@@ -684,7 +735,8 @@ Every event has `frame` (the step that produced it: `[N]` happened in step N, so
 | `counted` | the entity whose `counts` prop changed | — | prop, prefab, before, after | A `counts` prop now has a new number of enabled `prefab` copies, because a copy was spawned, disabled or enabled. The message says which; the entity then emits `changed` if a [[connect]] listens (once when several of its counts change together). |
 | `error` | the emitter | — | code, signal | A step reached one of the engine's limits and stopped there: more than 1000 signals (E0301) or 10000 actions (E0302) in one step, 10000 count changes (E0303), a spawn beyond 1000000 entities (E0304), more than 256 taps (E0305); or a spawn of a prefab the world does not have (E0201). The message says what was cut off; `rwgpu run` reports the code as a diagnostic. |
 | `custom` | set by game code | set by game code | set by game code | Logged by Rust game code. |
-| `omitted` | — | — | of, count, written | More than 256 `moved`, `blocked` (for a move), `trigger` or `custom` events happened in one step: the first 256 of that kind (`of`) were written and `count` more were counted, not written. Logged at the end of the step, once per kind. The entities a run watches (`--watch NAME` on `rwgpu run` and `rwgpu inspect`, or `inspect --entity NAME --events`) have all of their events written. |
+| `omitted` | — | — | of, count, written | More than 256 `moved`, `blocked` (for a move), `trigger`, `custom` or `hit` events happened in one step: the first 256 of that kind (`of`) were written and `count` more were counted, not written. Logged at the end of the step, once per kind. The entities a run watches (`--watch NAME` on `rwgpu run` and `rwgpu inspect`, or `inspect --entity NAME --events`) have all of their events written. |
+| `hit` | the body that hit (of two bodies, the one going faster into the other) | what it hit: a solid, pushable or actor thing on cells, or another body; none for the ground's edge | speed, against | A body (ADR 0038) ran into something it was not touching a step before, at `speed` metres a second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body` or `edge`. Leaning on a wall or pushing a body along writes nothing more; bouncing off and coming back is a new hit. |
 
 
 **Drawing.** The world is drawn in 3D: what is nearer the camera hides what is behind it, whatever the

@@ -174,6 +174,7 @@ impl Session {
         let seed =
             cfg.seed.or_else(|| playtest.as_ref().and_then(|p| p.seed)).or(scene.seed).unwrap_or(project.sim.seed);
         let mut world = World::new(&scene, seed);
+        world.set_tick_rate(project.sim.tick_rate);
         game.start(&mut world);
         let view = View::new(&project, &scene);
         let camera = Camera::new(&scene);
@@ -267,7 +268,7 @@ impl Session {
                 let names: Vec<String> = self.world.entities.iter().filter_map(|e| e.name.clone()).collect();
                 let known = names.iter().map(String::as_str).chain(EventKind::ALL.iter().map(|k| k.name()));
                 let hint = did_you_mean(name, known).unwrap_or_else(|| {
-                    "watch an entity by name or `#ID`, an event kind (moved, blocked, trigger), or `all`".into()
+                    "watch an entity by name or `#ID`, an event kind (moved, blocked, trigger, hit), or `all`".into()
                 });
                 return Err(
                     Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("no entity named `{name}` to watch")).hint(hint)

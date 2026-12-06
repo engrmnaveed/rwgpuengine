@@ -49,10 +49,12 @@ pub enum EventKind {
     Custom,
     /// Events of one kind in one step that were counted, not written.
     Omitted,
+    /// A body hit something (ADR 0038).
+    Hit,
 }
 
 /// The number of [`EventKind`]s.
-pub const KINDS: usize = 14;
+pub const KINDS: usize = 15;
 
 impl EventKind {
     pub const ALL: [EventKind; KINDS] = [
@@ -70,6 +72,7 @@ impl EventKind {
         EventKind::Error,
         EventKind::Custom,
         EventKind::Omitted,
+        EventKind::Hit,
     ];
 
     pub fn name(self) -> &'static str {
@@ -88,6 +91,7 @@ impl EventKind {
             EventKind::Error => "error",
             EventKind::Custom => "custom",
             EventKind::Omitted => "omitted",
+            EventKind::Hit => "hit",
         }
     }
 
@@ -239,10 +243,20 @@ pub const EVENT_DOCS: &[EventDoc] = &[
         subject: "—",
         other: "—",
         fields: "of, count, written",
-        meaning: "More than 256 `moved`, `blocked` (for a move), `trigger` or `custom` events happened in one step: \
+        meaning: "More than 256 `moved`, `blocked` (for a move), `trigger`, `custom` or `hit` events happened in one step: \
                   the first 256 of that kind (`of`) were written and `count` more were counted, not written. Logged \
                   at the end of the step, once per kind. The entities a run watches (`--watch NAME` on `rwgpu run` \
                   and `rwgpu inspect`, or `inspect --entity NAME --events`) have all of their events written.",
+    },
+    EventDoc {
+        kind: EventKind::Hit,
+        subject: "the body that hit (of two bodies, the one going faster into the other)",
+        other: "what it hit: a solid, pushable or actor thing on cells, or another body; none for the ground's edge",
+        fields: "speed, against",
+        meaning: "A body (ADR 0038) ran into something it was not touching a step before, at `speed` metres a \
+                  second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body` or `edge`. \
+                  Leaning on a wall or pushing a body along writes nothing more; bouncing off and coming back is \
+                  a new hit.",
     },
 ];
 

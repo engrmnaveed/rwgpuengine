@@ -43,10 +43,10 @@
 
 pub use rwgpuengine_core::math;
 pub use rwgpuengine_core::rng::Rng;
-pub use rwgpuengine_data::PropValue;
+pub use rwgpuengine_data::{Action, PropValue};
 pub use rwgpuengine_runtime::Session;
 pub use rwgpuengine_sim::code::{Game, Phase, Roads, Step, System};
-pub use rwgpuengine_sim::world::Free;
+pub use rwgpuengine_sim::world::{Body, Free};
 pub use rwgpuengine_sim::{ActionSet, Entity, EntityId, EventKind, InputFrame, Refusal, Tap, Way, World};
 
 /// The game's own command: the engine's whole command line (`rwgpu`) with
@@ -172,6 +172,19 @@ pub mod testing {
     pub fn steps(session: &mut Session, n: u64) {
         for _ in 0..n {
             session.step(&LiveInput::default());
+        }
+    }
+
+    /// `n` steps of the whole session with `keys` held down, as a playtest's
+    /// `[[input]] hold` holds them (a car driven by the arrow keys).
+    pub fn hold(session: &mut Session, keys: &[crate::Action], n: u64) {
+        let mut down = crate::ActionSet::EMPTY;
+        for k in keys {
+            down.insert(*k);
+        }
+        let live = LiveInput { down, ..LiveInput::default() };
+        for _ in 0..n {
+            session.step(&live);
         }
     }
 }

@@ -870,6 +870,86 @@
             "minimum": 0.0,
             "maximum": 1000000.0,
             "description": "A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and \"who is near\" measures to its edge. Only with `at`. Default: 0.25."
+          },
+          "body": {
+            "type": "object",
+            "description": "Moved by the physics on the ground plane (ADR 0038): a velocity, collisions with solid things on cells, with the ground's edge and with other bodies. Only with `at`.",
+            "properties": {
+              "length": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 1000.0,
+                "description": "A box this long along its heading, in metres, with `width`. Without the two, the body is the circle of `radius`. A box reaches as far as half its diagonal: the cell index and `near` take that as its radius."
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 1000.0,
+                "description": "The box's width across its heading, in metres."
+              },
+              "mass": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000000.0,
+                "description": "In a collision of two bodies each gives way, and changes speed, in proportion to the other's mass: a car of 1200 moves a person of 80 and hardly notices. Default: 1."
+              },
+              "bounce": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "The share of its speed into what it hits that it keeps as speed away from it: 0 stops dead. Default: 0.2."
+              }
+            },
+            "additionalProperties": false
+          },
+          "drive": {
+            "type": "object",
+            "description": "Drives like a car: game code gives a throttle and a steering (`Step::drive`), and this says how it answers. Only with `body`.",
+            "properties": {
+              "power": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1000.0,
+                "description": "Speeding up at full throttle, metres a second each second. Default: 6."
+              },
+              "brake": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1000.0,
+                "description": "Slowing down at full brake, metres a second each second. Default: 12."
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1000.0,
+                "description": "The fastest it goes forward, metres a second. Default: 28."
+              },
+              "reverse": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1000.0,
+                "description": "The fastest it goes backward, metres a second. Default: 6."
+              },
+              "steer": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 3600.0,
+                "description": "Degrees it turns for each metre it rolls at full lock, slowly; at speed it turns less, as a car does. Default: 32."
+              },
+              "grip": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "The share of its sideways slide it loses each step: 1 never slides, 0 slides like ice. Default: 0.2."
+              },
+              "drag": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 100.0,
+                "description": "The share of its speed it loses each second as it rolls. Default: 0.15."
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

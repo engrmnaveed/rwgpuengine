@@ -181,13 +181,14 @@ fn ci() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 7] = [
+const EXAMPLES: [&str; 8] = [
     "examples/iso_garden",
     "examples/coin_vault",
     "examples/tiny_town",
     "examples/river_town",
     "examples/tiny_town_stroll",
     "examples/model_catalog",
+    "examples/car_yard",
     "examples/street",
 ];
 
@@ -204,7 +205,7 @@ struct GameCode {
     player_program: &'static str,
 }
 
-const GAMES: [GameCode; 2] = [
+const GAMES: [GameCode; 3] = [
     GameCode {
         example: "examples/river_town",
         package: "river_town",
@@ -218,6 +219,13 @@ const GAMES: [GameCode; 2] = [
         command: "tiny-town-stroll",
         player: "tiny_town_stroll_player",
         player_program: "tiny-town-stroll-player",
+    },
+    GameCode {
+        example: "examples/car_yard",
+        package: "car_yard",
+        command: "car-yard",
+        player: "car_yard_player",
+        player_program: "car-yard-player",
     },
 ];
 
@@ -645,7 +653,8 @@ fn release_cli() -> Result<PathBuf> {
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
 /// The native player of each game with code (GAMES) is one of them.
-const PLAYER_PROGRAMS: [&str; 4] = ["gpu_check", "rwgpu-player", "river-town-player", "tiny-town-stroll-player"];
+const PLAYER_PROGRAMS: [&str; 5] =
+    ["gpu_check", "rwgpu-player", "river-town-player", "tiny-town-stroll-player", "car-yard-player"];
 
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
     let built_s = built.to_string_lossy();
@@ -1313,6 +1322,8 @@ fn gpu(args: &[String]) -> Result {
             "river_town_player",
             "-p",
             "tiny_town_stroll_player",
+            "-p",
+            "car_yard_player",
         ],
     )?;
     step("players: clippy (native)");
@@ -1328,6 +1339,8 @@ fn gpu(args: &[String]) -> Result {
         "river_town_player",
         "-p",
         "tiny_town_stroll_player",
+        "-p",
+        "car_yard_player",
         "--target",
         "wasm32-unknown-unknown",
         "--",

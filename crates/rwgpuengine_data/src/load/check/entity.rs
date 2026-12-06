@@ -25,10 +25,22 @@ pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cel
             // An `at` that is not a point: its type said so.
             return;
         }
-        for (key, written) in [("heading", def.heading.is_some()), ("radius", def.radius.is_some())] {
+        let free_keys = [
+            ("heading", def.heading.is_some()),
+            ("radius", def.radius.is_some()),
+            ("body", def.body.is_some()),
+            ("drive", def.drive.is_some()),
+        ];
+        for (key, written) in free_keys {
             if !written {
                 continue;
             }
+            // How a thing on cells does it instead.
+            let instead = if matches!(key, "body" | "drive") {
+                "a thing on cells moves with `mover`, `patrol` or `wander`"
+            } else {
+                "a thing on cells turns with `turn`"
+            };
             let d = match (t.has(key), def.prefab.as_deref()) {
                 (false, Some(prefab)) => Diagnostic::new(
                     &codes::INVALID_VALUE,
@@ -37,14 +49,16 @@ pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cel
                 .at(src, span)
                 .hint(format!(
                     "give it `at = [x, y]` (metres) instead of `pos` to stand free, or take `{key}` out of \
-                     prefabs/{prefab}.toml: a thing on cells turns with `turn`"
+                     prefabs/{prefab}.toml: {instead}"
                 )),
                 _ => Diagnostic::new(
                     &codes::INVALID_VALUE,
                     format!("{who} stands on cells and has `{key}`, which is a free thing's"),
                 )
                 .at(src, if t.has(key) { t.key_span(key, span) } else { span })
-                .hint("give it `at = [x, y]` (metres) instead of `pos` to stand free, or remove the key: a thing on cells turns with `turn`"),
+                .hint(format!(
+                    "give it `at = [x, y]` (metres) instead of `pos` to stand free, or remove the key: {instead}"
+                )),
             };
             out.push(d);
         }
@@ -103,24 +117,72 @@ pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cel
         );
         return;
     }
+    if let Some(d) = body_and_drive(def, t, span, src, &who, at_span) {
+        out.push(d);
+    }
     // Wherever game code moves it, not only where it starts.
-    let radius = def.radius.unwrap_or(defs::DEFAULT_RADIUS);
+    let radius = def
+        .body
+        .map_or(def.radius.unwrap_or(defs::DEFAULT_RADIUS), |b| b.reach(def.radius.unwrap_or(defs::DEFAULT_RADIUS)));
     let side = defs::free_side(radius, cell);
     let touched = side.saturating_mul(side);
     let most = limits::FREE_BODY_CELLS.value as i64;
     if touched > most {
-        let place = if t.has("radius") { t.value_span("radius", span) } else { at_span };
+        // A box (ADR 0038) reaches half its diagonal; anything else its `radius`.
+        let boxed = def.body.and_then(|b| b.size()).is_some();
+        let key = if boxed { "body" } else { "radius" };
+        let place = if t.has(key) { t.value_span(key, span) } else { at_span };
+        let (body, fix) = if boxed {
+            (
+                format!("a box reaching {radius} metres from its place"),
+                format!("a shorter `length` or `width` (half the diagonal at most {} metres)", 7.5 * cell),
+            )
+        } else {
+            (format!("{radius} metres about its place"), format!("a `radius` of at most {} metres", 7.5 * cell))
+        };
         out.push(
             Diagnostic::new(
                 &codes::TOO_LARGE,
                 format!(
-                    "{who}'s body, {radius} metres about its place, can touch {side} x {side} = {touched} cells, \
-                     more than a free body may ({most})"
+                    "{who}'s body, {body}, can touch {side} x {side} = {touched} cells, more than a free body may \
+                     ({most})"
                 ),
             )
             .at(src, place)
-            .hint(format!("a `radius` of at most {} metres, or larger cells (`[scene] cell = {cell}`)", 7.5 * cell)),
+            .hint(format!("{fix}, or larger cells (`[scene] cell = {cell}`)")),
         );
+    }
+}
+
+/// What is wrong with a free thing's `body` and `drive` (ADR 0038), if anything.
+fn body_and_drive(
+    def: &EntityDef,
+    t: &Table,
+    span: Span,
+    src: &SourceFile,
+    who: &str,
+    at_span: Span,
+) -> Option<Diagnostic> {
+    let place = |key: &str| if t.has(key) { t.key_span(key, span) } else { at_span };
+    let Some(body) = def.body else {
+        return def.drive.is_some().then(|| {
+            Diagnostic::new(&codes::INVALID_VALUE, format!("{who} has `drive` and no `body`"))
+                .at(src, place("drive"))
+                .hint("`drive` says how a body drives: add `body = { length = 4.4, width = 1.8, mass = 1200 }`")
+        });
+    };
+    match (body.length, body.width) {
+        (Some(_), None) | (None, Some(_)) => Some(
+            Diagnostic::new(&codes::INVALID_VALUE, format!("{who}'s `body` has one of `length` and `width`"))
+                .at(src, place("body"))
+                .hint("a box needs both, `length` along its heading and `width` across; neither makes it the circle of `radius`"),
+        ),
+        (Some(_), Some(_)) if def.radius.is_some() => Some(
+            Diagnostic::new(&codes::INVALID_VALUE, format!("{who} is a box (`length`, `width`) and has `radius` too"))
+                .at(src, place("radius"))
+                .hint("a box reaches half its diagonal, which the index and `near` take as its radius: remove `radius`"),
+        ),
+        _ => None,
     }
 }
 

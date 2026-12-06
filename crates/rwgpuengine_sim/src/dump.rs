@@ -49,6 +49,35 @@ pub fn entity_json(world: &World, e: &Entity) -> Json {
         j.set("heading", f.heading);
         j.set("radius", f.radius);
     }
+    // A body (ADR 0038): how it moves, and what it is.
+    if let Some(b) = &e.body {
+        let pair = |v: [f64; 2]| Json::Arr(v.iter().map(|x| Json::from(*x)).collect());
+        let mut body =
+            Json::object().with("velocity", pair(b.velocity)).with("mass", b.def.mass).with("bounce", b.def.bounce);
+        if let Some(size) = b.def.size() {
+            body.set("length", size[0]);
+            body.set("width", size[1]);
+        }
+        match &b.drive {
+            Some(d) => {
+                body.set("throttle", b.wish[0]);
+                body.set("steering", b.wish[1]);
+                body.set(
+                    "drive",
+                    Json::object()
+                        .with("power", d.power)
+                        .with("brake", d.brake)
+                        .with("top", d.top)
+                        .with("reverse", d.reverse)
+                        .with("steer", d.steer)
+                        .with("grip", d.grip)
+                        .with("drag", d.drag),
+                );
+            }
+            None => body.set("wants", pair(b.wish)),
+        }
+        j.set("body", body);
+    }
     if e.pushable {
         j.set("pushable", true);
     }

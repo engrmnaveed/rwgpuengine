@@ -32,7 +32,7 @@
 //! This file records the cases and holds the tests; the cases are in
 //! `base.rs` (the base project), `files.rs` (a problem of every kind),
 //! `inputs.rs` (the loader tests' inputs), `generated.rs`, `shapes.rs`,
-//! `place.rs`, `free.rs` and `limits.rs`, and the pins in `pins.rs`.
+//! `place.rs`, `free.rs`, `bodies.rs` and `limits.rs`, and the pins in `pins.rs`.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -45,6 +45,7 @@ use crate::load::{SceneLoader, Vfs, check_project, load_playtest, load_project};
 use crate::tests as t;
 
 mod base;
+mod bodies;
 mod files;
 mod free;
 mod generated;
@@ -57,6 +58,7 @@ mod place;
 mod shapes;
 
 use base::*;
+use bodies::*;
 use files::*;
 use free::*;
 use generated::*;
@@ -171,7 +173,7 @@ fn record_hash(record: &str) -> String {
 
 fn examples() -> Vec<Case> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "street"]
+    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "car_yard", "street"]
         .iter()
         .map(|name| {
             let vfs = Vfs::from_dir(&root.join(name)).unwrap_or_else(|e| panic!("examples/{name}: {e}"));
@@ -229,6 +231,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(place_cases());
     v.extend(free_cases());
     v.extend(look_cases());
+    v.extend(body_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());

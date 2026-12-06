@@ -40,7 +40,7 @@ const SEED: Flag = flag("--seed", Some("N"), "Override the random seed.");
 const WATCH: Flag = flag(
     "--watch",
     Some("NAMES"),
-    "Write every event of these, however many happen: entity names or #ID, event kinds (moved, blocked, trigger), \
+    "Write every event of these, however many happen: entity names or #ID, event kinds (moved, blocked, trigger, hit), \
      or `all`; comma-separated. Past 256 events of one of those kinds in a step, the others are counted, not \
      written.",
 );
@@ -228,7 +228,7 @@ pub static COMMANDS: &[Command] = &[
         ],
         details: "Deterministic: the same files, input and seed always give the same state hash, on every \
                   platform. No window and no GPU are used. In a step with more than 256 `moved`, `blocked`, \
-                  `trigger` or `custom` events (a large world), the first 256 of each kind are written, the others \
+                  `trigger`, `custom` or `hit` events (a large world), the first 256 of each kind are written, the others \
                   counted, and an `omitted` event says how many; `--watch NAME` writes all of an entity's. A step \
                   that reaches a limit on work (`rwgpu explain limits`) is reported with the limit's code.",
         examples: &[

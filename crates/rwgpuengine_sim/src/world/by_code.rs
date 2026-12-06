@@ -54,6 +54,33 @@ impl World {
         }
     }
 
+    /// Drive body `id` (ADR 0038): `throttle` and `steering`, each -1 to 1,
+    /// kept until changed ([`crate::code::Step::drive`] says what they do).
+    /// False for anything but a body with `drive`.
+    pub fn drive(&mut self, id: EntityId, throttle: f64, steering: f64) -> bool {
+        self.wish_by_code(id, [throttle, steering], true)
+    }
+
+    /// Walk body `id` (one without `drive`): the velocity to reach, metres a
+    /// second, kept until changed. False for anything else.
+    pub fn walk(&mut self, id: EntityId, velocity: [f64; 2]) -> bool {
+        self.wish_by_code(id, velocity, false)
+    }
+
+    /// Game code sets what body `id`'s driver wants (ADR 0038): with `drive`,
+    /// `[throttle, steering]`, each held to -1 to 1; without, the velocity to
+    /// reach in metres a second. Not a number counts as 0. False for a thing
+    /// that is not a body, or for a car given a velocity (or the other way).
+    pub(crate) fn wish_by_code(&mut self, id: EntityId, wish: [f64; 2], driving: bool) -> bool {
+        let Some(b) = self.entities.0.get_mut(id as usize).and_then(|e| e.body.as_mut()) else { return false };
+        if b.drive.is_some() != driving {
+            return false;
+        }
+        let clean = |v: f64| if v.is_finite() { v } else { 0.0 };
+        b.wish = if driving { wish.map(|v| clean(v).clamp(-1.0, 1.0)) } else { wish.map(clean) };
+        true
+    }
+
     /// Game code stands free thing `id` at `point` (metres; its height stays).
     pub(crate) fn put_free_by_code(&mut self, id: EntityId, point: [f64; 2], system: &str) {
         let Some(f) = self.get(id).and_then(|e| e.free) else { return };

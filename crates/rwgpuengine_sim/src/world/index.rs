@@ -41,6 +41,9 @@ const TRIGGER: u16 = 1 << 8;
 /// It stands free (ADR 0035): entered in every cell its body touches, and
 /// asked about only by "who is near"; it blocks nothing and takes no cell.
 const FREE: u16 = 1 << 9;
+/// A free thing with a body the physics moves (ADR 0038): what other bodies
+/// collide with, beside the blockers on cells.
+const PHYS: u16 = 1 << 10;
 /// What holds a plate ([`Entity::holds_plates`]).
 const WEIGHT: u16 = ACTOR | PUSHABLE;
 /// The bits that decide, with the cell and the footprint, where an entity is entered.
@@ -55,10 +58,16 @@ pub(super) enum Kind {
     Patrol,
     Wander,
     Trigger,
+    Body,
 }
 
-const KINDS: [(Kind, u16); 4] =
-    [(Kind::Mover, MOVER), (Kind::Patrol, PATROL), (Kind::Wander, WANDER), (Kind::Trigger, TRIGGER)];
+const KINDS: [(Kind, u16); 5] = [
+    (Kind::Mover, MOVER),
+    (Kind::Patrol, PATROL),
+    (Kind::Wander, WANDER),
+    (Kind::Trigger, TRIGGER),
+    (Kind::Body, PHYS),
+];
 
 /// What the index knows about one entity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,7 +86,8 @@ impl Fact {
     fn of(e: &Entity, prefab: u32, cell: f64) -> Fact {
         if let Some(f) = &e.free {
             let (lo, size) = rwgpuengine_data::free_cells(f.at, f.radius, cell);
-            let bits = if e.enabled { ENABLED | FREE } else { FREE };
+            let enabled = if e.enabled { ENABLED } else { 0 };
+            let bits = enabled | FREE | if e.body.is_some() { PHYS } else { 0 };
             return Fact { cell: lo, footprint: size, prefab, bits };
         }
         let actor = e.mover.is_some() || e.patrol.is_some() || e.wander.is_some();
@@ -146,7 +156,7 @@ pub(super) struct Index {
     /// One per entity, by id.
     facts: Vec<Fact>,
     /// Who has each behavior, enabled or not, in id order (by [`KINDS`]).
-    with: [Vec<EntityId>; 4],
+    with: [Vec<EntityId>; 5],
     /// The number of each prefab name seen so far.
     prefabs: BTreeMap<String, u32>,
     /// Enabled copies per prefab number.
@@ -404,6 +414,24 @@ impl Index {
         out.sort_unstable();
         out.dedup();
         out
+    }
+
+    /// What a body could touch: who is entered on the cells from `lo` to `hi`
+    /// (both included) and stops a body, a blocker on cells (solid, pushable or
+    /// an actor) or another body, except `except`; each once, in id order,
+    /// into `out`. The caller measures each (ADR 0038).
+    pub fn obstacles(&self, lo: [i32; 2], hi: [i32; 2], except: EntityId, out: &mut Vec<EntityId>) {
+        out.clear();
+        for y in lo[1]..=hi[1] {
+            for x in lo[0]..=hi[0] {
+                out.extend(self.cells.at([x, y]).filter(|id| {
+                    let f = self.facts[*id as usize];
+                    *id != except && (f.has(PHYS) || (f.has(BODY) && (f.has(SOLID) || f.has(ACTOR))))
+                }));
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
     }
 
     /// The number of a prefab the index has seen a copy of.
