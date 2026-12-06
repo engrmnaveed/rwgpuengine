@@ -288,6 +288,8 @@ fn look2(i: VOut) -> vec3<f32> {
   let sampled_relief = textureSample(relief_tex, samp, i.uv, layer);
   var texel = vec4<f32>(1.0, 1.0, 1.0, 0.0);
   if ((flags & TEX) != 0u) { texel = sampled; }
+  // A leaf card's alpha is its cut, not glass.
+  if (layer == LEAF) { texel.a = 0.0; }
   let night = g.sun_dir.w;
   let tint = m.color_rough.rgb;
   let own = min(texel.a * 2.0, 1.0);
@@ -593,3 +595,69 @@ fn encode2(x: vec3<f32>) -> vec3<f32> {
   if ((g.grid_n.w & CURVE2) != 0u) { return vec4<f32>(encode2(x), 1.0); }
   return vec4<f32>(encode(x), 1.0);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Level 4 (piece E10), part `leaves`: a leaf card is cut out where the nearest texel of the leaf
+// layer, at the level the pixel's distance asks for, has alpha under a half (`refcpu::Cut`).
+const LEAF: i32 = 21;
+const CARD: f32 = 1.4;
+
+fn cut_level(texels: f32) -> i32 {
+  let levels = i32(textureNumLevels(tex));
+  return min(i32(max(floor(log2x(max(texels, 1.0))), 0.0)), levels - 1);
+}
+fn cut_keeps(uv: vec2<f32>, level: i32) -> bool {
+  let dim = max(i32(g.look2.z) >> u32(level), 1);
+  let xy = min(vec2<i32>(floor((uv - floor(uv)) * f32(dim))), vec2<i32>(dim - 1));
+  return textureLoad(tex, xy, LEAF, level).a >= 0.5;
+}
+fn cut(i: VOut) -> bool {
+  if (i32(materials[i.mat].tex_glow.x) != LEAF) { return false; }
+  let along = dot(i.pos - g.eye.xyz, g.fwd.xyz);
+  let px = 2.0 * g.eye.w / g.up.w;
+  return !cut_keeps(i.uv, cut_level(along * px * g.look2.z / CARD));
+}
+
+@fragment fn fs_hdr_cut(i: VOut) -> FOut {
+  var o: FOut;
+  o.color = exposed(look2(i));
+  o.id = i.owner;
+  if (cut(i)) { discard; }
+  return o;
+}
+@fragment fn fs_hdr_color_cut(i: VOut) -> @location(0) vec4<f32> {
+  let c = exposed(look2(i));
+  if (cut(i)) { discard; }
+  return c;
+}
+@fragment fn fs_pre_cut(i: VOut) -> @location(0) vec4<f32> {
+  if (cut(i)) { discard; }
+  return vec4<f32>(normalize(i.n), 1.0);
+}
+
+struct SOut {
+  @builtin(position) clip: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) @interpolate(flat) mat: u32,
+};
+@vertex fn vs_shadow0c(i: VIn) -> SOut {
+  var o: SOut;
+  o.clip = g.casc0 * vec4<f32>(world(i), 1.0);
+  o.uv = i.uv;
+  o.mat = i.mat;
+  return o;
+}
+@vertex fn vs_shadow1c(i: VIn) -> SOut {
+  var o: SOut;
+  o.clip = g.casc1 * vec4<f32>(world(i), 1.0);
+  o.uv = i.uv;
+  o.mat = i.mat;
+  return o;
+}
+fn shadow_cut(i: SOut, radius: f32) -> bool {
+  if (i32(materials[i.mat].tex_glow.x) != LEAF) { return false; }
+  let texel = 2.0 * radius / f32(g.grid_n.z);
+  return !cut_keeps(i.uv, cut_level(texel * g.look2.z / CARD));
+}
+@fragment fn fs_shadow0c(i: SOut) { if (shadow_cut(i, g.casc.x)) { discard; } }
+@fragment fn fs_shadow1c(i: SOut) { if (shadow_cut(i, g.casc.y)) { discard; } }

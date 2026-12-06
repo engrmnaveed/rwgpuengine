@@ -77,6 +77,7 @@ pub struct Gpu {
     globals: wgpu::Buffer,
     bind0: wgpu::BindGroup,
     bind1: wgpu::BindGroup,
+    bind1_shadow: wgpu::BindGroup,
     shadow_views: Vec<wgpu::TextureView>,
     shadow_pipes: Vec<wgpu::RenderPipeline>,
     main_pipe: wgpu::RenderPipeline,
@@ -98,6 +99,8 @@ pub struct Gpu {
     l2: Option<Level2>,
     tex_size: u32,
     ao_scale: u32,
+    /// Level 4's leaf cards are cut out (the shadow passes then bind the materials).
+    leaves: bool,
     /// Bytes held on the GPU: meshes, textures, shadow maps, the frame's own targets.
     pub mesh_bytes: u64,
     pub texture_bytes: u64,
@@ -389,6 +392,34 @@ impl Gpu {
                 wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&ao_view) },
             ],
         });
+        // The shadow passes of level 4's leaves read the materials and textures but must not see
+        // the shadow maps they write: the same group with a dummy in the maps' place.
+        let dummy_depth = device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 2 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let dummy_depth_view = dummy_depth.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
+        let bind1_shadow = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout1,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: mats.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: lamps.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: cells.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: index.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&tex_view) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&sampler) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&dummy_depth_view) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&relief_view) },
+                wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&ao_view) },
+            ],
+        });
         let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0)], immediate_size: 0 });
         let main_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), Some(&layout1)], immediate_size: 0 });
 
@@ -413,17 +444,21 @@ impl Gpu {
         let depth_state = |compare: wgpu::CompareFunction, write: bool| {
             Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() })
         };
-        let shadow_pipes = ["vs_shadow0", "vs_shadow1"]
+        // Level 4's leaves: the shadow maps cut the cards out too, which takes a fragment stage
+        // and the materials and textures (group 1); below level 4 the maps are drawn as before.
+        let leaves = ow_shared::level::get().has(ow_shared::level::LEAVES);
+        let shadow_cut_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), Some(&layout1)], immediate_size: 0 });
+        let shadow_pipes = [("vs_shadow0", "vs_shadow0c", "fs_shadow0c"), ("vs_shadow1", "vs_shadow1c", "fs_shadow1c")]
             .iter()
-            .map(|entry| {
+            .map(|(plain, cut_vs, cut_fs)| {
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: None,
-                    layout: Some(&shadow_layout),
-                    vertex: wgpu::VertexState { module: &shader, entry_point: Some(entry), compilation_options: Default::default(), buffers: &buffers },
+                    layout: Some(if leaves { &shadow_cut_layout } else { &shadow_layout }),
+                    vertex: wgpu::VertexState { module: &shader, entry_point: Some(if leaves { cut_vs } else { plain }), compilation_options: Default::default(), buffers: &buffers },
                     primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
                     depth_stencil: depth_state(wgpu::CompareFunction::Less, true),
                     multisample: Default::default(),
-                    fragment: None,
+                    fragment: leaves.then(|| wgpu::FragmentState { module: &shader, entry_point: Some(cut_fs), compilation_options: Default::default(), targets: &[] }),
                     multiview_mask: None,
                     cache: None,
                 })
@@ -479,8 +514,14 @@ impl Gpu {
             let one = wgpu::MultisampleState::default();
             let ms = wgpu::MultisampleState { count: samples, ..Default::default() };
             let target_of = |format: wgpu::TextureFormat| [Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })];
-            let pre_pipe = pipe_t("vs", "fs_pre", Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(NORMALS), one, &main_layout);
-            let main2 = pipe_t("vs", if samples == 1 { "fs_hdr" } else { "fs_hdr_color" }, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, hdr_targets, ms, &main_layout);
+            let pre_pipe = pipe_t("vs", if leaves { "fs_pre_cut" } else { "fs_pre" }, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(NORMALS), one, &main_layout);
+            let main_fs = match (samples == 1, leaves) {
+                (true, false) => "fs_hdr",
+                (false, false) => "fs_hdr_color",
+                (true, true) => "fs_hdr_cut",
+                (false, true) => "fs_hdr_color_cut",
+            };
+            let main2 = pipe_t("vs", main_fs, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, hdr_targets, ms, &main_layout);
             let sky2 = pipe_t("vs_sky", if samples == 1 { "fs_sky_hdr" } else { "fs_sky_hdr_color" }, None, depth_state(at_the_back, false), &[], hdr_targets, ms, &main_layout);
             let full = |fs: &str, format: wgpu::TextureFormat| pipe_t("vs_full", fs, None, None, &[], &target_of(format), one, &post_pl);
             let (ao_pipe, blur_pipe) = (full("fs_ao", AO_FORMAT), full("fs_ao_blur", AO_FORMAT));
@@ -544,6 +585,7 @@ impl Gpu {
             globals,
             bind0,
             bind1,
+            bind1_shadow,
             shadow_views,
             shadow_pipes,
             main_pipe,
@@ -563,6 +605,7 @@ impl Gpu {
             l2,
             tex_size: size,
             ao_scale,
+            leaves,
             mesh_bytes,
             texture_bytes: textures.bytes() as u64 + if level2 { textures.relief_bytes() as u64 } else { 0 },
             shadow_bytes: 2 * (SHADOW_SIZE as u64) * (SHADOW_SIZE as u64) * 4,
@@ -625,6 +668,9 @@ impl Gpu {
                 });
                 pass.set_pipeline(&self.shadow_pipes[k]);
                 pass.set_bind_group(0, &self.bind0, &[]);
+                if self.leaves {
+                    pass.set_bind_group(1, &self.bind1_shadow, &[]);
+                }
                 pass.set_vertex_buffer(0, self.vb.slice(..));
                 pass.set_vertex_buffer(1, self.inst.slice(..));
                 pass.set_index_buffer(self.ib.slice(..), wgpu::IndexFormat::Uint32);

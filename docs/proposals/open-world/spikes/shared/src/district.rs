@@ -723,8 +723,61 @@ pub const PEOPLE: [[&str; 4]; 6] = [
 
 pub const CAR_COLORS: [&str; 6] = ["#b3272d", "#2c4f8c", "#d8d8d4", "#2a2d31", "#3c7a56", "#c9a227"];
 
+/// Level 4 (part `leaves`): the tree's trunk and boughs, and in place of its lumps of leaves about
+/// a hundred cards of leaves, cut out by their texture, around the same crown. Each card is two
+/// faces back to back; every corner takes the crown's outward direction as its normal, so the
+/// crown is lit as one round mass with ragged edges.
+fn leafy_tree(scene: &mut Scene, model: &Model) -> Mesh {
+    let leaves = crate::tex::index("leaves").expect("the leaves' layer") as u32;
+    let mut bare = model.clone();
+    bare.shapes.retain(|s| bare.materials[s.mat as usize].texture != leaves);
+    let mut mesh = install(scene, &bare);
+    let layer = crate::tex::LEAFCARD as u32;
+    let light = scene.material(&Material { color: [118, 160, 84], texture: layer, rough: 0.9, glow: 0.0 });
+    let dark = scene.material(&Material { color: [84, 124, 62], texture: layer, rough: 0.9, glow: 0.0 });
+    let (centre, radii) = ([-0.4f32, -0.3, 5.6], [2.7f32, 2.9, 2.0]);
+    let n = 112;
+    let half = crate::tex::CARD / 2.0;
+    for k in 0..n {
+        let h = crate::tex::hash(k, 3, 977);
+        // Spread over the crown by the golden angle, some cards inside it.
+        let z = 1.0 - 2.0 * (k as f32 + 0.5) / n as f32;
+        let ring = (1.0 - z * z).max(0.0).sqrt();
+        let (s, c) = crate::mesh::sc(k as f32 * 137.508);
+        let dir = [ring * c, ring * s, z];
+        let depth = 0.55 + (h % 46) as f32 / 100.0;
+        let p = [centre[0] + dir[0] * radii[0] * depth, centre[1] + dir[1] * radii[1] * depth, centre[2] + dir[2] * radii[2] * depth];
+        // The card faces out, tilted and turned in its plane by the hash.
+        let (ts, _) = crate::mesh::sc(((h >> 8) % 60) as f32 - 30.0);
+        let fwd = crate::mesh::norm([dir[0] + ts * 0.4, dir[1] - ts * 0.3, dir[2] + 0.2]);
+        let up = if fwd[2].abs() > 0.95 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] };
+        let u0 = crate::mesh::norm(crate::mesh::cross(up, fwd));
+        let v0 = crate::mesh::cross(fwd, u0);
+        let (rs, rc) = crate::mesh::sc(((h >> 16) % 360) as f32);
+        let u = [u0[0] * rc + v0[0] * rs, u0[1] * rc + v0[1] * rs, u0[2] * rc + v0[2] * rs];
+        let v = crate::mesh::cross(fwd, u);
+        let at = |a: f32, b: f32| [p[0] + (u[0] * a + v[0] * b) * half, p[1] + (u[1] * a + v[1] * b) * half, p[2] + (u[2] * a + v[2] * b) * half];
+        let corners = [(at(-1.0, -1.0), [0.0, 0.0]), (at(1.0, -1.0), [1.0, 0.0]), (at(1.0, 1.0), [1.0, 1.0]), (at(-1.0, 1.0), [0.0, 1.0])];
+        let mat = if depth < 0.75 { dark } else { light };
+        for back in [false, true] {
+            let base = mesh.v.len() as u32;
+            for (p, uv) in corners {
+                mesh.v.push(crate::mesh::Vertex { p, n: dir, uv, mat, owner: 0 });
+            }
+            // u x v is the card's face: front faces wound that way, back faces the other.
+            if back {
+                mesh.i.extend([base, base + 2, base + 1, base, base + 3, base + 2]);
+            } else {
+                mesh.i.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+            }
+        }
+    }
+    mesh
+}
+
 pub fn install_kit(scene: &mut Scene, kit: &Kit) -> Installed {
-    let (lamp, tree) = (install(scene, &kit.lamp), install(scene, &kit.tree));
+    let lamp = install(scene, &kit.lamp);
+    let tree = if crate::level::get().has(crate::level::LEAVES) { leafy_tree(scene, &kit.tree) } else { install(scene, &kit.tree) };
     let car0 = scene.models.len() as u32;
     for (k, c) in CAR_COLORS.iter().enumerate() {
         // Level 3: every other color is the second body.
