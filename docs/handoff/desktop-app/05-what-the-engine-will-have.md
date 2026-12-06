@@ -176,7 +176,7 @@ What the proposal holds, and what each would mean for the studio. All of it is a
 
 | the proposal | if it is built, a project gains | the studio would want |
 |---|---|---|
-| Places off the grid: `at` in metres and a `heading` in degrees, beside cells | things that stand anywhere and face any way | an inspector that does not assume cells |
+| Places off the grid: `at` in metres and a `heading` in degrees, beside cells (built, E7.1) | things that stand anywhere and face any way | an inspector that does not assume cells |
 | Models and textures as files, named in a list with address, hash and licence, fetched into a folder git ignores | files that are not text, perhaps large | a browser of these files with previews, sizes, licences and whether each is fetched |
 | The look: textures, a sun with shadows, a sky, lamps at night, fog | a time of day; a picture that costs more to draw | a control for the time of day; the frame time against its budget |
 | Two pictures of one frame: the CPU reference's, exact on every machine, and the GPU's, held to it within a tolerance | two pictures to compare | a switch between them; picture differences that understand a tolerance |
