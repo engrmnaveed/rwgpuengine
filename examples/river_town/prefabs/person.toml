@@ -1,0 +1,14 @@
+doc = "A person of River Town: walks along the roads and bridges between home and work. Game code only (systems `settle` and `walkers`, examples/river_town/src/lib.rs): `home` and `work` are entity ids, `state` is to_work, at_work, to_home or at_home, and `until` the frame a stay inside ends."
+props = { home = -1, work = -1, state = "", until = 0 }
+
+[[shape]]
+kind = "box"
+at = [0.35, 0.35, 0.0625]
+size = [0.3, 0.3, 0.46]
+color = "#2f6fb0"
+
+[[shape]]
+kind = "box"
+at = [0.385, 0.385, 0.5225]
+size = [0.23, 0.23, 0.22]
+color = "#e8c39e"

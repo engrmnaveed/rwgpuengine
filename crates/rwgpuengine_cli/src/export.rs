@@ -103,6 +103,9 @@ pub fn export(p: &Parsed) -> Outcome {
         Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
         Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),
     };
+    if let Some(d) = game_module_missing(&player, &loc.vfs) {
+        return Outcome::failed(vec![d]).with_root(&loc.root);
+    }
     let game = web::game(&loc.vfs);
     let files = match folder_files(&player, &game) {
         Ok(f) => f,
@@ -325,6 +328,35 @@ fn report_into(
     ));
     o.line(format!("try it: {try_it}   then open {SERVE_URL}"));
     o.line("publish: copy the folder to any static web host; every address in it is relative");
+}
+
+/// E0210 when the project runs game code and the CPU player's module has
+/// none: every page of such a scene would fail at its start (ADR 0034).
+pub fn game_module_missing(player: &web::Player, vfs: &rwgpuengine_data::Vfs) -> Option<Diagnostic> {
+    if player.kind != web::Kind::Cpu {
+        return None;
+    }
+    let module = player.files().into_iter().find(|f| f.name.ends_with(".wasm"))?.bytes().ok()?;
+    if web::module_has_game(&module) != Some(false) {
+        return None;
+    }
+    let scenes = web::scenes_with_code(vfs);
+    let first = scenes.first()?;
+    Some(
+        Diagnostic::new(
+            &codes::UNKNOWN_SYSTEM,
+            format!(
+                "scene `{first}` runs game code ({} scene(s) do), and the web module {} has none",
+                scenes.len(),
+                player.describe()
+            ),
+        )
+        .hint(
+            "build the game's own module (`cargo build --lib --release --target wasm32-unknown-unknown` with \
+             `crate-type = [\"cdylib\", \"rlib\"]`, or `cargo rustc --lib --release --target \
+             wasm32-unknown-unknown --crate-type cdylib`) and name it with `--wasm FILE`",
+        ),
+    )
 }
 
 #[cfg(test)]

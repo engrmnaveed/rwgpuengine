@@ -18,6 +18,7 @@ use rwgpuengine_core::hash::Hasher64;
 use rwgpuengine_core::rng::Rng;
 use rwgpuengine_data::{Action, EntityDef, PatrolDef, PatrolMode, PropValue, SceneDef, SceneLoader, Vfs, WanderDef};
 
+use crate::code::Phase;
 use crate::input::InputFrame;
 use crate::oracle::Driver;
 use crate::world::{Systems, World};
@@ -341,7 +342,10 @@ impl Meddler {
 }
 
 impl Systems for Meddler {
-    fn tick(&mut self, world: &mut World, _input: &InputFrame) {
+    fn run(&mut self, phase: Phase, world: &mut World, _input: &InputFrame) {
+        if phase != Phase::AfterMovement {
+            return;
+        }
         for _ in 0..3 {
             self.change(world);
             self.ask(world);

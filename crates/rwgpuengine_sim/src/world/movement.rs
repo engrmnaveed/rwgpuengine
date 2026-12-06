@@ -33,7 +33,7 @@ impl World {
     }
 
     /// Stand an entity on a cell; its height stays.
-    fn put(&mut self, id: EntityId, cell: [i32; 2]) {
+    pub(super) fn put(&mut self, id: EntityId, cell: [i32; 2]) {
         let e = &mut self.entities.0[id as usize];
         e.pos[0] = cell[0] as f32;
         e.pos[1] = cell[1] as f32;

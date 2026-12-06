@@ -4,7 +4,8 @@ use rwgpuengine_data::{Action, CameraMove, CameraView, InputDef, InputKind, Vfs}
 
 use crate::playtest::run_playtest;
 use crate::present::Presenter;
-use crate::session::{DataOnly, InspectOptions, LiveInput, Script, Session, SessionConfig};
+use crate::session::{InspectOptions, LiveInput, Script, Session, SessionConfig};
+use rwgpuengine_sim::Game;
 
 fn example(name: &str) -> Vfs {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples").join(name);
@@ -35,7 +36,7 @@ fn script_press_and_hold() {
 fn example_playtests_pass() {
     let vfs = garden();
     for path in ["tests/walkthrough.toml", "tests/closed_gate.toml"] {
-        let run = run_playtest(&vfs, path, Box::new(DataOnly)).unwrap_or_else(|d| panic!("{path}: {d:#?}"));
+        let run = run_playtest(&vfs, path, Game::data_only()).unwrap_or_else(|d| panic!("{path}: {d:#?}"));
         assert!(run.failures.is_empty(), "{path}: {:#?}", run.failures);
         assert!(run.expects_checked >= 3, "{path}");
     }
@@ -47,7 +48,7 @@ fn coin_vault_playtests_pass_and_check_clean() {
     let report = rwgpuengine_data::check_project(&vfs);
     assert!(report.diagnostics.is_empty(), "{:#?}", report.diagnostics);
     for path in &report.playtests {
-        let run = run_playtest(&vfs, path, Box::new(DataOnly)).unwrap_or_else(|d| panic!("{path}: {d:#?}"));
+        let run = run_playtest(&vfs, path, Game::data_only()).unwrap_or_else(|d| panic!("{path}: {d:#?}"));
         assert!(run.failures.is_empty(), "{path}: {:#?}", run.failures);
     }
     assert_eq!(report.playtests.len(), 4);
@@ -57,8 +58,8 @@ fn coin_vault_playtests_pass_and_check_clean() {
 fn sessions_are_deterministic_and_replayable() {
     let vfs = garden();
     let cfg = SessionConfig { script: Some("tests/walkthrough.toml".into()), ..Default::default() };
-    let mut a = Session::load(&vfs, &cfg, Box::new(DataOnly)).unwrap();
-    let mut b = Session::load(&vfs, &cfg, Box::new(DataOnly)).unwrap();
+    let mut a = Session::load(&vfs, &cfg, Game::data_only()).unwrap();
+    let mut b = Session::load(&vfs, &cfg, Game::data_only()).unwrap();
     a.run_to(300);
     // Stepping in uneven chunks must not matter.
     for f in [1, 7, 150, 151, 299, 300] {
@@ -68,7 +69,7 @@ fn sessions_are_deterministic_and_replayable() {
     assert_eq!(a.render().0.image_hash(), b.render().0.image_hash());
 
     let other_seed = SessionConfig { seed: Some(99), ..cfg };
-    let mut c = Session::load(&vfs, &other_seed, Box::new(DataOnly)).unwrap();
+    let mut c = Session::load(&vfs, &other_seed, Game::data_only()).unwrap();
     c.run_to(300);
     assert_ne!(a.hash_hex(), c.hash_hex(), "the hen wanders differently");
 }
@@ -80,7 +81,7 @@ fn failing_expectations_explain_themselves() {
         "tests/wrong.toml",
         "[test]\nframes = 20\n[[input]]\nframe = 1\npress = \"right\"\n[[expect]]\nentity = \"player\"\npos = [5, 5]\n",
     );
-    let run = run_playtest(&vfs, "tests/wrong.toml", Box::new(DataOnly)).unwrap();
+    let run = run_playtest(&vfs, "tests/wrong.toml", Game::data_only()).unwrap();
     let d = &run.failures[0];
     assert_eq!(d.code, "E0401");
     assert_eq!(d.message, "expected `player` pos = [5, 5, 0] (found [2, 1, 0]) at frame 20");
@@ -93,7 +94,7 @@ fn failing_expectations_explain_themselves() {
 fn live_taps_resolve_against_the_drawn_frame() {
     let mut vfs = garden();
     vfs.insert("scenes/garden.toml", vfs.get("scenes/garden.toml").unwrap().replace("enabled = false", ""));
-    let mut s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     let player = s.world.find("player").unwrap();
     let [x, y] = s.screen_point([1.0, 1.0, 0.0]).unwrap();
     s.step(&LiveInput { taps: vec![(x, y - 10.0)], ..Default::default() });
@@ -115,7 +116,7 @@ fn event_expects_match_the_subject_and_filter_by_reason() {
     vfs.insert("tests/b.toml", with("event = \"blocked\"\nentity = \"player\"\nreason = \"solid\""));
     // ...but never by the ground's edge.
     vfs.insert("tests/c.toml", with("event = \"blocked\"\nentity = \"player\"\nreason = \"edge\""));
-    let failures = |p: &str| run_playtest(&vfs, p, Box::new(DataOnly)).unwrap().failures.len();
+    let failures = |p: &str| run_playtest(&vfs, p, Game::data_only()).unwrap().failures.len();
     assert_eq!(failures("tests/a.toml"), 1);
     assert_eq!(failures("tests/b.toml"), 0);
     assert_eq!(failures("tests/c.toml"), 1);
@@ -130,7 +131,7 @@ fn event_expects_filter_by_other_party_and_bound_counts() {
     vfs.insert("tests/by_hen.toml", with("event = \"blocked\"\nentity = \"player\"\nother = \"hen\""));
     vfs.insert("tests/never.toml", with("event = \"signal\"\nentity = \"goal\"\nsignal = \"reached\"\nat_most = 0"));
     vfs.insert("tests/not_never.toml", with("event = \"blocked\"\nentity = \"player\"\nat_most = 0"));
-    let run = |p: &str| run_playtest(&vfs, p, Box::new(DataOnly)).unwrap();
+    let run = |p: &str| run_playtest(&vfs, p, Game::data_only()).unwrap();
     assert!(run("tests/by_gate.toml").failures.is_empty());
     assert_eq!(run("tests/by_hen.toml").failures.len(), 1);
     assert!(run("tests/never.toml").failures.is_empty());
@@ -143,7 +144,7 @@ fn event_expects_filter_by_other_party_and_bound_counts() {
 fn inspect_gives_tap_points_that_really_hit() {
     let mut vfs = garden();
     vfs.insert("scenes/garden.toml", vfs.get("scenes/garden.toml").unwrap().replace("enabled = false", ""));
-    let mut s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     let j = s.inspect(&InspectOptions { entity: Some("guard".into()), ..Default::default() });
     let tap = j.pointer("entities/0/tap").and_then(|t| t.as_array()).expect("tap point").to_vec();
     let (x, y) = (tap[0].as_i64().unwrap() as f32, tap[1].as_i64().unwrap() as f32);
@@ -156,12 +157,18 @@ fn a_presenter_shows_the_reference_pixels_and_repaints_only_on_change() {
     // Every frame of every example playtest: whenever the presenter repaints,
     // its pixels are the reference rasterizer's; whenever it does not, the
     // reference picture has not changed either.
+    // A playtest of a scene that runs game code is left to its game's own
+    // tests (River Town's streets: examples/river_town/src/tests.rs).
     let (mut frames, mut repaints) = (0, 0);
     for name in ["iso_garden", "coin_vault", "tiny_town", "river_town"] {
         let vfs = example(name);
         for path in rwgpuengine_data::check_project(&vfs).playtests {
             let cfg = SessionConfig { script: Some(path.clone()), ..Default::default() };
-            let mut session = Session::load(&vfs, &cfg, Box::new(DataOnly)).unwrap();
+            let mut session = match Session::load(&vfs, &cfg, Game::data_only()) {
+                Ok(s) => s,
+                Err(d) if d.iter().all(|d| d.code == "E0210") => continue,
+                Err(d) => panic!("{name}/{path}: {d:#?}"),
+            };
             let mut presenter = Presenter::new();
             assert!(presenter.pixels().is_empty());
             let mut last = Vec::new();
@@ -224,7 +231,7 @@ fn the_camera_is_replayed_and_decides_what_a_tap_hits() {
     assert!(check.diagnostics.is_empty(), "{:#?}", check.diagnostics);
     let cfg = SessionConfig { script: Some("tests/t.toml".into()), ..Default::default() };
     let run = || {
-        let mut s = Session::load(&vfs, &cfg, Box::new(DataOnly)).unwrap();
+        let mut s = Session::load(&vfs, &cfg, Game::data_only()).unwrap();
         let mut seen = Vec::new();
         for frame in [2, 3, 10, 11, 22, 30] {
             s.run_to(frame);
@@ -260,7 +267,7 @@ fn the_camera_is_replayed_and_decides_what_a_tap_hits() {
 #[test]
 fn moving_the_camera_changes_the_picture_and_not_the_world() {
     let vfs = builder("[test]\nframes = 5\n");
-    let mut s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     s.run_to(3);
     let (state, picture) = (s.state_hash(), s.render().0.image_hash());
     let mut presenter = Presenter::new();
@@ -292,7 +299,7 @@ fn a_scene_can_start_turned_zoomed_and_in_perspective() {
         format!("[camera]\nview = \"perspective\"\nturn = -90\nzoom = 2\ncenter = [1, 2]\n\n{scene}"),
     );
     assert!(rwgpuengine_data::check_project(&vfs).diagnostics.is_empty());
-    let s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     assert_eq!(
         (s.camera.view, s.camera.turn, s.camera.zoom, s.camera.center),
         (CameraView::Perspective, 270.0, 2.0, [1.0, 2.0])
@@ -316,7 +323,7 @@ fn a_scene_can_start_turned_zoomed_and_in_perspective() {
 /// edge of its cells, and a tap after it hits what the clamped picture shows.
 #[test]
 fn a_pan_past_the_edge_stops_at_the_edge_of_the_ground() {
-    let mut s = Session::load(&builder("[test]\nframes = 5\n"), &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&builder("[test]\nframes = 5\n"), &SessionConfig::default(), Game::data_only()).unwrap();
     let b = s.camera_bound;
     assert_eq!((b.min, b.max, s.camera.center), ([-0.5, -0.5], [5.5, 5.5], [2.5, 2.5]));
     s.move_camera(&CameraMove { view: None, turn: 0.0, zoom: 1.0, pan: [100.0, -100.0] });
@@ -332,14 +339,14 @@ fn a_pan_past_the_edge_stops_at_the_edge_of_the_ground() {
     // A playtest replays the same: the pan of 40 cells ends at the edge, so the
     // tap at the pixel where cell (5, 2) is drawn there builds on that cell.
     let mut edge =
-        Session::load(&builder("[test]\nframes = 5\n"), &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+        Session::load(&builder("[test]\nframes = 5\n"), &SessionConfig::default(), Game::data_only()).unwrap();
     edge.move_camera(&CameraMove { view: None, turn: 0.0, zoom: 1.0, pan: [3.0, 0.0] });
     let [x, y] = edge.screen_point([5.0, 2.0, 0.0]).unwrap();
     let script = format!(
         "[test]\nframes = 3\n\n[[input]]\nframe = 1\ncamera = {{ pan = [40, 0] }}\n\n[[input]]\nframe = 1\ntap = [{x}, {y}]\n"
     );
     let cfg = SessionConfig { script: Some("tests/t.toml".into()), ..SessionConfig::default() };
-    let mut s = Session::load(&builder(&script), &cfg, Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&builder(&script), &cfg, Game::data_only()).unwrap();
     s.run_to(3);
     assert_eq!((s.camera.center, posts(&s)), ([5.5, 2.5], vec![[5, 2]]));
 }
@@ -352,7 +359,7 @@ fn without_a_ground_the_bound_is_what_the_world_holds_and_it_holds_the_start() {
     let scene = "[[entity]]\npos = [2, 3]\nfootprint = [2, 2]\nblock = { height = 1 }\n\n[[entity]]\npos = [-4, 1]\nsprite = {}\n\n\
                  [[entity]]\nname = \"hud\"\nscreen_pos = [0, 0]\nsprite = {}\n\n[[entity]]\nname = \"data\"\npos = [50, 50]\nprops = { n = 1 }\n";
     let vfs = project(scene, &[]);
-    let s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     // The block covers x 1.5..3.5, y 2.5..4.5; the sprite x -4.5..-3.5, y 0.5..1.5; the start is (0, 0).
     // The HUD and the entity with only props take up no cell.
     assert_eq!((s.camera_bound.min, s.camera_bound.max), ([-4.5, 0.0], [3.5, 4.5]));
@@ -361,13 +368,13 @@ fn without_a_ground_the_bound_is_what_the_world_holds_and_it_holds_the_start() {
     // x 5.5..9.5 and y -2.5..-1.5 (as written they would reach y 1.5 and stop at x 6.5).
     let scene =
         "[[entity]]\npos = [6, -2]\nfootprint = [1, 4]\nturn = 90\nshape = [{ kind = \"box\", size = [1, 4, 1] }]\n";
-    let s = Session::load(&project(scene, &[]), &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let s = Session::load(&project(scene, &[]), &SessionConfig::default(), Game::data_only()).unwrap();
     assert_eq!((s.camera_bound.min, s.camera_bound.max), ([0.0, -2.5], [9.5, 0.0]));
 
     let mut vfs = builder("[test]\nframes = 5\n");
     let ground = vfs.get("scenes/main.toml").unwrap().to_string();
     vfs.insert("scenes/main.toml", format!("[camera]\ncenter = [20, 1]\n\n{ground}"));
-    let mut s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     assert_eq!((s.camera.center, s.camera_bound.min, s.camera_bound.max), ([20.0, 1.0], [-0.5, -0.5], [20.0, 5.5]));
     s.move_camera(&CameraMove { view: None, turn: 0.0, zoom: 1.0, pan: [-30.0, 0.0] });
     assert_eq!(s.camera.center, [-0.5, 1.0]);
@@ -409,12 +416,12 @@ fn a_playtest_counts_every_event_its_expectations_ask_about_at_any_scale() {
     // written by default. The playtest watches what it names.
     let scene = town(2_000);
     let vfs = project(&scene, &[]);
-    let mut all = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut all = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     all.watch(&["all"]).unwrap();
     all.run_to(30);
     let id = all.world.find("w1999").unwrap();
     let moves = all.world.events.about(id).filter(|e| e.kind == rwgpuengine_sim::EventKind::Moved).count();
-    let mut plain = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut plain = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     plain.run_to(30);
     assert_eq!(plain.world.events.about(id).count(), 0, "not written by default");
     assert!(moves > 5);
@@ -422,7 +429,7 @@ fn a_playtest_counts_every_event_its_expectations_ask_about_at_any_scale() {
         "[test]\nframes = 30\n\n[[expect]]\nevent = \"moved\"\nentity = \"w1999\"\nat_least = {moves}\nat_most = {moves}\n\n[[expect]]\nevent = \"blocked\"\nat_least = 1\n"
     );
     let vfs = project(&scene, &[("tests/t.toml", &test)]);
-    let run = run_playtest(&vfs, "tests/t.toml", Box::new(DataOnly)).unwrap();
+    let run = run_playtest(&vfs, "tests/t.toml", Game::data_only()).unwrap();
     assert!(run.failures.is_empty(), "{:#?}", run.failures);
     assert_eq!(run.expects_checked, 2);
 }
@@ -430,7 +437,7 @@ fn a_playtest_counts_every_event_its_expectations_ask_about_at_any_scale() {
 #[test]
 fn watch_takes_names_ids_kinds_and_all() {
     let vfs = project(&town(4), &[]);
-    let mut s = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).unwrap();
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap();
     s.watch(&["w1", "#3", "blocked"]).unwrap();
     assert_eq!(s.watched(), ["w1", "w3", "blocked"]);
     s.watch(&["all"]).unwrap();
@@ -450,7 +457,7 @@ fn a_game_that_reaches_a_limit_fails_its_playtest_with_the_limit_code() {
     let acts = vec!["{ action = \"add\", to = \"hud\", prop = \"p\" }"; 100].join(", ");
     scene.push_str(&format!("\n[[connect]]\nfrom = \"hud\"\nsignal = \"changed\"\nactions = [{acts}]\n"));
     let vfs = project(&scene, &[("tests/t.toml", "[test]\nframes = 4\n")]);
-    let run = run_playtest(&vfs, "tests/t.toml", Box::new(DataOnly)).unwrap();
+    let run = run_playtest(&vfs, "tests/t.toml", Game::data_only()).unwrap();
     let codes: Vec<&str> = run.failures.iter().map(|d| d.code).collect();
     assert_eq!(codes, ["E0302"]);
     let d = &run.failures[0];
@@ -466,7 +473,7 @@ fn more_taps_in_a_frame_than_the_limit_are_not_picked_and_say_so() {
         test.push_str(&format!("\n[[input]]\nframe = 1\ntap = [{}, 100]\n", i));
     }
     let vfs = project(&town(4), &[("tests/t.toml", &test)]);
-    let run = run_playtest(&vfs, "tests/t.toml", Box::new(DataOnly)).unwrap();
+    let run = run_playtest(&vfs, "tests/t.toml", Game::data_only()).unwrap();
     assert_eq!(run.failures.iter().map(|d| d.code).collect::<Vec<_>>(), ["E0305"]);
 }
 
@@ -475,7 +482,7 @@ fn a_playtest_checks_each_frame_its_own_tables_in_file_order() {
     // Written out of frame order: two fail at frame 2, one at frame 5.
     let test = "[test]\nframes = 6\n\n[[expect]]\nframe = 5\nentity = \"w0\"\nenabled = false\n\n[[expect]]\nframe = 2\nentity = \"w1\"\nenabled = false\n\n[[expect]]\nframe = 2\nentity = \"w3\"\nenabled = false\n\n[[expect]]\nentity = \"w0\"\nenabled = true\n";
     let vfs = project(&town(4), &[("tests/t.toml", test)]);
-    let run = run_playtest(&vfs, "tests/t.toml", Box::new(DataOnly)).unwrap();
+    let run = run_playtest(&vfs, "tests/t.toml", Game::data_only()).unwrap();
     let failed: Vec<&str> = run.failures.iter().map(|d| d.message.split('`').nth(1).unwrap_or("")).collect();
     assert_eq!(failed, ["w1", "w3", "w0"]);
     assert_eq!(run.expects_checked, 4);
@@ -504,7 +511,7 @@ fn a_placement_question_can_ask_about_a_turned_copy() {
         "scenes/main.toml",
         "[ground]\nsize = [4, 3]\n\n[[connect]]\nfrom = \"ground\"\nsignal = \"tapped\"\naction = \"spawn\"\nprefab = \"shed\"\n",
     );
-    let session = Session::load(&vfs, &SessionConfig::default(), Box::new(DataOnly)).expect("it loads");
+    let session = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).expect("it loads");
     let (seen, frame) = (session.projected(false), session.render().0);
     let ask = |s: &str| session.place_json(&q(s).expect("a question"), &seen, &frame);
     let ok = |j: &Json| j.get("ok").and_then(Json::as_bool);

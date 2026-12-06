@@ -605,6 +605,105 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   it to that tap. Prove a hint with `[[expect]] entity = "hint"` + `text` a frame after
   the tap, and a count with `props = {{ houses = 2 }}`.
 
+## Game code in Rust
+
+Data first: everything above is a rule in a file. When the game needs what no rule can say (the way along
+roads, a schedule, goods that flow, an opponent that plans), write it as **game code**: systems in Rust,
+each at a named place of the step. The project is then also a Rust crate, in the same folder.
+
+- **Start one:** `rwgpu new my-game --code --engine DIR` (DIR: a clone of the engine's repository; without it
+  the crate depends on the public repository). It adds `Cargo.toml`, `clippy.toml`, `rust-toolchain.toml`,
+  `src/lib.rs` (one system) and `src/main.rs`. To add code to a project made without `--code`, make a project
+  with it next door and copy those five files.
+- **The game's command** is `rwgpu` with the game's systems inside: `cargo run -- check .`,
+  `cargo run -- test .`, `cargo run -- inspect ...`, `cargo run -- shot ...` (every `rwgpu` command; `--`
+  then the command). Plain `rwgpu` refuses a scene that runs game code (E0210). The first build compiles the
+  engine (a minute or so); after an edit, a rebuild takes well under a second.
+- **`test` plays every playtest twice:** natively, then in the game's web module (wasm32) under Node, and the
+  state hashes must be equal (E0404). It builds that module itself. Without Node or the wasm32 target it
+  says so (W0402) and runs natively only.
+- **A scene runs the systems it names:** `[scene] systems = ["walkers", "carts"]`. A system named nowhere
+  does not run; a name the game does not have is E0210.
+
+```rust
+// src/lib.rs
+use rwgpuengine::{{Game, Phase, Step, System, Way}};
+
+pub struct Walkers;
+
+impl System for Walkers {{
+    const NAME: &'static str = "walkers";              // what [scene] systems lists
+    const RUNS: Phase = Phase::AfterMovement;          // AfterInput, AfterMovement or AfterSignals
+    fn step(&self, world: &mut Step) {{
+        if !world.frame().is_multiple_of(10) {{ return; }} // a cell every 10 steps
+        for id in world.with("walker") {{               // enabled copies of a prefab, in id order
+            let Some(goal) = world.find("market") else {{ return }};
+            let doors = world.roads().beside(goal);    // road cells beside the market
+            match world.roads().toward(world.cell(id), &doors) {{
+                Way::Next(cell) => world.put(id, cell),
+                Way::Here => world.say(id, "arrives"), // a `custom` event a playtest can expect
+                Way::NoWay | Way::Cut => world.say(id, "waits"),
+            }}
+        }}
+    }}
+}}
+
+pub fn game() -> Game {{
+    Game::new("my-game").roads(&["road"]).system(Walkers)
+}}
+
+rwgpuengine::web_module!(game);                        // the game's web module runs this code
+```
+
+- **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
+  copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
+  `at(id)` (the middle of its cells), `blocker(cell, id)`, `taken(cell)`, `copy_on(cell, prefabs)`,
+  `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`, `beside`, `is_road`), `random(n)`.
+- **What it changes, only through `world`:** `put(id, cell)` (logs `moved`), `set(id, prop, value)` (a prop
+  keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
+  quarter_turns)`, `spawn(prefab, cell)` (placement rules, as a `spawn` action), `spawn_unchecked(prefab,
+  cell)` (no rules: a walker on a road), `emit(id, signal)` (for `[[connect]]`), `say(id, word)` and
+  `say_with(id, other, word, detail)` (a `custom` event: `[[expect]] event = "custom", signal = "WORD"`).
+  Prefabs the code spawns are named on the game: `Game::new(..).spawns(&["person"])`.
+- **The road network** is the cells of the prefabs `Game::roads` names, from the cell index: `toward(from,
+  goal)` is the next cell of a shortest way (`Way::Next`), `Way::Here` on a goal cell, `Way::NoWay`, or
+  `Way::Cut` past the step's limit on searches (E0306).
+- **Keep state in props**, not in the system (`step` takes `&self`): props are what `inspect` shows, the
+  state hash covers and a playtest expects. **Declare** every prop a playtest or a label names, on the entity
+  or its prefab, with its starting value: `check` knows declared props only (E0206). On a copy the code
+  spawns, `set` adds the props it needs.
+- **Determinism:** the game must end in the same state on every machine and in a browser. `clippy.toml`
+  refuses a clock, a hash map and a platform's sine and says what to use (`world.frame()`, `BTreeMap`,
+  `rwgpuengine::math::sin_cos_deg`); chance comes only from `world.random(n)`. Run `cargo clippy`.
+- **Unit tests** build a small world from text and call one system:
+
+```rust
+#[test]
+fn a_walker_steps_toward_the_market() {{
+    use rwgpuengine::testing::{{TestWorld, call}};
+    let scene = r#"
+[scene]
+name = "t"
+systems = ["walkers"]
+
+[ground]
+size = [8, 3]
+
+[[entity]]
+prefab = "road"
+cells = [[0, 1], [1, 1], [2, 1], [3, 1]]
+"#;
+    let mut s = TestWorld::new(scene).prefabs_from(env!("CARGO_MANIFEST_DIR")).start(game());
+    call(&Walkers, &mut s.world);                      // one system, once
+    // ... then look at s.world: s.world.find(..), s.world.get(id), s.world.events.all()
+}}
+```
+
+- **On the web:** `cargo run -- serve .` and `cargo run -- export web . --out out/web` need the game's web
+  module, named with `--wasm FILE`; build it with `cargo rustc --lib --profile web --target
+  wasm32-unknown-unknown --crate-type cdylib` (the file is `target/wasm32-unknown-unknown/web/NAME.wasm`). An
+  export with a module that lacks the game's code is refused (E0210).
+
 ## Tips
 
 - **Mover timing.** A press or hold moves on its first frame (if the mover is ready), then every
@@ -797,7 +896,7 @@ pub fn limits_md() -> String {
 #[cfg(test)]
 mod tests {
     use rwgpuengine_data::{Vfs, check_project};
-    use rwgpuengine_runtime::{DataOnly, run_playtest};
+    use rwgpuengine_runtime::{Game, run_playtest};
 
     use super::*;
 
@@ -813,7 +912,7 @@ mod tests {
         vfs.insert("tests/level2.toml", EXAMPLE_PLAYTEST);
         let report = check_project(&vfs);
         assert!(report.diagnostics.is_empty(), "{:#?}", report.diagnostics);
-        let run = run_playtest(&vfs, "tests/level2.toml", Box::new(DataOnly)).unwrap();
+        let run = run_playtest(&vfs, "tests/level2.toml", Game::data_only()).unwrap();
         assert!(run.failures.is_empty(), "{:#?}", run.failures);
         assert_eq!(run.shots.len(), 1);
         let md = project_agents_md("t");
@@ -875,7 +974,7 @@ solid = true
         );
         let report = check_project(&vfs);
         assert!(report.diagnostics.is_empty(), "{scene}\n{:#?}", report.diagnostics);
-        let run = run_playtest(&vfs, "tests/hud.toml", Box::new(DataOnly)).unwrap();
+        let run = run_playtest(&vfs, "tests/hud.toml", Game::data_only()).unwrap();
         assert!(run.failures.is_empty(), "{:#?}", run.failures);
         let warnings: Vec<&str> = run.shots[0].report.issues.iter().map(|d| d.code).collect();
         assert!(warnings.is_empty(), "{warnings:?}");

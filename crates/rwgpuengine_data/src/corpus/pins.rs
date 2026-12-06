@@ -21,7 +21,11 @@
 /// whose entities carry their prefab's `place`; no diagnostic. It follows the
 /// game's files since (step 6, piece 4): the valley (`scenes/valley.toml`,
 /// the main scene) and its playtests add the lines that list and decode them,
-/// and the project line changes with the main scene; no diagnostic.
+/// and the project line changes with the main scene; no diagnostic. Its
+/// people and carts (piece E6, ADR 0034) add `scenes/streets.toml`, the
+/// prefabs `cart` and `person` and the playtests `streets` and
+/// `streets_build`: the lines that list and decode them; every line of before
+/// is the same byte for byte, and no diagnostic.
 ///
 /// Step 6, piece 3 (ADR 0031): six pins are newer by one name each, which a
 /// hint or a message lists: `place` among a prefab file's keys
@@ -44,7 +48,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
     ("examples/tiny_town", "bd8547dbcbc2557a"),
-    ("examples/river_town", "32b49c9fd4499b40"),
+    ("examples/river_town", "164e1efeaecc40a3"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

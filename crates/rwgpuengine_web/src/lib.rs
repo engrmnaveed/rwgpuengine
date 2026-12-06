@@ -20,11 +20,13 @@ use std::cell::RefCell;
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_core::json::Json;
 use rwgpuengine_data::Vfs;
-use rwgpuengine_runtime::{DataOnly, InspectOptions, LiveInput, Presenter, Session, SessionConfig};
+use rwgpuengine_runtime::{Game, InspectOptions, LiveInput, Presenter, Session, SessionConfig};
 use rwgpuengine_sim::{ActionSet, dump};
 
 #[derive(Default)]
 struct State {
+    /// The game's code ([`use_game`]); data only when none was given.
+    game: Option<fn() -> Game>,
     vfs: Option<Vfs>,
     session: Option<Session>,
     out: Vec<u8>,
@@ -38,6 +40,13 @@ thread_local! {
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// Run every session with this game's code (ADR 0034). A game's own web
+/// module calls it from `rwgpu_use_game`, which the page calls first when
+/// the module has it (`rwgpuengine::web_module!` writes that function).
+pub fn use_game(game: fn() -> Game) {
+    with(|s| s.game = Some(game));
 }
 
 fn set_out(s: &mut State, text: String) -> u32 {
@@ -152,7 +161,8 @@ pub unsafe extern "C" fn rwgpu_start(
             seed: None,
         };
         s.presenter.reset();
-        match Session::load(vfs, &cfg, Box::new(DataOnly)) {
+        let game = s.game.map_or_else(Game::data_only, |f| f());
+        match Session::load(vfs, &cfg, game) {
             Ok(session) => {
                 let warnings = diags_json(&session.warnings);
                 s.session = Some(session);
@@ -336,7 +346,7 @@ mod tests {
         let web_hash = out();
 
         let cfg = SessionConfig { script: Some(input.into()), ..Default::default() };
-        let mut native = Session::load(&vfs, &cfg, Box::new(DataOnly)).unwrap();
+        let mut native = Session::load(&vfs, &cfg, Game::data_only()).unwrap();
         native.run_to(300);
         assert_eq!(web_hash, native.hash_hex());
         assert_eq!(rwgpu_width(), 640);

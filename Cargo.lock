@@ -129,6 +129,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "river_town"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine",
+ "rwgpuengine_data",
+ "rwgpuengine_runtime",
+]
+
+[[package]]
+name = "rwgpuengine"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine_cli",
+ "rwgpuengine_core",
+ "rwgpuengine_data",
+ "rwgpuengine_runtime",
+ "rwgpuengine_sim",
+ "rwgpuengine_web",
+]
+
+[[package]]
 name = "rwgpuengine_cli"
 version = "0.1.0"
 dependencies = [
@@ -275,6 +296,7 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "river_town",
  "rwgpuengine_cli",
  "rwgpuengine_core",
  "rwgpuengine_data",

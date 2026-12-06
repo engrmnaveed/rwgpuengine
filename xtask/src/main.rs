@@ -166,10 +166,11 @@ fn ci() -> Result {
     docs(true)?;
     step("project view: built twice, the same bytes, nothing from another host");
     site::check(&root())?;
-    step("example playtests");
+    step("example playtests (a game with code: its own command, natively and in wasm32)");
     for example in EXAMPLES {
-        run("cargo", &["run", "--quiet", "--bin", "rwgpu", "--", "check", example])?;
-        run("cargo", &["run", "--quiet", "--bin", "rwgpu", "--", "test", example])?;
+        let (package, bin) = game_of(example).unwrap_or(("rwgpuengine_cli", "rwgpu"));
+        run("cargo", &["run", "--quiet", "-p", package, "--bin", bin, "--", "check", example])?;
+        run("cargo", &["run", "--quiet", "-p", package, "--bin", bin, "--", "test", example])?;
     }
     step("budgets (builds web + release, runs smoke)");
     budgets()?;
@@ -180,6 +181,50 @@ fn ci() -> Result {
 }
 
 const EXAMPLES: [&str; 4] = ["examples/iso_garden", "examples/coin_vault", "examples/tiny_town", "examples/river_town"];
+
+/// The examples with game code in Rust (ADR 0034): the example, its crate
+/// (the `Cargo.toml` in its folder) and the crate's command, `rwgpu` with the
+/// game's systems inside. Every gate plays these with their own command and
+/// their own web module.
+const GAMES: [(&str, &str, &str); 1] = [("examples/river_town", "river_town", "river-town")];
+
+/// An example's crate and command, if it has game code.
+fn game_of(example: &str) -> Option<(&'static str, &'static str)> {
+    GAMES.iter().find(|g| g.0 == example).map(|g| (g.1, g.2))
+}
+
+/// A game's web module (the CPU web player with its code), built as a
+/// release with the `web` profile, as `cargo xtask web` builds the engine's,
+/// and checked for paths of this machine.
+fn game_web(package: &str) -> Result<PathBuf> {
+    let machine = dist::Machine::here(&root())?;
+    let args = [
+        "rustc",
+        "-p",
+        package,
+        "--lib",
+        "--profile",
+        "web",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--crate-type",
+        "cdylib",
+    ];
+    dist::cargo_release(&machine, &root(), &args)?;
+    let wasm = root().join(format!("target/wasm32-unknown-unknown/web/{package}.wasm"));
+    eprintln!("built {} ({} bytes)", display(&wasm), file_size(&wasm)?);
+    dist::check_artifacts(&machine, &root(), std::slice::from_ref(&wasm))?;
+    Ok(wasm)
+}
+
+/// A game's own command as a release, built and checked like `rwgpu`.
+fn game_cli(package: &str, bin: &str) -> Result<PathBuf> {
+    let machine = dist::Machine::here(&root())?;
+    dist::cargo_release(&machine, &root(), &["build", "--release", "-p", package, "--bin", bin])?;
+    let cli = root().join("target/release").join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
+    dist::check_artifacts(&machine, &root(), std::slice::from_ref(&cli))?;
+    Ok(cli)
+}
 
 /// Native equals web: for every example playtest, the wasm module (run under
 /// Node by `web/check.mjs`) must reach the native command's state hash and
@@ -193,6 +238,14 @@ fn wasm_check() -> Result {
     let wasm = web()?.to_string_lossy().into_owned();
     let cli = release_cli()?.to_string_lossy().into_owned();
     for example in EXAMPLES {
+        // A game with code: its own module against its own command.
+        let (wasm, cli) = match game_of(example) {
+            Some((package, bin)) => (
+                game_web(package)?.to_string_lossy().into_owned(),
+                game_cli(package, bin)?.to_string_lossy().into_owned(),
+            ),
+            None => (wasm.clone(), cli.clone()),
+        };
         run("node", &["web/check.mjs", &wasm, example, "--native", &cli])?;
     }
     Ok(())
@@ -227,7 +280,15 @@ fn export_check() -> Result {
     let start = Instant::now();
     for example in EXAMPLES {
         let name = Path::new(example).file_name().and_then(|n| n.to_str()).ok_or("example name")?;
-        prove_export(&built, example, &dir.join(name), &["/", &format!("/games/{name}/")])?;
+        let game;
+        let built = match game_of(example) {
+            Some(g) => {
+                game = Built::game(g)?;
+                &game
+            }
+            None => &built,
+        };
+        prove_export(built, example, &dir.join(name), &["/", &format!("/games/{name}/")])?;
     }
     eprintln!("export check: {} ms for {} examples", start.elapsed().as_millis(), EXAMPLES.len());
     Ok(())
@@ -355,6 +416,21 @@ impl Built {
         let _ = std::fs::remove_dir_all(&bin);
         std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
         let cli = bin.join(release.file_name().ok_or("rwgpu")?);
+        std::fs::copy(&release, &cli).map_err(|e| format!("{}: {e}", cli.display()))?;
+        let beside = module_beside(&wasm, &cli)?;
+        Ok(Built { wasm, cli, beside, machine: dist::Machine::here(&root())? })
+    }
+
+    /// The same for a game with code: its own command, installed in a folder
+    /// of its own with its own module next to it, under the name the lookup
+    /// looks for (a game ships its command and its module together).
+    fn game((package, bin): (&str, &str)) -> Result<Built> {
+        let wasm = game_web(package)?;
+        let release = game_cli(package, bin)?;
+        let dir = root().join("target/export-check").join(format!("bin-{package}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let cli = dir.join(release.file_name().ok_or("the game's command")?);
         std::fs::copy(&release, &cli).map_err(|e| format!("{}: {e}", cli.display()))?;
         let beside = module_beside(&wasm, &cli)?;
         Ok(Built { wasm, cli, beside, machine: dist::Machine::here(&root())? })
@@ -798,8 +874,17 @@ fn budgets() -> Result {
     let mut m = budgets::Measured::default();
 
     let wasm = web()?;
-    m.add("web.wasm_bytes", file_size(&wasm)?);
+    let mut wasm_bytes = file_size(&wasm)?;
     cli_texts::check(&wasm)?;
+    // A game with code ships its own module (ADR 0034): the row holds it too.
+    for (example, package, _) in GAMES {
+        let game = game_web(package)?;
+        let bytes = file_size(&game)?;
+        eprintln!("{example}'s web module, with its game code: {bytes} bytes (the engine's alone: {wasm_bytes})");
+        cli_texts::check(&game)?;
+        wasm_bytes = wasm_bytes.max(bytes);
+    }
+    m.add("web.wasm_bytes", wasm_bytes);
 
     let cli = release_cli()?;
     m.add("cli.binary_bytes", file_size(&cli)?);
@@ -898,10 +983,10 @@ fn check_web_profile() -> Result {
 /// batches of 10. Printed on stdout as `render paint town`; meant for a
 /// release build (`budgets` runs it that way).
 fn render_bench() -> Result {
-    use rwgpuengine_runtime::{DataOnly, Presenter, Session, SessionConfig};
+    use rwgpuengine_runtime::{Game, Presenter, Session, SessionConfig};
     let vfs = rwgpuengine_data::Vfs::from_dir(&root().join("examples/tiny_town")).map_err(|e| e.to_string())?;
     let cfg = SessionConfig { script: Some("tests/build_town.toml".into()), ..SessionConfig::default() };
-    let mut session = Session::load(&vfs, &cfg, Box::new(DataOnly)).map_err(|d| format!("{d:?}"))?;
+    let mut session = Session::load(&vfs, &cfg, Game::data_only()).map_err(|d| format!("{d:?}"))?;
     while session.frame() < 120 {
         session.step(&Default::default());
     }
@@ -930,7 +1015,7 @@ fn render_bench() -> Result {
         presenter.present(&session);
         std::hint::black_box(presenter.pixels());
     });
-    let big = Session::load(&town::town(5_000), &SessionConfig::default(), Box::new(DataOnly))
+    let big = Session::load(&town::town(5_000), &SessionConfig::default(), Game::data_only())
         .map_err(|d| format!("{d:?}"))?;
     let town = median(10, &mut || {
         std::hint::black_box(rwgpuengine_render::render(&big.projected(false)));

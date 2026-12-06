@@ -38,7 +38,7 @@ use std::path::Path;
 use rwgpuengine_data::{CameraMove, CameraView, Vfs};
 use rwgpuengine_render::camera::to_fixed;
 use rwgpuengine_render::{Mesh, Projector, RenderList, bake};
-use rwgpuengine_runtime::{DataOnly, Session, SessionConfig};
+use rwgpuengine_runtime::{Game, Session, SessionConfig};
 
 pub struct Scene {
     pub name: String,
@@ -50,7 +50,7 @@ pub struct Scene {
 
 fn session(vfs: &Vfs, script: Option<&str>) -> Result<Session, String> {
     let cfg = SessionConfig { script: script.map(str::to_string), ..SessionConfig::default() };
-    Session::load(vfs, &cfg, Box::new(DataOnly))
+    Session::load(vfs, &cfg, Game::data_only())
         .map_err(|d| d.iter().map(|d| d.render_human()).collect::<Vec<_>>().join("\n"))
 }
 

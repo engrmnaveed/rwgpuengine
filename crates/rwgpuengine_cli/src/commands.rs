@@ -51,7 +51,19 @@ pub fn new(p: &Parsed) -> Outcome {
     }
     let folder = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "game".into());
     let name = p.value("--name").map(str::to_string).unwrap_or(folder).replace('"', "'");
-    let files = template.files(&name);
+    let mut files = template.files(&name);
+    if p.has("--code") {
+        files.extend(code_files(&name, p.value("--engine")));
+        // The crate's build folder is not the game's.
+        if let Some((_, text)) = files.iter_mut().find(|(f, _)| f == ".gitignore") {
+            text.push_str("/target/\n");
+        }
+    } else if p.has("--engine") {
+        return Outcome::usage(args::bad_arg(
+            "`--engine` is for a project with game code".into(),
+            Some("add --code: `rwgpu new PATH --code --engine DIR`".into()),
+        ));
+    }
     for (rel, text) in &files {
         tri!(write_file(&dir.join(rel), text.as_bytes()));
     }
@@ -66,8 +78,28 @@ pub fn new(p: &Parsed) -> Outcome {
     for (f, _) in &files {
         o.line(format!("  {f}"));
     }
-    o.line(format!("\nnext: cd {} && rwgpu check && rwgpu test   (then read AGENTS.md)", display_path(&dir)));
+    if p.has("--code") {
+        o.line(format!(
+            "\nnext: cd {} && cargo run -- check . && cargo run -- test .   (then read AGENTS.md, \"Game code in Rust\")",
+            display_path(&dir)
+        ));
+    } else {
+        o.line(format!("\nnext: cd {} && rwgpu check && rwgpu test   (then read AGENTS.md)", display_path(&dir)));
+    }
     o.settle()
+}
+
+/// The files of a project's Rust crate for game code (`new --code`), and the
+/// starter's `.gitignore` with the crate's build folder in it.
+fn code_files(name: &str, engine: Option<&str>) -> Vec<(String, String)> {
+    let krate = crate::code::crate_name(name);
+    vec![
+        ("Cargo.toml".into(), crate::code::cargo_toml(&krate, engine)),
+        ("clippy.toml".into(), crate::code::CLIPPY_TOML.into()),
+        ("rust-toolchain.toml".into(), crate::code::RUST_TOOLCHAIN_TOML.into()),
+        ("src/lib.rs".into(), crate::code::LIB_RS.into()),
+        ("src/main.rs".into(), crate::code::main_rs(&krate)),
+    ]
 }
 
 // ---------------------------------------------------------------------------
@@ -119,9 +151,14 @@ pub fn templates_cmd() -> Outcome {
 // ---------------------------------------------------------------------------
 // check
 
-pub fn check(p: &Parsed) -> Outcome {
+pub fn check(p: &Parsed, games: &GameFactory) -> Outcome {
     let loc = tri!(locate(p.positional(0)));
-    let report = check_project(&loc.vfs);
+    let mut report = check_project(&loc.vfs);
+    // A game's own command knows its systems: every scene's must be among them.
+    if !games().is_data_only() {
+        let found = systems_check(&loc, &report.scenes, games);
+        report.diagnostics.extend(found);
+    }
     let mut o = Outcome::new(report.ok()).with_root(&loc.root);
     let (errors, warnings) = rwgpuengine_core::diag::count(&report.diagnostics);
     let list = |v: &[String]| Json::Arr(v.iter().map(Json::from).collect());
@@ -139,6 +176,12 @@ pub fn check(p: &Parsed) -> Outcome {
     ));
     o.diagnostics = report.diagnostics;
     o.settle()
+}
+
+/// What each scene asks of the game's code (E0210, and the prefabs its
+/// systems spawn), checked by a game's own command.
+fn systems_check(loc: &Located, scenes: &[String], games: &GameFactory) -> Vec<Diagnostic> {
+    scenes.iter().flat_map(|path| rwgpuengine_runtime::session::check_game(&loc.vfs, path, games())).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -731,6 +774,9 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
     let update = p.has("--update-refs");
     let (mut passed, mut failed) = (0, 0);
     let mut results = Vec::new();
+    // (playtest, final state) for the cross-target check of a game's code.
+    let mut hashes: Vec<(String, String)> = Vec::new();
+    let mut targets = None;
     for path in &paths {
         let run = match run_playtest(&loc.vfs, path, games()) {
             Ok(r) => r,
@@ -804,6 +850,7 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
             }
             shots.push(cmp);
         }
+        hashes.push((run.path.clone(), run.state_hash.clone()));
         let ok = !diags.iter().any(Diagnostic::is_error);
         if ok {
             passed += 1;
@@ -837,6 +884,24 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
         o.diagnostics.extend(run.warnings.iter().filter(|w| !w.is_error()).cloned());
         o.diagnostics.extend(diags);
     }
+    // A game's own command: every playtest again in the game's web module.
+    if !games().is_data_only() && !hashes.is_empty() {
+        let (found, summary) = crate::targets::compare(&loc, &hashes);
+        let differ = found.iter().filter(|d| d.code == codes::TARGETS_DIFFER.code).count();
+        let compared = summary.get("compared").and_then(Json::as_f64).unwrap_or(0.0) as usize;
+        if compared > 0 {
+            o.line(format!(
+                "wasm32: {} of {compared} playtest(s) reached the same state in the game's web module",
+                compared - differ
+            ));
+        }
+        failed += differ;
+        if found.iter().any(Diagnostic::is_error) && differ == 0 {
+            failed += 1;
+        }
+        o.diagnostics.extend(found);
+        targets = Some(summary);
+    }
     o.diagnostics.dedup();
     o.line(format!(
         "\ntest result: {}. {passed} passed; {failed} failed{}",
@@ -844,6 +909,9 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
         if update { "; reference images updated" } else { "" }
     ));
     o.data = Json::object().with("passed", passed).with("failed", failed).with("tests", results);
+    if let Some(t) = targets {
+        o.data.set("wasm32", t);
+    }
     o.ok = failed == 0;
     o.exit = if o.ok { 0 } else { 1 };
     o.settle()

@@ -15,7 +15,7 @@
 use std::time::Instant;
 
 use rwgpuengine_render::{Instance, Model, Painter, RenderList, bake, project, render};
-use rwgpuengine_runtime::{DataOnly, Session, SessionConfig};
+use rwgpuengine_runtime::{Game, Session, SessionConfig};
 
 use crate::{Result, town};
 
@@ -49,7 +49,7 @@ pub fn run(args: &[String]) -> Result {
         "buildings", "shapes", "instances", "models", "list bytes", "list us", "bake us", "frame us", "paint us"
     );
     for n in sizes {
-        let session = Session::load(&town::shaped_town(n), &SessionConfig::default(), Box::new(DataOnly))
+        let session = Session::load(&town::shaped_town(n), &SessionConfig::default(), Game::data_only())
             .map_err(|d| format!("{d:?}"))?;
         let list = session.render_list(false);
         let shapes: usize = session

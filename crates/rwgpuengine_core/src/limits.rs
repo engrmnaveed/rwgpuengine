@@ -128,6 +128,18 @@ pub const TAPS_PER_STEP: Limit = Limit {
     ),
 };
 
+/// Road cells the road network's searches reach in one step (ADR 0034).
+pub const ROAD_CELLS_PER_STEP: Limit = Limit {
+    name: "road cells searched per step",
+    value: 200_000,
+    applies: Applies::Step,
+    code: Some(&codes::ROAD_LIMIT),
+    doc: crate::cli_text(
+        "Road cells the searches of game code's road questions reach in one step (a search is made once for a \
+          goal and kept until a road changes). Past it, the road network answers `Cut` for the rest of the step.",
+    ),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -270,6 +282,15 @@ pub const PLAYTEST_TABLES: Limit = Limit {
     ),
 };
 
+/// Systems of game code one scene runs (`[scene] systems`).
+pub const SCENE_SYSTEMS: Limit = Limit {
+    name: "systems a scene runs",
+    value: 32,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text("Names in a scene's `systems`: the systems of game code that run in it."),
+};
+
 /// `[[shape]]` tables in one list: what one entity is drawn with.
 pub const SHAPES_IN_A_LIST: Limit = Limit {
     name: "shapes in a list",
@@ -321,6 +342,7 @@ pub const ALL: &[&Limit] = &[
     &NAME_CHARS,
     &PLAYTEST_TABLES,
     &SHAPES_IN_A_LIST,
+    &SCENE_SYSTEMS,
     &PLACE_RULES,
     &HINTS_PER_FILE,
     &SIGNALS_PER_STEP,
@@ -328,6 +350,7 @@ pub const ALL: &[&Limit] = &[
     &COUNT_CHANGES_PER_STEP,
     &ENTITIES,
     &TAPS_PER_STEP,
+    &ROAD_CELLS_PER_STEP,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

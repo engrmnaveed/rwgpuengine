@@ -21,10 +21,12 @@ use rwgpuengine_core::limits::{self, Limit};
 use rwgpuengine_core::rng::Rng;
 use rwgpuengine_data::{EntityDef, GroundDef, SceneDef, ShapeDef};
 
+use crate::code::Phase;
 use crate::events::{Event, EventKind, EventLog};
 use crate::input::InputFrame;
 
 mod actions;
+mod by_code;
 mod cells;
 mod counting;
 mod entity;
@@ -33,6 +35,7 @@ mod index;
 mod movement;
 mod payment;
 mod placement;
+mod roads;
 mod scan;
 mod signals;
 mod taps;
@@ -42,6 +45,7 @@ mod wiring;
 pub use entity::{Entities, Entity, EntityMut, Mover, Patrol, Trigger, Wander};
 pub use index::IndexStats;
 pub use placement::Refusal;
+pub use roads::Way;
 pub use wiring::{Act, Condition, Connection, Cost, Source, Target, Turn};
 
 use counting::Stale;
@@ -78,12 +82,17 @@ struct Work {
     count_changes: usize,
     /// A limit was reached: the step dispatches nothing more.
     cut: bool,
+    /// Road cells the road network's searches reached ([`limits::ROAD_CELLS_PER_STEP`]).
+    road_cells: usize,
+    /// The road searches reached their limit: the road network answers
+    /// nothing more in this step.
+    roads_cut: bool,
 }
 
-/// Game-specific systems written in Rust. They run every step after the
-/// built-in behaviors and before triggers and signal dispatch.
+/// Game code: what the world calls at each [`Phase`] of a step
+/// ([`crate::code::Game`] is the one a game gives; ADR 0034).
 pub trait Systems {
-    fn tick(&mut self, _world: &mut World, _input: &InputFrame) {}
+    fn run(&mut self, _phase: Phase, _world: &mut World, _input: &InputFrame) {}
 }
 
 /// No custom systems (data-only projects).
@@ -136,6 +145,8 @@ pub struct World {
     index: Index,
     /// Which connections listen to which signal (derived; not hashed).
     routes: Routes,
+    /// The road network's distance fields (derived; not hashed).
+    roads: roads::RoadNet,
     /// Compare every answer of the index with a scan ([`World::check_against_scans`]).
     check: bool,
 }
@@ -180,6 +191,7 @@ impl World {
             work: Work::default(),
             limits_hit: Vec::new(),
             max_entities: limits::ENTITIES.get(),
+            roads: roads::RoadNet::default(),
             check: false,
         };
         for id in scan::ids_with(&world.entities, |e| !e.counts.is_empty()) {
@@ -332,7 +344,9 @@ impl World {
     /// Throw the index away and build it again from the entities. A world
     /// answers the same before and after.
     pub fn rebuild_index(&mut self) {
+        let changes = self.index.road_changes();
         self.index = Index::build(&self.entities, self.bounds);
+        self.keep_roads(changes);
     }
 
     /// How large the index is.
@@ -405,18 +419,21 @@ impl World {
         self.events.push(Event { frame: self.frame, kind, entity, other, signal, message, data });
     }
 
-    /// Advance one fixed step: input, movers, patrols, wanderers, custom
-    /// systems, triggers, then signal dispatch. The order is part of the
+    /// Advance one fixed step: input, game code after input, movers,
+    /// patrols, wanderers, game code after movement, triggers, signal
+    /// dispatch, game code after signals. The order is part of the
     /// determinism contract (docs/architecture.md#the-step).
     pub fn tick(&mut self, input: &InputFrame, systems: &mut dyn Systems) {
         self.work = Work::default();
         self.apply_input(input);
+        systems.run(Phase::AfterInput, self, input);
         self.run_movers(input);
         self.run_patrols();
         self.run_wanders();
-        systems.tick(self, input);
+        systems.run(Phase::AfterMovement, self, input);
         self.run_triggers();
         self.dispatch_signals();
+        systems.run(Phase::AfterSignals, self, input);
         self.events.close_step();
         #[cfg(debug_assertions)]
         if let Err(why) = self.verify_index() {

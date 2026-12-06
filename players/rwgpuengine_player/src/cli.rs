@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
+use rwgpuengine_cli::GameFactory;
 use rwgpuengine_cli::args::{self, Parsed};
 use rwgpuengine_cli::commands::{Loaded, load_session};
 use rwgpuengine_cli::out::{self, Outcome, display_path};
@@ -15,7 +16,7 @@ use rwgpuengine_cli::project::write_file;
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_core::json::Json;
 use rwgpuengine_render::image::encode_png;
-use rwgpuengine_runtime::{DataOnly, Game};
+use rwgpuengine_runtime::Game;
 
 use crate::clock::{Timings, Watch};
 use crate::gpu::{self, Gpu};
@@ -24,6 +25,12 @@ use crate::window;
 
 /// Run the player with `args` (without the program name). Returns the exit code.
 pub fn main_with(args: Vec<String>) -> i32 {
+    main_with_game(args, &Game::data_only)
+}
+
+/// [`main_with`] for a game with Rust code (ADR 0034): every session it
+/// plays runs `games()`'s systems. A game's own player program calls it.
+pub fn main_with_game(args: Vec<String>, games: &GameFactory) -> i32 {
     let mut full = vec!["play".to_string()];
     full.extend(args);
     let json = full.iter().any(|a| a == "--json");
@@ -41,11 +48,11 @@ pub fn main_with(args: Vec<String>) -> i32 {
         o.data = args::command_json(play);
         return out::emit("help", o, parsed.json());
     }
-    out::emit("play", play(&parsed), parsed.json())
+    out::emit("play", play(&parsed, games), parsed.json())
 }
 
-fn play(p: &Parsed) -> Outcome {
-    let Loaded { loc, session } = match load_session(p, &|| Box::new(DataOnly) as Box<dyn Game>) {
+fn play(p: &Parsed, games: &GameFactory) -> Outcome {
+    let Loaded { loc, session } = match load_session(p, games) {
         Ok(l) => l,
         Err(o) => return o,
     };

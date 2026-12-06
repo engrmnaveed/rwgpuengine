@@ -5,7 +5,10 @@
 //! - what a question about space needs to know of an entity, 24 bytes each
 //!   ([`Fact`]), so that answering never reads the entity itself,
 //! - which entities have each behavior, in id order,
-//! - how many enabled copies each prefab has.
+//! - how many enabled copies each prefab has, and which entities are its
+//!   copies, in id order (what game code asks with `Step::with`),
+//! - how many times a road has changed (the road network's fields are kept
+//!   until then; `roads.rs`).
 //!
 //! An entity is entered once for every cell its body covers, so a footprint
 //! of w x h costs w x h entries.
@@ -140,6 +143,14 @@ pub(super) struct Index {
     prefabs: BTreeMap<String, u32>,
     /// Enabled copies per prefab number.
     copies: Vec<u32>,
+    /// Every copy of each prefab, enabled or not, in id order, by number.
+    members: Vec<Vec<EntityId>>,
+    /// The prefabs that are roads, by number (the game's road network).
+    roads: Vec<u32>,
+    /// How many times something about a copy of a road prefab changed: its
+    /// cells, whether it is enabled, or whether it is a road at all. The
+    /// road network keeps its distance fields while this stays the same.
+    road_changes: u64,
 }
 
 /// How large the index is (`World::index_stats`).
@@ -167,6 +178,9 @@ impl Index {
             with: Default::default(),
             prefabs: BTreeMap::new(),
             copies: Vec::new(),
+            members: Vec::new(),
+            roads: Vec::new(),
+            road_changes: 0,
         };
         for e in entities {
             index.enter(e);
@@ -207,14 +221,49 @@ impl Index {
     }
 
     fn prefab_number(&mut self, e: &Entity) -> u32 {
-        let Some(name) = e.prefab.as_deref() else { return NO_PREFAB };
+        match e.prefab.as_deref() {
+            Some(name) => self.number(name),
+            None => NO_PREFAB,
+        }
+    }
+
+    /// The number of a prefab name, given now if it has none yet.
+    fn number(&mut self, name: &str) -> u32 {
         if let Some(n) = self.prefabs.get(name) {
             return *n;
         }
         let n = self.copies.len() as u32;
         self.prefabs.insert(name.to_string(), n);
         self.copies.push(0);
+        self.members.push(Vec::new());
         n
+    }
+
+    /// The prefabs that are roads, by name: their copies' cells make the road
+    /// network (`roads.rs`). Counts as a change of the roads.
+    pub fn set_roads(&mut self, names: &[String]) {
+        self.roads = names.iter().map(|n| self.number(n)).collect();
+        self.road_changes += 1;
+    }
+
+    fn is_road(&self, prefab: u32) -> bool {
+        prefab != NO_PREFAB && self.roads.contains(&prefab)
+    }
+
+    /// How many times a road has changed (see [`Index::set_roads`]).
+    pub fn road_changes(&self) -> u64 {
+        self.road_changes
+    }
+
+    /// Go on counting road changes from `n`: an index rebuilt from the
+    /// entities is the same index, and the fields made for it stay good.
+    pub fn continue_road_changes(&mut self, n: u64) {
+        self.road_changes = n;
+    }
+
+    /// The numbers of the road prefabs.
+    pub fn road_numbers(&self) -> &[u32] {
+        &self.roads
     }
 
     /// Bring everything kept about entity `id` up to date with `e`, whatever
@@ -247,6 +296,23 @@ impl Index {
         if new.has(ENABLED) && new.prefab != NO_PREFAB {
             self.copies[new.prefab as usize] += 1;
         }
+        if old.prefab != new.prefab {
+            if old.prefab != NO_PREFAB {
+                let list = &mut self.members[old.prefab as usize];
+                if let Ok(at) = list.binary_search(&id) {
+                    list.remove(at);
+                }
+            }
+            if new.prefab != NO_PREFAB {
+                let list = &mut self.members[new.prefab as usize];
+                if let Err(at) = list.binary_search(&id) {
+                    list.insert(at, id);
+                }
+            }
+        }
+        if self.is_road(old.prefab) || self.is_road(new.prefab) {
+            self.road_changes += 1;
+        }
         self.facts[id as usize] = new;
     }
 
@@ -259,6 +325,9 @@ impl Index {
             return;
         }
         self.replace(id, old, new);
+        if self.is_road(old.prefab) {
+            self.road_changes += 1;
+        }
         self.facts[id as usize] = new;
     }
 
@@ -310,6 +379,17 @@ impl Index {
         self.prefabs.get(name).copied()
     }
 
+    /// Every copy of a prefab, enabled or not, in id order.
+    pub fn all_copies(&self, prefab: &str) -> &[EntityId] {
+        self.prefabs.get(prefab).map_or(&[], |n| &self.members[*n as usize])
+    }
+
+    /// The enabled copies of a prefab, in id order.
+    pub fn enabled_copies(&self, prefab: &str) -> Vec<EntityId> {
+        let Some(n) = self.prefabs.get(prefab) else { return Vec::new() };
+        self.members[*n as usize].iter().copied().filter(|id| self.facts[*id as usize].has(ENABLED)).collect()
+    }
+
     /// Adds to `out`, in id order, the actors and pushables that stand on
     /// `cell`, other than `except`.
     pub fn weights_on(&self, cell: [i32; 2], except: EntityId, out: &mut Vec<EntityId>) {
@@ -338,8 +418,12 @@ impl Index {
     pub fn stats(&self) -> IndexStats {
         let (ground_cells, entries, cells_bytes) = self.cells.stats();
         let lists: usize = self.with.iter().map(|l| l.capacity() * 4).sum();
-        let bytes =
-            cells_bytes + self.facts.capacity() * std::mem::size_of::<Fact>() + lists + self.copies.capacity() * 4;
+        let members: usize = self.members.iter().map(|l| l.capacity() * 4).sum();
+        let bytes = cells_bytes
+            + self.facts.capacity() * std::mem::size_of::<Fact>()
+            + lists
+            + members
+            + self.copies.capacity() * 4;
         IndexStats { ground_cells, entries, bytes }
     }
 
@@ -377,6 +461,13 @@ impl Index {
         };
         if counted(self) != counted(other) {
             return Some(format!("enabled copies are {:?}, expected {:?}", counted(self), counted(other)));
+        }
+        let copies = |index: &Index| -> BTreeMap<String, Vec<EntityId>> {
+            let all = index.prefabs.iter().map(|(k, n)| (k.clone(), index.members[*n as usize].clone()));
+            all.filter(|(_, ids)| !ids.is_empty()).collect()
+        };
+        if copies(self) != copies(other) {
+            return Some(format!("the copies are {:?}, expected {:?}", copies(self), copies(other)));
         }
         let (mine, theirs) = (self.cells.listing(), other.cells.listing());
         if mine != theirs {

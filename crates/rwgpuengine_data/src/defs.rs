@@ -90,7 +90,7 @@ pub struct SimDef {
     pub seed: u64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SceneDef {
     pub path: String,
     pub name: String,
@@ -102,6 +102,32 @@ pub struct SceneDef {
     pub connections: Vec<ConnectDef>,
     /// Prefabs named by `spawn` actions, decoded at [0, 0, 0], in first-use order.
     pub templates: Vec<EntityDef>,
+    /// The systems of game code that run in this scene (`[scene] systems`).
+    pub systems: Vec<String>,
+    /// Where `systems` is written, for diagnostics.
+    pub systems_span: Span,
+}
+
+/// As derived, with `systems` only where there are some: the loader's oracle
+/// pins (`corpus`) hash this text, and a scene with no game code reads as it
+/// always did.
+impl std::fmt::Debug for SceneDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("SceneDef");
+        d.field("path", &self.path)
+            .field("name", &self.name)
+            .field("doc", &self.doc)
+            .field("seed", &self.seed)
+            .field("camera", &self.camera)
+            .field("ground", &self.ground)
+            .field("entities", &self.entities)
+            .field("connections", &self.connections)
+            .field("templates", &self.templates);
+        if !self.systems.is_empty() {
+            d.field("systems", &self.systems).field("systems_span", &self.systems_span);
+        }
+        d.finish()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -666,6 +692,49 @@ impl PropValue {
             PropValue::Str(s) => format!("{s:?}"),
             v => v.display(),
         }
+    }
+}
+
+// Values game code sets (`Step::set(id, "load", 3)`).
+impl From<bool> for PropValue {
+    fn from(b: bool) -> PropValue {
+        PropValue::Bool(b)
+    }
+}
+
+impl From<i64> for PropValue {
+    fn from(i: i64) -> PropValue {
+        PropValue::Int(i)
+    }
+}
+
+impl From<i32> for PropValue {
+    fn from(i: i32) -> PropValue {
+        PropValue::Int(i64::from(i))
+    }
+}
+
+impl From<u32> for PropValue {
+    fn from(i: u32) -> PropValue {
+        PropValue::Int(i64::from(i))
+    }
+}
+
+impl From<f64> for PropValue {
+    fn from(f: f64) -> PropValue {
+        PropValue::Float(f)
+    }
+}
+
+impl From<&str> for PropValue {
+    fn from(s: &str) -> PropValue {
+        PropValue::Str(s.to_string())
+    }
+}
+
+impl From<String> for PropValue {
+    fn from(s: String) -> PropValue {
+        PropValue::Str(s)
     }
 }
 

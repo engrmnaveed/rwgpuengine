@@ -215,7 +215,10 @@ sprite = {}
     // Wire a -> a manually: tapping `a` re-emits forever via custom code.
     struct Echo;
     impl crate::world::Systems for Echo {
-        fn tick(&mut self, world: &mut World, _input: &InputFrame) {
+        fn run(&mut self, phase: crate::code::Phase, world: &mut World, _input: &InputFrame) {
+            if phase != crate::code::Phase::AfterMovement {
+                return;
+            }
             for _ in 0..1001 {
                 world.emit(0, "ping");
             }

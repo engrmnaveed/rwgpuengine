@@ -21,6 +21,8 @@ const native = flags.includes('--native') ? resolve(flags[flags.indexOf('--nativ
 let failed = false;
 const { instance } = await WebAssembly.instantiate(readFileSync(wasmPath), {});
 const w = instance.exports;
+// A game's own module carries its Rust code (ADR 0034): it says so first.
+if (w.rwgpu_use_game) w.rwgpu_use_game();
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -53,7 +55,7 @@ if (withStr(bundle, (p, n) => w.rwgpu_set_bundle(p, n)) !== 0) throw new Error(o
 const tests = files.map((f) => f[0]).filter((p) => p.startsWith('tests/'));
 for (const t of tests) {
   const status = withStr('', (sp, sn) => withStr(t, (ip, il) => w.rwgpu_start(sp, sn, ip, il)));
-  if (status !== 0) { console.log(`${t}: START FAILED ${out()}`); continue; }
+  if (status !== 0) { console.log(`${t}: START FAILED ${out()}`); failed = true; continue; }
   const frames = w.rwgpu_script_frames();
   w.rwgpu_run_to(frames);
   w.rwgpu_hash();

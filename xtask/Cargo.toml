@@ -15,6 +15,8 @@ rwgpuengine_sim.workspace = true
 rwgpuengine_cli.workspace = true
 rwgpuengine_render.workspace = true
 rwgpuengine_runtime.workspace = true
+# River Town's game code (ADR 0034): its step is measured with its people and carts.
+river_town = { path = "../examples/river_town" }
 
 [lints]
 workspace = true

@@ -249,6 +249,13 @@ pub static SCENE: Spec = Spec {
         opt("name", Ty::Str, None, "Display name. Default: the file name."),
         opt("doc", Ty::Str, None, "What the scene is for."),
         opt("seed", SEED, None, "Overrides the project seed for this scene."),
+        opt(
+            "systems",
+            Ty::Names(&limits::SCENE_SYSTEMS),
+            None,
+            "The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). \
+             Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none.",
+        ),
     ],
 };
 

@@ -1,0 +1,82 @@
+[test]
+doc = "A house built while the town lives: a tap beside the main street builds one, and in the same step game code gives it a person, who works at the workplace with the fewest workers (the workshop, with one) and walks there along the street. A tap on grass that touches no road builds nothing, and nobody moves in."
+scene = "scenes/streets.toml"
+frames = 120
+
+[[input]]
+frame = 10
+tap = [838, 324]          # ground (19, 1): beside the main street
+
+[[input]]
+frame = 20
+tap = [403, 235]          # ground (7, 6): no road beside it
+
+# ---- the house, and its person at its door, the same step
+
+[[expect]]
+frame = 11
+prefab = "house"
+pos = [19, 1]
+count = 1
+
+[[expect]]
+frame = 11
+prefab = "person"
+pos = [19, 3]
+count = 1
+
+[[expect]]
+frame = 11
+event = "custom"
+signal = "moves_in"
+at_least = 8
+at_most = 8
+
+[[expect]]
+frame = 11
+entity = "workshop"
+props = { workers = 2 }
+
+[[expect]]
+frame = 11
+entity = "tally"
+props = { people = 8 }
+
+# ---- the second tap builds nothing: nothing beside (7, 6) is a road
+
+[[expect]]
+frame = 21
+event = "blocked"
+reason = "touching"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 21
+prefab = "house"
+count = 9
+
+# ---- the new person walks a cell along the street (at step 17) and goes in
+# at the workshop's door (step 27); at frame 120 two of the others are still
+# on their way to work
+
+[[expect]]
+frame = 20
+prefab = "person"
+pos = [18, 3]
+count = 1
+
+[[expect]]
+frame = 28
+event = "custom"
+signal = "arrives"
+at_least = 2
+at_most = 2
+
+[[expect]]
+entity = "workshop"
+props = { workers = 2, working = 2 }
+
+[[expect]]
+entity = "tally"
+props = { people = 8, working = 6, walking = 2 }

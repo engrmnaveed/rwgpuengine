@@ -4,27 +4,30 @@
 //! that is "rwgpu plus my systems":
 //!
 //! ```no_run
-//! use rwgpuengine_runtime::{DataOnly, Game};
+//! use rwgpuengine_runtime::Game;
 //! fn main() {
-//!     let code = rwgpuengine_cli::main_with(std::env::args().skip(1).collect(), &|| Box::new(DataOnly) as Box<dyn Game>);
+//!     let code = rwgpuengine_cli::main_with(std::env::args().skip(1).collect(), &|| Game::data_only());
 //!     std::process::exit(code);
 //! }
 //! ```
 
 pub mod args;
+pub mod code;
 pub mod commands;
 pub mod docs;
 pub mod export;
 pub mod out;
 pub mod project;
 pub mod serve;
+pub mod targets;
 pub mod templates;
 pub mod web;
 
 use rwgpuengine_runtime::Game;
 
-/// Builds a fresh [`Game`] for each session.
-pub type GameFactory = dyn Fn() -> Box<dyn Game>;
+/// Builds a fresh [`Game`] for each session: the game's code, or
+/// `Game::data_only` for `rwgpu` itself.
+pub type GameFactory = dyn Fn() -> Game;
 
 /// Run the CLI with `args` (without the program name). Returns the exit code.
 pub fn main_with(args: Vec<String>, games: &GameFactory) -> i32 {
@@ -46,7 +49,7 @@ pub fn main_with(args: Vec<String>, games: &GameFactory) -> i32 {
     let outcome = match name {
         "new" => commands::new(&parsed),
         "templates" => commands::templates_cmd(),
-        "check" => commands::check(&parsed),
+        "check" => commands::check(&parsed, games),
         "run" => commands::run(&parsed, games),
         "shot" => commands::shot(&parsed, games),
         "inspect" => commands::inspect(&parsed, games),

@@ -84,6 +84,7 @@ Scene metadata.
 | `name` | string | — | Display name. Default: the file name. |
 | `doc` | string | — | What the scene is for. |
 | `seed` | integer ≥ 0 | — | Overrides the project seed for this scene. |
+| `systems` | ["...", ...] | — | The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none. |
 
 ### `[camera]`
 
@@ -458,6 +459,7 @@ single values are in the tables above.
 | characters in a name | 128 | load | E0209 | Characters in a name or in a key. A file with a longer one is not read past its schema check. |
 | tables in a playtest | 100000 | load | E0209 | `[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run. |
 | shapes in a list | 64 | load | E0209 | `[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past its schema check. |
+| systems a scene runs | 32 | load | E0209 | Names in a scene's `systems`: the systems of game code that run in it. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
 | "did you mean" hints per file | 300 | load | — | Unknown names in one file (an entity, prefab, prop or terrain) that get a "did you mean": each is compared with every name there is. Past them, the hint says where the names are. Not an error. |
 | signals per step | 1000 | step | E0301 | Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of connections. |
@@ -465,6 +467,7 @@ single values are in the tables above.
 | count changes per step | 10000 | step | E0303 | `counts` props changed in one step. The step stops there and drops the signals still queued; the next step brings the remaining counts up to date. |
 | entities in a world | 1000000 | step | E0304 | Entities a world may hold, spawned ones included (no entity is ever removed). A spawn beyond it is not placed; the step stops there and drops the signals still queued. |
 | taps per step | 256 | step | E0305 | Taps applied in one step, from a playtest or a player. The first ones are applied in order; the rest are not looked at. |
+| road cells searched per step | 200000 | step | E0306 | Road cells the searches of game code's road questions reach in one step (a search is made once for a goal and kept until a road changes). Past it, the road network answers `Cut` for the rest of the step. |
 | events of one kind per step | 256 | events | — | `moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest are counted, one `omitted` event per kind says how many, and the entities a run watches (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and always written. |
 | events kept | 100000 | events | — | Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask for an earlier frame (`--frame`, `--since`) to see them. |
 
