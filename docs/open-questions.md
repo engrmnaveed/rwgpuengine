@@ -20,7 +20,11 @@ another owner, all on an edge (measured 38). The look is the CPU reference's and
 keeps exact pictures with no GPU; each GPU is held to it by a tolerance the template declares (99.9 % of
 pixels within 8 levels of 255; measured 2 to 8). The grid builder keeps its rule: 24 pixels, no tolerance.
 The price: every part of the look is written twice, in Rust and in the shader. Section 4.5 of the
-[proposal](proposals/open-world.md) has the four options.
+[proposal](proposals/open-world.md) has the four options. Pieces E9 and E10 held this at every level of
+realism they drew (99.9 % within 1 to 6 levels, every differing owner on an edge), leaves cut out of
+cards included, with one rule for a cut-out: both renderers decide it by the nearest texel of a mip
+level chosen by distance, never by a filtered alpha (section 5 of E10's
+[report](proposals/open-world/realism-beyond-3.md)); 64 needs no change at those scenes.
 
 **Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
 
@@ -117,6 +121,43 @@ when piece E7.4 can be driven.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
+### Q33. Which level of realism does the open-world reference game aim for?
+
+Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
+1920 x 1080 on the reference machine: its [report](proposals/open-world/realism.md), and the levels side
+by side [by day](proposals/open-world/pictures/realism/levels-street-day.jpg), [at
+night](proposals/open-world/pictures/realism/levels-street-night.jpg), and [with photographs or textures
+made by rule](proposals/open-world/pictures/realism/photographs-or-rule.jpg). Level 0 is the study's: 0.90
+ms a frame, 93 MB on the GPU. Level 1 puts photographed CC0 textures on the same models: 0.98 ms, 188 MB,
+11 MB of files, and from a step back little changes. Level 2 adds a dark night lit by lamps and windows,
+shadow in corners, relief, glass that shows the sky, clouds, and detail made by rule on buildings and
+streets: 3.24 ms, 417 MB. Level 3 writes cars, people and trees again as text: 3.98 ms, 429 MB. Level 3
+with every texture made by rule and the corner shadow at half size: 3.38 ms and 240 MB, with no file at
+all. Every level stays exact: the CPU reference draws it with the same bytes on three targets, and the GPU
+stays within 1 to 6 levels of it on 99.9 % of pixels. The owner asked to go beyond level 3 (decision
+Q33-beyond). Piece E10 then built a level 4 on level 3 by rule, in eight parts each on or off: its
+[report](proposals/open-world/realism-beyond-3.md), [level 3 beside level 4 by
+day](proposals/open-world/pictures/realism-beyond-3/l3-l4-street-day.jpg), [from a
+roof](proposals/open-world/pictures/realism-beyond-3/l3-l4-roof-day.jpg), [a wet
+night](proposals/open-world/pictures/realism-beyond-3/L4-street-wet.jpg) and [a person
+walking](proposals/open-world/pictures/realism-beyond-3/walk-strip.jpg). Buildings that are not boxes
+(mansards, bays, setbacks, turrets), detail by distance, skinned people who walk, reflections of the
+street in glass and wet roads, light and smaller targets cost what level 3 costs: 3.36 ms, 304 MB.
+Leaves cut out of cards add 0.65 ms (4.14 ms with every part); a wet night with reflections is 4.22 ms
+at best. Wear is hardly seen. Every part stays exact, and none needs a file.
+
+_Recommendation:_ **Take six parts of level 4 now: buildings, detail by distance, skinned people, reflections, light and
+smaller targets**, as E10's report recommends: together they cost what level 3 costs, fit the 4 ms frame
+of Q30 by day and at night, stay exact and need no file. Take the leaves once they cost less (cards
+near, crowns far, not yet built); leave wear as made. Two things are the owner's: whether a wet night may
+cost more than 4 ms (4.22 ms at best), and memory, 304 MB on the GPU against the 200 MB Q30 proposed.
+The supervisor adds: level 4 is nearer the owner's yardstick by its skyline, its people and its wet
+night, and still short of it: streets without life, one kind of district, clean materials, plain
+people, one tree, simple light (section 6 of the report). The answer also settles where art comes from
+(Q28), the parts of the look (Q29) and the game's choice L4, "all art is text" (Q31).
+
+**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world/realism.md](proposals/open-world/realism.md). **Decided so far:** Q33-beyond (under Decided).
+
 ### Q32. The order of work: game code first (E6), then the template in nine pieces? (W8)
 
 Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
@@ -134,30 +175,6 @@ for the answers to its own questions.
 
 ## Open, decided with later work
 
-### Q33. Which level of realism does the open-world reference game aim for?
-
-Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
-1920 x 1080 on the reference machine: its [report](proposals/open-world/realism.md), and the levels side
-by side [by day](proposals/open-world/pictures/realism/levels-street-day.jpg), [at
-night](proposals/open-world/pictures/realism/levels-street-night.jpg), and [with photographs or textures
-made by rule](proposals/open-world/pictures/realism/photographs-or-rule.jpg). Level 0 is the study's: 0.90
-ms a frame, 93 MB on the GPU. Level 1 puts photographed CC0 textures on the same models: 0.98 ms, 188 MB,
-11 MB of files, and from a step back little changes. Level 2 adds a dark night lit by lamps and windows,
-shadow in corners, relief, glass that shows the sky, clouds, and detail made by rule on buildings and
-streets: 3.24 ms, 417 MB. Level 3 writes cars, people and trees again as text: 3.98 ms, 429 MB. Level 3
-with every texture made by rule and the corner shadow at half size: 3.38 ms and 240 MB, with no file at
-all. Every level stays exact: the CPU reference draws it with the same bytes on three targets, and the GPU
-stays within 1 to 6 levels of it on 99.9 % of pixels.
-
-_Recommendation:_ **Decide on the pictures of piece E10.** The owner asked to go beyond level 3 (decision Q33-beyond,
-below). E10 builds a level 4 on level 3 by rule, on the same street, part by part, each with its cost:
-buildings that are not boxes, trees with leaves, people who walk like people, the street reflected in
-glass and wet roads, wear, light that fills shadows, smaller targets for memory. The owner then chooses
-which parts the reference game takes. The answer also settles where art comes from (Q28), the parts of
-the look (Q29) and the game's choice L4, "all art is text" (Q31).
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world/realism.md](proposals/open-world/realism.md). **Decided so far:** Q33-beyond (under Decided).
-
 ### Q28. Where the models and textures of a realistic game come from (the study's point W4)
 
 Three agents that had never seen the tools each made a car, a house, a tree, a lamp and a person. Written
@@ -172,7 +189,8 @@ with every texture made by rule is close to level 3 with photographs, so text fi
 study proposed. No car or person could be fetched as a file by a program (Poly Haven has neither), so
 E9 wrote them again as text. If photographs are wanted, they come at 512 x 512 by a list with each
 file's source, hash and licence, fetched into a folder git ignores, as E9's `realism/fetch.sh` does.
-The owner then asked to go beyond level 3 (Q33-beyond): piece E10 says whether that needs any file.
+The owner then asked to go beyond level 3 (Q33-beyond); piece E10's level 4 needs no file either: its
+leaves are a layer made by rule, and its people's skeleton and walk are text and rule.
 
 **Blocks:** E7. **Record:** [proposals/open-world/records/README.md](proposals/open-world/records/README.md). **Decided so far:** Q28-realism (under Decided).
 
@@ -204,7 +222,8 @@ tighten as the pieces are built.
 Piece E9 measured them per level: the 4 ms frame holds level 3 only with the corner shadow at half size
 (3.38 ms), and 200 MB on the GPU holds no level above 1 (level 3 by rule: 240 MB with 1 sample, 323 MB
 with 4). If the owner chooses level 3 (Q33), the memory row rises or the frame's targets shrink, which
-is not measured. Decided after Q33.
+is not measured. Level 4 (piece E10): six parts at 3.36 ms and 304 MB, every part 4.14 ms and 297 MB,
+a wet night with reflections 4.22 ms at best. Decided after Q33.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
