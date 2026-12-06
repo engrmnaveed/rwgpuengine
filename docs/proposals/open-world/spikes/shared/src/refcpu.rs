@@ -101,6 +101,13 @@ impl Textures {
     pub fn sample_relief(&self, layer: usize, u: f32, v: f32, rho2: f32) -> [f32; 4] {
         self.trilinear(&self.relief, layer, u, v, 0.5 * log2(rho2.max(1e-12)))
     }
+    /// The alpha of the nearest texel of a level (level 4's cut-out).
+    pub fn alpha_nearest(&self, layer: usize, u: f32, v: f32, level: usize) -> f32 {
+        let w = (self.size >> level).max(1) as f32;
+        let x = ((u - u.floor()) * w).floor() as i64;
+        let y = ((v - v.floor()) * w).floor() as i64;
+        self.texel(&self.layers, layer, level, x, y)[3]
+    }
     /// A color layer at a level of detail given outright (the sky's clouds).
     pub fn sample_at(&self, layer: usize, u: f32, v: f32, lod: f32) -> [f32; 4] {
         self.trilinear(&self.layers, layer, u, v, lod)
@@ -201,6 +208,35 @@ fn inverse(m: [[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
     ])
 }
 
+/// Level 4 (part `leaves`): what cuts a leaf card out of a frame and of a shadow map. A card's
+/// pixel stays where the nearest texel of the leaf layer, at the level its distance asks for, has
+/// alpha of a half or more; the GPU asks the same question (`shader.wgsl`, `cut`).
+pub struct Cut<'t> {
+    pub textures: &'t Textures,
+    /// Per material: is it a leaf card.
+    pub mats: Vec<bool>,
+    /// The angle one pixel of the frame covers.
+    pub px: f32,
+}
+
+impl<'t> Cut<'t> {
+    pub fn of(materials: &[Material], textures: &'t Textures, cam: &Camera) -> Option<Cut<'t>> {
+        if !crate::level::get().has(crate::level::LEAVES) {
+            return None;
+        }
+        let mats = materials.iter().map(|m| m.texture as usize == tex::LEAFCARD).collect();
+        Some(Cut { textures, mats, px: 2.0 * cam.tan_y / cam.h as f32 })
+    }
+    /// The level for a pixel that covers this many texels.
+    pub fn level(&self, texels: f32) -> usize {
+        let levels = self.textures.layers[tex::LEAFCARD].len();
+        (log2(texels.max(1.0)).floor().max(0.0) as usize).min(levels - 1)
+    }
+    pub fn keeps(&self, uv: [f32; 2], level: usize) -> bool {
+        self.textures.alpha_nearest(tex::LEAFCARD, uv[0], uv[1], level) >= 0.5
+    }
+}
+
 pub struct Reference<'a> {
     pub mesh: &'a Mesh,
     pub cam: Camera,
@@ -213,6 +249,11 @@ const GUARD: f64 = 4.0;
 impl<'a> Reference<'a> {
     /// The structure pass: fills the depth and the triangle of every pixel.
     pub fn structure(mesh: &'a Mesh, cam: Camera) -> Reference<'a> {
+        Self::structure_cut(mesh, cam, None)
+    }
+
+    /// [`Reference::structure`], with level 4's leaf cards cut out.
+    pub fn structure_cut(mesh: &'a Mesh, cam: Camera, cut: Option<&Cut>) -> Reference<'a> {
         let (w, h) = (cam.w as i64, cam.h as i64);
         let n = (w * h) as usize;
         let mut g = GBuffer { w: cam.w, h: cam.h, tri: vec![u32::MAX; n], depth: vec![0.0; n] };
@@ -262,12 +303,30 @@ impl<'a> Reference<'a> {
                 })
                 .collect();
             for k in 1..snapped.len() - 1 {
+                let cut_here = cut.filter(|c| c.mats[mesh.v[tri[0] as usize].mat as usize]);
                 fill([snapped[0], snapped[k], snapped[k + 1]], w, h, true, |x, y| {
                     let nx = (x as f64 + 0.5) / w as f64 * 2.0 - 1.0;
                     let ny = 1.0 - (y as f64 + 0.5) / h as f64 * 2.0;
                     let sum = (inv[0][0] + inv[1][0] + inv[2][0]) * nx + (inv[0][1] + inv[1][1] + inv[2][1]) * ny + (inv[0][2] + inv[1][2] + inv[2][2]);
                     let depth = (near * sum) as f32;
                     let i = (y * w + x) as usize;
+                    if let Some(c) = cut_here {
+                        if depth <= g.depth[i] {
+                            return;
+                        }
+                        // The weights as the look pass finds them, then the card's texel.
+                        let b = [inv[0][0] * nx + inv[0][1] * ny + inv[0][2], inv[1][0] * nx + inv[1][1] * ny + inv[1][2], inv[2][0] * nx + inv[2][1] * ny + inv[2][2]];
+                        let kk = 1.0 / (b[0] + b[1] + b[2]);
+                        let b = [(b[0] * kk) as f32, (b[1] * kk) as f32, (b[2] * kk) as f32];
+                        let v = [&mesh.v[tri[0] as usize], &mesh.v[tri[1] as usize], &mesh.v[tri[2] as usize]];
+                        let uv = [v[0].uv[0] * b[0] + v[1].uv[0] * b[1] + v[2].uv[0] * b[2], v[0].uv[1] * b[0] + v[1].uv[1] * b[1] + v[2].uv[1] * b[2]];
+                        let pos = [0, 1, 2].map(|a| v[0].p[a] * b[0] + v[1].p[a] * b[1] + v[2].p[a] * b[2]);
+                        let along = dot(sub(pos, cam.eye), cam.fwd);
+                        let level = c.level(along * c.px * c.textures.size as f32 / tex::CARD);
+                        if !c.keeps(uv, level) {
+                            return;
+                        }
+                    }
                     if depth > g.depth[i] {
                         g.depth[i] = depth;
                         g.tri[i] = t as u32;
@@ -382,10 +441,15 @@ impl Reference<'_> {
                 along[i] = self.cam.near / self.g.depth[i];
             }
         }
-        let ao = if env.flags & AO != 0 { look2::ssao(&self.cam, &along, &normal, crate::level::get().ao_half) } else { vec![1.0; w * h] };
+        // Level 4's part `memory` keeps the prepass's normals and the corner shadow in 8 bits:
+        // the reference reads them as the GPU stores them, for the corner shadow and the reflections.
+        let bytes = crate::level::get().has(crate::level::MEMORY);
+        let normal_q: Vec<[f32; 3]> = if bytes { normal.iter().map(|n| look2::q8_normal(*n)).collect() } else { normal.clone() };
+        let ao = if env.flags & AO != 0 { look2::ssao_q(&self.cam, &along, &normal_q, crate::level::get().ao_half, bytes) } else { vec![1.0; w * h] };
         let px = 2.0 * self.cam.tan_y / h as f32;
         let exposure = if env.flags & CURVE2 != 0 { env.exposure } else { 1.0 };
         let mut lin = vec![[0.0f32; 3]; w * h];
+        let mut kr = vec![0.0f32; w * h];
         // SPIKE_DEBUG=ao: the shadow in corners alone, as grey.
         let debug_ao = std::env::var("SPIKE_DEBUG").is_ok_and(|v| v == "ao");
         for y in 0..h {
@@ -410,16 +474,55 @@ impl Reference<'_> {
                     let dy = [(uy[0] - uv[0]) * s, (uy[1] - uv[1]) * s];
                     let rho2 = (dx[0] * dx[0] + dx[1] * dx[1]).max(dy[0] * dy[0] + dy[1] * dy[1]);
                     let mat = &materials[v[0].mat as usize];
-                    let texel = if env.flags & TEX != 0 { textures.sample(mat.texture as usize, uv[0], uv[1], rho2) } else { [1.0, 1.0, 1.0, 0.0] };
+                    let mut texel = if env.flags & TEX != 0 { textures.sample(mat.texture as usize, uv[0], uv[1], rho2) } else { [1.0, 1.0, 1.0, 0.0] };
+                    if mat.texture as usize == tex::LEAFCARD {
+                        // A leaf card's alpha is its cut, not glass.
+                        texel[3] = 0.0;
+                    }
                     let relief = if env.flags & RELIEF != 0 && !textures.relief.is_empty() { textures.sample_relief(mat.texture as usize, uv[0], uv[1], rho2) } else { [0.5, 0.5, 0.0, 0.0] };
                     let along_fwd = dot(sub(pos, self.cam.eye), self.cam.fwd);
                     let lit = if env.flags & SHADOW != 0 { shadow(shadows, pos, n, env, along_fwd) } else { 1.0 };
-                    look2::shade2(env, &self.cam, mat, texel, relief, pos, n, lit, ao[i], lamps, grid, textures, px)
+                    let (c, k) = look2::shade2(env, &self.cam, mat, texel, relief, pos, n, lit, ao[i], lamps, grid, textures, px);
+                    kr[i] = k;
+                    c
                 };
                 lin[i] = [c[0] * exposure, c[1] * exposure, c[2] * exposure];
                 if debug_ao {
                     lin[i] = [ao[i] * 0.6; 3];
                 }
+            }
+        }
+        if env.flags & REFLECT != 0 {
+            // Level 4: the reflection pass over the frame's own light.
+            let base = lin.clone();
+            for i in 0..w * h {
+                let k = kr[i];
+                if k <= 0.0 {
+                    continue;
+                }
+                let (x, y) = (i % w, i / w);
+                let nx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
+                let ny = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
+                let p = [0, 1, 2].map(|a| self.cam.eye[a] + self.cam.ray(nx, ny)[a] * along[i]);
+                let n = normal_q[i];
+                let to_eye = sub(self.cam.eye, p);
+                let dist = dot(to_eye, to_eye).sqrt();
+                let v = [to_eye[0] / dist, to_eye[1] / dist, to_eye[2] / dist];
+                let nv = dot(n, v);
+                let r = [n[0] * 2.0 * nv - v[0], n[1] * 2.0 * nv - v[1], n[2] * 2.0 * nv - v[2]];
+                let fb = look2::reflected(env, r, textures, self.cam.eye, px);
+                let mut refl = [fb[0] * exposure, fb[1] * exposure, fb[2] * exposure];
+                if let Some((hit, fade)) = look2::ssr(&self.cam, &along, &base, p, r) {
+                    refl = [0, 1, 2].map(|a| refl[a] + (hit[a] - refl[a]) * fade);
+                }
+                if env.flags & FOG != 0 {
+                    let fo = dist * env.fog;
+                    let keep = 1.0 / (1.0 + fo * fo * 3.0);
+                    let hc = look2::haze_colour(env, v, env.flags);
+                    let hz = [hc[0] * exposure, hc[1] * exposure, hc[2] * exposure];
+                    refl = [0, 1, 2].map(|a| hz[a] + (refl[a] - hz[a]) * keep);
+                }
+                lin[i] = [0, 1, 2].map(|a| base[i][a] * (1.0 - k) + refl[a] * k);
             }
         }
         if env.flags & BLOOM != 0 {
@@ -436,6 +539,11 @@ impl Reference<'_> {
 
 /// The sun's depth map of the whole mesh for one cascade.
 pub fn shadow_map(mesh: &Mesh, cascade: Cascade) -> ShadowMap {
+    shadow_map_cut(mesh, cascade, None)
+}
+
+/// [`shadow_map`], with level 4's leaf cards cut out at the level a texel of the map asks for.
+pub fn shadow_map_cut(mesh: &Mesh, cascade: Cascade, cut: Option<&Cut>) -> ShadowMap {
     let size = SHADOW_SIZE as i64;
     let mut depth = vec![1.0f32; (size * size) as usize];
     let placed: Vec<[f32; 3]> = mesh.v.iter().map(|v| cascade.place(v.p)).collect();
@@ -456,9 +564,23 @@ pub fn shadow_map(mesh: &Mesh, cascade: Cascade) -> ShadowMap {
         let (d1, d2) = ((c[1][2] - c[0][2]) as f64, (c[2][2] - c[0][2]) as f64);
         let gx = (d1 * e2[1] - d2 * e1[1]) / det;
         let gy = (d2 * e1[0] - d1 * e2[0]) / det;
+        let cut_here = cut.filter(|cc| cc.mats[mesh.v[tri[0] as usize].mat as usize]);
         fill([snap(s[0]), snap(s[1]), snap(s[2])], size, size, false, |x, y| {
             let d = (c[0][2] as f64 + gx * (x as f64 + 0.5 - s[0][0]) + gy * (y as f64 + 0.5 - s[0][1])) as f32;
             let i = (y * size + x) as usize;
+            if let Some(cc) = cut_here {
+                // The map is a parallel view: the weights are the triangle's own, in the map's plane.
+                let (px, py) = (x as f64 + 0.5 - s[0][0], y as f64 + 0.5 - s[0][1]);
+                let b1 = ((px * e2[1] - py * e2[0]) / det) as f32;
+                let b2 = ((e1[0] * py - e1[1] * px) / det) as f32;
+                let b0 = 1.0 - b1 - b2;
+                let v = [&mesh.v[tri[0] as usize], &mesh.v[tri[1] as usize], &mesh.v[tri[2] as usize]];
+                let uv = [v[0].uv[0] * b0 + v[1].uv[0] * b1 + v[2].uv[0] * b2, v[0].uv[1] * b0 + v[1].uv[1] * b1 + v[2].uv[1] * b2];
+                let texel = 2.0 * cascade.radius / SHADOW_SIZE as f32;
+                if !cc.keeps(uv, cc.level(texel * cc.textures.size as f32 / tex::CARD)) {
+                    return;
+                }
+            }
             if d < depth[i] {
                 depth[i] = d;
             }
@@ -592,13 +714,14 @@ pub fn encode(c: [f32; 3]) -> [u8; 3] {
 
 /// The whole reference frame of a scene.
 pub fn render(scene: &Scene, cam: Camera, env: &Env, textures: &Textures) -> Picture {
-    render_flat(scene, &scene.flat(), cam, env, textures)
+    render_flat(scene, &scene.flat_for(&cam), cam, env, textures)
 }
 
 /// [`render`] with the scene's mesh already flattened (`scene.flat()`), for several frames.
 pub fn render_flat(scene: &Scene, flat: &Mesh, cam: Camera, env: &Env, textures: &Textures) -> Picture {
-    let maps: Vec<ShadowMap> = if env.flags & SHADOW != 0 { cascades(&cam, env, SPLIT, SHADOW_FAR).into_iter().map(|c| shadow_map(&flat, c)).collect() } else { Vec::new() };
-    Reference::structure(&flat, cam).look(env, &scene.materials, &scene.lamps, &scene.grid, textures, &maps)
+    let cut = Cut::of(&scene.materials, textures, &cam);
+    let maps: Vec<ShadowMap> = if env.flags & SHADOW != 0 { cascades(&cam, env, SPLIT, SHADOW_FAR).into_iter().map(|c| shadow_map_cut(flat, c, cut.as_ref())).collect() } else { Vec::new() };
+    Reference::structure_cut(flat, cam, cut.as_ref()).look(env, &scene.materials, &scene.lamps, &scene.grid, textures, &maps)
 }
 
 pub const SPLIT: f32 = 32.0;

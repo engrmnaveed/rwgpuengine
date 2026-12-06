@@ -5,7 +5,8 @@
 > into the engine. Each level adds to the one below, so every picture lies beside the study's.
 > Numbers are from an Apple M5 Pro on 2026-12-01 between 00:55:48 and 00:57:55, with a load
 > average of 2.54 to 3.87, unless they say otherwise. One command draws and measures every level again
-> ([the spikes' README](spikes/README.md#levels-of-realism-piece-e9)).
+> ([the spikes' README](spikes/README.md#levels-of-realism-piece-e9)). The owner chose to go beyond
+> level 3 (Q33); what each further part costs is in [Beyond level 3](realism-beyond-3.md) (piece E10).
 
 ## 1. In one page
 

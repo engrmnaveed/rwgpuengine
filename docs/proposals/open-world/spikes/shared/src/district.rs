@@ -18,6 +18,8 @@ pub const CAR3: &str = include_str!("../../models/l3/car.toml");
 pub const HATCH3: &str = include_str!("../../models/l3/hatchback.toml");
 pub const PERSON3: &str = include_str!("../../models/l3/person.toml");
 pub const TREE3: &str = include_str!("../../models/l3/tree.toml");
+/// Level 4 (piece E10): the person on a skeleton.
+pub const PERSON4: &str = include_str!("../../models/l4/person.toml");
 
 /// A bay of a facade and the height of a floor: the window texture repeats in these.
 pub const BAY: f32 = 3.2;
@@ -199,7 +201,8 @@ impl Kit {
     pub fn standard() -> Kit {
         let m = |t: &str| Model::parse(t).expect("the spike's own model");
         if crate::level::get().models() {
-            return Kit { lamp: m(LAMP), tree: m(TREE3), car: m(CAR3), person: m(PERSON3), car2: Some(m(HATCH3)) };
+            let person = if crate::level::get().has(crate::level::SKIN) { PERSON4 } else { PERSON3 };
+            return Kit { lamp: m(LAMP), tree: m(TREE3), car: m(CAR3), person: m(person), car2: Some(m(HATCH3)) };
         }
         Kit { lamp: m(LAMP), tree: m(TREE), car: m(CAR), person: m(PERSON), car2: None }
     }
@@ -257,6 +260,11 @@ impl Out<'_> {
         let texture = crate::tex::index(texture).expect("a texture of the list") as u32;
         self.scene.material(&Material { color: color(hex).expect("a color"), texture, rough, glow })
     }
+    /// The color of `mat` on another layer (level 4's panels of plain wall).
+    fn same_colour(&mut self, mat: u32, texture: &str) -> u32 {
+        let m = Material { texture: crate::tex::index(texture).expect("a texture of the list") as u32, ..self.scene.materials[mat as usize].clone() };
+        self.scene.material(&m)
+    }
     fn add(&mut self, kind: Kind, at: [f32; 3], size: [f32; 3], mat: u32) {
         self.turned(kind, at, size, mat, [0.0; 3]);
     }
@@ -274,6 +282,95 @@ impl Out<'_> {
     fn round(&mut self, kind: Kind, at: [f32; 3], size: [f32; 3], mat: u32, sides: u32) {
         let tile = crate::tex::tile(self.scene.materials[mat as usize].texture as usize);
         self.mesh.shape(&Shape { kind, at, size, turn: [0.0; 3], mat, sides, outline: Vec::new(), sections: Vec::new(), part: 0 }, tile);
+    }
+    /// A loft along x (level 4's mansard roofs): rings in y and z at stations along x.
+    fn loft(&mut self, sections: Vec<(f32, Vec<[f32; 2]>)>, mat: u32) {
+        let tile = crate::tex::tile(self.scene.materials[mat as usize].texture as usize);
+        self.mesh.shape(&Shape { kind: Kind::Loft, at: [0.0; 3], size: [1.0; 3], turn: [0.0; 3], mat, sides: 3, outline: Vec::new(), sections, part: 0 }, tile);
+    }
+    /// A prism (level 4's arches): an outline in x and z, fractions of the box, pushed along y.
+    fn prism(&mut self, at: [f32; 3], size: [f32; 3], outline: Vec<[f32; 2]>, mat: u32) {
+        let tile = crate::tex::tile(self.scene.materials[mat as usize].texture as usize);
+        self.mesh.shape(&Shape { kind: Kind::Prism, at, size, turn: [0.0; 3], mat, sides: 3, outline, sections: Vec::new(), part: 0 }, tile);
+    }
+}
+
+/// Level 4: a band of an arch over an opening, as a prism's outline (counter-clockwise).
+fn arch() -> Vec<[f32; 2]> {
+    let mut o = Vec::new();
+    // The outer half-ellipse from the right foot over the top to the left foot, then the inner
+    // one back from left to right, 15 % of the width in from each foot.
+    for k in 0..=8 {
+        let (s, c) = crate::mesh::sc(k as f32 * 22.5);
+        o.push([0.5 + 0.5 * c, s]);
+    }
+    for k in (0..=8).rev() {
+        let (s, c) = crate::mesh::sc(k as f32 * 22.5);
+        o.push([0.5 + 0.35 * c, 0.55 * s]);
+    }
+    o.dedup();
+    o
+}
+
+/// Level 4's additions to a building (part `buildings`, near only): what makes it not a box. The
+/// building's style is a number of its seed, so no draw of the rule's own stream moves.
+struct Beyond {
+    on: bool,
+    style: u32,
+}
+
+impl Beyond {
+    fn of(lot: &Lot, detail: u32) -> Beyond {
+        Beyond { on: crate::level::get().has(crate::level::BUILDINGS) && detail == 0, style: (lot.seed >> 3) % 4 }
+    }
+}
+
+/// The parts of a floor's front between its openings, along x (level 4's banded ground floors).
+fn piers(w: f32) -> Vec<(f32, f32)> {
+    let bays = (w / BAY + 0.5) as u32;
+    (0..=bays)
+        .map(|b| (if b == 0 { 0.0 } else { b as f32 * BAY - (BAY - HOLE[1]) }, if b == bays { w } else { b as f32 * BAY + HOLE[0] }))
+        .filter(|(a, b)| b > a)
+        .collect()
+}
+
+/// Level 4: the openings' surrounds by style and floor. Style 0 arches over the windows above the
+/// ground floor, 1 nothing more (its roof differs), 2 bay windows, 3 shutters; on every style the
+/// top floor's windows are shorter, a panel of wall closing their upper part.
+#[allow(clippy::too_many_arguments)]
+fn surrounds(o: &mut Out, w: f32, z0: f32, floors: u32, style: u32, wall: u32, plain_wall: u32, stone: u32, colour: u32, roof: u32, skip: Option<u32>) {
+    let bays = (w / BAY + 0.5) as u32;
+    for f in 0..floors {
+        let zf = z0 + f as f32 * BAY;
+        for b in 0..bays {
+            if f == 0 && skip == Some(b) {
+                continue;
+            }
+            let (x0, x1) = (b as f32 * BAY + HOLE[0], b as f32 * BAY + HOLE[1]);
+            if f + 1 == floors && floors > 1 {
+                o.add(Kind::Box, [x0, REC - 0.03, zf + HOLE[3] - 0.55], [x1 - x0, 0.02, 0.55], plain_wall);
+            }
+            match style {
+                0 if f > 0 => o.prism([x0 - 0.16, -0.07, zf + HOLE[3] + 0.2], [x1 - x0 + 0.32, 0.07, 0.6], arch(), stone),
+                3 => {
+                    o.add(Kind::Box, [x0 - 0.66, -0.05, zf + HOLE[2]], [0.62, 0.05, HOLE[3] - HOLE[2]], colour);
+                    o.add(Kind::Box, [x1 + 0.04, -0.05, zf + HOLE[2]], [0.62, 0.05, HOLE[3] - HOLE[2]], colour);
+                }
+                _ => {}
+            }
+        }
+    }
+    if style == 2 && floors > 1 {
+        // A bay window over one bay in three, from the first floor to the top, its front showing
+        // the facade's own windows.
+        let origin = [0.0, REC, z0];
+        for b in (0..bays).filter(|b| (b + 1) % 3 == 0 || bays == 1) {
+            let x0 = b as f32 * BAY + 0.45;
+            let (zb, zt) = (z0 + BAY - 0.1, z0 + floors as f32 * BAY - 0.35);
+            o.piece([x0, -0.62, zb], [2.3, 0.62, zt - zb], wall, origin);
+            o.add(Kind::Box, [x0 - 0.06, -0.7, zt], [2.42, 0.7, 0.14], roof);
+            o.add(Kind::Box, [x0 + 0.25, -0.48, zb - 0.32], [1.8, 0.48, 0.32], stone);
+        }
     }
 }
 
@@ -386,10 +483,24 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let roof = o.mat(pick(&mut rng, &["#9a5342", "#5f646b", "#84463a"]), "tiles", 0.8, 0.0);
             let door_bay = rng.below((w / BAY) as u32) as f32;
             let door = o.mat(pick(&mut rng, &["#3d2a20", "#27412f", "#5a2424", "#2a3550"]), "planks", 0.6, 0.0);
-            let l2 = crate::level::get().look() && detail == 0;
+            let l2 = crate::level::get().look() && detail != 1;
+            let l4 = Beyond::of(lot, detail);
             o.add(Kind::Box, if l2 { [0.0, REC, 0.0] } else { [0.0, 0.0, 0.0] }, if l2 { [w, d - REC, h] } else { [w, d, h] }, wall);
-            o.add(Kind::Roof, [0.0, -0.35, h], [w, d + 0.7, 2.3], roof);
-            if detail == 0 {
+            if l4.on && l4.style == 1 {
+                // A mansard: a steep lower slope all round the front and back, a flat top, dormers.
+                let ring = vec![[-0.3, h], [0.55, h + 2.5], [d - 0.55, h + 2.5], [d + 0.3, h]];
+                o.loft(vec![(0.0, ring.clone()), (w, ring)], roof);
+                let bays = (w / BAY + 0.5) as u32;
+                for b in 0..bays {
+                    let x0 = b as f32 * BAY + 0.7;
+                    // A dormer stands out of the slope; its front shows one of the facade's windows.
+                    o.piece([x0, -0.22, h + 0.4], [1.8, 1.4, 1.85], wall, [0.0, REC, h - 0.25]);
+                    o.turned(Kind::Roof, [x0 + 0.9 - 0.75, 0.45 - 1.0, h + 2.25], [1.5, 2.0, 0.6], roof, [90.0, 0.0, 0.0]);
+                }
+            } else {
+                o.add(Kind::Roof, [0.0, -0.35, h], [w, d + 0.7, 2.3], roof);
+            }
+            if detail != 1 {
                 let brick = o.mat("#a8644e", "brick", 0.9, 0.0);
                 let stone = o.mat("#b9b5ad", "concrete", 0.9, 0.0);
                 if l2 {
@@ -410,6 +521,17 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                     let sill = o.mat("#e3ddd0", "concrete", 0.85, 0.0);
                     let trim = o.mat("#ece7dc", "plaster", 0.85, 0.0);
                     openings(&mut o, w, 0.0, lot.floors, wall, sill, door, Trim::Rows { door: door_bay as u32 }, &mut extra);
+                    if l4.on {
+                        let plain = o.same_colour(wall, "plaster");
+                        let colour = o.mat(["#3f5f4a", "#40506a", "#6b4a3a", "#55595c"][(lot.seed % 4) as usize], "planks", 0.6, 0.0);
+                        surrounds(&mut o, w, 0.0, lot.floors, l4.style, wall, plain, sill, colour, roof, Some(door_bay as u32));
+                        // A ground floor unlike the floors above: bands of stone across its piers.
+                        for (a, b) in piers(w) {
+                            for z in [0.95, 1.55, 2.15] {
+                                o.add(Kind::Box, [a, -0.03, z], [b - a, 0.03, 0.06], sill);
+                            }
+                        }
+                    }
                     // A string course over the ground floor and a cornice under the eaves.
                     o.add(Kind::Box, [0.0, -0.06, BAY - 0.16], [w, 0.06, 0.16], trim);
                     o.add(Kind::Box, [0.0, -0.22, h - 0.32], [w, 0.22, 0.32], trim);
@@ -432,12 +554,13 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let wall = o.mat(pick(&mut rng, &["#d8cdb8", "#c7b9a2", "#b9c2c4", "#dfd2c2", "#c9a48c"]), "windows", 0.9, 0.0);
             let front = o.mat(pick(&mut rng, &["#3f4a52", "#5b4636", "#2f4f45", "#6a3030", "#3a3f66"]), "shopfront", 0.5, 0.0);
             let cap = o.mat("#8c8c88", "concrete", 0.9, 0.0);
-            let l2 = crate::level::get().look() && detail == 0;
+            let l2 = crate::level::get().look() && detail != 1;
+            let l4 = Beyond::of(lot, detail);
             o.add(Kind::Box, [0.0, 0.0, 0.0], [w, d, BAY], front);
             o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
             let cap = if l2 { o.mat(["#8c8c88", "#7a746c", "#9a958c", "#6f7276", "#857a6e"][(lot.seed % 5) as usize], "concrete", 0.9, 0.0) } else { cap };
             o.add(Kind::Box, [0.0, -0.15, h], [w, d + 0.3, 0.35], cap);
-            if detail == 0 {
+            if detail != 1 {
                 let sign = o.mat(pick(&mut rng, &["#e04a3a", "#2e8fd0", "#f0b429", "#39a86b", "#d95fa5", "#f2f2f2"]), "plain", 0.5, 1.6);
                 let awning = o.mat(pick(&mut rng, &["#b33a2e", "#2f6f9a", "#2f7a55", "#c98a1e"]), "stripes", 0.8, 0.0);
                 let metal = o.mat("#9aa0a4", "metal", 0.4, 0.0);
@@ -472,6 +595,25 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                     o.add(Kind::Box, [w * 0.55, d * 0.25, h + 0.35], [1.0, 0.8, 0.7], metal);
                     o.round(Kind::Cylinder, [w * 0.35, d * 0.7, h + 0.35], [0.25, 0.25, 1.2], metal, 8);
                     o.add(Kind::Box, [0.0, -0.15, h + 0.35], [w, 0.2, 0.55], stone);
+                    if l4.on {
+                        let slate = o.mat("#5f646b", "tiles", 0.8, 0.0);
+                        let plain = o.same_colour(wall, "plaster");
+                        let colour = o.mat("#2f3a40", "planks", 0.6, 0.0);
+                        // Window kinds by style: arches, bays (an oriel over the shop), or shutters.
+                        surrounds(&mut o, w, BAY, lot.floors - 1, [0, 3, 2, 0][l4.style as usize], wall, plain, stone, colour, slate, None);
+                        match l4.style {
+                            // A pitched roof of slates behind the parapet.
+                            0 | 2 => o.add(Kind::Roof, [0.0, -0.05, h + 0.35], [w, d + 0.2, 2.4], slate),
+                            // A water tank on legs.
+                            _ => {
+                                for (lx, ly) in [(0.0, 0.0), (1.6, 0.0), (0.0, 1.6), (1.6, 1.6)] {
+                                    o.add(Kind::Box, [w * 0.7 + lx, d * 0.55 + ly, h + 0.35], [0.12, 0.12, 1.6], metal);
+                                }
+                                o.round(Kind::Cylinder, [w * 0.7 - 0.1, d * 0.55 - 0.1, h + 1.95], [1.9, 1.9, 1.8], metal, 12);
+                                o.round(Kind::Cone, [w * 0.7 - 0.15, d * 0.55 - 0.15, h + 3.75], [2.0, 2.0, 0.6], metal, 12);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -479,12 +621,21 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let wall = o.mat(pick(&mut rng, &["#a9bac7", "#c2bcb0", "#93a0ac", "#cfd3d6", "#b0a595"]), "windows", 0.6, 0.0);
             let lobby = o.mat("#2c3338", "shopfront", 0.3, 0.0);
             let cap = o.mat("#7d7f80", "concrete", 0.9, 0.0);
-            let l2 = crate::level::get().look() && detail == 0;
+            let l2 = crate::level::get().look() && detail != 1;
+            let l4 = Beyond::of(lot, detail);
+            // Level 4: the top two floors of a tall office stand back, behind a terrace.
+            let back = if l4.on && lot.floors >= 7 { 2.6 } else { 0.0 };
+            let low = h - 2.0 * BAY;
             o.add(Kind::Box, [0.0, 0.0, 0.0], [w, d, BAY], lobby);
-            o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
+            if back > 0.0 {
+                o.add(Kind::Box, [0.0, REC, BAY], [w, d - REC, low - BAY], wall);
+                o.add(Kind::Box, [0.0, REC + back, low], [w, d - REC - back, h - low], wall);
+            } else {
+                o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
+            }
             let cap = if l2 { o.mat(["#7d7f80", "#6c6964", "#8e8a84", "#62666a", "#77706a"][(lot.seed % 5) as usize], "concrete", 0.9, 0.0) } else { cap };
-            o.add(Kind::Box, [-0.2, -0.2, h], [w + 0.4, d + 0.4, 0.5], cap);
-            if detail == 0 {
+            o.add(Kind::Box, [-0.2, back - 0.2, h], [w + 0.4, d - back + 0.4, 0.5], cap);
+            if detail != 1 {
                 let metal = o.mat("#9aa0a4", "metal", 0.4, 0.0);
                 let dark = o.mat("#3a3f44", "metal", 0.4, 0.0);
                 o.add(Kind::Box, [w * 0.5 - 2.4, -1.8, BAY - 0.25], [4.8, 1.8, 0.22], dark);
@@ -494,10 +645,29 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                 if l2 {
                     let mut extra = Rng::new(lot.seed as u64 ^ 0x5eed_0e9);
                     let fin = o.mat("#c9ccce", "concrete", 0.7, 0.0);
-                    openings(&mut o, w, BAY, lot.floors - 1, wall, fin, dark, Trim::Offices, &mut extra);
+                    if back > 0.0 {
+                        openings(&mut o, w, BAY, lot.floors - 3, wall, fin, dark, Trim::Offices, &mut extra);
+                        // The top floors' front, made where it would stand and moved back.
+                        let mut top = Out { mesh: Mesh::default(), scene: &mut *o.scene, office: true };
+                        openings(&mut top, w, low, 2, wall, fin, dark, Trim::Offices, &mut extra);
+                        let m = top.mesh;
+                        o.mesh.append(&m, &Xf::at([0.0, back, 0.0]), u32::MAX);
+                        // The terrace's slab edge and its rail.
+                        o.add(Kind::Box, [-0.2, -0.35, low], [w + 0.4, 0.35, 0.25], cap);
+                        o.add(Kind::Box, [0.0, -0.25, low + 1.05], [w, 0.06, 0.06], dark);
+                        let posts = (w / 1.6) as u32;
+                        for k in 0..=posts {
+                            o.add(Kind::Box, [(k as f32 * 1.6).min(w - 0.05), -0.24, low + 0.25], [0.05, 0.05, 0.8], dark);
+                        }
+                    } else {
+                        openings(&mut o, w, BAY, lot.floors - 1, wall, fin, dark, Trim::Offices, &mut extra);
+                    }
                     // A parapet round the roof, machines on it.
-                    o.add(Kind::Box, [-0.2, -0.2, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
-                    o.add(Kind::Box, [-0.2, d, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
+                    o.add(Kind::Box, [-0.2, back - 0.2, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
+                    // At level 4 the back parapet stands 2 cm into the lot behind: where a taller
+                    // neighbour's side wall runs along the lot's back, the parapet's face lay in that
+                    // wall's plane, and the two renderers broke the tie apart (two pixels at the roof).
+                    o.add(Kind::Box, [-0.2, if l4.on { d + 0.02 } else { d }, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
                     for k in 0..(2 + extra.below(3)) {
                         o.add(Kind::Box, [w * 0.1 + k as f32 * 2.1, d * 0.62, h + 0.5], [1.4, 1.1, 0.9], metal);
                     }
@@ -545,6 +715,101 @@ pub struct Installed {
     pub person_parts: Vec<[f32; 3]>,
     /// How many sets of colors people come in (1 below level 3); each set is five models.
     pub person_variants: u32,
+    /// Level 4 (part `skin`): people are one skinned model per set of colors (from `person0`),
+    /// with these bones: each bone's parent (u32::MAX for the root) and the joint it turns about.
+    pub skeleton: Option<Vec<(u32, [f32; 3], String)>>,
+}
+
+/// How near a joint a vertex must be, in metres, to belong to both bones there.
+const BLEND: f32 = 0.12;
+
+/// Level 4: each vertex of a skinned model gets its own bone (the part of its shape) and, near a
+/// joint, the bone on the other side of it, weighted by how near (at most a half at the joint).
+pub fn skin_weights(mesh: &mut Mesh, parents: &[u32], pivots: &[[f32; 3]]) {
+    for v in &mut mesh.v {
+        let b = v.owner as usize;
+        // The joints of this bone: its own (shared with its parent) and its children's.
+        let mut best: Option<(f32, u32)> = None;
+        let mut consider = |pivot: [f32; 3], other: u32| {
+            let d = crate::mesh::sub(v.p, pivot);
+            let d = crate::mesh::dot(d, d).sqrt();
+            if d < BLEND && best.is_none_or(|(bd, _)| d < bd) {
+                best = Some((d, other));
+            }
+        };
+        if parents[b] != u32::MAX {
+            consider(pivots[b], parents[b]);
+        }
+        for (c, &p) in parents.iter().enumerate() {
+            if p as usize == b {
+                consider(pivots[c], c as u32);
+            }
+        }
+        v.owner = match best {
+            Some((d, other)) => crate::scene::skin_code(b as u32, other, 0.5 * (1.0 - d / BLEND)),
+            None => crate::scene::skin_code(b as u32, b as u32, 0.0),
+        };
+    }
+}
+
+/// The bones' places for a pose: each bone turned about its joint by (yaw, pitch, roll), after its
+/// parent's place; the root moved up by `lift` first.
+pub fn pose(skeleton: &[(u32, [f32; 3], String)], angles: &dyn Fn(&str) -> [f32; 3], lift: f32) -> Vec<Xf> {
+    let mut out: Vec<Xf> = Vec::with_capacity(skeleton.len());
+    for (parent, pivot, name) in skeleton {
+        let a = angles(name);
+        let local = Xf::turn(a[0], a[1], a[2]).about(*pivot);
+        let place = if *parent == u32::MAX { Xf::at([0.0, 0.0, lift]).after(&local) } else { out[*parent as usize].after(&local) };
+        out.push(place);
+    }
+    out
+}
+
+/// Level 4: a walk by rule at a point of its stride (`phase` in turns). The legs swing from the
+/// hips and bend at the knee as they come forward; the arms swing against the legs and bend at the
+/// elbow; the shoulders turn against the hips; the body rises twice a stride and sways.
+pub fn walk(skeleton: &[(u32, [f32; 3], String)], phase: f32) -> Vec<Xf> {
+    let (s, c) = crate::mesh::sc(phase * 360.0);
+    let (s2, c2) = crate::mesh::sc(phase * 720.0);
+    let _ = s2;
+    let angles = |name: &str| -> [f32; 3] {
+        let side = if name.ends_with("_l") { 1.0 } else { -1.0 };
+        let (ls, lc) = (s * side, c * side);
+        match name {
+            "body" => [0.0, 0.0, 2.0 * s],
+            "spine" => [5.0 * s, 3.0, 0.0],
+            "head" => [-4.0 * s, -2.0, 0.0],
+            "thigh_l" | "thigh_r" => [0.0, -24.0 * ls, 0.0],
+            "shin_l" | "shin_r" => [0.0, 6.0 + 32.0 * lc.max(0.0), 0.0],
+            "foot_l" | "foot_r" => [0.0, -8.0 * lc.max(0.0) + 6.0 * ls, 0.0],
+            "arm_l" | "arm_r" => [0.0, 18.0 * ls, 0.0],
+            "fore_l" | "fore_r" => [0.0, -(12.0 + 10.0 * (-ls).max(0.0)), 0.0],
+            _ => [0.0; 3],
+        }
+    };
+    pose(skeleton, &angles, 0.02 * c2)
+}
+
+/// Level 4: standing by rule (`t` in seconds): breathing, the weight moving from foot to foot, the
+/// head turning slowly, the arms hanging a little out from the body, the knees soft.
+pub fn idle(skeleton: &[(u32, [f32; 3], String)], t: f32) -> Vec<Xf> {
+    let (breathe, _) = crate::mesh::sc(t * 100.0);
+    let (shift, _) = crate::mesh::sc(t * 51.0);
+    let (look, _) = crate::mesh::sc(t * 40.0);
+    let angles = |name: &str| -> [f32; 3] {
+        match name {
+            "body" => [0.0, 0.0, 2.0 * shift],
+            "spine" => [0.0, 1.0 + 1.2 * breathe, -1.5 * shift],
+            "head" => [10.0 * look, 0.0, 0.0],
+            "arm_l" => [0.0, -2.0, 5.0],
+            "arm_r" => [0.0, -2.0, -5.0],
+            "fore_l" | "fore_r" => [0.0, -10.0, 0.0],
+            "shin_l" | "shin_r" => [0.0, 3.0, 0.0],
+            "thigh_l" | "thigh_r" => [0.0, -1.5, 0.0],
+            _ => [0.0; 3],
+        }
+    };
+    pose(skeleton, &angles, -0.005)
 }
 
 /// Level 3: people's top, trousers, skin and hair (the first four materials of the person's text).
@@ -559,8 +824,61 @@ pub const PEOPLE: [[&str; 4]; 6] = [
 
 pub const CAR_COLORS: [&str; 6] = ["#b3272d", "#2c4f8c", "#d8d8d4", "#2a2d31", "#3c7a56", "#c9a227"];
 
+/// Level 4 (part `leaves`): the tree's trunk and boughs, and in place of its lumps of leaves about
+/// a hundred cards of leaves, cut out by their texture, around the same crown. Each card is two
+/// faces back to back; every corner takes the crown's outward direction as its normal, so the
+/// crown is lit as one round mass with ragged edges.
+fn leafy_tree(scene: &mut Scene, model: &Model) -> Mesh {
+    let leaves = crate::tex::index("leaves").expect("the leaves' layer") as u32;
+    let mut bare = model.clone();
+    bare.shapes.retain(|s| bare.materials[s.mat as usize].texture != leaves);
+    let mut mesh = install(scene, &bare);
+    let layer = crate::tex::LEAFCARD as u32;
+    let light = scene.material(&Material { color: [118, 160, 84], texture: layer, rough: 0.9, glow: 0.0 });
+    let dark = scene.material(&Material { color: [84, 124, 62], texture: layer, rough: 0.9, glow: 0.0 });
+    let (centre, radii) = ([-0.4f32, -0.3, 5.6], [2.7f32, 2.9, 2.0]);
+    let n = 112;
+    let half = crate::tex::CARD / 2.0;
+    for k in 0..n {
+        let h = crate::tex::hash(k, 3, 977);
+        // Spread over the crown by the golden angle, some cards inside it.
+        let z = 1.0 - 2.0 * (k as f32 + 0.5) / n as f32;
+        let ring = (1.0 - z * z).max(0.0).sqrt();
+        let (s, c) = crate::mesh::sc(k as f32 * 137.508);
+        let dir = [ring * c, ring * s, z];
+        let depth = 0.55 + (h % 46) as f32 / 100.0;
+        let p = [centre[0] + dir[0] * radii[0] * depth, centre[1] + dir[1] * radii[1] * depth, centre[2] + dir[2] * radii[2] * depth];
+        // The card faces out, tilted and turned in its plane by the hash.
+        let (ts, _) = crate::mesh::sc(((h >> 8) % 60) as f32 - 30.0);
+        let fwd = crate::mesh::norm([dir[0] + ts * 0.4, dir[1] - ts * 0.3, dir[2] + 0.2]);
+        let up = if fwd[2].abs() > 0.95 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] };
+        let u0 = crate::mesh::norm(crate::mesh::cross(up, fwd));
+        let v0 = crate::mesh::cross(fwd, u0);
+        let (rs, rc) = crate::mesh::sc(((h >> 16) % 360) as f32);
+        let u = [u0[0] * rc + v0[0] * rs, u0[1] * rc + v0[1] * rs, u0[2] * rc + v0[2] * rs];
+        let v = crate::mesh::cross(fwd, u);
+        let at = |a: f32, b: f32| [p[0] + (u[0] * a + v[0] * b) * half, p[1] + (u[1] * a + v[1] * b) * half, p[2] + (u[2] * a + v[2] * b) * half];
+        let corners = [(at(-1.0, -1.0), [0.0, 0.0]), (at(1.0, -1.0), [1.0, 0.0]), (at(1.0, 1.0), [1.0, 1.0]), (at(-1.0, 1.0), [0.0, 1.0])];
+        let mat = if depth < 0.75 { dark } else { light };
+        for back in [false, true] {
+            let base = mesh.v.len() as u32;
+            for (p, uv) in corners {
+                mesh.v.push(crate::mesh::Vertex { p, n: dir, uv, mat, owner: 0 });
+            }
+            // u x v is the card's face: front faces wound that way, back faces the other.
+            if back {
+                mesh.i.extend([base, base + 2, base + 1, base, base + 3, base + 2]);
+            } else {
+                mesh.i.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+            }
+        }
+    }
+    mesh
+}
+
 pub fn install_kit(scene: &mut Scene, kit: &Kit) -> Installed {
-    let (lamp, tree) = (install(scene, &kit.lamp), install(scene, &kit.tree));
+    let lamp = install(scene, &kit.lamp);
+    let tree = if crate::level::get().has(crate::level::LEAVES) { leafy_tree(scene, &kit.tree) } else { install(scene, &kit.tree) };
     let car0 = scene.models.len() as u32;
     for (k, c) in CAR_COLORS.iter().enumerate() {
         // Level 3: every other color is the second body.
@@ -579,6 +897,8 @@ pub fn install_kit(scene: &mut Scene, kit: &Kit) -> Installed {
     }
     let person0 = scene.models.len() as u32;
     let variants = if crate::level::get().models() { PEOPLE.len() } else { 1 };
+    let skinned = crate::level::get().has(crate::level::SKIN);
+    let pivots: Vec<[f32; 3]> = kit.person.parts.iter().map(|p| p.1).collect();
     for set in PEOPLE.iter().take(variants) {
         let mut person = kit.person.clone();
         if variants > 1 {
@@ -589,10 +909,18 @@ pub fn install_kit(scene: &mut Scene, kit: &Kit) -> Installed {
                 }
             }
         }
-        let parts = install_parts(scene, &person);
-        scene.models.extend(parts);
+        if skinned {
+            // One mesh, every vertex on its bones.
+            let mut mesh = install(scene, &person);
+            skin_weights(&mut mesh, &person.parents, &pivots);
+            scene.models.push(mesh);
+        } else {
+            let parts = install_parts(scene, &person);
+            scene.models.extend(parts);
+        }
     }
-    Installed { lamp, tree, lamp_light: kit.lamp.light, car0, person0, person_parts: kit.person.parts.iter().map(|p| p.1).collect(), person_variants: variants as u32 }
+    let skeleton = skinned.then(|| kit.person.parts.iter().enumerate().map(|(k, p)| (kit.person.parents[k], p.1, p.0.clone())).collect());
+    Installed { lamp, tree, lamp_light: kit.lamp.light, car0, person0, person_parts: pivots, person_variants: variants as u32, skeleton }
 }
 
 /// One block: its slab, its buildings, its lamps and trees, as one mesh. Lamps' lights are
@@ -609,7 +937,7 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
         if zone == Zone::Park {
             let grass = o.mat("#5f9440", "grass", 1.0, 0.0);
             o.add(Kind::Box, [lo[0] + 1.0, lo[1] + 1.0, KERB], [bw - 2.0, bh - 2.0, 0.05], grass);
-            if crate::level::get().look() && detail == 0 {
+            if crate::level::get().look() && detail != 1 {
                 // Level 2: paths across the park, crossing in its middle.
                 let path = o.mat("#b8a684", "dirt", 1.0, 0.0);
                 o.add(Kind::Box, [lo[0] + 1.0, lo[1] + bh / 2.0 - 1.5, KERB], [bw - 2.0, 3.0, 0.07], path);
@@ -634,7 +962,7 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
         if let Some((at, radius, c)) = kit.lamp_light {
             lamps.push(Lamp { pos: xf.point(at), radius, color: c });
         }
-        if detail == 0 {
+        if detail != 1 {
             let owner = scene.owner(format!("lamp {bx}.{by}.{n}"));
             mesh.append(&kit.lamp, &xf, owner - 1);
         }
@@ -649,7 +977,7 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
             }
         }
         let owner = scene.owner(format!("tree {bx}.{by}.{n}"));
-        if detail == 0 || n % 2 == 0 {
+        if detail != 1 || n % 2 == 0 {
             mesh.append(&kit.tree, &xf, owner - 1);
         }
     };
@@ -665,13 +993,44 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
             }
         }
     }
-    if crate::level::get().look() && detail == 0 {
+    if crate::level::get().has(crate::level::BUILDINGS) && detail == 0 && matches!(zone, Zone::Shops | Zone::Offices) {
+        let towers = turrets(plan, scene, bx, by);
+        let owner = scene.owner(format!("corner towers {bx}.{by}"));
+        mesh.append(&towers, &Xf::ID, owner - 1);
+    }
+    if crate::level::get().look() && detail != 1 {
         let things = street_things(plan, scene, bx, by);
         let owner = scene.owner(format!("street things {bx}.{by}"));
         mesh.append(&things, &Xf::ID, owner - 1);
     }
     let (clo, chi) = mesh.bounds();
-    Chunk { mesh, lo: clo, hi: chi }
+    Chunk { mesh, lo: clo, hi: chi, band: 0 }
+}
+
+/// Level 4: a turret at each corner of a block of shops or offices, a floor higher than the
+/// building it stands on, eight-sided, with the facade's windows and a roof of copper.
+fn turrets(plan: &Plan, scene: &mut Scene, bx: u32, by: u32) -> Mesh {
+    let lo = plan.block_lo(bx, by);
+    let [bw, bh] = plan.block;
+    let lots = lots(plan, bx, by);
+    let mut o = Out { mesh: Mesh::default(), scene, office: false };
+    let wall = o.mat("#d6cdbd", "windows", 0.85, 0.0);
+    let copper = o.mat("#5f8f7f", "metal", 0.45, 0.0);
+    let stone = o.mat("#e3ddd0", "concrete", 0.85, 0.0);
+    let r = 3.1;
+    for (cx, cy) in [(lo[0] + 2.4, lo[1] + 2.4), (lo[0] + bw - 2.4, lo[1] + 2.4), (lo[0] + 2.4, lo[1] + bh - 2.4), (lo[0] + bw - 2.4, lo[1] + bh - 2.4)] {
+        // The floors of the building whose ground holds the turret's middle.
+        let floors = lots.iter().find(|l| {
+            let (m, half) = l.rect();
+            (cx - m[0]).abs() <= half[0] && (cy - m[1]).abs() <= half[1]
+        });
+        let Some(lot) = floors else { continue };
+        let h = (lot.floors + 1) as f32 * BAY;
+        o.round(Kind::Cylinder, [cx - r, cy - r, KERB], [2.0 * r, 2.0 * r, h], wall, 8);
+        o.round(Kind::Cylinder, [cx - r - 0.25, cy - r - 0.25, KERB + h], [2.0 * r + 0.5, 2.0 * r + 0.5, 0.45], stone, 8);
+        o.round(Kind::Cone, [cx - r - 0.1, cy - r - 0.1, KERB + h + 0.45], [2.0 * r + 0.2, 2.0 * r + 0.2, 4.8], copper, 8);
+    }
+    o.mesh
 }
 
 /// Level 2: what stands on a block's pavement besides lamps and trees, made by rule: kerb stones,
@@ -847,7 +1206,7 @@ pub fn roads(plan: &Plan, scene: &mut Scene) -> Chunk {
         v.owner = owner - 1;
     }
     let (lo, hi) = mesh.bounds();
-    Chunk { mesh, lo, hi }
+    Chunk { mesh, lo, hi, band: 0 }
 }
 
 /// The five moving parts of a walking person at a point of its stride (`phase` in turns).
@@ -872,10 +1231,28 @@ pub fn build_with(plan: &Plan, kit: &Kit, detail: u32) -> (Scene, Installed) {
     let mut lamps = Vec::new();
     let r = roads(plan, &mut scene);
     scene.chunks.push(r);
+    let by_distance = crate::level::get().has(crate::level::DISTANCE) && detail == 0;
     for by in 0..plan.blocks[1] {
         for bx in 0..plan.blocks[0] {
-            let c = block(plan, &mut scene, &installed, bx, by, detail, &mut lamps);
-            scene.chunks.push(c);
+            if !by_distance {
+                let c = block(plan, &mut scene, &installed, bx, by, detail, &mut lamps);
+                scene.chunks.push(c);
+                continue;
+            }
+            // Level 4: the block three times, near (detail 0), full (2) and bare (1), each drawn
+            // only at its distance; the three name their things alike, so an owner is one thing.
+            let start = scene.owners.len();
+            let mut near = block(plan, &mut scene, &installed, bx, by, 0, &mut lamps);
+            let named = scene.owners.clone();
+            near.band = 1;
+            scene.chunks.push(near);
+            for (detail, band) in [(2, 2), (1, 3)] {
+                scene.owners.truncate(start);
+                let mut c = block(plan, &mut scene, &installed, bx, by, detail, &mut Vec::new());
+                c.band = band;
+                scene.chunks.push(c);
+            }
+            scene.owners = named;
         }
     }
     for by in 0..plan.blocks[1] {
@@ -894,7 +1271,18 @@ pub fn build_with(plan: &Plan, kit: &Kit, detail: u32) -> (Scene, Installed) {
                     let owner = scene.owner("person");
                     let phase = rng.below(100) as f32 / 100.0;
                     let yaw = k.yaw + if rng.below(2) == 0 { 90.0 } else { 270.0 };
-                    scene.insts.extend(person(&installed, [k.at[0], k.at[1], KERB], yaw, phase, owner - 1));
+                    match &installed.skeleton {
+                        // Level 4: one skinned copy; two in three walk, the others stand.
+                        Some(sk) => {
+                            let at = [k.at[0], k.at[1], KERB];
+                            let model = installed.person0 + (owner - 1) % installed.person_variants;
+                            let pose = if (owner - 1) % 3 == 0 { idle(sk, phase * 7.0) } else { walk(sk, phase) };
+                            scene.poses.resize(scene.insts.len(), None);
+                            scene.insts.push(Inst { model, xf: Xf::yaw_at(yaw, at), owner: owner - 1 });
+                            scene.poses.push(Some(pose));
+                        }
+                        None => scene.insts.extend(person(&installed, [k.at[0], k.at[1], KERB], yaw, phase, owner - 1)),
+                    }
                 }
             }
         }
@@ -920,13 +1308,26 @@ pub fn camera(plan: &Plan, name: &str, w: u32, h: u32) -> Option<Camera> {
 
 pub fn time_of_day(name: &str) -> Option<crate::scene::Env> {
     use crate::scene::Env;
-    if crate::level::get().look() {
-        return Some(match name {
+    let level = crate::level::get();
+    if level.look() {
+        let mut env = match name {
             "day" => Env::day2(),
             "dusk" => Env::dusk2(),
             "night" => Env::night2(),
+            // Level 4: a night after rain.
+            "wet" if level.n >= 4 => Env { flags: Env::night2().flags | crate::scene::WET, wet: 1.0, ..Env::night2() },
             _ => return None,
-        });
+        };
+        if level.has(crate::level::REFLECT) {
+            env.flags |= crate::scene::REFLECT;
+        }
+        if level.has(crate::level::WEAR) {
+            env.flags |= crate::scene::WEAR;
+        }
+        if level.has(crate::level::LIGHT) {
+            env.flags |= crate::scene::LIGHT;
+        }
+        return Some(env);
     }
     Some(match name {
         "day" => crate::scene::Env::day(),

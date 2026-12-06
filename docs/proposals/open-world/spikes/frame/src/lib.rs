@@ -27,6 +27,19 @@ fn shader_source(variant: u32) -> String {
         swap("  @location(8) inst_owner: u32,", "  @location(8) inst_owner: f32,");
         swap("  o.mat = i.mat;", "  o.mat = u32(i.mat + 0.5);");
         swap("  o.owner = select(i.inst_owner, i.owner, i.inst_owner == 0xffffffffu) + 1u;", "  o.owner = u32(select(i.inst_owner, i.owner, i.inst_owner < 0.0) + 1.5);");
+        // Level 4's skinning reads the owner's bits; the variant runs at level 0 only, with no skin.
+        swap("fn owner_bits(i: VIn) -> u32 { return i.owner; }", "fn owner_bits(i: VIn) -> u32 { return u32(i.owner + 0.5); }");
+    }
+    // Without level 4's skinned people, the vertex stage is the one levels 0 to 3 had, to the
+    // instruction. Through `skinned` (which also normalizes the normal), level 0's GPU frame
+    // changed (other picture hashes in the probe's table, 6 owners apart where there were 3), and
+    // every frame without skin cost about 0.05 ms more.
+    if !ow_shared::level::get().has(ow_shared::level::SKIN) {
+        swap("  let p = vec4<f32>(skinned(i, i.p, 1.0), 1.0);", "  let p = vec4<f32>(i.p, 1.0);");
+        swap(
+            "  let nm = normalize(skinned(i, i.n, 0.0));\n  o.n = vec3<f32>(dot(i.r0.xyz, nm), dot(i.r1.xyz, nm), dot(i.r2.xyz, nm));",
+            "  o.n = vec3<f32>(dot(i.r0.xyz, i.n), dot(i.r1.xyz, i.n), dot(i.r2.xyz, i.n));",
+        );
     }
     if variant & FORWARD_DEPTH != 0 {
         swap("  o.clip = g.view_proj * vec4<f32>(wp, 1.0);", "  o.clip = g.view_proj * vec4<f32>(wp, 1.0);\n  o.clip.z = o.clip.w - o.clip.z;");
@@ -44,6 +57,18 @@ struct Draw {
     instances: std::ops::Range<u32>,
     /// The box a chunk fills; `None` for copies of a model (never culled here).
     bounds: Option<([f32; 3], [f32; 3])>,
+    /// Level 4's detail by distance: the chunk's band (0: always drawn).
+    band: u8,
+}
+
+impl Draw {
+    /// Whether this draw is drawn from `eye`: the question `Chunk::shown` asks.
+    fn shown(&self, eye: [f32; 3]) -> bool {
+        match self.bounds {
+            Some((lo, hi)) if self.band != 0 => self.band == ow_shared::scene::band_for(eye, lo, hi),
+            _ => true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -65,6 +90,7 @@ pub struct Gpu {
     globals: wgpu::Buffer,
     bind0: wgpu::BindGroup,
     bind1: wgpu::BindGroup,
+    bind1_shadow: wgpu::BindGroup,
     shadow_views: Vec<wgpu::TextureView>,
     shadow_pipes: Vec<wgpu::RenderPipeline>,
     main_pipe: wgpu::RenderPipeline,
@@ -86,6 +112,12 @@ pub struct Gpu {
     l2: Option<Level2>,
     tex_size: u32,
     ao_scale: u32,
+    /// Level 4: the first skinned copy's instance (u32::MAX for none) and its bones a copy.
+    skin: (u32, u32),
+    /// Level 4's leaf cards are cut out (the shadow passes then bind the materials).
+    leaves: bool,
+    /// Level 4's part `memory`: normals in 8 bits.
+    bytes8: bool,
     /// Bytes held on the GPU: meshes, textures, shadow maps, the frame's own targets.
     pub mesh_bytes: u64,
     pub texture_bytes: u64,
@@ -120,11 +152,16 @@ struct Level2 {
     down_binds: Vec<wgpu::BindGroup>,
     up_binds: Vec<wgpu::BindGroup>,
     final_bind: wgpu::BindGroup,
+    /// Level 4's reflection pass: from the frame's light to a second target the glow then reads.
+    ssr: Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::TextureView)>,
 }
 
 pub const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const NORMALS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+/// Level 4's part `memory`: the same targets in 8 bits.
+const NORMALS8: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+const AO8: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 fn sampled_target(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat, samples: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
@@ -142,6 +179,7 @@ fn sampled_target(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFo
 fn bytes_per_pixel(f: wgpu::TextureFormat) -> u64 {
     match f {
         wgpu::TextureFormat::Rgba16Float => 8,
+        wgpu::TextureFormat::R8Unorm => 1,
         _ => 4,
     }
 }
@@ -275,7 +313,9 @@ impl Gpu {
         let inst = instance_bytes(scene, variant);
         for c in &scene.chunks {
             let (indices, base_vertex) = add(&c.mesh, &mut verts, &mut idx);
-            draws.push(Draw { indices, base_vertex, instances: 0..1, bounds: Some(c.mesh.bounds()) });
+            // The band is chosen from the chunk's own box, as `Chunk::shown` does.
+            let bounds = if c.band == 0 { c.mesh.bounds() } else { (c.lo, c.hi) };
+            draws.push(Draw { indices, base_vertex, instances: 0..1, bounds: Some(bounds), band: c.band });
         }
         let mut n_inst = 1u32;
         for (k, m) in scene.models.iter().enumerate() {
@@ -283,7 +323,7 @@ impl Gpu {
             let first = n_inst;
             n_inst += scene.insts.iter().filter(|i| i.model as usize == k).count() as u32;
             if n_inst > first {
-                draws.push(Draw { indices, base_vertex, instances: first..n_inst, bounds: None });
+                draws.push(Draw { indices, base_vertex, instances: first..n_inst, bounds: None, band: 0 });
             }
         }
         let mesh_bytes = (verts.len() + idx.len() + inst.len()) as u64;
@@ -308,12 +348,17 @@ impl Gpu {
         let tex_view = tex.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
         // Level 2: the relief beside the colors, and the shadow in corners the main pass reads.
         let level2 = ow_shared::level::get().look() && !textures.relief.is_empty();
+        // Level 4's part `memory`: with every layer made by rule the relief is flat everywhere,
+        // so none is held; the corner shadow and the normals are kept in 8 bits.
+        let bytes8 = ow_shared::level::get().has(ow_shared::level::MEMORY);
+        let relief_held = level2 && !(bytes8 && ow_shared::level::get().rule_textures);
+        let (normals_format, ao_format) = if bytes8 { (NORMALS8, AO8) } else { (NORMALS, AO_FORMAT) };
         let dummy_layers = vec![vec![vec![128u8, 128, 0, 0]]];
-        let relief = layer_array(device, queue, if level2 { size } else { 1 }, if level2 { &textures.relief } else { &dummy_layers });
+        let relief = layer_array(device, queue, if relief_held { size } else { 1 }, if relief_held { &textures.relief } else { &dummy_layers });
         let relief_view = relief.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
         let ao_scale = if ow_shared::level::get().ao_half { 2 } else { 1 };
         let (aw, ah) = (w.div_ceil(ao_scale), h.div_ceil(ao_scale));
-        let ao_tex = if level2 { sampled_target(device, aw, ah, AO_FORMAT, 1) } else { sampled_target(device, 1, 1, AO_FORMAT, 1) };
+        let ao_tex = if level2 { sampled_target(device, aw, ah, ao_format, 1) } else { sampled_target(device, 1, 1, AO_FORMAT, 1) };
         let ao_view = ao_tex.create_view(&Default::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -339,12 +384,37 @@ impl Gpu {
             .map(|l| shadow.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2), base_array_layer: l, array_layer_count: Some(1), ..Default::default() }))
             .collect();
 
-        let globals = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: 432, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let globals = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: 448, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        // Level 4: the skinned copies' bones, in the order of their copies in the instance buffer;
+        // they must follow each other there (the people are the last models).
+        let (mut bone_rows, mut skin_first, mut per_copy, mut slot) = (Vec::<f32>::new(), u32::MAX, 0u32, 1u32);
+        for k in 0..scene.models.len() {
+            for (n, inst) in scene.insts.iter().enumerate().filter(|(_, i)| i.model as usize == k) {
+                if let Some(Some(pose)) = scene.poses.get(n) {
+                    if skin_first == u32::MAX {
+                        skin_first = slot;
+                    }
+                    assert_eq!(skin_first + (bone_rows.len() / 12) as u32 / pose.len().max(1) as u32, slot, "skinned copies must follow each other");
+                    per_copy = pose.len() as u32;
+                    for b in pose {
+                        for r in 0..3 {
+                            bone_rows.extend([b.m[r][0], b.m[r][1], b.m[r][2], b.t[r]]);
+                        }
+                    }
+                }
+                let _ = inst;
+                slot += 1;
+            }
+        }
+        let bones = buffer(device, queue, wgpu::BufferUsages::STORAGE, &f32s(if bone_rows.is_empty() { &[0.0; 12] } else { &bone_rows }));
         let entry = |binding: u32, visibility: wgpu::ShaderStages, ty: wgpu::BindingType| wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None };
         let buf = |ty: wgpu::BufferBindingType| wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
         let (vf, f) = (wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT, wgpu::ShaderStages::FRAGMENT);
         let ro = wgpu::BufferBindingType::Storage { read_only: true };
-        let layout0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[entry(0, vf, buf(wgpu::BufferBindingType::Uniform))] });
+        let layout0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[entry(0, vf, buf(wgpu::BufferBindingType::Uniform)), entry(1, wgpu::ShaderStages::VERTEX, buf(ro))],
+        });
         let layout1 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
@@ -359,7 +429,11 @@ impl Gpu {
                 entry(8, f, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }),
             ],
         });
-        let bind0 = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &layout0, entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }] });
+        let bind0 = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout0,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: bones.as_entire_binding() }],
+        });
         let bind1 = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &layout1,
@@ -371,6 +445,34 @@ impl Gpu {
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&tex_view) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&sampler) },
                 wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&shadow_all) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&relief_view) },
+                wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&ao_view) },
+            ],
+        });
+        // The shadow passes of level 4's leaves read the materials and textures but must not see
+        // the shadow maps they write: the same group with a dummy in the maps' place.
+        let dummy_depth = device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 2 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let dummy_depth_view = dummy_depth.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
+        let bind1_shadow = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout1,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: mats.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: lamps.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: cells.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: index.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&tex_view) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&sampler) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&dummy_depth_view) },
                 wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&relief_view) },
                 wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&ao_view) },
             ],
@@ -399,17 +501,21 @@ impl Gpu {
         let depth_state = |compare: wgpu::CompareFunction, write: bool| {
             Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() })
         };
-        let shadow_pipes = ["vs_shadow0", "vs_shadow1"]
+        // Level 4's leaves: the shadow maps cut the cards out too, which takes a fragment stage
+        // and the materials and textures (group 1); below level 4 the maps are drawn as before.
+        let leaves = ow_shared::level::get().has(ow_shared::level::LEAVES);
+        let shadow_cut_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), Some(&layout1)], immediate_size: 0 });
+        let shadow_pipes = [("vs_shadow0", "vs_shadow0c", "fs_shadow0c"), ("vs_shadow1", "vs_shadow1c", "fs_shadow1c")]
             .iter()
-            .map(|entry| {
+            .map(|(plain, cut_vs, cut_fs)| {
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: None,
-                    layout: Some(&shadow_layout),
-                    vertex: wgpu::VertexState { module: &shader, entry_point: Some(entry), compilation_options: Default::default(), buffers: &buffers },
+                    layout: Some(if leaves { &shadow_cut_layout } else { &shadow_layout }),
+                    vertex: wgpu::VertexState { module: &shader, entry_point: Some(if leaves { cut_vs } else { plain }), compilation_options: Default::default(), buffers: &buffers },
                     primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
                     depth_stencil: depth_state(wgpu::CompareFunction::Less, true),
                     multisample: Default::default(),
-                    fragment: None,
+                    fragment: leaves.then(|| wgpu::FragmentState { module: &shader, entry_point: Some(cut_fs), compilation_options: Default::default(), targets: &[] }),
                     multiview_mask: None,
                     cache: None,
                 })
@@ -465,11 +571,23 @@ impl Gpu {
             let one = wgpu::MultisampleState::default();
             let ms = wgpu::MultisampleState { count: samples, ..Default::default() };
             let target_of = |format: wgpu::TextureFormat| [Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })];
-            let pre_pipe = pipe_t("vs", "fs_pre", Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(NORMALS), one, &main_layout);
-            let main2 = pipe_t("vs", if samples == 1 { "fs_hdr" } else { "fs_hdr_color" }, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, hdr_targets, ms, &main_layout);
+            let pre_fs = match (bytes8, leaves) {
+                (false, false) => "fs_pre",
+                (false, true) => "fs_pre_cut",
+                (true, false) => "fs_pre8",
+                (true, true) => "fs_pre8_cut",
+            };
+            let pre_pipe = pipe_t("vs", pre_fs, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, &target_of(normals_format), one, &main_layout);
+            let main_fs = match (samples == 1, leaves) {
+                (true, false) => "fs_hdr",
+                (false, false) => "fs_hdr_color",
+                (true, true) => "fs_hdr_cut",
+                (false, true) => "fs_hdr_color_cut",
+            };
+            let main2 = pipe_t("vs", main_fs, Some(wgpu::Face::Back), depth_state(nearer, true), &buffers, hdr_targets, ms, &main_layout);
             let sky2 = pipe_t("vs_sky", if samples == 1 { "fs_sky_hdr" } else { "fs_sky_hdr_color" }, None, depth_state(at_the_back, false), &[], hdr_targets, ms, &main_layout);
             let full = |fs: &str, format: wgpu::TextureFormat| pipe_t("vs_full", fs, None, None, &[], &target_of(format), one, &post_pl);
-            let (ao_pipe, blur_pipe) = (full("fs_ao", AO_FORMAT), full("fs_ao_blur", AO_FORMAT));
+            let (ao_pipe, blur_pipe) = (full("fs_ao", ao_format), full("fs_ao_blur", ao_format));
             let (down_first, down, up, fin) = (full("fs_down_first", HDR), full("fs_down", HDR), full("fs_up", HDR), full("fs_final", COLOR));
             // Targets, and the bytes they hold.
             let counted = std::cell::Cell::new(0u64);
@@ -477,9 +595,9 @@ impl Gpu {
                 counted.set(counted.get() + w as u64 * h as u64 * bytes_per_pixel(format) * n as u64);
                 sampled_target(device, w, h, format, n).create_view(&Default::default())
             };
-            let pre_normal = made(w, h, NORMALS, 1);
+            let pre_normal = made(w, h, normals_format, 1);
             let pre_depth = made(w, h, DEPTH, 1);
-            let ao_raw = made(aw, ah, AO_FORMAT, 1);
+            let ao_raw = made(aw, ah, ao_format, 1);
             let hdr = made(w, h, HDR, 1);
             let hdr_msaa = (samples > 1).then(|| made(w, h, HDR, samples));
             let mut sizes = Vec::new();
@@ -488,6 +606,9 @@ impl Gpu {
                 (lw, lh) = ((lw / 2).max(1), (lh / 2).max(1));
                 sizes.push((lw, lh));
             }
+            // Level 4: the reflection pass and its target; the glow and the curve read that target.
+            let reflect = ow_shared::level::get().has(ow_shared::level::REFLECT);
+            let hdr2 = reflect.then(|| made(w, h, HDR, 1));
             let downs: Vec<wgpu::TextureView> = sizes.iter().map(|&(a, b)| made(a, b, HDR, 1)).collect();
             let ups: Vec<wgpu::TextureView> = sizes[..sizes.len() - 1].iter().rev().map(|&(a, b)| made(a, b, HDR, 1)).collect();
             let dummy = sampled_target(device, 1, 1, AO_FORMAT, 1).create_view(&Default::default());
@@ -504,7 +625,8 @@ impl Gpu {
             };
             let ao_bind = post(&pre_normal, &dummy, &pre_depth);
             let blur_bind = post(&ao_raw, &dummy, &pre_depth);
-            let mut down_binds = vec![post(&hdr, &dummy, &pre_depth)];
+            let lit = hdr2.as_ref().unwrap_or(&hdr);
+            let mut down_binds = vec![post(lit, &dummy, &pre_depth)];
             for k in 1..downs.len() {
                 down_binds.push(post(&downs[k - 1], &dummy, &pre_depth));
             }
@@ -516,12 +638,17 @@ impl Gpu {
                 let coarse = if k == 0 { &downs[n - 1] } else { &ups[k - 1] };
                 up_binds.push(post(fine, coarse, &pre_depth));
             }
-            let final_bind = post(&hdr, ups.last().unwrap_or(&downs[0]), &pre_depth);
+            let final_bind = post(lit, ups.last().unwrap_or(&downs[0]), &pre_depth);
+            let ssr = hdr2.as_ref().map(|out| {
+                let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout0), Some(&layout1), Some(&post_layout)], immediate_size: 0 });
+                let pipe = pipe_t("vs_full", "fs_ssr", None, None, &[], &target_of(HDR), one, &pl);
+                (pipe, post(&hdr, &pre_normal, &pre_depth), out.clone())
+            });
             l2_bytes = counted.get();
-            Level2 { pre_pipe, pre_normal, pre_depth, ao_pipe, blur_pipe, ao_raw, ao: ao_view.clone(), ao_bind, blur_bind, main_pipe: main2, sky_pipe: sky2, hdr, hdr_msaa, down_first, down, up, fin, downs, ups, down_binds, up_binds, final_bind }
+            Level2 { pre_pipe, pre_normal, pre_depth, ao_pipe, blur_pipe, ao_raw, ao: ao_view.clone(), ao_bind, blur_bind, main_pipe: main2, sky_pipe: sky2, hdr, hdr_msaa, down_first, down, up, fin, downs, ups, down_binds, up_binds, final_bind, ssr }
         });
         if level2 {
-            l2_bytes += aw as u64 * ah as u64 * 4;
+            l2_bytes += aw as u64 * ah as u64 * bytes_per_pixel(ao_format);
         }
         Gpu {
             w,
@@ -530,6 +657,7 @@ impl Gpu {
             globals,
             bind0,
             bind1,
+            bind1_shadow,
             shadow_views,
             shadow_pipes,
             main_pipe,
@@ -549,8 +677,11 @@ impl Gpu {
             l2,
             tex_size: size,
             ao_scale,
+            skin: (skin_first, per_copy),
+            leaves,
+            bytes8,
             mesh_bytes,
-            texture_bytes: textures.bytes() as u64 + if level2 { textures.relief_bytes() as u64 } else { 0 },
+            texture_bytes: textures.bytes() as u64 + if relief_held { textures.relief_bytes() as u64 } else { 0 },
             shadow_bytes: 2 * (SHADOW_SIZE as u64) * (SHADOW_SIZE as u64) * 4,
             // The color, then the owners and the depth (1 sample), or the depth and the color of
             // every sample (4 samples; at level 2 the color of every sample is in `l2_bytes`).
@@ -587,7 +718,10 @@ impl Gpu {
             bytes.extend(v.to_le_bytes());
         }
         bytes.extend(f32s(&[env.exposure, env.clouds, env.bloom, cam.near, env.lamp_gain, env.window_glow, self.tex_size as f32, self.ao_scale as f32]));
-        assert_eq!(bytes.len(), 432, "the globals' size");
+        for v in [self.skin.0, self.skin.1, env.wet.to_bits(), self.bytes8 as u32] {
+            bytes.extend(v.to_le_bytes());
+        }
+        assert_eq!(bytes.len(), 448, "the globals' size");
         self.submit(device, queue, cam, env, bytes, &cas)
     }
 
@@ -611,10 +745,16 @@ impl Gpu {
                 });
                 pass.set_pipeline(&self.shadow_pipes[k]);
                 pass.set_bind_group(0, &self.bind0, &[]);
+                if self.leaves {
+                    pass.set_bind_group(1, &self.bind1_shadow, &[]);
+                }
                 pass.set_vertex_buffer(0, self.vb.slice(..));
                 pass.set_vertex_buffer(1, self.inst.slice(..));
                 pass.set_index_buffer(self.ib.slice(..), wgpu::IndexFormat::Uint32);
                 for d in &self.draws {
+                    if !d.shown(cam.eye) {
+                        continue;
+                    }
                     // A chunk whose box lies wholly beside this map's square casts nothing into it.
                     if let Some((lo, hi)) = d.bounds {
                         let (mut min, mut max) = ([f32::MAX; 2], [f32::MIN; 2]);
@@ -682,6 +822,9 @@ impl Gpu {
             let side = |a: [f32; 3], s: f32, t: f32| [cam.fwd[0] * t + a[0] * s, cam.fwd[1] * t + a[1] * s, cam.fwd[2] * t + a[2] * s];
             let planes = [side(cam.right, 1.0, tx), side(cam.right, -1.0, tx), side(cam.up, 1.0, cam.tan_y), side(cam.up, -1.0, cam.tan_y), cam.fwd];
             for d in &self.draws {
+                if !d.shown(cam.eye) {
+                    continue;
+                }
                 if let Some((lo, hi)) = d.bounds {
                     let outside = planes.iter().any(|n| {
                         // The corner of the box that lies farthest along the plane's direction.
@@ -710,6 +853,7 @@ impl Gpu {
         let planes = [side(cam.right, 1.0, tx), side(cam.right, -1.0, tx), side(cam.up, 1.0, cam.tan_y), side(cam.up, -1.0, cam.tan_y), cam.fwd];
         self.draws
             .iter()
+            .filter(|d| d.shown(cam.eye))
             .filter(|d| {
                 let Some((lo, hi)) = d.bounds else { return true };
                 !planes.iter().any(|n| {
@@ -821,6 +965,27 @@ impl Gpu {
             pass.set_pipeline(&l2.sky_pipe);
             pass.draw(0..3, 0..1);
             counts.draws += 1;
+        }
+        if let Some((pipe, bind, out)) = &l2.ssr {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: out,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, &self.bind0, &[]);
+            pass.set_bind_group(1, &self.bind1, &[]);
+            pass.set_bind_group(2, bind, &[]);
+            pass.draw(0..3, 0..1);
+            counts.full_passes += 1;
         }
         if env.flags & BLOOM != 0 && env.bloom > 0.0 {
             for (k, view) in l2.downs.iter().enumerate() {

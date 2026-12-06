@@ -336,9 +336,13 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
         );
         println!("| camera | time | draws | triangles | shadow draws | shadow triangles | 1 sample | 4 samples, 8x aniso (as the pictures) |");
         println!("|---|---|---|---|---|---|---|---|");
-        for (cam_name, time) in shots.iter().chain(&[("corner", "day"), ("corner", "night"), ("roof", "night")]) {
-            let cam = district::camera(plan, cam_name, w, h).unwrap();
-            let env = district::time_of_day(time).unwrap();
+        let mut timed: Vec<(&str, &str)> = shots.iter().chain(&[("corner", "day"), ("corner", "night"), ("roof", "night")]).copied().collect();
+        if n >= 4 {
+            timed.push(("street", "wet"));
+        }
+        for (cam_name, time) in timed {
+            let cam = district::camera(plan, &cam_name, w, h).unwrap();
+            let env = district::time_of_day(&time).unwrap();
             let (one, frames, counts) = run.timed(&gpu1, &cam, &env);
             let (four, _, _) = run.timed(&gpu4, &cam, &env);
             println!(
@@ -379,22 +383,29 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
     // Pictures as a person would see them: 4 samples, 8x anisotropic filtering, 1280 x 720.
     let (w, h) = (1280u32, 720u32);
     let gpu4 = Gpu::new(device, queue, scene, textures, w, h, 4, 8);
-    for (cam_name, time) in [("street", "day"), ("street", "dusk"), ("street", "night"), ("corner", "day"), ("corner", "night"), ("roof", "day"), ("roof", "night")] {
+    let mut views = vec![("street", "day"), ("street", "dusk"), ("street", "night"), ("corner", "day"), ("corner", "night"), ("roof", "day"), ("roof", "night")];
+    if n >= 4 {
+        views.push(("street", "wet"));
+    }
+    for (cam_name, time) in views {
         let cam = district::camera(plan, cam_name, w, h).unwrap();
         let (rgba, _) = run.pixels(&gpu4, &cam, &district::time_of_day(time).unwrap());
         write_png(&format!("{out_dir}/gpu-L{n}-{cam_name}-{time}.png"), w, h, &rgba);
     }
     // The CPU reference: structure and look, against the GPU's frame with 1 sample.
     let gpu1 = Gpu::new(device, queue, scene, textures, w, h, 1, 1);
-    let flat = scene.flat();
     println!("\n## The CPU reference at {w} x {h} against the GPU's frame (1 sample)");
     println!("| camera | time | CPU reference | owners apart | of them not on an edge | CPU picture | look: GPU against CPU reference |");
     println!("|---|---|---|---|---|---|---|");
-    for (cam_name, time) in shots {
+    let mut compared = shots.to_vec();
+    if n >= 4 {
+        compared.push(("street", "wet"));
+    }
+    for (cam_name, time) in compared {
         let cam = district::camera(plan, cam_name, w, h).unwrap();
         let env = district::time_of_day(time).unwrap();
         let t = Instant::now();
-        let reference = refcpu::render_flat(scene, &flat, cam, &env, textures);
+        let reference = refcpu::render_flat(scene, &scene.flat_for(&cam), cam, &env, textures);
         let cpu_ms = t.elapsed().as_secs_f64() * 1e3;
         let (rgba, owners) = run.pixels(&gpu1, &cam, &env);
         let (apart, inside) = compare::structure(&reference.owner, &owners, w as usize, h as usize);
@@ -402,6 +413,10 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
         println!("| {cam_name} | {time} | {cpu_ms:.0} ms | {apart} | {inside} | {:016x} | {} |", fnv1a64(&reference.rgba), look.row());
         write_png(&format!("{out_dir}/cpu-L{n}-{cam_name}-{time}.png"), w, h, &reference.rgba);
         if std::env::var("SPIKE_DIFF").is_ok_and(|v| v == "1") {
+            for (x, y, a, b) in compare::off_edge(&reference.owner, &owners, w as usize, h as usize) {
+                let name = |o: u32| [o.wrapping_sub(1), o].map(|k| scene.owners.get(k as usize).cloned().unwrap_or_default());
+                println!("off an edge: {cam_name} {time} at ({x}, {y}): CPU {a:#x} {:?}, GPU {b:#x} {:?}", name(a), name(b));
+            }
             // Where the two pictures are more than 8 levels apart: red on the CPU's picture, darkened.
             let mut mark = reference.rgba.clone();
             for (k, (a, b)) in reference.rgba.chunks_exact(4).zip(rgba.chunks_exact(4)).enumerate() {

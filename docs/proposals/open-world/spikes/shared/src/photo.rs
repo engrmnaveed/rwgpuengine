@@ -84,6 +84,7 @@ pub fn tile(layer: usize) -> f32 {
     let name = tex::name(layer);
     if crate::level::get().rule_textures {
         return match name {
+            "leafcard" => 1.0,
             "windows_brick" | "windows_tiles" => 12.8,
             "slates" => 2.0,
             "granite" => 4.0,
@@ -247,6 +248,47 @@ fn shop_part(x: usize, y: usize) -> (Part, bool) {
     } else {
         (Part::Wall, y < 80)
     }
+}
+
+/// Level 4: leaves on a card, by rule and in whole numbers: 110 leaves (ellipses with a vein) at
+/// places, sizes, angles and greens drawn from a hash, later ones over earlier ones; alpha 255 on a
+/// leaf and 0 between them, which is what cuts the card out.
+fn leaf_card(size: usize) -> Vec<u8> {
+    // Sixteen directions, cosine and sine in 1/1024.
+    const DIR: [(i64, i64); 16] = [
+        (1024, 0), (946, 392), (724, 724), (392, 946), (0, 1024), (-392, 946), (-724, 724), (-946, 392),
+        (-1024, 0), (-946, -392), (-724, -724), (-392, -946), (0, -1024), (392, -946), (724, -724), (946, -392),
+    ];
+    const GREEN: [[i64; 3]; 4] = [[92, 140, 62], [70, 118, 48], [112, 156, 70], [60, 100, 44]];
+    let mut out = vec![0u8; size * size * 4];
+    let k512 = |v: i64| v * size as i64 / 512;
+    for n in 0..110u32 {
+        let h = tex::hash(n, 7, 411) as i64;
+        let len = k512(34 + h % 40);
+        let wid = len * 9 / 20;
+        let (cx, cy) = (k512(60 + (h >> 8) % 392), k512(60 + (h >> 17) % 392));
+        let (c, s) = DIR[((h >> 26) % 16) as usize];
+        let g = GREEN[((h >> 4) % 4) as usize];
+        for y in (cy - len).max(0)..(cy + len).min(size as i64) {
+            for x in (cx - len).max(0)..(cx + len).min(size as i64) {
+                let (dx, dy) = (x - cx, y - cy);
+                let u = (dx * c + dy * s) / 1024;
+                let v = (-dx * s + dy * c) / 1024;
+                if u * u * wid * wid + v * v * len * len > len * len * wid * wid {
+                    continue;
+                }
+                // Lighter toward the tip, a darker vein down the middle.
+                let lift = 100 + 30 * (u + len) / (2 * len).max(1);
+                let vein = if v.abs() <= k512(1).max(1) { 80 } else { 100 };
+                let i = (y as usize * size + x as usize) * 4;
+                for ch in 0..3 {
+                    out[i + ch] = (g[ch] * lift / 100 * vein / 100).min(255) as u8;
+                }
+                out[i + 3] = 255;
+            }
+        }
+    }
+    out
 }
 
 /// Clouds made by rule: soft lumps of several sizes that repeat across the layer; the value is
@@ -426,7 +468,8 @@ pub fn build(size: usize, load: &dyn Fn(&str, &str) -> Result<Image, String>) ->
 /// at `size`, the facades' brick and tiles from the brick and concrete patterns, the lit rooms
 /// and shops of the photographed pack, and no relief (the materials' roughness).
 pub fn build_rule(size: usize) -> Pack {
-    let names: Vec<&str> = TEXTURES.iter().map(|t| t.0).chain(EXTRA).collect();
+    let four = crate::level::get().n >= 4;
+    let names: Vec<&str> = TEXTURES.iter().map(|t| t.0).chain(EXTRA).chain(tex::EXTRA4.iter().copied().filter(|_| four)).collect();
     let scale = |x: usize| x * 512 / size;
     let (mut albedo, mut relief) = (Vec::new(), Vec::new());
     for (layer, name) in names.iter().enumerate() {
@@ -461,6 +504,8 @@ pub fn build_rule(size: usize) -> Pack {
         }
         if *name == "clouds" {
             a = clouds(size);
+        } else if *name == "leafcard" {
+            a = leaf_card(size);
         } else if a.iter().all(|&v| v == 0) {
             a.clear();
             for y in 0..size {
@@ -510,7 +555,12 @@ impl Pack {
     }
     /// Reads `textures.pack` from the level's folder of fetched files.
     pub fn from_level() -> Result<Pack, String> {
-        let dir = crate::level::get().assets.clone().ok_or("levels 1 and above need SPIKE_ASSETS, the folder `realism/fetch.sh` filled")?;
+        let level = crate::level::get();
+        if level.rule_textures && level.assets.is_none() {
+            // Made by rule in the process: no file at all (level 4's default).
+            return Ok(build_rule(512));
+        }
+        let dir = level.assets.clone().ok_or("levels 1 to 3 need SPIKE_ASSETS, the folder `realism/fetch.sh` filled")?;
         let path = format!("{dir}/textures.pack");
         let b = std::fs::read(&path).map_err(|e| format!("cannot read {path}: {e} (make it with `ow realism pack {dir}`)"))?;
         Pack::from_bytes(&b)

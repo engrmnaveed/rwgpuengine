@@ -66,6 +66,16 @@ pub const CURVE2: u32 = 1024;
 /// A glow around bright lights.
 pub const BLOOM: u32 = 2048;
 pub const LOOK2: u32 = NIGHT2 | AO | RELIEF | GLASS | SKY2 | CURVE2 | BLOOM;
+/// Level 4 (part `reflect`): what glass and wet ground reflect is taken from the frame itself
+/// where the frame holds it, and from the sky where it does not.
+pub const REFLECT: u32 = 4096;
+/// Level 4: the ground is wet (`Env::wet`): darker, glossy, with puddles and the lamps in it.
+pub const WET: u32 = 8192;
+/// Level 4 (part `wear`): dirt at the foot of walls, streaks down them, grime on the ground.
+pub const WEAR: u32 = 16384;
+/// Level 4 (part `light`): light from the sunlit ground onto walls, more sky in the shadows, a
+/// haze that takes the sun's color toward the sun.
+pub const LIGHT: u32 = 32768;
 
 /// The light of one time of day. Colors are linear light.
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +101,8 @@ pub struct Env {
     /// Level 2: how strong a lamp is, and how brightly a lit window shines.
     pub lamp_gain: f32,
     pub window_glow: f32,
+    /// Level 4: how wet the ground is, 0 to 1 (with the flag `WET`).
+    pub wet: f32,
 }
 
 /// What level 2 adds to an `Env` of level 0: nothing, unless its flags ask.
@@ -113,6 +125,7 @@ impl Env {
             bloom: PLAIN.2,
             lamp_gain: PLAIN.3,
             window_glow: PLAIN.4,
+            wet: 0.0,
         }
     }
     pub fn dusk() -> Env {
@@ -131,6 +144,7 @@ impl Env {
             bloom: PLAIN.2,
             lamp_gain: PLAIN.3,
             window_glow: PLAIN.4,
+            wet: 0.0,
         }
     }
     pub fn night() -> Env {
@@ -149,6 +163,7 @@ impl Env {
             bloom: PLAIN.2,
             lamp_gain: PLAIN.3,
             window_glow: PLAIN.4,
+            wet: 0.0,
         }
     }
     /// Level 2's day: the same sun, a sky with clouds, an exposure for the filmic curve.
@@ -189,6 +204,7 @@ impl Env {
             bloom: 0.3,
             lamp_gain: 14.0,
             window_glow: 0.7,
+            wet: 0.0,
         }
     }
 }
@@ -266,6 +282,59 @@ pub struct Chunk {
     pub mesh: Mesh,
     pub lo: [f32; 3],
     pub hi: [f32; 3],
+    /// Level 4's detail by distance: 0 always drawn; 1 near, 2 full, 3 bare, each drawn only at
+    /// its distance from the camera (`band_for`).
+    pub band: u8,
+}
+
+/// Level 4: within this many metres of the camera a block is drawn near (all its detail); within
+/// `FULL_UNTIL` with level 2's detail; beyond, bare.
+pub const NEAR_UNTIL: f32 = 90.0;
+pub const FULL_UNTIL: f32 = 260.0;
+
+/// The band a box is drawn in from `eye`: by the distance to its nearest point.
+pub fn band_for(eye: [f32; 3], lo: [f32; 3], hi: [f32; 3]) -> u8 {
+    let mut d2 = 0.0;
+    for k in 0..3 {
+        let d = (lo[k] - eye[k]).max(eye[k] - hi[k]).max(0.0);
+        d2 += d * d;
+    }
+    if d2 < NEAR_UNTIL * NEAR_UNTIL {
+        1
+    } else if d2 < FULL_UNTIL * FULL_UNTIL {
+        2
+    } else {
+        3
+    }
+}
+
+impl Chunk {
+    /// Whether this chunk is drawn from `eye` (both renderers ask the same question).
+    pub fn shown(&self, eye: [f32; 3]) -> bool {
+        self.band == 0 || self.band == band_for(eye, self.lo, self.hi)
+    }
+}
+
+/// Level 4 (part `skin`): a skinned model's vertex carries two bones and the second one's weight
+/// in its `owner` (bone 0 in bits 0 to 7, bone 1 in 8 to 15, weight in 16 to 31, of 65535).
+pub fn skin_code(b0: u32, b1: u32, w1: f32) -> u32 {
+    b0 | (b1 << 8) | (((w1.clamp(0.0, 1.0) * 65535.0 + 0.5).floor() as u32) << 16)
+}
+
+/// A point and a direction through two bones, as the GPU's `model_point` does it: each bone's row
+/// dotted with the point, the two blended by the weight.
+pub fn skin_point(pose: &[Xf], code: u32, p: [f32; 3], n: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let (b0, b1) = ((code & 255) as usize, ((code >> 8) & 255) as usize);
+    let w1 = (code >> 16) as f32 / 65535.0;
+    let w0 = 1.0 - w1;
+    let row = |x: &Xf, r: usize, v: [f32; 3], t: f32| x.m[r][0] * v[0] + x.m[r][1] * v[1] + x.m[r][2] * v[2] + t * x.t[r];
+    let mut q = [0.0; 3];
+    let mut m = [0.0; 3];
+    for r in 0..3 {
+        q[r] = row(&pose[b0], r, p, 1.0) * w0 + row(&pose[b1], r, p, 1.0) * w1;
+        m[r] = row(&pose[b0], r, n, 0.0) * w0 + row(&pose[b1], r, n, 0.0) * w1;
+    }
+    (q, crate::mesh::norm(m))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -273,6 +342,9 @@ pub struct Scene {
     pub chunks: Vec<Chunk>,
     pub models: Vec<Mesh>,
     pub insts: Vec<Inst>,
+    /// Level 4: the bones' places of each skinned copy (`None` for a copy that is not skinned),
+    /// one entry per entry of `insts`.
+    pub poses: Vec<Option<Vec<Xf>>>,
     /// Every vertex's `mat` is an index into this list.
     pub materials: Vec<Material>,
     pub lamps: Vec<Lamp>,
@@ -303,12 +375,31 @@ impl Scene {
     }
     /// Everything as one mesh in world coordinates: what the CPU reference draws.
     pub fn flat(&self) -> Mesh {
+        self.flat_from(None)
+    }
+    /// What the CPU reference draws from `cam`: with level 4's detail by distance, the band of each
+    /// block that the camera's distance asks for.
+    pub fn flat_for(&self, cam: &Camera) -> Mesh {
+        self.flat_from(Some(cam.eye))
+    }
+    fn flat_from(&self, eye: Option<[f32; 3]>) -> Mesh {
         let mut all = Mesh::default();
         for c in &self.chunks {
-            all.append(&c.mesh, &Xf::ID, u32::MAX);
+            if eye.is_none_or(|e| c.shown(e)) {
+                all.append(&c.mesh, &Xf::ID, u32::MAX);
+            }
         }
-        for i in &self.insts {
-            all.append(&self.models[i.model as usize], &i.xf, i.owner);
+        for (k, i) in self.insts.iter().enumerate() {
+            match self.poses.get(k).and_then(Option::as_ref) {
+                Some(pose) => {
+                    let mut posed = self.models[i.model as usize].clone();
+                    for v in &mut posed.v {
+                        (v.p, v.n) = skin_point(pose, v.owner, v.p, v.n);
+                    }
+                    all.append(&posed, &i.xf, i.owner);
+                }
+                None => all.append(&self.models[i.model as usize], &i.xf, i.owner),
+            }
         }
         all
     }

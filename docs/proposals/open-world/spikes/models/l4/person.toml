@@ -1,0 +1,231 @@
+# Level 4 (piece E10): the person of level 3 on a skeleton. Its [[part]] tables are bones, each
+# with the bone it hangs from (`parent`) and the joint it turns about (`pivot`); a vertex near a joint
+# belongs to both bones there, by rule (`district::skin_weights`). The walk and the idle are rules too
+# (`district::walk`, `district::idle`). The first four materials are top, trousers, skin and hair.
+[model]
+name = "person"
+
+[[part]]
+name = "spine"
+parent = "body"
+pivot = [0, 0, 1.05]
+
+[[part]]
+name = "head"
+parent = "spine"
+pivot = [0, 0, 1.49]
+
+[[part]]
+name = "thigh_l"
+parent = "body"
+pivot = [0, 0.1, 0.92]
+
+[[part]]
+name = "shin_l"
+parent = "thigh_l"
+pivot = [0, 0.1, 0.5]
+
+[[part]]
+name = "foot_l"
+parent = "shin_l"
+pivot = [0, 0.1, 0.09]
+
+[[part]]
+name = "thigh_r"
+parent = "body"
+pivot = [0, -0.1, 0.92]
+
+[[part]]
+name = "shin_r"
+parent = "thigh_r"
+pivot = [0, -0.1, 0.5]
+
+[[part]]
+name = "foot_r"
+parent = "shin_r"
+pivot = [0, -0.1, 0.09]
+
+[[part]]
+name = "arm_l"
+parent = "spine"
+pivot = [0, 0.22, 1.42]
+
+[[part]]
+name = "fore_l"
+parent = "arm_l"
+pivot = [0, 0.235, 1.14]
+
+[[part]]
+name = "arm_r"
+parent = "spine"
+pivot = [0, -0.22, 1.42]
+
+[[part]]
+name = "fore_r"
+parent = "arm_r"
+pivot = [0, -0.235, 1.14]
+
+[[shape]]            # the chest, in the top's color
+kind = "sphere"
+at = [-0.13, -0.205, 0.98]
+size = [0.26, 0.41, 0.54]
+color = "#3b6ea8"
+texture = "plaster"
+rough = 0.9
+sides = 14
+part = "spine"
+
+[[shape]]            # the hips, in the trousers' color
+kind = "sphere"
+at = [-0.11, -0.17, 0.82]
+size = [0.22, 0.34, 0.28]
+color = "#2d3038"
+rough = 0.9
+sides = 12
+
+[[shape]]            # skin: the neck and the head
+kind = "cylinder"
+at = [-0.05, -0.05, 1.47]
+size = [0.10, 0.10, 0.10]
+color = "#d8a987"
+rough = 0.7
+sides = 8
+part = "head"
+
+[[shape]]
+kind = "sphere"
+at = [-0.10, -0.085, 1.54]
+size = [0.21, 0.17, 0.23]
+color = "#d8a987"
+rough = 0.7
+sides = 14
+part = "head"
+
+[[shape]]            # hair, over the back and the top of the head
+kind = "sphere"
+at = [-0.125, -0.092, 1.63]
+size = [0.215, 0.184, 0.155]
+color = "#3a2a1e"
+rough = 0.95
+sides = 14
+part = "head"
+
+[[shape]]            # the shoulders, rounded
+kind = "sphere"
+at = [-0.10, -0.25, 1.33]
+size = [0.20, 0.50, 0.16]
+color = "#3b6ea8"
+texture = "plaster"
+rough = 0.9
+sides = 14
+part = "spine"
+
+[[shape]]            # the left leg: thigh, shin, shoe
+kind = "cylinder"
+at = [-0.075, 0.03, 0.46]
+size = [0.15, 0.14, 0.48]
+color = "#2d3038"
+rough = 0.9
+sides = 10
+part = "thigh_l"
+
+[[shape]]
+kind = "cylinder"
+at = [-0.055, 0.05, 0.08]
+size = [0.11, 0.10, 0.40]
+color = "#2d3038"
+rough = 0.9
+sides = 10
+part = "shin_l"
+
+[[shape]]
+kind = "sphere"
+at = [-0.07, 0.045, 0.0]
+size = [0.27, 0.11, 0.11]
+color = "#1c1c1e"
+rough = 0.6
+sides = 10
+part = "foot_l"
+
+[[shape]]            # the right leg
+kind = "cylinder"
+at = [-0.075, -0.17, 0.46]
+size = [0.15, 0.14, 0.48]
+color = "#2d3038"
+rough = 0.9
+sides = 10
+part = "thigh_r"
+
+[[shape]]
+kind = "cylinder"
+at = [-0.055, -0.15, 0.08]
+size = [0.11, 0.10, 0.40]
+color = "#2d3038"
+rough = 0.9
+sides = 10
+part = "shin_r"
+
+[[shape]]
+kind = "sphere"
+at = [-0.07, -0.155, 0.0]
+size = [0.27, 0.11, 0.11]
+color = "#1c1c1e"
+rough = 0.6
+sides = 10
+part = "foot_r"
+
+[[shape]]            # the left arm: sleeve, forearm, hand
+kind = "cylinder"
+at = [-0.05, 0.19, 1.13]
+size = [0.10, 0.09, 0.30]
+color = "#3b6ea8"
+texture = "plaster"
+rough = 0.9
+sides = 8
+part = "arm_l"
+
+[[shape]]
+kind = "cylinder"
+at = [-0.04, 0.20, 0.86]
+size = [0.075, 0.07, 0.29]
+color = "#d8a987"
+rough = 0.7
+sides = 8
+part = "fore_l"
+
+[[shape]]
+kind = "sphere"
+at = [-0.045, 0.195, 0.77]
+size = [0.08, 0.06, 0.11]
+color = "#d8a987"
+rough = 0.7
+sides = 8
+part = "fore_l"
+
+[[shape]]            # the right arm
+kind = "cylinder"
+at = [-0.05, -0.28, 1.13]
+size = [0.10, 0.09, 0.30]
+color = "#3b6ea8"
+texture = "plaster"
+rough = 0.9
+sides = 8
+part = "arm_r"
+
+[[shape]]
+kind = "cylinder"
+at = [-0.04, -0.27, 0.86]
+size = [0.075, 0.07, 0.29]
+color = "#d8a987"
+rough = 0.7
+sides = 8
+part = "fore_r"
+
+[[shape]]
+kind = "sphere"
+at = [-0.045, -0.255, 0.77]
+size = [0.08, 0.06, 0.11]
+color = "#d8a987"
+rough = 0.7
+sides = 8
+part = "fore_r"

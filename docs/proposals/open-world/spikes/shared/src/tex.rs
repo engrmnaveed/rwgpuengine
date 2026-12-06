@@ -29,16 +29,32 @@ pub const TEXTURES: [(&str, f32); 16] = [
 /// the clouds the sky of level 2 draws. Level 0 has none of them.
 pub const EXTRA: [&str; 5] = ["windows_brick", "windows_tiles", "slates", "granite", "clouds"];
 
-/// The layer of a texture's name. Names of [`EXTRA`] resolve from level 1 up only.
+/// Level 4's layers (piece E10), after [`EXTRA`]: leaves on a card, cut out where their alpha is
+/// under a half.
+pub const EXTRA4: [&str; 1] = ["leafcard"];
+pub const LEAFCARD: usize = TEXTURES.len() + EXTRA.len();
+/// The metres a leaf card is across.
+pub const CARD: f32 = 1.4;
+
+/// The layer of a texture's name. Names of [`EXTRA`] resolve from level 1 up only, of [`EXTRA4`]
+/// at level 4.
 pub fn index(name: &str) -> Option<usize> {
     TEXTURES.iter().position(|(n, _)| *n == name).or_else(|| {
-        if crate::level::get().photos() { EXTRA.iter().position(|n| *n == name).map(|k| TEXTURES.len() + k) } else { None }
+        let level = crate::level::get();
+        let extra = if level.photos() { EXTRA.iter().position(|n| *n == name).map(|k| TEXTURES.len() + k) } else { None };
+        extra.or_else(|| if level.n >= 4 { EXTRA4.iter().position(|n| *n == name).map(|k| LEAFCARD + k) } else { None })
     })
 }
 
 /// A layer's name.
 pub fn name(layer: usize) -> &'static str {
-    if layer < TEXTURES.len() { TEXTURES[layer].0 } else { EXTRA[layer - TEXTURES.len()] }
+    if layer < TEXTURES.len() {
+        TEXTURES[layer].0
+    } else if layer < LEAFCARD {
+        EXTRA[layer - TEXTURES.len()]
+    } else {
+        EXTRA4[layer - LEAFCARD]
+    }
 }
 
 /// The metres one repeat of a layer covers: the pattern's at level 0, the photograph's from
