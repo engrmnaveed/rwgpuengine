@@ -64,14 +64,15 @@ south wall and bumps bo at 2.2 m/s, and bo slides round it. Both pass natively a
 
 | | before | after |
 |---|---|---|
-| a step of 1,000 bodies, half cars and half people among solid blocks (`sim-bench bodies 1000`, the median of 400; Q30's row, 2 ms) | — | MEASURE_1000 |
-| the same with 5,000 and 20,000 | — | MEASURE_MORE |
+| a step of 1,000 bodies, half cars and half people among solid blocks (`sim-bench bodies 1000`, the median of 400; Q30's row, 2 ms) | — | **0.59 ms** (the fastest 0.50); 7 `hit` events a step |
+| the same with 5,000, 20,000 and 50,000 | — | 5.1, 22.6 and 61 ms: about 1.1 µs a body once the world outgrows the caches |
 | the spike's own district, 500 cars and 500 walkers, `f64` (proposal 3.4) | 277 µs | — (another world: its own grid, no index, no events) |
-| `sim-bench`, the five worlds of before at 1,000 to 50,000 | every state hash | the same; MEASURE_SIM |
-| an entity in memory | MEASURE_ENTITY_BEFORE bytes | MEASURE_ENTITY_AFTER bytes (`Option<Body>`) |
-| `load-bench`, the town of 50,000 checked | MEASURE_LOAD_BEFORE | MEASURE_LOAD_AFTER |
-| `rwgpu` (`cli.binary_bytes`, limit 3,000,000) | MEASURE_CLI_BEFORE | MEASURE_CLI_AFTER |
-| the CPU web module (`web.wasm_bytes`, 800,000) | MEASURE_WASM_BEFORE | MEASURE_WASM_AFTER; the car yard's own MEASURE_YARD_WASM |
+| `sim-bench`, the five worlds of before at 1,000 to 50,000 | every state hash at 60 steps | the same, all 20; run in turn with main, the town of 50,000 1.06 ms a step against 1.07 to 1.11, and the others within noise |
+| an entity in memory | 488 bytes | 496 bytes: the body boxed (`Option<Box<Body>>`), which most entities do not have; inline it was 632 |
+| `load-bench`, the town of 50,000 loaded, run in turn four times | 79 to 86 ms | 79 to 84 ms |
+| `rwgpu` (`cli.binary_bytes`, limit 3,000,000) | 2,386,768 | 2,436,656 |
+| the CPU web module (`web.wasm_bytes`, 800,000) | 767,249 | 783,446; the car yard's own 720,120. A set of contacts cost 5 KB and a sort of them 6 KB, so the contacts are two runs grouped by body, found by a binary search |
+| one step of 50,000 actors (`sim_step_us`, 2,000), River Town's check (`river_town_check_us`, 6,000) | 1,057 µs, 2,456 µs | 1,135 µs, 1,825 µs (every timing row within its limit, and within what the shared machine moves them) |
 
 **The same state on five targets:** a unit test pins the end of a whole drive in the yard (throttle,
 steering, the brake, two bollards, a person, the walls; 836bc690c0d00e10 and the car's exact place and
