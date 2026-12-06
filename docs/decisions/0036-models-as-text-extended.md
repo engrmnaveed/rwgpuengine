@@ -162,7 +162,7 @@ and is left out):
 | | main | this branch | limit |
 |---|---|---|---|
 | `web.wasm_bytes` | 716,530 | 767,249 | 800,000 |
-| `cli.binary_bytes` (`rwgpu`) | 2,601,984 | 2,669,632 | 3,000,000 |
+| `cli.binary_bytes` (`rwgpu`), macOS | 2,601,984 | 2,386,768 (one codegen unit; 2,669,632 with sixteen) | 3,000,000 |
 | `time.render_frame_us` | 1,448, 1,429 | 1,450 | 6,000 |
 | `time.reference_town_frame_us` | 4,874, 4,856 | 4,848 | 20,000 |
 | `time.load_check_ms` | 82, 84 | 84 | 250 |
@@ -178,6 +178,33 @@ limit; 32,751 bytes are left. By function, its code grew by 44.7 KB: the countin
 of new key types for "report each table once" and a float printed with `{:?}` cost 14,844 bytes, and are
 lists and words now.
 
+### The release build: one codegen unit
+
+The pull request's `ci` failed on Linux and Windows: `rwgpu` was 3,043,216 and 3,089,408 bytes there, over
+`cli.binary_bytes` (3,000,000), where main is 2,943,744 and 2,955,776 (it left 44 to 56 KB). This piece adds
+99 to 134 KB on those systems (67,648 bytes on macOS, where the local gate had passed), more than trimming
+can take back without the feature. The limit stays as it is; the agent's half's release profile builds
+with one codegen unit instead of sixteen (`Cargo.toml`), chosen with the supervisor on these measurements.
+
+| this branch, macOS | `rwgpu` bytes |
+|---|---|
+| sixteen codegen units (Rust's default) | 2,686,224 |
+| **one codegen unit** | **2,386,768** (main with one unit: 2,302,688) |
+| thin LTO | 2,676,000 |
+| fat LTO and one unit | 2,127,152 |
+
+- **The cost:** a clean release build of `rwgpu` takes 5.5 s where it took 4.2 s (two runs each, in turn, a
+  fresh target folder each, 15 cores, load 2.1 to 2.2). The `ci` job on GitHub took 2.9 to 3.6 minutes on
+  Linux, 3.0 to 4.2 on Windows and 4.2 to 5.3 on macOS in main's last two runs; this pull request's run is
+  given in the pull request.
+- **No budget's time is slower:** with one unit `time.sim_step_us` 1,099 to 1,124 (1,205 to 1,226 before),
+  `time.render_frame_us` 1,395 to 1,406 (1,427 to 1,450), `time.river_town_step_us` 129 to 130 (152),
+  `time.load_check_ms` 81 (84), `time.river_town_check_us` 2,456 to 2,658 (2,482 to 2,634).
+- **The web module does not change:** the `web` profile already built with one unit (ADR 0017): 767,249
+  bytes. The players' workspace keeps its own profile; their web download is 975,289 bytes, as before.
+- **Nothing behaves differently:** `cargo xtask ci` and `cargo xtask gpu` are green, and every playtest
+  reaches the state it reached with sixteen units (22 under `rwgpu test`, 22 in the GPU gate).
+
 ## Consequences
 
 - A model is written once and used many times: a window, a leg, a wheel. Copies of a prefab vary by palette,
@@ -187,6 +214,8 @@ lists and words now.
 - The web module has 32,751 bytes left for the look (E7.3) and what follows; the look will need them
   counted, or the limit revisited by the owner.
 - A pose is a view of a model, not state: playtests cannot pin a posed picture yet.
+- A release build of the agent's half is one codegen unit: smaller and no slower, 1.3 s longer to build
+  `rwgpu` from clean.
 
 ## Not done
 
@@ -199,6 +228,7 @@ lists and words now.
 
 ## Revisit when
 
-- The web module nears its limit (32,751 bytes left).
+- The web module nears its limit (32,751 bytes left), or `rwgpu` nears 3,000,000 bytes on Windows again
+  (about 2.7 MB with one unit, estimated from macOS).
 - A game needs a shape turned about two axes at once, or many sides on a round shape seen close.
 - People walk (E7.7): skinning may replace rigid parts for bodies, and a pose becomes state.
