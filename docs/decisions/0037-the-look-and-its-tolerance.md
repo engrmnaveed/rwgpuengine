@@ -111,12 +111,19 @@ pixels, all on an edge, no tolerance. The CPU reference stays the source of trut
 
 ### 6. A web module per template
 
-The grid builder's CPU module does not carry the look: the feature is off in its build. The open world's
-is the same crate with `--features look`, built into a target folder of its own and placed next to `rwgpu`
-as `rwgpuengine_web_open_world.wasm`; `serve` and `export web` take the module of the project's template.
-A feature, not a second crate: one crate, one test suite, and the look's code is in the build or not.
-The WebGPU player is one for both templates and carries the look; its download did not move enough to
-need two.
+The grid builder's CPU module carries neither the look nor the physics (ADR 0038): the features are off in
+its build. The open world's is the same crate with `--features open-world` (the render crate's `look`
+and the sim's `physics`), built into a target folder of its own and placed next to `rwgpu` as
+`rwgpuengine_web_open_world.wasm`; `serve` and `export web` take the module of the project's template. A
+game with code takes its template's through the facade crate's feature `open-world` (`examples/car_yard`
+does). Features, not second crates: one crate, one test suite, and the code is in the build or not.
+
+So that no project plays one way natively and another in its module, **bodies are the open-world
+template's**, as the look is: a `body` in a project of another template is E0105, at the entity
+(`rwgpuengine_data::in_template`), and a program built without the open world's parts refuses an open
+world (E0009, naming the module that plays it). `examples/car_yard` is an open-world project: its scene
+has no `[look]`, so its playtests keep their states and its pictures. The WebGPU player is one for both
+templates and carries both; its download did not move enough to need two.
 
 ### 7. Budgets
 
@@ -124,9 +131,9 @@ Measured on an Apple M5 Pro, 2026-12-07:
 
 | row | limit | measured |
 |---|---|---|
-| open world: `web.wasm_bytes` | 1,000,000 | 799,070 |
-| grid builder: `web.wasm_bytes` | 800,000 | 772,455 (768,697 on main, built the same way: the new keys' text) |
-| open world: `time.look_frame_ms`, the reference's frame at 1920 × 1080 (Q30: 1,000) | 1,000 | 66 to 69 |
+| open world: `web.wasm_bytes` (the look and the physics; car_yard's own 752,293) | 1,000,000 | 815,342 |
+| grid builder: `web.wasm_bytes` (neither) | 800,000 | 779,224 (783,446 on main with the physics: 4,222 less) |
+| open world: `time.look_frame_ms`, the reference's frame at 1920 × 1080 (Q30: 1,000) | 1,000 | 63 to 69 |
 | open world: `players.look_gpu_frame_us`, at 1920 × 1080 (Q30: 4 ms) | 4,000 | 730 (noon), 746 (night) |
 | open world: `players.look_gpu_memory_bytes` (Q30: 400 MB) | 400,000,000 | 116,047,312 |
 | both: `players.web_download_bytes` (open world, Q30: 2,000,000) | 1,500,000 / 2,000,000 | 973,626 |
@@ -147,11 +154,23 @@ the web module is about 770,000 bytes and `rwgpu` about 2,400,000.
 The study's frame was wrong on GitHub's macOS runner (an Apple Paravirtual device): its big meshes had
 triangles joining the wrong corners, while the road, the ground and the lamps were right, and the
 engine's renderer was right on the same runner. The study drew its meshes with `draw_indexed` from one
-shared vertex buffer (u32 indices past 65,535, a base vertex); the engine draws without indices. The gate
-now prints, for its adapter, which kinds of draw it draws right (`gpu_check`'s draw probe: a plain draw,
-indices past 65,535, a base vertex, a first instance). On this Mac all four are right; the runner's
-answer is in the pull request. **The workaround is the engine's way: the look draws without indices**, as
-every draw of the renderer always has, and the gate holds it on that runner.
+shared vertex buffer, each mesh at a base vertex; the engine draws without indices. The gate now prints,
+for its adapter, which kinds of draw it draws right (`gpu_check`'s draw probe). **The cause, as the
+runner answered (this pull request's gpu job, 2026-12-06):**
+
+| adapter | plain draw | indices past 65,535 | a base vertex | a first instance |
+|---|---|---|---|---|
+| Apple M5 Pro (Metal) | right | right | right | right |
+| Apple Paravirtual device (the macOS runner) | right | right | **ignored**: the draw took corners 0 to 2, not 70,000 to 70,002 | right |
+| WARP (Windows runner) | right | right | right | right |
+| lavapipe (Linux runner) | right | right | right | right |
+
+So every mesh of the study after the first was drawn with the first mesh's corners. **The workaround is
+the engine's way: the look draws without indices and without a base vertex**, as every draw of the
+renderer always has, and the gate holds it on that runner: the look's 38 scenes there are within the
+tolerance (structure at most 2 pixels apart, at most 4 a million more than 8 levels apart). A renderer
+that wants indices again (a large district, E7.5) must not use a base vertex there, or must hold the probe
+green first.
 
 ## Consequences
 

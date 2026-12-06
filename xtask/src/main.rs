@@ -341,7 +341,7 @@ fn export_check() -> Result {
         let game;
         let built = match game_of(example) {
             Some(g) => {
-                game = Built::game(g)?;
+                game = Built::game(g, example)?;
                 &game
             }
             None if template_of(example)? == "open-world" => &open_world,
@@ -497,7 +497,7 @@ impl Built {
     /// The same for a game with code: its own command, installed in a folder
     /// of its own with its own module next to it, under the name the lookup
     /// looks for (a game ships its command and its module together).
-    fn game((package, bin): (&str, &str)) -> Result<Built> {
+    fn game((package, bin): (&str, &str), example: &str) -> Result<Built> {
         let wasm = game_web(package)?;
         let release = game_cli(package, bin)?;
         let dir = root().join("target/export-check").join(format!("bin-{package}"));
@@ -505,7 +505,9 @@ impl Built {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let cli = dir.join(release.file_name().ok_or("the game's command")?);
         std::fs::copy(&release, &cli).map_err(|e| format!("{}: {e}", cli.display()))?;
-        let beside = module_beside(&wasm, &cli, rwgpuengine_cli::web::CPU_MODULE)?;
+        // Under the name its template's lookup looks for (ADR 0037).
+        let name = rwgpuengine_cli::web::cpu_module(&template_of(example)?).0;
+        let beside = module_beside(&wasm, &cli, name)?;
         Ok(Built { wasm, cli, beside, machine: dist::Machine::here(&root())? })
     }
 }
@@ -626,7 +628,7 @@ fn web_open_world() -> Result<PathBuf> {
         "-p",
         "rwgpuengine_web",
         "--features",
-        "look",
+        "open-world",
         "--target",
         "wasm32-unknown-unknown",
         "--profile",
@@ -986,19 +988,25 @@ fn budgets() -> Result {
     let wasm = web()?;
     let mut wasm_bytes = file_size(&wasm)?;
     cli_texts::check(&wasm)?;
-    // A game with code ships its own module (ADR 0034): the row holds it too.
+    // Each template's module is held to its own row (ADR 0037).
+    let open_world = web_open_world()?;
+    cli_texts::check(&open_world)?;
+    let mut open_world_bytes = file_size(&open_world)?;
+    // A game with code ships its own module (ADR 0034): its template's row holds it too.
     for GameCode { example, package, .. } in &GAMES {
         let game = game_web(package)?;
         let bytes = file_size(&game)?;
-        eprintln!("{example}'s web module, with its game code: {bytes} bytes (the engine's alone: {wasm_bytes})");
         cli_texts::check(&game)?;
-        wasm_bytes = wasm_bytes.max(bytes);
+        let template = template_of(example)?;
+        eprintln!("{example}'s web module ({template}), with its game code: {bytes} bytes");
+        if template == "open-world" {
+            open_world_bytes = open_world_bytes.max(bytes);
+        } else {
+            wasm_bytes = wasm_bytes.max(bytes);
+        }
     }
-    // Each template's module is held to its own row (ADR 0037).
     m.add_for("grid-builder", "web.wasm_bytes", wasm_bytes);
-    let open_world = web_open_world()?;
-    cli_texts::check(&open_world)?;
-    m.add_for("open-world", "web.wasm_bytes", file_size(&open_world)?);
+    m.add_for("open-world", "web.wasm_bytes", open_world_bytes);
 
     let cli = release_cli()?;
     m.add("cli.binary_bytes", file_size(&cli)?);
@@ -1418,7 +1426,10 @@ fn gpu(args: &[String]) -> Result {
             m.add(&format!("players.{row}"), v);
         }
     }
-    let played = player_programs(&built, b.engine("players.pixels_apart"), window);
+    // A looked frame in a window is held by the open world's tolerance (ADR 0037).
+    let look =
+        (b.tightest("players.look_far_ppm").unwrap_or(1_000), b.tightest("players.look_mean_milli").unwrap_or(499));
+    let played = player_programs(&built, b.engine("players.pixels_apart"), look, window);
 
     // The web player: built, measured, and played in a browser; then every
     // example exported with it and played from the folder (ADR 0025).
@@ -1545,7 +1556,12 @@ fn export_folders(runs: &[web::Run], machine: &dist::Machine) -> Result<PathBuf>
 /// - With `window`, a playtest replayed in a real window reaches its hash
 ///   too, and the picture read back from the window is the reference's
 ///   picture, scaled.
-fn player_programs(built: &Path, pixels_apart: i64, window: bool) -> Result<Vec<web::Expected>> {
+fn player_programs(
+    built: &Path,
+    pixels_apart: i64,
+    (far_ppm, mean_milli): (i64, i64),
+    window: bool,
+) -> Result<Vec<web::Expected>> {
     step("players: the rwgpu-player program against `rwgpu test`");
     let bin = built.join("release");
     let player = bin.join(format!("rwgpu-player{}", std::env::consts::EXE_SUFFIX)).to_string_lossy().into_owned();
@@ -1655,6 +1671,37 @@ fn player_programs(built: &Path, pixels_apart: i64, window: bool) -> Result<Vec<
         let i = ((y * img.width + x) * 4) as usize;
         [img.rgba[i], img.rgba[i + 1], img.rgba[i + 2]]
     };
+    // An open world's picture (ADR 0037): the template's tolerance, not the edge rule.
+    if template_of(example)? == "open-world" {
+        let (mut far, mut sum) = (0i64, 0i64);
+        for y in 0..refr.height {
+            for x in 0..refr.width {
+                let want = at(&refr, x, y);
+                let d = (0..scale * scale)
+                    .map(|k| {
+                        let got = at(&win, x * scale + k % scale, y * scale + k / scale);
+                        (0..3).map(|c| want[c].abs_diff(got[c])).max().unwrap_or(0)
+                    })
+                    .max()
+                    .unwrap_or(0);
+                sum += i64::from(d);
+                far += i64::from(d > 8);
+            }
+        }
+        let n = u64::from(refr.width * refr.height).max(1);
+        let up = |v: i64, k: u64| ((v as u64) * k).div_ceil(n) as i64;
+        let (ppm, milli) = (up(far, 1_000_000), up(sum, 1000));
+        let ok = ppm <= far_ppm && milli <= mean_milli;
+        eprintln!(
+            "{} the window's picture, read back, against the reference: {far} pixels more than 8 levels apart ({ppm} \
+             a million, limit {far_ppm}), mean {milli} thousandths of a level (limit {mean_milli})",
+            if ok { "ok  " } else { "FAIL" }
+        );
+        if !ok {
+            return Err(format!("the window's look is outside the open world's tolerance (see {})", shot.display()));
+        }
+        return Ok(expected);
+    }
     let mut apart = 0i64;
     for y in 0..refr.height {
         for x in 0..refr.width {
