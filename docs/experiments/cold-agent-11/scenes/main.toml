@@ -1,0 +1,75 @@
+# The forest: 100 trees on a 12 x 10 ground, with a firebreak two cells wide
+# (x = 5 and 6, no trees) from one edge to the other. Tap a tree to set it on fire.
+#
+# Grid: +x runs down-right on screen, +y down-left. The fire is game code
+# (src/lib.rs): `ignite` lights a tapped tree, `burn` ages each fire, spreads it
+# and burns it out.
+
+[scene]
+name = "Forest fire"
+doc = "Tap a tree: the fire spreads to the trees beside it, never across the firebreak."
+systems = ["burn", "ignite"]
+
+[ground]
+map = [
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+  "ggggg==ggggg",
+]
+
+[[terrain]]
+char = "g"
+name = "forest"
+color = "#4f7f3f"
+alt_color = "#4a783b"
+
+[[terrain]]
+char = "="
+name = "firebreak"
+color = "#b08d5a"
+alt_color = "#a8854f"
+build = false
+
+[[entity]]
+name = "spark"                    # the tree the playtests tap first
+prefab = "tree"
+pos = [2, 5]
+
+[[entity]]
+name = "edge"                     # a tree beside the firebreak
+prefab = "tree"
+pos = [4, 4]
+
+[[entity]]
+prefab = "tree"
+cells = [
+  [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 0],
+  [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1],
+  [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [7, 2], [8, 2], [9, 2], [10, 2], [11, 2],
+  [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [7, 3], [8, 3], [9, 3], [10, 3], [11, 3],
+  [0, 4], [1, 4], [2, 4], [3, 4], [7, 4], [8, 4], [9, 4], [10, 4], [11, 4], [0, 5],
+  [1, 5], [3, 5], [4, 5], [7, 5], [8, 5], [9, 5], [10, 5], [11, 5], [0, 6], [1, 6],
+  [2, 6], [3, 6], [4, 6], [7, 6], [8, 6], [9, 6], [10, 6], [11, 6], [0, 7], [1, 7],
+  [2, 7], [3, 7], [4, 7], [7, 7], [8, 7], [9, 7], [10, 7], [11, 7], [0, 8], [1, 8],
+  [2, 8], [3, 8], [4, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [0, 9], [1, 9],
+  [2, 9], [3, 9], [4, 9], [7, 9], [8, 9], [9, 9], [10, 9], [11, 9],
+]
+
+[[entity]]
+name = "hud"
+screen_pos = [8, 8]
+sprite = { shape = "rect", color = "#000000aa", size = [438, 24] }
+label = { text = "Standing: {standing}  Burning: {burning}  Burnt: {burnt}", scale = 2, offset = [4, 4] }
+counts = { standing = "tree", burning = "fire", burnt = "ash" }
+
+[[entity]]
+name = "hint"
+screen_pos = [8, 452]
+label = { text = "Tap a tree to set it on fire." }

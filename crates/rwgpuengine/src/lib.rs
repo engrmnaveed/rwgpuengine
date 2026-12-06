@@ -42,6 +42,7 @@
 //! state hashes. [`testing`] builds a small world from text for a unit test.
 
 pub use rwgpuengine_core::math;
+pub use rwgpuengine_core::rng::Rng;
 pub use rwgpuengine_data::PropValue;
 pub use rwgpuengine_runtime::Session;
 pub use rwgpuengine_sim::code::{Game, Phase, Roads, Step, System};
@@ -148,6 +149,22 @@ pub mod testing {
     /// no input.
     pub fn call<S: System>(system: &S, world: &mut World) {
         Step::run(system, world, &InputFrame::default());
+    }
+
+    /// [`call`] with this step's input: a system that reads taps or actions.
+    pub fn call_with<S: System>(system: &S, world: &mut World, input: &InputFrame) {
+        Step::run(system, world, input);
+    }
+
+    /// The input of one tap that hit entity `id` (what a tap on its picture
+    /// gives a system).
+    pub fn tap_on(id: crate::EntityId) -> InputFrame {
+        InputFrame { taps: vec![crate::Tap { hit: Some(id), ..crate::Tap::default() }], ..InputFrame::default() }
+    }
+
+    /// The input of one tap on the ground cell `cell`, where no entity was hit.
+    pub fn tap_ground(cell: [i32; 2]) -> InputFrame {
+        InputFrame { taps: vec![crate::Tap { ground: Some(cell), ..crate::Tap::default() }], ..InputFrame::default() }
     }
 
     /// Take `n` whole steps: every running system at its phase, and the rules.

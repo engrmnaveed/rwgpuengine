@@ -207,6 +207,7 @@ impl Game {
 
     /// Before the first step: what the running systems need from the world.
     pub fn start(&self, world: &mut World) {
+        world.set_code_runs(self.runs_any());
         if self.runs_any() && !self.roads.is_empty() {
             let roads: Vec<&str> = self.roads.iter().map(String::as_str).collect();
             world.set_roads(&roads);

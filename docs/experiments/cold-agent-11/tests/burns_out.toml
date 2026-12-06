@@ -1,0 +1,86 @@
+# A burning tree burns for 40 steps and is then burnt out. `spark` is lit in
+# step 5 and burns in steps 6 to 45 (its fire's `age` goes 1 to 40); in step 45
+# it is burnt out, so frame 45 still shows the fire and frame 46 the ash.
+
+[test]
+doc = "The tapped tree burns 40 steps, then is ash: a burnt tree, counted as burnt."
+scene = "scenes/main.toml"
+frames = 100
+
+[[input]]
+frame = 5
+tap = [224, 187]          # the tree `spark` at (2, 5)
+
+[[expect]]
+frame = 45
+prefab = "fire"
+pos = [2, 5]
+count = 1
+
+[[expect]]
+frame = 45
+prefab = "ash"
+count = 0
+
+[[expect]]
+frame = 45
+event = "custom"
+prefab = "fire"
+signal = "burns_out"
+at_most = 0
+
+[[expect]]
+frame = 45
+entity = "hud"
+props = { burnt = 0 }
+
+[[expect]]
+frame = 46
+event = "custom"
+prefab = "fire"
+signal = "burns_out"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 46
+prefab = "fire"
+pos = [2, 5]
+count = 0
+
+[[expect]]
+frame = 46
+prefab = "ash"
+pos = [2, 5]
+count = 1
+
+[[expect]]
+frame = 46
+prefab = "tree"
+pos = [2, 5]
+count = 0
+
+[[expect]]
+frame = 46
+entity = "hud"
+props = { burnt = 1 }
+
+# A tree lit at step 15 burns out at step 55, not before.
+[[expect]]
+frame = 55
+event = "custom"
+prefab = "fire"
+signal = "burns_out"
+at_most = 1
+
+[[expect]]
+frame = 56
+event = "custom"
+prefab = "fire"
+signal = "burns_out"
+at_least = 2
+
+# Standing, burning and burnt side by side.
+[[shot]]
+frame = 100
+reference = "tests/refs/burns_out.png"

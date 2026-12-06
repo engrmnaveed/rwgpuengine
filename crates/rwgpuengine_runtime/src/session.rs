@@ -179,6 +179,14 @@ impl Session {
         self.world.frame
     }
 
+    /// An entity by its name, or by `#ID` (a copy spawned with no name).
+    pub fn lookup(&self, name: &str) -> Option<rwgpuengine_sim::EntityId> {
+        self.world.find(name).or_else(|| {
+            let id = name.strip_prefix('#')?.parse::<u32>().ok()?;
+            self.world.get(id).map(|e| e.id)
+        })
+    }
+
     /// Frames the script wants to run (playtest `frames`), if any.
     pub fn script_frames(&self) -> Option<u64> {
         self.playtest.as_ref().map(|p| p.frames)
@@ -346,8 +354,7 @@ impl Session {
     pub fn inspect(&self, opts: &InspectOptions) -> Json {
         let seen = self.projected(false);
         let frame = render(&seen);
-        let ids: Option<Vec<u32>> =
-            opts.entity.as_ref().map(|n| self.world.find(n).map(|id| vec![id]).unwrap_or_default());
+        let ids: Option<Vec<u32>> = opts.entity.as_ref().map(|n| self.lookup(n).map(|id| vec![id]).unwrap_or_default());
         let mut entities = Vec::new();
         for e in &self.world.entities {
             if ids.as_ref().is_some_and(|ids| !ids.contains(&e.id)) {
@@ -375,7 +382,7 @@ impl Session {
             out.set("game", self.game.to_json());
         }
         if opts.events {
-            let filter_id = opts.entity.as_ref().and_then(|n| self.world.find(n));
+            let filter_id = opts.entity.as_ref().and_then(|n| self.lookup(n));
             let events: Vec<Json> = self
                 .world
                 .events

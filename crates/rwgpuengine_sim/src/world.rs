@@ -147,6 +147,9 @@ pub struct World {
     routes: Routes,
     /// The road network's distance fields (derived; not hashed).
     roads: roads::RoadNet,
+    /// Game code runs in this scene ([`World::set_code_runs`]): messages say
+    /// that a signal no `[[connect]]` hears may be the code's.
+    code_runs: bool,
     /// Compare every answer of the index with a scan ([`World::check_against_scans`]).
     check: bool,
 }
@@ -192,6 +195,7 @@ impl World {
             limits_hit: Vec::new(),
             max_entities: limits::ENTITIES.get(),
             roads: roads::RoadNet::default(),
+            code_runs: false,
             check: false,
         };
         for id in scan::ids_with(&world.entities, |e| !e.counts.is_empty()) {
@@ -230,6 +234,12 @@ impl World {
 
     pub fn by_name(&self, name: &str) -> Option<&Entity> {
         self.find(name).and_then(|id| self.get(id))
+    }
+
+    /// Say that game code runs in this scene (`Game::start`). It changes only
+    /// what messages say.
+    pub fn set_code_runs(&mut self, on: bool) {
+        self.code_runs = on;
     }
 
     /// The scene's `[[connect]]` tables with their names resolved, in file order.

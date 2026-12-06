@@ -1,0 +1,21 @@
+doc = "A burning tree, put where a tree caught fire. `age` counts the steps it has burned: at 10, 20 and 30 it may light its neighbours, at 40 it is burnt out (game code: `burn`)."
+props = { age = 0 }
+tile = { color = "#ff8c2a" }   # the glow on the ground
+
+[[shape]]                  # the charring trunk
+kind = "cylinder"
+at = [0.4, 0.4, 0]
+size = [0.2, 0.2, 0.35]
+color = "#3a2a1e"
+
+[[shape]]                  # the flames
+kind = "cone"
+at = [0.15, 0.15, 0.25]
+size = [0.7, 0.7, 1.0]
+color = "#e8571c"
+
+[[shape]]                  # the flame's bright tip
+kind = "cone"
+at = [0.3, 0.3, 0.85]
+size = [0.4, 0.4, 0.6]
+color = "#ffd23f"

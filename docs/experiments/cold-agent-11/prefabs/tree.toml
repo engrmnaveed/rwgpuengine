@@ -1,0 +1,13 @@
+doc = "A standing tree. A tap sets it on fire (game code: `ignite`); a burning neighbour may too (`burn`)."
+
+[[shape]]                  # the trunk
+kind = "cylinder"
+at = [0.4, 0.4, 0]
+size = [0.2, 0.2, 0.35]
+color = "#6b4a2b"
+
+[[shape]]                  # the crown
+kind = "cone"
+at = [0.12, 0.12, 0.3]
+size = [0.76, 0.76, 1.1]
+color = "#2f7a3a"

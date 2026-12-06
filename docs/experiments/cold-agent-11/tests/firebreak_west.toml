@@ -1,0 +1,216 @@
+# Fire never crosses the firebreak: the lane at x = 5 and 6 is two cells wide
+# with no trees, and a fire lights only the trees right beside it. The fire is
+# lit beside the lane, then runs until nothing burns.
+
+[test]
+doc = "A fire lit beside the firebreak on the west burns the west side up to the lane, and no tree east of it."
+scene = "scenes/main.toml"
+frames = 400
+
+[[input]]
+frame = 5
+tap = [296, 199]          # the tree `edge` at (4, 4)
+
+[[expect]]
+entity = "hud"
+props = { standing = 50, burning = 0, burnt = 50 }
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 0]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 0]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 0]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 0]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 1]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 1]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 1]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 1]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 2]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 2]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 2]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 2]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 3]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 3]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 3]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 3]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 4]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 4]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 4]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 4]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 5]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 5]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 5]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 5]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 6]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 6]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 6]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 6]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 7]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 7]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 7]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 7]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 8]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 8]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 8]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 8]
+count = 1
+
+[[expect]]                # the side lit: burnt up to the lane
+prefab = "ash"
+pos = [4, 9]
+count = 1
+
+[[expect]]                # the lane: nothing on it
+prefab = "fire"
+pos = [5, 9]
+count = 0
+
+[[expect]]
+prefab = "fire"
+pos = [6, 9]
+count = 0
+
+[[expect]]                # across the lane: still standing
+prefab = "tree"
+pos = [7, 9]
+count = 1

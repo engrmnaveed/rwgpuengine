@@ -276,7 +276,8 @@ pub static COMMANDS: &[Command] = &[
             flag(
                 "--entity",
                 Some("NAME"),
-                "Only this entity (and, with --events, its events, every one of them written).",
+                "Only this entity, by name or `#ID` (a spawned copy has no name), and, with --events, its events \
+                 (every one of them written for a name, or an id there at the start).",
             ),
             flag("--component", Some("NAME"), "Only entities with this component (sprite, trigger, ...)."),
             flag("--events", None, "Include the event log: what happened and what was refused, and why."),

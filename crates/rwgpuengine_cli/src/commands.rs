@@ -556,18 +556,20 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
     // The events of the entity asked about are all written.
     if p.has("--events")
         && let Some(name) = p.value("--entity")
-        && session.world.find(name).is_some()
+        && session.lookup(name).is_some()
         && let Err(d) = session.watch(&[name])
     {
         return Outcome::failed(vec![d]).with_root(&loc.root);
     }
     session.run_to(frame);
     if let Some(name) = p.value("--entity")
-        && session.world.find(name).is_none()
+        && session.lookup(name).is_none()
     {
         let names: Vec<String> = session.world.entities.iter().filter_map(|e| e.name.clone()).collect();
-        let hint = did_you_mean(name, names.iter().map(String::as_str))
-            .unwrap_or_else(|| format!("named entities: {}", names.join(", ")));
+        let n = session.world.entities.len();
+        let hint = did_you_mean(name, names.iter().map(String::as_str)).unwrap_or_else(|| {
+            format!("named entities: {}; any entity by its id, `#0` to `#{}`", names.join(", "), n.saturating_sub(1))
+        });
         return Outcome::failed(vec![
             Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("no entity named `{name}` in {}", session.scene.path))
                 .hint(hint),

@@ -156,7 +156,7 @@ Flags:
   --frame N          Frame to inspect. Default: the playtest's last frame, else 0.
   --input FILE       Drive the scene with a playtest's [[input]] (and use its scene and seed).
   --seed N           Override the random seed.
-  --entity NAME      Only this entity (and, with --events, its events, every one of them written).
+  --entity NAME      Only this entity, by name or `#ID` (a spawned copy has no name), and, with --events, its events (every one of them written for a name, or an id there at the start).
   --component NAME   Only entities with this component (sprite, trigger, ...).
   --events           Include the event log: what happened and what was refused, and why.
   --since N          With --events: only events from frame N on.

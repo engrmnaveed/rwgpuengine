@@ -69,6 +69,12 @@ does not run them (below).
 | a new game crate: first build, first `test` (wasm built), the next | — | 71 s, 3.1 s, 0.35 s |
 | River Town's exported folder with its web player (`players.river_town_folder_bytes`, 1,600,000) | 951,355 | 1,029,742 |
 
+**The acceptance run** ([cold-agent test #11](../experiments/2026-12-06-cold-agent-11.md)): a fresh agent with
+`rwgpu new --code`, the project's AGENTS.md and a short description built a forest fire that spreads by
+chance, as two systems, 6 playtests (137 expects) and 8 unit tests, the same state natively and in wasm32,
+0 warnings, in 11 min 53 s; its tests notice each of 14 changes to its rules. What it stumbled on (stale
+limits in AGENTS.md, tap input undocumented, no test helper with input, `inspect` by id) was fixed.
+
 ## Consequences
 
 - `Game` is a struct now, `GameFactory` gives one per session; `DataOnly` and the `Game` trait are gone
