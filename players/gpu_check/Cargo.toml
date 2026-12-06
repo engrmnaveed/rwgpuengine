@@ -17,6 +17,7 @@ rwgpuengine_gpu.workspace = true
 rwgpuengine_player.workspace = true
 # The examples with game code play with it (ADR 0034).
 river_town.workspace = true
+tiny_town.workspace = true
 wgpu.workspace = true
 
 [lints]
