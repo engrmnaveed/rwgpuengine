@@ -246,8 +246,11 @@ impl Index {
         self.road_changes += 1;
     }
 
+    /// Is this prefab number a road's? A world whose game names no roads
+    /// (every data-only one) answers at once: this is asked on every move.
+    #[inline]
     fn is_road(&self, prefab: u32) -> bool {
-        prefab != NO_PREFAB && self.roads.contains(&prefab)
+        !self.roads.is_empty() && prefab != NO_PREFAB && self.roads.contains(&prefab)
     }
 
     /// How many times a road has changed (see [`Index::set_roads`]).

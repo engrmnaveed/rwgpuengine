@@ -328,6 +328,8 @@ pub fn project_agents_md(project_name: &str) -> String {
     let v = rwgpuengine_core::ENGINE_VERSION;
     let example = EXAMPLE_DOC.replace("{scene}", EXAMPLE_SCENE).replace("{test}", EXAMPLE_PLAYTEST);
     let limits = limits_md();
+    let code_system = agents_example("system");
+    let code_test = agents_example("test");
     let mut out = format!(
         r##"# AGENTS.md — {project_name}
 
@@ -627,33 +629,7 @@ each at a named place of the step. The project is then also a Rust crate, in the
 
 ```rust
 // src/lib.rs
-use rwgpuengine::{{Game, Phase, Step, System, Way}};
-
-pub struct Walkers;
-
-impl System for Walkers {{
-    const NAME: &'static str = "walkers";              // what [scene] systems lists
-    const RUNS: Phase = Phase::AfterMovement;          // AfterInput, AfterMovement or AfterSignals
-    fn step(&self, world: &mut Step) {{
-        if !world.frame().is_multiple_of(10) {{ return; }} // a cell every 10 steps
-        for id in world.with("walker") {{               // enabled copies of a prefab, in id order
-            let Some(goal) = world.find("market") else {{ return }};
-            let doors = world.roads().beside(goal);    // road cells beside the market
-            match world.roads().toward(world.cell(id), &doors) {{
-                Way::Next(cell) => world.put(id, cell),
-                Way::Here => world.say(id, "arrives"), // a `custom` event a playtest can expect
-                Way::NoWay | Way::Cut => world.say(id, "waits"),
-            }}
-        }}
-    }}
-}}
-
-pub fn game() -> Game {{
-    Game::new("my-game").roads(&["road"]).system(Walkers)
-}}
-
-rwgpuengine::web_module!(game);                        // the game's web module runs this code
-```
+{code_system}```
 
 - **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
   copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
@@ -678,26 +654,8 @@ rwgpuengine::web_module!(game);                        // the game's web module 
 - **Unit tests** build a small world from text and call one system:
 
 ```rust
-#[test]
-fn a_walker_steps_toward_the_market() {{
-    use rwgpuengine::testing::{{TestWorld, call}};
-    let scene = r#"
-[scene]
-name = "t"
-systems = ["walkers"]
-
-[ground]
-size = [8, 3]
-
-[[entity]]
-prefab = "road"
-cells = [[0, 1], [1, 1], [2, 1], [3, 1]]
-"#;
-    let mut s = TestWorld::new(scene).prefabs_from(env!("CARGO_MANIFEST_DIR")).start(game());
-    call(&Walkers, &mut s.world);                      // one system, once
-    // ... then look at s.world: s.world.find(..), s.world.get(id), s.world.events.all()
-}}
-```
+// src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`
+{code_test}```
 
 - **On the web:** `cargo run -- serve .` and `cargo run -- export web . --out out/web` need the game's web
   module, named with `--wasm FILE`; build it with `cargo rustc --lib --profile web --target
@@ -764,6 +722,17 @@ Run it with `rwgpu test --filter level2`. The first run reports E0403 (no refere
 `rwgpu test --update-refs`, open `tests/refs/level2.png`, and check it shows what you expect.
 
 "#;
+
+/// The Rust examples of "Game code in Rust": the text between the markers
+/// `// agents-md: NAME` and `// agents-md: end` of the facade crate's test
+/// `tests/agents_md.rs`, which `cargo test` compiles and runs.
+fn agents_example(name: &str) -> String {
+    const FILE: &str = include_str!("../../rwgpuengine/tests/agents_md.rs");
+    let begin = format!("// agents-md: {name}\n");
+    let from = FILE.find(&begin).map(|i| i + begin.len()).expect("an agents-md marker");
+    let to = from + FILE[from..].find("// agents-md: end").expect("an agents-md end");
+    FILE[from..to].to_string()
+}
 
 /// The example level shown in the project AGENTS.md (uses the starter prefabs).
 pub const EXAMPLE_SCENE: &str = r##"# scenes/level2.toml
