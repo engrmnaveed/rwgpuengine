@@ -243,3 +243,30 @@ the stage stays), so every total is read just below itself; every refund in coin
 hints on the valley; and, with the coins spent to 0, every tool's price and its hint. **Unguarded:** what
 the pictures alone pin (the HUD's places and colors, the camera's start) and the HUD's panels taking a tap
 (no playtest taps them; the bar behind the toolbar is pinned).
+
+## As built: people and carts (piece E6, 2026-12-06)
+
+Choice T3's people and carts are game code in Rust ([ADR 0034](../decisions/0034-game-code-in-rust.md)):
+`examples/river_town` is also a crate (`Cargo.toml`, `src/lib.rs`), played by its own command
+(`cargo run -p river_town -- test examples/river_town`) and its own players (`players/river_town_player`).
+
+- **Where:** `scenes/streets.toml`, a corner of the town already built (22 × 14 cells: five houses on the
+  main street, two on the far bank over a bridge of three cells, a farm, a mill by the river, a market, a
+  workshop, a house by a road that joins nothing, two carts). A tap on the grass beside a road builds a
+  house. The scene names the five systems; **the valley names none**, so it plays as data alone and its
+  seven playtests keep their state hashes.
+- **The rules, in five systems:** *settle* gives a house beside a road one person, who works at the farm,
+  mill, market or workshop with the fewest workers that the roads reach from its door (the lone house
+  says `no_work`); *walkers* walk each person along roads and bridges to work (a cell every 10 steps), a
+  shift of 420 steps inside, home, a rest of 240; *carts* shuttle a full load of 3 grain from the farm to
+  the mill and 3 flour from the mill to the market (a cell every 15 steps); *work* grows grain, grinds it
+  and sells flour while someone works inside; *tally* shows the numbers.
+- **Playtests:** `streets` (the day: settling, the bridge, the shift, the carts, the first sale; a picture)
+  and `streets_build` (a house built while the town lives; a tap that builds nothing); unit tests in
+  `src/tests.rs`. Both players draw the streets within the pixel limit (0 apart).
+- **Not done, for the owner:** people in the valley itself. T3 says "in this same town"; running the
+  systems in the valley changes every valley playtest's state hash and pictures, and walkers on the roads
+  may take taps that the playtests aim past them. The road network can now also check the village's job
+  "a bridge to the far bank" exactly (the far bank reached from the near bank along roads and bridges), a
+  change to the valley's rules that waits for the same decision.
+

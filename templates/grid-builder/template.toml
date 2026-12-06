@@ -7,6 +7,6 @@
 name = "grid-builder"
 kind = "A builder on a grid"
 about = "A 3D world of simple shapes on a grid of cells, seen through an isometric or a perspective camera: builders, puzzles and small towns, played in a browser on a tablet as well as in a window."
-parts = ["grid", "shapes", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player"]
+parts = ["grid", "shapes", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player", "game-code"]
 budgets = "grid-builder"
 reference_game = "examples/river_town"

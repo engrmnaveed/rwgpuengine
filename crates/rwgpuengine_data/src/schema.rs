@@ -146,8 +146,16 @@ pub const REFUSE_REASONS: &[&str] = &["edge", "terrain", "occupied", "touching",
 /// Names that refer to something other than an entity in `[[connect]]`.
 pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
 /// The parts of the engine a template can use (`[template] parts`, ADR 0033).
-pub const TEMPLATE_PARTS: &[&str] =
-    &["grid", "shapes", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player"];
+pub const TEMPLATE_PARTS: &[&str] = &[
+    "grid",
+    "shapes",
+    "reference-renderer",
+    "gpu-renderer",
+    "native-player",
+    "web-player",
+    "cpu-web-player",
+    "game-code",
+];
 
 // ---------------------------------------------------------------------------
 // Project file: rwgpu.toml
@@ -1105,8 +1113,8 @@ pub static TEMPLATE: Spec = Spec {
          `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and \
          `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same \
          pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a \
-         window: `rwgpu play`), `web-player` (the WebGPU web player) and `cpu-web-player` (the CPU web player, \
-         rwgpuengine_web.wasm).",
+         window: `rwgpu play`), `web-player` (the WebGPU web player), `cpu-web-player` (the CPU web player, \
+         rwgpuengine_web.wasm) and `game-code` (systems in Rust at named places of the step, `rwgpu new --code`).",
     ),
     fields: &[
         req("name", Ty::Name, "The template's name: its folder's name, as `rwgpu new --template` takes it."),

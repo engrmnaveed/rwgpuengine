@@ -639,14 +639,14 @@ A template of the engine: the engine set up for one kind of game (ADR 0033). Its
 
 ### `[template]`
 
-What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a window: `rwgpu play`), `web-player` (the WebGPU web player) and `cpu-web-player` (the CPU web player, rwgpuengine_web.wasm).
+What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a window: `rwgpu play`), `web-player` (the WebGPU web player), `cpu-web-player` (the CPU web player, rwgpuengine_web.wasm) and `game-code` (systems in Rust at named places of the step, `rwgpu new --code`).
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `name` | name | **required** | The template's name: its folder's name, as `rwgpu new --template` takes it. |
 | `kind` | string | **required** | The kind of game, in a few words. |
 | `about` | string | — | What games it is for and how they look, in a sentence or two. |
-| `parts` | [grid \| shapes \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player, ...] | **required** | The parts of the engine it uses. |
+| `parts` | [grid \| shapes \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
 | `budgets` | name | **required** | Its table in the engine's budgets.toml, [template.NAME]. |
 | `reference_game` | string | **required** | The example of the engine's repository that proves it. |
 

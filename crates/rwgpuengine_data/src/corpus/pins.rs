@@ -637,4 +637,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/place-rules-exactly", "d64395415c4f2e76"),
     ("limits/place-names", "d98c7791e2d63d2d"),
     ("limits/place-names-exactly", "692fb0fb02915b95"),
+    ("limits/scene-systems", "287562f2f7df8b13"),
+    ("limits/scene-systems-exactly", "a2c3a9e3187cac92"),
+    ("limits/scene-systems-not-a-list", "a129933abdbccd61"),
 ];

@@ -186,5 +186,16 @@ pub(super) fn limit_cases() -> Vec<Case> {
     v.push(case("limits/place-rules-exactly", dock(rules(most))));
     v.push(case("limits/place-names", dock(format!("place = {{ touching = [{}] }}\n", names(most + 1)))));
     v.push(case("limits/place-names-exactly", dock(format!("place = {{ on = [{}] }}\n", names(most)))));
+    // A scene's `systems`: the game code that runs in it (ADR 0034). The loader reads the names; only the
+    // game's own command knows whether it has them.
+    let systems = |value: &str| {
+        let scene = base_scene().replacen("seed = 4\n", &format!("seed = 4\nsystems = {value}\n"), 1);
+        with(&[("scenes/main.toml", &scene)])
+    };
+    let names = |n: usize| format!("[{}]", (0..n).map(|i| format!("\"s{i}\"")).collect::<Vec<_>>().join(", "));
+    let most = rwgpuengine_core::limits::SCENE_SYSTEMS.value as usize;
+    v.push(case("limits/scene-systems", systems(&names(most + 1))));
+    v.push(case("limits/scene-systems-exactly", systems(&names(most))));
+    v.push(case("limits/scene-systems-not-a-list", systems("\"walkers\"")));
     v
 }
