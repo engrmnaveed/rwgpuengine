@@ -187,6 +187,17 @@ the cell rules (no mover, trigger, solid, tile, block or turn), blocks nothing a
 moves and turns it (`World::put_free`, `World::set_heading`). The state hash includes `cell` only where it
 is not 1 and a free place only where there is one.
 
+**Bodies** ([ADR 0038](decisions/0038-owned-physics-on-the-ground-plane.md)). A free thing with `body` is
+moved by owned physics on the ground plane: `Entity::body` holds what it is (a circle of its `radius`, or a
+box of `length` by `width` turned with its heading; its `mass` and `bounce`), how it drives if it has
+`drive`, its velocity and what its driver wants (`World::drive`, `World::walk`, from game code). In its part
+of the step every body goes, then is pushed out of what it overlaps, twice: the blockers on cells around it
+(solid, pushable or actors, their covered cells as boxes), the ground's edge, and each body after it in id
+order, the two giving way and trading speed by mass. `f64` and exact operations, as free places. A contact
+new since the last step at 0.5 m/s or faster is a `hit` event (a per-actor kind); the contacts of the last
+step are kept for that alone and are not part of the state. Seconds a step: `1 / [sim] tick_rate`
+(`World::step_seconds`). The state hash includes a body only where there is one.
+
 `world.rs` is the world, how it is built and the order of a step. The rules are in `world/`, one module per
 responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md)):
 
@@ -201,6 +212,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
+| `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, `hit` (ADR 0038) |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -212,7 +224,7 @@ No rule looks at every entity. The world keeps, beside the entities:
   sorted map. An enabled entity is on every cell its body covers; a free thing on every cell its circle's
   square touches (at most 256, wherever it stands: E0209 at load);
 - **a fact per entity** (24 bytes: cell, footprint, and whether it is enabled, takes space, is solid, an
-  actor, pushable, free), so a question about space never reads the entity;
+  actor, pushable, free, a body), so a question about space never reads the entity;
 - **who has each behavior**, in id order: whose turn it is in each part of the step;
 - **enabled copies per prefab**, and who counts each prefab, for `counts`; **every copy of each prefab**, in
   id order, for game code (`Step::with`, `Step::copies`);
@@ -221,7 +233,9 @@ No rule looks at every entity. The world keeps, beside the entities:
 
 "What stops a move onto this cell?", "who stands on this plate?", "is there room for a house?", "who is
 within 3 metres of this point?" (game code's `near`: the cells of the circle and one more all round, then
-each candidate measured exactly; 250,000 cells per step, E0307) and "who listens to this signal?" are
+each candidate measured exactly; 250,000 cells per step, E0307), "what could this body touch?" (the
+physics' broad phase, `Index::obstacles`: blockers and bodies on the same cells, each then measured; the
+scan it is held to tests every entity) and "who listens to this signal?" are
 answered from these, with the answers the scans gave, in the same order: every
 list is in id order. One step with 50,000 actors is held to the budget row `time.sim_step_us`; the
 measurements, before and after the index and events at scale, are in
@@ -247,10 +261,14 @@ panics where they differ.
    `pushable` pushes it one cell if the cell beyond is free (ADR 0012).
 4. **patrols** — step toward the next path cell every `step_frames`.
 5. **wanderers** — one RNG draw each, in entity order.
-6. **game code `AfterMovement`**.
-7. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
+6. **bodies** — every enabled body goes (a car answers its throttle and steering, any other body goes
+   toward the velocity game code wants), then is pushed out of what it overlaps, twice: blockers on cells,
+   the ground's edge, other bodies ([ADR 0038](decisions/0038-owned-physics-on-the-ground-plane.md); "The
+   world" below).
+7. **game code `AfterMovement`**.
+8. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
    `on_exit`.
-8. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
+9. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
    connection first checks its `when` conditions against the current state, once (logging `skipped` for each
    action if one fails), then applies its actions in order: `enable`/`disable`/`toggle`, `add`/`set` on a
    prop, or `spawn`; a refused spawn stops the rest of its `actions` list (ADR 0015). A spawn with a `cost`
@@ -267,7 +285,7 @@ panics where they differ.
    ... }]` and `missing` test. After every spawn, enable,
    disable or toggle (and once before dispatch, for game code), `counts` props are brought up to date:
    each change logs `counted` and makes its owner emit `changed` (ADR 0014).
-9. **game code `AfterSignals`** — a signal it emits is dispatched in the next step.
+10. **game code `AfterSignals`** — a signal it emits is dispatched in the next step.
 
 Then the step's `omitted` events are written (below) and `frame += 1`. Frame N is the state after N steps;
 input scheduled at frame N is applied by step N.
@@ -286,9 +304,12 @@ A game file must not be able to make one step do unbounded work, or the world gr
 | entities in a world | 1,000,000 | E0304 |
 | taps per step (the rest are not picked) | 256 | E0305 |
 | road cells game code's road searches reach per step | 200,000 | E0306 |
+| cells game code's questions "who is near" look at per step | 250,000 | E0307 |
+| contacts the bodies test per step | 500,000 | E0308 |
 
 A step that reaches one stops there (`World::cut_step`): the signals still queued are dropped and an `error`
-event says what was cut off. The world keeps what it reached (`World::limits_hit`); the session turns that
+event says what was cut off. The last three stop only their own work: the road network and `near` answer
+nothing more in that step, and the bodies' collisions stop where they are. The world keeps what it reached (`World::limits_hit`); the session turns that
 into diagnostics, so `rwgpu run`, `inspect`, `shot` and `test` fail with the code. Later steps run as usual.
 
 ### The event log
@@ -302,7 +323,7 @@ which solid, actor, edge, area or cooldown stopped a move; a `signal` with zero 
 At scale ([ADR 0027](decisions/0027-events-at-scale-and-limits-on-work.md)):
 
 ```text
- a rule: one move, refusal or plate (moved, blocked, trigger; custom from game code)
+ a rule: one move, refusal, plate or hit (moved, blocked, trigger, hit; custom from game code)
    └─ World::wants(kind, who, other)?  ── watched (entity, kind or all) ──────────► built and written
                                        ── among the first 256 of its kind this step ► built and written
                                        └─ otherwise: counted, nothing built
@@ -319,7 +340,7 @@ world: the oracle runs every world with everything written and by default, and b
 ## Determinism
 
 ADR 0005 has the full contract. In short: fixed timestep; one PCG32 RNG drawn in a fixed order; f32, and
-f64 for free places (ADR 0035), with only IEEE-exact operations and the owned sine, cosine and arc tangent
+f64 for free places and bodies (ADR 0035, ADR 0038), with only IEEE-exact operations and the owned sine, cosine and arc tangent
 of `rwgpuengine_core::math` (clippy bans libm transcendental functions); `BTreeMap` only (clippy bans
 `HashMap`/`HashSet`); no wall-clock time in the engine; integer rasterization. `World::state_hash()` and
 `Frame::image_hash()` (FNV-1a 64) make equality a one-line check.

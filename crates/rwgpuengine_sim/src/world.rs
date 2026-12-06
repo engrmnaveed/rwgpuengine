@@ -12,7 +12,7 @@
 //! is not part of the state hash. `scan.rs` holds the same questions
 //! answered by looking at everything, as the definition the index is held to.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -131,12 +131,18 @@ pub struct World {
     /// What the physics asked the index for, kept so that a step allocates
     /// it once.
     near_buffer: Vec<EntityId>,
-    /// The contacts of the last step and of this one, as (body, what it
-    /// touched) pairs (two bodies: the lower id first; the ground's edge:
-    /// `EntityId::MAX`). Only the event log reads them: a `hit` is a contact
+    /// The contacts of the last step and of this one, each a body and what it
+    /// touched in one number, the body in the high half (two bodies: the
+    /// lower id there; the ground's edge: `EntityId::MAX` in the low). Each
+    /// pass notes them body by body in id order, so a pass's run is grouped
+    /// by its high half, ascending: the last step's first pass is
+    /// `contacts[..contacts_split]`, this step's current pass starts at
+    /// `contacts_pass`. Only the event log reads them: a `hit` is a contact
     /// that was not there a step before. Not part of the state.
-    contacts: BTreeSet<(EntityId, EntityId)>,
-    contacts_now: BTreeSet<(EntityId, EntityId)>,
+    contacts: Vec<u64>,
+    contacts_split: usize,
+    contacts_now: Vec<u64>,
+    contacts_pass: usize,
     /// The ground with its terrain (placement rules read it).
     pub ground: Option<GroundDef>,
     /// The scene's `[[connect]]` tables, in file order ([`World::connections`]).
@@ -206,8 +212,10 @@ impl World {
             cell: scene.cell,
             step_seconds: 1.0 / 60.0,
             near_buffer: Vec::new(),
-            contacts: BTreeSet::new(),
-            contacts_now: BTreeSet::new(),
+            contacts: Vec::new(),
+            contacts_split: 0,
+            contacts_now: Vec::new(),
+            contacts_pass: 0,
             routes: Routes::build(&connections),
             entities: Entities(entities),
             bounds,
@@ -407,7 +415,7 @@ impl World {
     }
 
     /// Append an event for the current frame, for Rust game code. Events of
-    /// the per-actor kinds (`moved`, `blocked`, `trigger`, `custom`) count
+    /// the per-actor kinds (`moved`, `blocked`, `trigger`, `custom`, `hit`) count
     /// against the step's budget for their kind: past it they are counted,
     /// not written, unless the log's [`Watch`](crate::Watch) covers them.
     /// [`World::log_with`] builds the message only when it is written.

@@ -175,6 +175,15 @@ fn extent(o: Outline) -> [f64; 2] {
     }
 }
 
+/// Is `key` in `run`, a pass's contacts, grouped by their high half in
+/// ascending order? A binary search finds the body's group; its few contacts
+/// are looked at one by one.
+fn noted(run: &[u64], key: u64) -> bool {
+    let body = key >> 32;
+    let from = run.partition_point(|k| k >> 32 < body);
+    run[from..].iter().take_while(|k| *k >> 32 == body).any(|k| *k == key)
+}
+
 /// Degrees in -180 to 180.
 fn wrap(degrees: f64) -> f64 {
     degrees - 360.0 * ((degrees + 180.0) / 360.0).floor()
@@ -204,18 +213,25 @@ impl World {
     pub(super) fn run_bodies(&mut self) {
         let ids = self.enabled_with(Kind::Body);
         self.contacts_now.clear();
+        self.contacts_pass = 0;
         for &id in &ids {
             self.go(id);
         }
-        'passes: for _ in 0..PASSES {
+        let mut first_pass = 0;
+        'passes: for pass in 0..PASSES {
+            self.contacts_pass = self.contacts_now.len();
             for &id in &ids {
                 if self.work.contacts_cut {
                     break 'passes;
                 }
                 self.collide(id);
             }
+            if pass == 0 {
+                first_pass = self.contacts_now.len();
+            }
         }
         std::mem::swap(&mut self.contacts, &mut self.contacts_now);
+        self.contacts_split = first_pass.min(self.contacts.len());
     }
 
     /// Body `id` answers its driver, then moves its velocity for one step.
@@ -370,7 +386,7 @@ impl World {
     fn push_pair(&mut self, a: EntityId, b: EntityId, n: [f64; 2], depth: f64) {
         let state = |w: &World, id: EntityId| {
             let e = &w.entities[id as usize];
-            let (f, body) = (e.free.expect("a body is free"), e.body.expect("a body"));
+            let (f, body) = (e.free.expect("a body is free"), e.body.as_deref().copied().expect("a body"));
             ([f.at[0], f.at[1], f.at[2]], body.velocity, 1.0 / body.def.mass, body.def.bounce)
         };
         let (pa, va, wa, ea) = state(self, a);
@@ -401,12 +417,20 @@ impl World {
     /// Note the contact, and write a `hit` if it is new since the last step,
     /// `speed` makes it one and the event is wanted.
     fn hit(&mut self, id: EntityId, other: Option<EntityId>, speed: f64, against: Against) {
-        let key = match (against, other) {
+        let (a, b) = match (against, other) {
             (Against::Body, Some(o)) => (id.min(o), id.max(o)),
             (_, o) => (id, o.unwrap_or(EntityId::MAX)),
         };
-        // New: not touching a step before, nor yet in this one (two passes).
-        let new = self.contacts_now.insert(key) && !self.contacts.contains(&key);
+        let key = (u64::from(a) << 32) | u64::from(b);
+        // New: not touching a step before (either pass), nor yet in this one
+        // (an earlier pass, or this pass: a corner's two edges).
+        let (last, now) = (&self.contacts, &self.contacts_now);
+        let seen = noted(&last[..self.contacts_split], key)
+            || noted(&last[self.contacts_split..], key)
+            || noted(&now[..self.contacts_pass], key)
+            || noted(&now[self.contacts_pass..], key);
+        self.contacts_now.push(key);
+        let new = !seen;
         if !new || speed < HIT_SPEED || !self.wants(EventKind::Hit, Some(id), other) {
             return;
         }

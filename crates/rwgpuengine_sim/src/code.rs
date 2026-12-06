@@ -462,7 +462,7 @@ impl<'w> Step<'w> {
 
     /// Its velocity in metres a second: a body's; 0 for anything else.
     pub fn velocity(&self, id: EntityId) -> [f64; 2] {
-        self.entity(id).body.map_or([0.0, 0.0], |b| b.velocity)
+        self.entity(id).body.as_ref().map_or([0.0, 0.0], |b| b.velocity)
     }
 
     /// Does the physics move it (a free thing with `body`)?

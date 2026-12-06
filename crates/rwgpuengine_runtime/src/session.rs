@@ -264,7 +264,7 @@ impl Session {
                 let names: Vec<String> = self.world.entities.iter().filter_map(|e| e.name.clone()).collect();
                 let known = names.iter().map(String::as_str).chain(EventKind::ALL.iter().map(|k| k.name()));
                 let hint = did_you_mean(name, known).unwrap_or_else(|| {
-                    "watch an entity by name or `#ID`, an event kind (moved, blocked, trigger), or `all`".into()
+                    "watch an entity by name or `#ID`, an event kind (moved, blocked, trigger, hit), or `all`".into()
                 });
                 return Err(
                     Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("no entity named `{name}` to watch")).hint(hint)

@@ -108,8 +108,9 @@ pub struct Entity {
     /// It stands free (`at`), not on cells. Then `pos` is its point in the
     /// renderer's units (a cell is one), kept by the world from `at`.
     pub free: Option<Free>,
-    /// The physics moves it (a free thing with `body`, ADR 0038).
-    pub body: Option<Body>,
+    /// The physics moves it (a free thing with `body`, ADR 0038). Boxed: most
+    /// entities have none, and each carries one pointer for it, not a body.
+    pub body: Option<Box<Body>>,
 }
 
 impl Entity {
@@ -278,12 +279,10 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, ce
         // A box reaches half its diagonal: the index and `near` take that.
         radius: def.body.map_or(radius, |b| b.reach(radius)),
     });
-    let body = def.body.filter(|_| free.is_some()).map(|b| Body {
-        def: b,
-        drive: def.drive,
-        velocity: [0.0, 0.0],
-        wish: [0.0, 0.0],
-    });
+    let body = def
+        .body
+        .filter(|_| free.is_some())
+        .map(|b| Box::new(Body { def: b, drive: def.drive, velocity: [0.0, 0.0], wish: [0.0, 0.0] }));
     Entity {
         id,
         name: def.name.clone(),

@@ -30,7 +30,7 @@ fn at(w: &World, id: EntityId) -> [f64; 2] {
 }
 
 fn velocity(w: &World, id: EntityId) -> [f64; 2] {
-    w.get(id).unwrap().body.unwrap().velocity
+    w.get(id).unwrap().body.as_ref().unwrap().velocity
 }
 
 fn hits(w: &World, id: EntityId) -> Vec<(Option<EntityId>, String)> {
@@ -214,7 +214,7 @@ fn what_a_body_touches_is_what_a_scan_finds_on_random_worlds() {
         for step in 0..150 {
             if step % 20 == 0 {
                 for &id in &bodies {
-                    let driving = w.get(id).unwrap().body.unwrap().drive.is_some();
+                    let driving = w.get(id).unwrap().body.as_ref().unwrap().drive.is_some();
                     let wish = if driving {
                         [rng.range_i32(-1000, 1000) as f64 / 1000.0, rng.range_i32(-1000, 1000) as f64 / 1000.0]
                     } else {
@@ -242,7 +242,7 @@ fn the_same_bodies_reach_the_same_state_and_a_world_without_them_hashes_as_befor
         let mut w = yard(&mut rng, 16, 1.0, 10, 10);
         let ids: Vec<EntityId> = w.entities.iter().filter(|e| e.body.is_some()).map(|e| e.id).collect();
         for (i, id) in ids.iter().enumerate() {
-            let driving = w.get(*id).unwrap().body.unwrap().drive.is_some();
+            let driving = w.get(*id).unwrap().body.as_ref().unwrap().drive.is_some();
             w.wish_by_code(*id, if driving { [0.8, 0.3] } else { [1.0 - i as f64 * 0.1, 0.5] }, driving);
         }
         steps(&mut w, 200);

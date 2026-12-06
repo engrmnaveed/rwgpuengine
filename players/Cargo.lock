@@ -199,6 +199,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "car_yard"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine",
+]
+
+[[package]]
+name = "car_yard_player"
+version = "0.1.0"
+dependencies = [
+ "car_yard",
+ "rwgpuengine_player",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "cc"
 version = "1.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -505,6 +521,7 @@ dependencies = [
 name = "gpu_check"
 version = "0.1.0"
 dependencies = [
+ "car_yard",
  "river_town",
  "rwgpuengine_core",
  "rwgpuengine_data",

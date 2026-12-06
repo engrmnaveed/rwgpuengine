@@ -238,7 +238,7 @@ pub fn bodies(n: usize) -> Result<(SceneDef, u64)> {
 /// throttle and steering, a person's velocity. Outside the timed step.
 fn draw_wishes(world: &mut World, rng: &mut Rng) {
     for id in 0..world.entities.len() as u32 {
-        let Some(body) = world.get(id).and_then(|e| e.body) else { continue };
+        let Some(body) = world.get(id).and_then(|e| e.body.as_deref().copied()) else { continue };
         if body.drive.is_some() {
             let (t, s) = (rng.range_i32(-300, 1000), rng.range_i32(-1000, 1000));
             world.drive(id, f64::from(t) / 1000.0, f64::from(s) / 1000.0);
@@ -393,9 +393,9 @@ fn through_the_loader(kind: &str, n: usize) -> Result<(SceneDef, u64)> {
     Ok((def, project.seed))
 }
 
-/// `cargo xtask sim-bench [town|plates|wired|build ...] [N ...] [--steps S] [--all] [--loader]`,
+/// `cargo xtask sim-bench [town|bare|plates|wired|build|bodies ...] [N ...] [--steps S] [--all] [--loader]`,
 /// or `sim-bench town N --write DIR` to write that town as a project.
-/// Without names it measures all four worlds; without numbers, at 1,000,
+/// Without names it measures every world; without numbers, at 1,000,
 /// 5,000, 20,000 and 50,000. `--steps` fixes the number of steps, so that
 /// two engines can be compared at the same frame: the state hash printed
 /// must then be equal. `--loader` makes each world from its scene text,

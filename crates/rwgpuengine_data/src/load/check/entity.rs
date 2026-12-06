@@ -128,17 +128,28 @@ pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cel
     let touched = side.saturating_mul(side);
     let most = limits::FREE_BODY_CELLS.value as i64;
     if touched > most {
-        let place = if t.has("radius") { t.value_span("radius", span) } else { at_span };
+        // A box (ADR 0038) reaches half its diagonal; anything else its `radius`.
+        let boxed = def.body.and_then(|b| b.size()).is_some();
+        let key = if boxed { "body" } else { "radius" };
+        let place = if t.has(key) { t.value_span(key, span) } else { at_span };
+        let (body, fix) = if boxed {
+            (
+                format!("a box reaching {radius} metres from its place"),
+                format!("a shorter `length` or `width` (half the diagonal at most {} metres)", 7.5 * cell),
+            )
+        } else {
+            (format!("{radius} metres about its place"), format!("a `radius` of at most {} metres", 7.5 * cell))
+        };
         out.push(
             Diagnostic::new(
                 &codes::TOO_LARGE,
                 format!(
-                    "{who}'s body, {radius} metres about its place, can touch {side} x {side} = {touched} cells, \
-                     more than a free body may ({most})"
+                    "{who}'s body, {body}, can touch {side} x {side} = {touched} cells, more than a free body may \
+                     ({most})"
                 ),
             )
             .at(src, place)
-            .hint(format!("a `radius` of at most {} metres, or larger cells (`[scene] cell = {cell}`)", 7.5 * cell)),
+            .hint(format!("{fix}, or larger cells (`[scene] cell = {cell}`)")),
         );
     }
 }
