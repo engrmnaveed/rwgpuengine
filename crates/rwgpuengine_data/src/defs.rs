@@ -308,6 +308,14 @@ pub fn cell_of(point: [f64; 2], cell: f64) -> [i32; 2] {
     point.map(|v| (v / cell + 0.5).floor().clamp(-FREE_FARTHEST, FREE_FARTHEST) as i32)
 }
 
+/// The most cells along x, or along y, that a free body of `radius` metres
+/// can touch wherever it stands: a span of `2 radius` metres lies on one cell
+/// more than it is long in cells, rounded up. The body's cells are at most
+/// this squared, at any `at` (the limit `FREE_BODY_CELLS` holds it).
+pub fn free_side(radius: f64, cell: f64) -> i64 {
+    ((2.0 * radius / cell).ceil() as i64).saturating_add(1)
+}
+
 /// The cells a free body touches, the circle of `radius` metres about `at`:
 /// the lowest cell and how many along x and y.
 pub fn free_cells(at: [f64; 3], radius: f64, cell: f64) -> ([i32; 2], [i32; 2]) {

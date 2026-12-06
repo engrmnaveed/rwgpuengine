@@ -32,7 +32,7 @@
 //! This file records the cases and holds the tests; the cases are in
 //! `base.rs` (the base project), `files.rs` (a problem of every kind),
 //! `inputs.rs` (the loader tests' inputs), `generated.rs`, `shapes.rs`,
-//! `place.rs` and `limits.rs`, and the pins in `pins.rs`.
+//! `place.rs`, `free.rs` and `limits.rs`, and the pins in `pins.rs`.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -46,6 +46,7 @@ use crate::tests as t;
 
 mod base;
 mod files;
+mod free;
 mod generated;
 mod inputs;
 mod limits;
@@ -55,6 +56,7 @@ mod shapes;
 
 use base::*;
 use files::*;
+use free::*;
 use generated::*;
 use inputs::*;
 use limits::*;
@@ -220,6 +222,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(shape_cases());
     v.extend(turn_cases());
     v.extend(place_cases());
+    v.extend(free_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());

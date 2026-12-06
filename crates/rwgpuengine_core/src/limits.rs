@@ -261,15 +261,16 @@ pub const PREFAB_BYTES_COPIED: Limit = Limit {
     ),
 };
 
-/// Cells a free thing's body touches: moving it enters and leaves each.
+/// Cells a free thing's body can touch: moving it enters and leaves each.
 pub const FREE_BODY_CELLS: Limit = Limit {
-    name: "cells a free body touches",
+    name: "cells a free body can touch",
     value: 256,
     applies: Applies::Load,
     code: Some(&codes::TOO_LARGE),
     doc: crate::cli_text(
-        "Cells of the cell index that a free thing's body (`at` and `radius`) touches (16 x 16): every move of it \
-          leaves and enters each one. A larger `radius`, or a smaller `[scene] cell`, is refused.",
+        "Cells of the cell index that a free thing's body (a circle of `radius`) can touch wherever it stands (16 \
+          x 16, a radius of up to 7.5 cells): every move of it leaves and enters each one. A larger `radius`, or a \
+          smaller `[scene] cell`, is refused.",
     ),
 };
 

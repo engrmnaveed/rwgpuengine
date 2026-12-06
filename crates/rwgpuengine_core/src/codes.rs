@@ -255,8 +255,8 @@ The message says which limit and by how much:
   its entities: each prefab's size, once for every entity made from it;
 - a prefab that a `spawn` places covering more than 256 cells (its
   `footprint`, x by y);
-- a free thing whose body (`at` and `radius`) touches more than 256 cells of
-  the scene's `cell` size;
+- a free thing whose body can touch more than 256 cells wherever it stands (a
+  `radius` of more than 7.5 cells of the scene's `cell` size);
 - a name or a key of more than 128 characters;
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;

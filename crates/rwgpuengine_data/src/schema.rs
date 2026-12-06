@@ -1788,7 +1788,8 @@ pub fn node_point(n: &Node) -> Option<[f64; 3]> {
     let x = items.first()?.as_num()?;
     let y = items.get(1)?.as_num()?;
     let z = items.get(2).and_then(Node::as_num).unwrap_or(0.0);
-    Some([x, y, z])
+    // A point that is not one (NaN, infinite) was reported by its type: none.
+    [x, y, z].iter().all(|v| v.is_finite()).then_some([x, y, z])
 }
 
 /// `[x, y]` or `[x, y, z]` as a position (z defaults to 0).

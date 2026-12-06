@@ -71,7 +71,8 @@ impl System for Stroll {
 }
 
 impl Stroll {
-    /// Say `passes` for the nearest landmark within [`PASS_DISTANCE`], once.
+    /// Say `passes` for a landmark within [`PASS_DISTANCE`] (the first in id
+    /// order, as `near` answers), once while it stays the one in reach.
     fn pass(&self, world: &mut Step, walker: EntityId) {
         let at = world.at(walker);
         let Some(near) = world.near(at, PASS_DISTANCE) else { return };
