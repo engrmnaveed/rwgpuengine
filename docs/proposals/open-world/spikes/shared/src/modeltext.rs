@@ -207,7 +207,7 @@ pub fn color(text: &str) -> Option<[u8; 3]> {
     Some([b(0)?, b(2)?, b(4)?])
 }
 
-const SHAPE_KEYS: [&str; 12] = ["kind", "at", "size", "color", "texture", "turn", "rough", "glow", "sides", "outline", "part", "name"];
+const SHAPE_KEYS: [&str; 14] = ["kind", "at", "size", "color", "texture", "turn", "rough", "glow", "sides", "outline", "part", "name", "sections", "mirror"];
 
 impl Model {
     pub fn parse(text: &str) -> Result<Model, Problem> {
@@ -258,7 +258,37 @@ impl Model {
                         })?,
                         _ => return Err(err(*line, "a shape needs `kind`".into())),
                     };
-                    let size = t.get("size").and_then(|(v, _)| nums::<3>(v)).ok_or_else(|| err(*line, "a shape needs `size = [x, y, z]`".into()))?;
+                    // A loft: `sections = [[x, [y, z], [y, z], ...], ...]`; with `mirror = true` each
+                    // ring is its half at y >= 0, from the bottom middle up to the top middle.
+                    let sections: Vec<(f32, Vec<[f32; 2]>)> = match t.get("sections") {
+                        Some((Value::List(list), l)) => {
+                            let mut out = Vec::new();
+                            for sec in list {
+                                let Value::List(items) = sec else { return Err(err(*l, "a section is `[x, [y, z], [y, z], ...]`".into())) };
+                                let Some(Value::Num(x)) = items.first() else { return Err(err(*l, "a section starts with its x".into())) };
+                                let ring: Option<Vec<[f32; 2]>> = items[1..].iter().map(nums::<2>).collect();
+                                let mut ring = ring.ok_or_else(|| err(*l, "a section's corners are `[y, z]`".into()))?;
+                                if matches!(t.get("mirror"), Some((Value::Num(n), _)) if *n != 0.0) {
+                                    let back: Vec<[f32; 2]> = ring.iter().rev().filter(|p| p[0] > 0.0).map(|p| [-p[0], p[1]]).collect();
+                                    ring.extend(back);
+                                    ring.dedup();
+                                }
+                                out.push((*x as f32, ring));
+                            }
+                            if out.len() < 2 || out.iter().any(|(_, r)| r.len() != out[0].1.len() || r.len() < 3) {
+                                return Err(err(*l, "a loft needs two sections or more, each with the same number of corners (three or more)".into()));
+                            }
+                            out
+                        }
+                        Some((_, l)) => return Err(err(*l, "`sections` must be a list of sections".into())),
+                        None if kind == Kind::Loft => return Err(err(*line, "a loft needs `sections`".into())),
+                        None => Vec::new(),
+                    };
+                    let size = match t.get("size").and_then(|(v, _)| nums::<3>(v)) {
+                        Some(s) => s,
+                        None if kind == Kind::Loft => [1.0; 3],
+                        None => return Err(err(*line, "a shape needs `size = [x, y, z]`".into())),
+                    };
                     if size.iter().any(|s| !(*s > 0.0 && *s <= 1000.0)) {
                         return Err(err(t["size"].1, "each number of `size` must be above 0 and at most 1000".into()));
                     }
@@ -277,7 +307,7 @@ impl Model {
                         None => [200, 200, 200],
                     };
                     let texture = match t.get("texture") {
-                        Some((Value::Str(x), l)) => TEXTURES.iter().position(|(n, _)| n == x).ok_or_else(|| {
+                        Some((Value::Str(x), l)) => crate::tex::index(x).ok_or_else(|| {
                             err(*l, format!("no texture `{x}`; the textures are {}", TEXTURES.map(|(n, _)| n).join(", ")))
                         })? as u32,
                         Some((_, l)) => return Err(err(*l, "`texture` must be a name in quotes".into())),
@@ -320,7 +350,7 @@ impl Model {
                         Some((_, l)) => return Err(err(*l, "`part` must be a name in quotes".into())),
                         None => 0,
                     };
-                    m.shapes.push(Shape { kind, at, size, turn, mat, sides: num("sides", 16.0, 3.0, 64.0)? as u32, outline, part });
+                    m.shapes.push(Shape { kind, at, size, turn, mat, sides: num("sides", 16.0, 3.0, 64.0)? as u32, outline, sections, part });
                 }
                 other => return Err(err(*line, format!("no table `[{other}]`; a model has [model], [[shape]], [[part]] and [light]"))),
             }
@@ -335,7 +365,7 @@ impl Model {
     pub fn mesh(&self) -> Mesh {
         let mut mesh = Mesh::default();
         for s in &self.shapes {
-            mesh.shape(s, TEXTURES[self.materials[s.mat as usize].texture as usize].1);
+            mesh.shape(s, crate::tex::tile(self.materials[s.mat as usize].texture as usize));
         }
         mesh
     }

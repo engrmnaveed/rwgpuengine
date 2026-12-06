@@ -8,7 +8,8 @@ target folder outside the repository (`CARGO_TARGET_DIR=/some/scratch/target`). 
 
 | folder | what it measures | how to run |
 |---|---|---|
-| `shared/` | What the others share: three kinds of number behind one trait (`real.rs`), meshes from shapes (`mesh.rs`), a model as text (`modeltext.rs`), textures made by rule (`tex.rs`), a district from text (`district.rs`), a CPU reference with exact structure and a look from exact operations (`refcpu.rs`), a comparison of two pictures (`compare.rs`). | `cargo test --release` |
+| `shared/` | What the others share: three kinds of number behind one trait (`real.rs`), meshes from shapes (`mesh.rs`), a model as text (`modeltext.rs`), textures made by rule (`tex.rs`), a district from text (`district.rs`), a CPU reference with exact structure and a look from exact operations (`refcpu.rs`), a comparison of two pictures (`compare.rs`); for the levels of realism, the level (`level.rs`), photographed textures (`photo.rs`) and level 2's look (`look2.rs`). | `cargo test --release` |
+| `realism/` | The levels of realism: the fetched files' list, the script that fetches them again, the script that measures every level. | below |
 | `models/` | The text the district is made from: a car, a lamp, a tree, a person, and the district itself. | read by `shared` |
 | `tool/` | `ow`: checks, measures and draws a model with no GPU (shapes as text, or a glTF file); draws the district with the CPU reference; compares two pictures. The three asset runs used it. | `cargo run --release -- help` |
 | `frame/` | The district on wgpu 30.0.2 with the proposed look, natively and in a browser from one code path: what a frame costs feature by feature, the frame's structure against the CPU reference, the look against the CPU reference's and against itself. | native: `cargo run --release -- OUT_DIR`; browser: below |
@@ -16,6 +17,32 @@ target folder outside the repository (`CARGO_TARGET_DIR=/some/scratch/target`). 
 | `motion_rapier/` | The same scenes in a rented library, Rapier 0.36.1 with `enhanced-determinism`. | `cargo run --release` |
 | `game_code/` | The smallest game with Rust code on the engine's `Game` trait: how long an edit takes to show, natively and for wasm32. | `./time.sh` |
 | `sound_count/` | Nothing to build: the crates three audio libraries would add, counted by `cargo tree`. | see its `Cargo.toml` |
+
+## Levels of realism (piece E9)
+
+The same district at rising levels, each adding to the one below, with what each costs; the
+report is [../realism.md](../realism.md). `SPIKE_LEVEL` chooses the level for `frame` and `ow`;
+level 0 is the study's frame, byte for byte, and is what runs when `SPIKE_LEVEL` is not set.
+
+| level | adds | reads |
+|---|---|---|
+| 0 | nothing | nothing |
+| 1 | photographed textures (Poly Haven, CC0) in place of the patterns made by rule, on the same models | `SPIKE_ASSETS` |
+| 2 | the look (`shared/src/look2.rs`, and the same in `frame/src/shader.wgsl`) and detail made by rule on buildings and streets (`shared/src/district.rs`) | `SPIKE_ASSETS` |
+| 3 | cars, people and the tree written again as text, with a `loft` kind (`models/l3/`) | `SPIKE_ASSETS` |
+
+```bash
+realism/fetch.sh /some/scratch/assets                 # 45 JPEG files, 32.4 MB, each checked by its SHA-256
+cd tool && cargo run --release -- realism pack /some/scratch/assets   # decoded once into textures.pack
+SPIKE_LEVEL=2 SPIKE_ASSETS=/some/scratch/assets cargo run --release -- district shot street.png --cam street --time night
+cd ../frame && SPIKE_LEVEL=3 SPIKE_ASSETS=/some/scratch/assets cargo run --release -- OUT_DIR
+realism/measure.sh /some/scratch/assets OUT           # every level: three runs, pictures, the CPU reference against the GPU
+```
+
+`realism/assets.tsv` lists every file with its address, SHA-256, size, licence and authors.
+`SPIKE_PARTS=1` adds the cost of each part of level 2's look; `SPIKE_TIMING_ONLY=1` stops after the
+frame times; `SPIKE_DIFF=1` writes where the GPU's picture is more than 8 levels from the CPU
+reference's; `SPIKE_DEBUG=ao` draws the shadow in corners alone (CPU reference).
 
 ## The frame in a browser
 
@@ -46,6 +73,7 @@ docker run --rm --network none --platform linux/amd64 -v "$CARGO_TARGET_DIR/x86_
 | `SPIKE_BLOCKS=12x10` | `frame` | a city of that many blocks in place of the district of 6 by 5 |
 | `SPIKE_PEOPLE=100,1000,10000` | `frame` | that many more walking people, posed again every frame: the cost table of people only |
 | `SPIKE_KIT=FOLDER` | `frame` | the car, lamp, tree and person from that folder's text (`../records/text-models` are a cold agent's) |
+| `SPIKE_LEVEL=0..3`, `SPIKE_ASSETS=DIR` | `frame`, `ow` | a level of realism and the folder of its fetched files (above) |
 | `RWGPU_BROWSER`, `SPIKE_FLAGS` | `frame/web/run.mjs` | the browser and its flags |
 
 ## On GitHub's runners

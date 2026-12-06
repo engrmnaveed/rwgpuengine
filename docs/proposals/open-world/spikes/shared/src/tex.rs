@@ -24,7 +24,34 @@ pub const TEXTURES: [(&str, f32); 16] = [
     ("dirt", 4.0),
 ];
 
-fn hash(x: u32, y: u32, seed: u32) -> u32 {
+/// Layers that exist from level 1 up (piece E9), after the sixteen above: facades of brick and
+/// of tiles with the same windows, slates for grey roofs, granite for kerbs, sills and steps, and
+/// the clouds the sky of level 2 draws. Level 0 has none of them.
+pub const EXTRA: [&str; 5] = ["windows_brick", "windows_tiles", "slates", "granite", "clouds"];
+
+/// The layer of a texture's name. Names of [`EXTRA`] resolve from level 1 up only.
+pub fn index(name: &str) -> Option<usize> {
+    TEXTURES.iter().position(|(n, _)| *n == name).or_else(|| {
+        if crate::level::get().photos() { EXTRA.iter().position(|n| *n == name).map(|k| TEXTURES.len() + k) } else { None }
+    })
+}
+
+/// A layer's name.
+pub fn name(layer: usize) -> &'static str {
+    if layer < TEXTURES.len() { TEXTURES[layer].0 } else { EXTRA[layer - TEXTURES.len()] }
+}
+
+/// The metres one repeat of a layer covers: the pattern's at level 0, the photograph's from
+/// level 1 up.
+pub fn tile(layer: usize) -> f32 {
+    if crate::level::get().photos() {
+        crate::photo::tile(layer)
+    } else {
+        TEXTURES[layer].1
+    }
+}
+
+pub(crate) fn hash(x: u32, y: u32, seed: u32) -> u32 {
     let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
     h ^= h >> 15;
     h = h.wrapping_mul(0x2C1B_3C6D);
@@ -35,7 +62,7 @@ fn hash(x: u32, y: u32, seed: u32) -> u32 {
 
 /// Smooth noise, 0..=255, that repeats over the texture. `cell` is the size of a lump in pixels
 /// (a power of two).
-fn noise(x: usize, y: usize, cell: usize, seed: u32) -> u32 {
+pub(crate) fn noise(x: usize, y: usize, cell: usize, seed: u32) -> u32 {
     let n = (SIZE / cell) as u32;
     let (cx, cy) = ((x / cell) as u32, (y / cell) as u32);
     let (fx, fy) = ((x % cell * 256 / cell) as u32, (y % cell * 256 / cell) as u32);
@@ -59,7 +86,7 @@ fn grey(v: u32) -> [u8; 4] {
 }
 
 /// One pixel of texture `kind`.
-fn pixel(kind: usize, x: usize, y: usize) -> [u8; 4] {
+pub(crate) fn pixel(kind: usize, x: usize, y: usize) -> [u8; 4] {
     let c = cloud(x, y, kind as u32 * 97);
     match TEXTURES[kind].0 {
         "brick" => {

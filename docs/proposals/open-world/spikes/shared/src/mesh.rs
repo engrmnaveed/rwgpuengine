@@ -112,6 +112,9 @@ pub struct Shape {
     pub sides: u32,
     /// Prism only: the outline in x and z, as fractions of the size, counter-clockwise seen from -y.
     pub outline: Vec<[f32; 2]>,
+    /// Loft only (level 3 of piece E9): cross-sections along x, each its x and its ring of
+    /// corners in y and z, in metres from `at`; every ring has the same number of corners.
+    pub sections: Vec<(f32, Vec<[f32; 2]>)>,
     /// Which moving part of the model the shape belongs to (0: the body).
     pub part: u32,
 }
@@ -125,9 +128,10 @@ pub enum Kind {
     Cone,
     Sphere,
     Prism,
+    Loft,
 }
 
-pub const KINDS: [(&str, Kind); 7] = [
+pub const KINDS: [(&str, Kind); 8] = [
     ("box", Kind::Box),
     ("roof", Kind::Roof),
     ("wedge", Kind::Wedge),
@@ -135,6 +139,7 @@ pub const KINDS: [(&str, Kind); 7] = [
     ("cone", Kind::Cone),
     ("sphere", Kind::Sphere),
     ("prism", Kind::Prism),
+    ("loft", Kind::Loft),
 ];
 
 impl Mesh {
@@ -162,8 +167,9 @@ impl Mesh {
         self.i.extend(o.i.iter().map(|i| i + base));
     }
 
-    /// A flat polygon (a fan from its first corner). `uv` is in metres along the face.
-    fn face(&mut self, xf: &Xf, corners: &[[f32; 3]], mat: u32, tile: f32) {
+    /// A flat polygon (a fan from its first corner). `uv` is in metres along the face, measured
+    /// from the shape's corner moved by `off` (level 2 lines a facade's pieces up with its wall).
+    fn face(&mut self, xf: &Xf, corners: &[[f32; 3]], mat: u32, tile: f32, off: [f32; 3]) {
         let n = norm(cross(sub(corners[1], corners[0]), sub(corners[2], corners[0])));
         // The face's own axes for texture coordinates: u level where it can be, v up.
         let up = if n[2].abs() > 0.99 { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] };
@@ -171,7 +177,8 @@ impl Mesh {
         let v = cross(n, u);
         let base = self.v.len() as u32;
         for c in corners {
-            self.v.push(Vertex { p: xf.point(*c), n: xf.dir(n), uv: [dot(*c, u) / tile, dot(*c, v) / tile], mat, owner: 0 });
+            let t = if off == [0.0; 3] { *c } else { add(*c, off) };
+            self.v.push(Vertex { p: xf.point(*c), n: xf.dir(n), uv: [dot(t, u) / tile, dot(t, v) / tile], mat, owner: 0 });
         }
         for k in 1..corners.len() as u32 - 1 {
             self.i.extend([base, base + k, base + k + 1]);
@@ -180,6 +187,12 @@ impl Mesh {
 
     /// Adds one shape. `tile` is the size in metres of one repeat of its material's texture.
     pub fn shape(&mut self, s: &Shape, tile: f32) {
+        self.shape_uv(s, tile, [0.0; 3]);
+    }
+
+    /// [`Mesh::shape`], with flat faces' texture coordinates measured from the shape's corner
+    /// moved by `off`.
+    pub fn shape_uv(&mut self, s: &Shape, tile: f32, off: [f32; 3]) {
         let [sx, sy, sz] = s.size;
         let mid = [sx / 2.0, sy / 2.0, sz / 2.0];
         let xf = Xf::at(s.at).after(&Xf::turn(s.turn[0], s.turn[1], s.turn[2]).about(mid));
@@ -188,28 +201,28 @@ impl Mesh {
         let p = |x: f32, y: f32, z: f32| [x * sx, y * sy, z * sz];
         match s.kind {
             Kind::Box => {
-                self.face(&xf, &[p(0., 0., 0.), p(0., 1., 0.), p(1., 1., 0.), p(1., 0., 0.)], m, tile);
-                self.face(&xf, &[p(0., 0., 1.), p(1., 0., 1.), p(1., 1., 1.), p(0., 1., 1.)], m, tile);
-                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 0.), p(1., 0., 1.), p(0., 0., 1.)], m, tile);
-                self.face(&xf, &[p(1., 1., 0.), p(0., 1., 0.), p(0., 1., 1.), p(1., 1., 1.)], m, tile);
-                self.face(&xf, &[p(0., 1., 0.), p(0., 0., 0.), p(0., 0., 1.), p(0., 1., 1.)], m, tile);
-                self.face(&xf, &[p(1., 0., 0.), p(1., 1., 0.), p(1., 1., 1.), p(1., 0., 1.)], m, tile);
+                self.face(&xf, &[p(0., 0., 0.), p(0., 1., 0.), p(1., 1., 0.), p(1., 0., 0.)], m, tile, off);
+                self.face(&xf, &[p(0., 0., 1.), p(1., 0., 1.), p(1., 1., 1.), p(0., 1., 1.)], m, tile, off);
+                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 0.), p(1., 0., 1.), p(0., 0., 1.)], m, tile, off);
+                self.face(&xf, &[p(1., 1., 0.), p(0., 1., 0.), p(0., 1., 1.), p(1., 1., 1.)], m, tile, off);
+                self.face(&xf, &[p(0., 1., 0.), p(0., 0., 0.), p(0., 0., 1.), p(0., 1., 1.)], m, tile, off);
+                self.face(&xf, &[p(1., 0., 0.), p(1., 1., 0.), p(1., 1., 1.), p(1., 0., 1.)], m, tile, off);
             }
             Kind::Roof => {
                 // A gable roof: the ridge runs along x.
-                self.face(&xf, &[p(0., 0., 0.), p(0., 1., 0.), p(1., 1., 0.), p(1., 0., 0.)], m, tile);
-                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 0.), p(1., 0.5, 1.), p(0., 0.5, 1.)], m, tile);
-                self.face(&xf, &[p(1., 1., 0.), p(0., 1., 0.), p(0., 0.5, 1.), p(1., 0.5, 1.)], m, tile);
-                self.face(&xf, &[p(0., 1., 0.), p(0., 0., 0.), p(0., 0.5, 1.)], m, tile);
-                self.face(&xf, &[p(1., 0., 0.), p(1., 1., 0.), p(1., 0.5, 1.)], m, tile);
+                self.face(&xf, &[p(0., 0., 0.), p(0., 1., 0.), p(1., 1., 0.), p(1., 0., 0.)], m, tile, off);
+                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 0.), p(1., 0.5, 1.), p(0., 0.5, 1.)], m, tile, off);
+                self.face(&xf, &[p(1., 1., 0.), p(0., 1., 0.), p(0., 0.5, 1.), p(1., 0.5, 1.)], m, tile, off);
+                self.face(&xf, &[p(0., 1., 0.), p(0., 0., 0.), p(0., 0.5, 1.)], m, tile, off);
+                self.face(&xf, &[p(1., 0., 0.), p(1., 1., 0.), p(1., 0.5, 1.)], m, tile, off);
             }
             Kind::Wedge => {
                 // A ramp: it rises along +x.
-                self.face(&xf, &[p(0., 0., 0.), p(0., 1., 0.), p(1., 1., 0.), p(1., 0., 0.)], m, tile);
-                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 1.), p(1., 1., 1.), p(0., 1., 0.)], m, tile);
-                self.face(&xf, &[p(1., 0., 0.), p(1., 1., 0.), p(1., 1., 1.), p(1., 0., 1.)], m, tile);
-                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 0.), p(1., 0., 1.)], m, tile);
-                self.face(&xf, &[p(1., 1., 0.), p(0., 1., 0.), p(1., 1., 1.)], m, tile);
+                self.face(&xf, &[p(0., 0., 0.), p(0., 1., 0.), p(1., 1., 0.), p(1., 0., 0.)], m, tile, off);
+                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 1.), p(1., 1., 1.), p(0., 1., 0.)], m, tile, off);
+                self.face(&xf, &[p(1., 0., 0.), p(1., 1., 0.), p(1., 1., 1.), p(1., 0., 1.)], m, tile, off);
+                self.face(&xf, &[p(0., 0., 0.), p(1., 0., 0.), p(1., 0., 1.)], m, tile, off);
+                self.face(&xf, &[p(1., 1., 0.), p(0., 1., 0.), p(1., 1., 1.)], m, tile, off);
             }
             Kind::Cylinder | Kind::Cone => {
                 let n = s.sides.clamp(3, 64);
@@ -233,10 +246,10 @@ impl Mesh {
                     }
                 }
                 let bottom: Vec<[f32; 3]> = (0..n as usize).rev().map(|k| rim(k, 0.0)).collect();
-                self.face(&xf, &bottom, m, tile);
+                self.face(&xf, &bottom, m, tile, off);
                 if !cone {
                     let top: Vec<[f32; 3]> = (0..n as usize).map(|k| rim(k, 1.0)).collect();
-                    self.face(&xf, &top, m, tile);
+                    self.face(&xf, &top, m, tile, off);
                 }
             }
             Kind::Sphere => {
@@ -267,24 +280,87 @@ impl Mesh {
                     }
                 }
             }
+            Kind::Loft => self.loft(s, &xf, m, tile),
             Kind::Prism => {
                 // The outline lies in x and z and is pushed through along y.
                 let o: Vec<[f32; 2]> = if s.outline.len() >= 3 { s.outline.clone() } else { vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]] };
                 let n = o.len();
                 for k in 0..n {
                     let (a, b) = (o[k], o[(k + 1) % n]);
-                    self.face(&xf, &[p(a[0], 0., a[1]), p(a[0], 1., a[1]), p(b[0], 1., b[1]), p(b[0], 0., b[1])], m, tile);
+                    self.face(&xf, &[p(a[0], 0., a[1]), p(a[0], 1., a[1]), p(b[0], 1., b[1]), p(b[0], 0., b[1])], m, tile, off);
                 }
                 for tri in ears(&o) {
                     let near: Vec<[f32; 3]> = tri.iter().map(|&k| p(o[k][0], 0., o[k][1])).collect();
                     let far: Vec<[f32; 3]> = tri.iter().rev().map(|&k| p(o[k][0], 1., o[k][1])).collect();
-                    self.face(&xf, &near, m, tile);
-                    self.face(&xf, &far, m, tile);
+                    self.face(&xf, &near, m, tile, off);
+                    self.face(&xf, &far, m, tile, off);
                 }
             }
         }
         for v in &mut self.v[first..] {
             v.owner = s.part;
+        }
+    }
+}
+
+impl Mesh {
+    /// A loft: rings of corners along x joined by quads, with normals averaged over the
+    /// neighbours so that the surface reads as round, and both ends closed.
+    fn loft(&mut self, s: &Shape, xf: &Xf, m: u32, tile: f32) {
+        let rings: Vec<Vec<[f32; 3]>> = s.sections.iter().map(|(x, ring)| ring.iter().map(|p| [*x, p[0], p[1]]).collect()).collect();
+        let (ns, nr) = (rings.len(), rings.first().map_or(0, Vec::len));
+        if ns < 2 || nr < 3 {
+            return;
+        }
+        let p = |i: usize, j: usize| rings[i][j % nr];
+        let centre = |i: usize| {
+            let c = rings[i].iter().fold([0.0; 3], |a, q| add(a, *q));
+            scale(c, 1.0 / nr as f32)
+        };
+        let base = self.v.len() as u32;
+        for i in 0..ns {
+            let mut around = 0.0;
+            for j in 0..nr {
+                let t_ring = sub(p(i, j + 1), p(i, j + nr - 1));
+                let t_x = sub(p((i + 1).min(ns - 1), j), p(i.saturating_sub(1), j));
+                let mut n = norm(cross(t_x, t_ring));
+                if dot(n, sub(p(i, j), centre(i))) < 0.0 {
+                    n = scale(n, -1.0);
+                }
+                if j > 0 {
+                    let d = sub(p(i, j), p(i, j - 1));
+                    around += dot(d, d).sqrt();
+                }
+                self.v.push(Vertex { p: xf.point(p(i, j)), n: xf.dir(n), uv: [around / tile, p(i, j)[0] / tile], mat: m, owner: 0 });
+            }
+        }
+        for i in 0..ns - 1 {
+            for j in 0..nr {
+                let (a, b) = (base + (i * nr + j) as u32, base + (i * nr + (j + 1) % nr) as u32);
+                let (c, d) = (b + nr as u32, a + nr as u32);
+                // Wound so that the face looks outward, away from the ring's middle.
+                let fnrm = cross(sub(p(i + 1, j), p(i, j)), sub(p(i, j + 1), p(i, j)));
+                if dot(fnrm, sub(p(i, j), centre(i))) >= 0.0 {
+                    self.i.extend([a, d, c, a, c, b]);
+                } else {
+                    self.i.extend([a, b, c, a, c, d]);
+                }
+            }
+        }
+        // The two ends, flat.
+        for (i, outward) in [(0usize, -1.0f32), (ns - 1, 1.0)] {
+            let o: Vec<[f32; 2]> = rings[i].iter().map(|q| [q[1], q[2]]).collect();
+            let area: f32 = (0..nr).map(|k| o[k][0] * o[(k + 1) % nr][1] - o[(k + 1) % nr][0] * o[k][1]).sum();
+            let order: Vec<usize> = if area > 0.0 { (0..nr).collect() } else { (0..nr).rev().collect() };
+            let ccw: Vec<[f32; 2]> = order.iter().map(|&k| o[k]).collect();
+            for tri in ears(&ccw) {
+                // Counter-clockwise in (y, z) faces +x; the back end turns it round.
+                let mut c: Vec<[f32; 3]> = tri.iter().map(|&k| rings[i][order[k]]).collect();
+                if outward < 0.0 {
+                    c.reverse();
+                }
+                self.face(xf, &c, m, tile, [0.0; 3]);
+            }
         }
     }
 }

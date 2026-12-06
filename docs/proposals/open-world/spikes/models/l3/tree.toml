@@ -1,0 +1,136 @@
+# Level 3 (piece E9): a street tree of about 8 m, a plane tree's shape: a trunk that forks into three
+# boughs, and a crown of leafy lumps of several sizes, darker ones inside for depth. The study's tree
+# was a trunk and three balls.
+[model]
+name = "tree"
+
+[[shape]]            # the trunk
+kind = "cylinder"
+at = [-0.19, -0.19, 0]
+size = [0.38, 0.38, 2.9]
+color = "#7a6a58"
+texture = "bark"
+sides = 10
+
+[[shape]]            # three boughs, leaning out
+kind = "cylinder"
+at = [-0.11, -0.11, 2.5]
+size = [0.22, 0.22, 2.6]
+turn = [0, 24, 0]
+color = "#7a6a58"
+texture = "bark"
+sides = 8
+
+[[shape]]
+kind = "cylinder"
+at = [-0.11, -0.11, 2.5]
+size = [0.22, 0.22, 2.5]
+turn = [120, 26, 0]
+color = "#7a6a58"
+texture = "bark"
+sides = 8
+
+[[shape]]
+kind = "cylinder"
+at = [-0.11, -0.11, 2.5]
+size = [0.20, 0.20, 2.4]
+turn = [240, 22, 0]
+color = "#7a6a58"
+texture = "bark"
+sides = 8
+
+[[shape]]            # the crown's dark heart
+kind = "sphere"
+at = [-1.9, -1.9, 3.6]
+size = [3.8, 3.8, 3.4]
+color = "#2f5426"
+texture = "leaves"
+sides = 12
+
+[[shape]]            # leafy lumps round it
+kind = "sphere"
+at = [0.2, -0.9, 3.9]
+size = [2.4, 2.2, 2.0]
+color = "#4f8a3a"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-2.5, -1.2, 3.8]
+size = [2.3, 2.4, 2.1]
+color = "#4a8236"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-1.0, 0.4, 3.7]
+size = [2.4, 2.3, 2.2]
+color = "#568f3e"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-1.2, -2.6, 3.6]
+size = [2.3, 2.2, 2.0]
+color = "#457c34"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-0.4, -1.4, 5.2]
+size = [2.2, 2.2, 2.0]
+color = "#5c9a42"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-2.1, -0.4, 5.0]
+size = [2.0, 2.1, 1.9]
+color = "#52913d"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [-1.5, -1.4, 6.0]
+size = [2.0, 2.0, 1.8]
+color = "#62a046"
+texture = "leaves"
+sides = 12
+
+[[shape]]
+kind = "sphere"
+at = [0.8, 0.2, 4.6]
+size = [1.5, 1.5, 1.4]
+color = "#4d8838"
+texture = "leaves"
+sides = 10
+
+[[shape]]
+kind = "sphere"
+at = [-3.0, 0.3, 4.4]
+size = [1.5, 1.4, 1.4]
+color = "#4b8536"
+texture = "leaves"
+sides = 10
+
+[[shape]]
+kind = "sphere"
+at = [-0.6, 1.2, 4.9]
+size = [1.4, 1.4, 1.3]
+color = "#5a973f"
+texture = "leaves"
+sides = 10
+
+[[shape]]
+kind = "sphere"
+at = [-0.9, -3.2, 4.8]
+size = [1.5, 1.4, 1.3]
+color = "#4e8a39"
+texture = "leaves"
+sides = 10
