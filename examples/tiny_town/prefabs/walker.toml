@@ -1,0 +1,22 @@
+doc = "A person who walks free, off the grid (`at` in the scene, ADR 0035), moved by game code (system `stroll`, src/lib.rs): from stop to stop at `speed` metres a step, facing where it goes. Its arm points along its heading."
+radius = 0.2
+props = { speed = 0.04, next = 1, stops = 1, passed = -1 }
+
+[[shape]]
+kind = "box"
+at = [0.38, 0.38, 0]
+size = [0.24, 0.24, 0.42]
+color = "#d9534f"
+
+[[shape]]
+kind = "box"
+at = [0.41, 0.41, 0.42]
+size = [0.18, 0.18, 0.18]
+color = "#f1c9a5"
+
+# The arm, held out ahead (+x at heading 0).
+[[shape]]
+kind = "box"
+at = [0.62, 0.45, 0.26]
+size = [0.16, 0.1, 0.08]
+color = "#b8433f"

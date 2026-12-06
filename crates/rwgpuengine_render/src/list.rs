@@ -179,6 +179,10 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
             continue;
         }
         seq += 1;
+        if e.free.is_some() {
+            free_thing(world, e, seq, &mut instances, &mut cards, &mut models);
+            continue;
+        }
         let [x, y, z] = e.pos;
         let cell = e.cell();
         let [fw, fh] = e.footprint;
@@ -215,10 +219,12 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
             let turn = e.turn % 4;
             let slot = &mut model_of[e.shapes.unwrap_or(0) as usize][turn as usize];
             // The same list in another footprint is another model (rare: one more is looked for).
-            let fits = |m: &Model| Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.turn == turn;
+            let fits = |m: &Model| {
+                Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.turn == turn && m.heading.is_none()
+            };
             if !models.get(*slot as usize).is_some_and(fits) {
                 *slot = models.iter().position(fits).unwrap_or_else(|| {
-                    models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn });
+                    models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn, heading: None });
                     models.len() - 1
                 }) as u32;
             }
@@ -229,6 +235,64 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
         // A sprite and a label stand at the middle of the entity's footprint,
         // on top of its block and its shapes (inside them they could not be seen).
         let anchor = [x + (fw - 1) as f32 / 2.0, y + (fh - 1) as f32 / 2.0, top];
+        cards_of(e, cell, anchor, seq, &mut cards);
+    }
+    RenderList {
+        view: *view,
+        camera: *camera,
+        light: Light::DEFAULT,
+        instances,
+        cards,
+        overlay: draw::overlay(world, include_disabled),
+        models,
+    }
+}
+
+/// A free thing (ADR 0035): its shapes as a model turned to its heading,
+/// in the square about its point that holds them at every heading, and its
+/// sprite and label standing on its point.
+fn free_thing(
+    world: &World,
+    e: &rwgpuengine_sim::Entity,
+    seq: u32,
+    instances: &mut Vec<Instance>,
+    cards: &mut Vec<Card>,
+    models: &mut Vec<Model>,
+) {
+    let Some(f) = &e.free else { return };
+    let [x, y, z] = e.pos;
+    let cell = e.cell();
+    let mut top = z;
+    if let Some(shapes) = e.shapes.and_then(|n| world.shapes.get(n as usize)) {
+        let heading = Some(f.heading);
+        let fits = |m: &Model| Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.heading == heading;
+        let slot = models.iter().position(fits).unwrap_or_else(|| {
+            models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn: 0, heading });
+            models.len() - 1
+        });
+        let half = crate::model::free_half(e.footprint) as f32;
+        let height = models[slot].height();
+        instances.push(Instance {
+            entity: Some(e.id),
+            part: Part::Shape(shapes[0].kind),
+            cell,
+            enabled: e.enabled,
+            mesh: Mesh::Model(slot as u32),
+            pos: [x - half, y - half, z],
+            size: [2.0 * half, 2.0 * half, height],
+            color: Rgba::WHITE,
+            top: Rgba::WHITE,
+            layer: 0,
+            seq,
+        });
+        top = z + height;
+    }
+    cards_of(e, cell, [x, y, top], seq, cards);
+}
+
+/// An entity's sprite and label, standing at `anchor`.
+fn cards_of(e: &rwgpuengine_sim::Entity, cell: [i32; 2], anchor: [f32; 3], seq: u32, cards: &mut Vec<Card>) {
+    {
         if let Some(s) = &e.sprite {
             // The sprite stands on the anchor: bottom edge there, centered.
             cards.push(Card {
@@ -260,14 +324,5 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
                 seq,
             });
         }
-    }
-    RenderList {
-        view: *view,
-        camera: *camera,
-        light: Light::DEFAULT,
-        instances,
-        cards,
-        overlay: draw::overlay(world, include_disabled),
-        models,
     }
 }

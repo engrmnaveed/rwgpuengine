@@ -21,6 +21,10 @@ impl World {
                 h.str(&t.name).bool(t.build);
             }
         }
+        // Metres a cell, where it is not 1 (older scenes keep their hashes).
+        if self.cell != 1.0 {
+            h.u8(0xA2).f64(self.cell);
+        }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.
         if !self.shapes.is_empty() {
@@ -82,6 +86,10 @@ impl World {
             }
             if e.turn != 0 {
                 h.u8(14).u8(e.turn);
+            }
+            // A free thing's place, heading and body (ADR 0035), only where there is one.
+            if let Some(f) = &e.free {
+                h.u8(15).f64(f.at[0]).f64(f.at[1]).f64(f.at[2]).f64(f.heading).f64(f.radius);
             }
             for (k, v) in &e.props {
                 h.str(k);

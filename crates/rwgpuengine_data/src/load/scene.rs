@@ -213,6 +213,7 @@ fn build(path: &str, parsed: &Parsed, r: Resolved) -> SceneDef {
         connections: r.connections.into_iter().map(|c| c.def).collect(),
         templates: r.templates,
         systems: meta.strs("systems"),
+        cell: meta.num("cell"),
         systems_span: parsed
             .root
             .table("scene")

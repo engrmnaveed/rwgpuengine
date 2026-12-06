@@ -42,6 +42,13 @@ pub fn entity_json(world: &World, e: &Entity) -> Json {
     if e.turn != 0 {
         j.set("turn", e.turn as u32 * 90);
     }
+    // A free thing (ADR 0035): its point in metres, printed as the shortest
+    // text that reads back as the same number, its heading and its body.
+    if let Some(f) = &e.free {
+        j.set("at", Json::Arr(f.at.iter().map(|v| Json::from(*v)).collect()));
+        j.set("heading", f.heading);
+        j.set("radius", f.radius);
+    }
     if e.pushable {
         j.set("pushable", true);
     }

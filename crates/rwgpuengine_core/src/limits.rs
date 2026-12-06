@@ -140,6 +140,19 @@ pub const ROAD_CELLS_PER_STEP: Limit = Limit {
     ),
 };
 
+/// Cells the questions "who is near this point" look at in one step (ADR 0035).
+pub const NEAR_CELLS_PER_STEP: Limit = Limit {
+    name: "cells searched for near things per step",
+    value: 250_000,
+    applies: Applies::Step,
+    code: Some(&codes::NEAR_LIMIT),
+    doc: crate::cli_text(
+        "Cells of the cell index that game code's questions \"who is within this distance of this point\" look at \
+          in one step (a question looks at the cells its circle touches, and one more all round). Past it, the \
+          question answers nothing for the rest of the step.",
+    ),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -248,6 +261,18 @@ pub const PREFAB_BYTES_COPIED: Limit = Limit {
     ),
 };
 
+/// Cells a free thing's body touches: moving it enters and leaves each.
+pub const FREE_BODY_CELLS: Limit = Limit {
+    name: "cells a free body touches",
+    value: 256,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Cells of the cell index that a free thing's body (`at` and `radius`) touches (16 x 16): every move of it \
+          leaves and enters each one. A larger `radius`, or a smaller `[scene] cell`, is refused.",
+    ),
+};
+
 /// Cells a copy that a `spawn` places may cover: placing it looks at each.
 pub const SPAWNED_CELLS: Limit = Limit {
     name: "cells of a spawned copy",
@@ -339,6 +364,7 @@ pub const ALL: &[&Limit] = &[
     &COVERED_CELLS,
     &PREFAB_BYTES_COPIED,
     &SPAWNED_CELLS,
+    &FREE_BODY_CELLS,
     &NAME_CHARS,
     &PLAYTEST_TABLES,
     &SHAPES_IN_A_LIST,
@@ -351,6 +377,7 @@ pub const ALL: &[&Limit] = &[
     &ENTITIES,
     &TAPS_PER_STEP,
     &ROAD_CELLS_PER_STEP,
+    &NEAR_CELLS_PER_STEP,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

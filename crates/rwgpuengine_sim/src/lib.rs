@@ -29,6 +29,8 @@ pub const REBUILD_PROBE: Option<&str> = option_env!("RWGPU_REBUILD_PROBE");
 #[cfg(test)]
 mod equivalence;
 #[cfg(test)]
+mod free_tests;
+#[cfg(test)]
 mod oracle;
 #[cfg(test)]
 mod place_tests;

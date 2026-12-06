@@ -106,6 +106,8 @@ pub struct SceneDef {
     pub systems: Vec<String>,
     /// Where `systems` is written, for diagnostics.
     pub systems_span: Span,
+    /// Metres a cell (`[scene] cell`; 1 when not written).
+    pub cell: f64,
 }
 
 /// As derived, with `systems` only where there are some: the loader's oracle
@@ -125,6 +127,9 @@ impl std::fmt::Debug for SceneDef {
             .field("templates", &self.templates);
         if !self.systems.is_empty() {
             d.field("systems", &self.systems).field("systems_span", &self.systems_span);
+        }
+        if self.cell != 1.0 {
+            d.field("cell", &self.cell);
         }
         d.finish()
     }
@@ -282,6 +287,33 @@ pub struct EntityDef {
     /// Its prefab's `place` rules: where a `spawn` may put a copy. Every
     /// one must hold. Decoded once per prefab and shared by its entities.
     pub place: Option<Arc<[PlaceDef]>>,
+    /// `at`: it stands free, off the grid, at this point in metres (ADR 0035).
+    pub at: Option<[f64; 3]>,
+    /// `heading`, as written (degrees; a free thing's).
+    pub heading: Option<f64>,
+    /// `radius`, as written (metres; a free thing's body).
+    pub radius: Option<f64>,
+}
+
+/// A free thing's body when its `radius` is not written, in metres.
+pub const DEFAULT_RADIUS: f64 = 0.25;
+
+/// The farthest a free thing may stand from the origin, in cells: its cells
+/// stay well inside the integers.
+pub const FREE_FARTHEST: f64 = (1u32 << 30) as f64;
+
+/// The cell a point in metres lies in, with cells of `cell` metres: cell
+/// [x, y] is the square whose middle is at [x, y] times `cell` (ADR 0035).
+pub fn cell_of(point: [f64; 2], cell: f64) -> [i32; 2] {
+    point.map(|v| (v / cell + 0.5).floor().clamp(-FREE_FARTHEST, FREE_FARTHEST) as i32)
+}
+
+/// The cells a free body touches, the circle of `radius` metres about `at`:
+/// the lowest cell and how many along x and y.
+pub fn free_cells(at: [f64; 3], radius: f64, cell: f64) -> ([i32; 2], [i32; 2]) {
+    let lo = cell_of([at[0] - radius, at[1] - radius], cell);
+    let hi = cell_of([at[0] + radius, at[1] + radius], cell);
+    (lo, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1])
 }
 
 /// One rule of a prefab's `place`, its names as written (resolved against
@@ -328,6 +360,16 @@ impl std::fmt::Debug for EntityDef {
         }
         if let Some(place) = &self.place {
             d.field("place", place);
+        }
+        // Only where written: an entity on cells reads as it always did.
+        if let Some(at) = &self.at {
+            d.field("at", at);
+        }
+        if let Some(h) = &self.heading {
+            d.field("heading", h);
+        }
+        if let Some(r) = &self.radius {
+            d.field("radius", r);
         }
         d.finish()
     }
@@ -962,7 +1004,7 @@ pub enum InputKind {
     Camera(CameraMove),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ExpectDef {
     pub frame: Option<u64>,
     pub entity: Option<String>,
@@ -990,6 +1032,44 @@ pub struct ExpectDef {
     /// Span of the `entity` value (or the table), for messages.
     pub span: Span,
     pub line: usize,
+    /// A free thing's expected point in metres, exactly (ADR 0035).
+    pub at: Option<[f64; 3]>,
+    /// A free thing's expected heading in degrees, exactly.
+    pub heading: Option<f64>,
+}
+
+/// As derived, with `at` and `heading` only where written: the loader's
+/// oracle pins hash this text.
+impl std::fmt::Debug for ExpectDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ExpectDef");
+        d.field("frame", &self.frame)
+            .field("entity", &self.entity)
+            .field("pos", &self.pos)
+            .field("enabled", &self.enabled)
+            .field("solid", &self.solid)
+            .field("props", &self.props)
+            .field("text", &self.text)
+            .field("prefab", &self.prefab)
+            .field("count", &self.count)
+            .field("event", &self.event)
+            .field("signal", &self.signal)
+            .field("reason", &self.reason)
+            .field("other", &self.other)
+            .field("changed", &self.changed)
+            .field("at_least", &self.at_least)
+            .field("at_most", &self.at_most)
+            .field("other_span", &self.other_span)
+            .field("span", &self.span)
+            .field("line", &self.line);
+        if let Some(at) = &self.at {
+            d.field("at", at);
+        }
+        if let Some(h) = &self.heading {
+            d.field("heading", h);
+        }
+        d.finish()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1188,6 +1268,9 @@ pub(crate) fn decode_entity(
         shapes,
         turn: quarter_turns(f.int("turn")),
         place,
+        at: f.opt_point("at"),
+        heading: f.opt_num("heading"),
+        radius: f.opt_num("radius"),
     }
 }
 
@@ -1329,6 +1412,8 @@ pub(crate) fn decode_expect(t: &Table, span: Span, line: usize) -> ExpectDef {
         other_span: t.value_span("other", span),
         span: t.value_span("entity", span),
         line,
+        at: e.opt_point("at"),
+        heading: e.opt_num("heading"),
     }
 }
 

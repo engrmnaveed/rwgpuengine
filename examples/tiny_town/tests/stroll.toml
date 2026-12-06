@@ -1,0 +1,98 @@
+[test]
+doc = "A walker crossing Tiny Town off the grid (ADR 0035): it stands free (`at`, metres) and walks from stop to stop at any angle, facing where it goes, past the house, the trees, the well and the boulders that stand on cells. Its places and headings are exact: the numbers `inspect` prints read back as the same f64."
+scene = "scenes/stroll.toml"
+frames = 400
+
+# ---- to stop 1 on the west shore, then north-east toward stop 2 past the boulder
+
+[[expect]]
+frame = 38
+entity = "walker"
+event = "custom"
+signal = "arrives"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 60
+entity = "walker"
+at = [2.3040000000000007, 2.8719999999999994, 0]
+heading = -36.86989764584401
+props = { next = 2 }
+
+[[expect]]
+frame = 48
+entity = "walker"
+event = "custom"
+signal = "passes"
+other = "house"
+at_most = 0
+
+# ---- past the house (its cells' edge within 0.6 metres) and a tree
+
+[[expect]]
+frame = 100
+entity = "walker"
+at = [3.584000000000002, 1.9119999999999986, 0]
+
+[[expect]]
+frame = 101
+entity = "walker"
+event = "custom"
+signal = "passes"
+other = "house"
+
+# ---- south-east to stop 3, then south-west at 129.8 degrees past a boulder and a tree
+
+[[expect]]
+frame = 170
+entity = "walker"
+at = [5.214116171783233, 2.8603893292511966, 0]
+heading = 62.44718842328223
+props = { next = 3 }
+
+[[expect]]
+frame = 250
+entity = "walker"
+at = [4.089164816791833, 5.4130022198497985, 0]
+heading = 129.80557109226507
+props = { next = 4 }
+
+# ---- past the well to stop 5, and round to stop 1 again
+
+[[expect]]
+frame = 291
+entity = "walker"
+event = "custom"
+signal = "passes"
+other = "well"
+
+[[expect]]
+frame = 330
+entity = "walker"
+at = [1.5752124294429433, 4.711498818736417, 0]
+heading = -147.52880770915166
+
+[[expect]]
+entity = "walker"
+event = "custom"
+signal = "arrives"
+at_least = 6
+at_most = 6
+
+[[expect]]
+entity = "walker"
+event = "custom"
+signal = "passes"
+at_least = 7
+at_most = 7
+
+# The things on cells stay where they are.
+[[expect]]
+prefab = "boulder"
+pos = [5, 5]
+count = 1
+
+[[shot]]
+frame = 250
+reference = "tests/refs/stroll.png"

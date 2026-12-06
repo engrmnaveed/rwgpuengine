@@ -46,6 +46,7 @@ pub use rwgpuengine_core::rng::Rng;
 pub use rwgpuengine_data::PropValue;
 pub use rwgpuengine_runtime::Session;
 pub use rwgpuengine_sim::code::{Game, Phase, Roads, Step, System};
+pub use rwgpuengine_sim::world::Free;
 pub use rwgpuengine_sim::{ActionSet, Entity, EntityId, EventKind, InputFrame, Refusal, Tap, Way, World};
 
 /// The game's own command: the engine's whole command line (`rwgpu`) with

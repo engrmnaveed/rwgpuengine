@@ -38,10 +38,13 @@ const MOVER: u16 = 1 << 5;
 const PATROL: u16 = 1 << 6;
 const WANDER: u16 = 1 << 7;
 const TRIGGER: u16 = 1 << 8;
+/// It stands free (ADR 0035): entered in every cell its body touches, and
+/// asked about only by "who is near"; it blocks nothing and takes no cell.
+const FREE: u16 = 1 << 9;
 /// What holds a plate ([`Entity::holds_plates`]).
 const WEIGHT: u16 = ACTOR | PUSHABLE;
 /// The bits that decide, with the cell and the footprint, where an entity is entered.
-const PLACED_BY: u16 = ENABLED | BODY | WEIGHT;
+const PLACED_BY: u16 = ENABLED | BODY | WEIGHT | FREE;
 
 const NO_PREFAB: u32 = u32::MAX;
 
@@ -71,7 +74,12 @@ impl Fact {
     /// An entity the index has not been told about: nowhere, nothing.
     const UNKNOWN: Fact = Fact { cell: [0, 0], footprint: [0, 0], prefab: NO_PREFAB, bits: 0 };
 
-    fn of(e: &Entity, prefab: u32) -> Fact {
+    fn of(e: &Entity, prefab: u32, cell: f64) -> Fact {
+        if let Some(f) = &e.free {
+            let (lo, size) = rwgpuengine_data::free_cells(f.at, f.radius, cell);
+            let bits = if e.enabled { ENABLED | FREE } else { FREE };
+            return Fact { cell: lo, footprint: size, prefab, bits };
+        }
         let actor = e.mover.is_some() || e.patrol.is_some() || e.wander.is_some();
         let drawn =
             e.tile.is_some() || e.block.is_some() || e.shapes.is_some() || e.sprite.is_some() || e.label.is_some();
@@ -112,7 +120,7 @@ impl Fact {
         let [x, y] = self.cell;
         let mut on_its_cell = false;
         // A footprint that would pass the largest cell covers nothing, as in `covers`.
-        if self.has(BODY)
+        if (self.has(BODY) || self.has(FREE))
             && let (Some(x1), Some(y1)) = (x.checked_add(self.footprint[0]), y.checked_add(self.footprint[1]))
         {
             for cy in y..y1 {
@@ -147,6 +155,8 @@ pub(super) struct Index {
     members: Vec<Vec<EntityId>>,
     /// The prefabs that are roads, by number (the game's road network).
     roads: Vec<u32>,
+    /// Metres a cell: where free things' bodies are entered.
+    cell: f64,
     /// How many times something about a copy of a road prefab changed: its
     /// cells, whether it is enabled, or whether it is a road at all. The
     /// road network keeps its distance fields while this stays the same.
@@ -167,7 +177,7 @@ pub struct IndexStats {
 impl Index {
     /// The index of these entities. `ground` is the ground's size, if the
     /// world has one: its cells are an array, all others a sorted map.
-    pub fn build(entities: &[Entity], ground: Option<[i32; 2]>) -> Index {
+    pub fn build(entities: &[Entity], ground: Option<[i32; 2]>, cell: f64) -> Index {
         let cells = match ground {
             Some(size) => Cells::new(Some(size)),
             None => Self::cells_without_ground(entities),
@@ -180,6 +190,7 @@ impl Index {
             copies: Vec::new(),
             members: Vec::new(),
             roads: Vec::new(),
+            cell,
             road_changes: 0,
         };
         for e in entities {
@@ -273,7 +284,7 @@ impl Index {
     /// changed: where it is, whether it is enabled, what it is.
     pub fn resync(&mut self, id: EntityId, e: &Entity) {
         let prefab = self.prefab_number(e);
-        let new = Fact::of(e, prefab);
+        let new = Fact::of(e, prefab, self.cell);
         let old = self.facts[id as usize];
         if new == old {
             return;
@@ -375,6 +386,24 @@ impl Index {
             let f = self.facts[*id as usize];
             f.has(BODY) && f.covers(cell) && prefabs.contains(&f.prefab)
         })
+    }
+
+    /// Who is entered on the cells from `lo` to `hi` (both included): the
+    /// things there, free or on cells, each once, in id order. The candidates
+    /// for "who is near"; the caller measures each.
+    pub fn on_cells(&self, lo: [i32; 2], hi: [i32; 2]) -> Vec<EntityId> {
+        let mut out = Vec::new();
+        for y in lo[1]..=hi[1] {
+            for x in lo[0]..=hi[0] {
+                out.extend(self.cells.at([x, y]).filter(|id| {
+                    let f = self.facts[*id as usize];
+                    f.has(BODY) || f.has(FREE)
+                }));
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 
     /// The number of a prefab the index has seen a copy of.

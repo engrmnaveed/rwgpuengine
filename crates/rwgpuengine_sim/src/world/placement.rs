@@ -286,7 +286,7 @@ impl World {
                 let mut def = template;
                 def.pos = [at[0] as f32, at[1] as f32, def.pos[2]];
                 def.turn = turn;
-                self.entities.0.push(make_entity(id, &def, shapes));
+                self.entities.0.push(make_entity(id, &def, shapes, self.cell));
                 self.index.enter(&self.entities[id as usize]);
                 let who = self.describe(id);
                 let cells_json: Vec<Json> = cells.iter().map(|c| Json::from(*c)).collect();

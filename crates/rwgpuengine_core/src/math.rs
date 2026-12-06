@@ -87,9 +87,110 @@ fn series(deg: f64) -> (f64, f64) {
     (x * (1.0 + s), 1.0 + c)
 }
 
+const DEG_PER_RAD: f64 = 57.295_779_513_082_32;
+
+/// The angle of the point (x, y) seen from the origin, in degrees, from +x
+/// toward +y: in -180..=180, as the platform's `atan2` would give it, but
+/// the same bits on every machine (ADR 0005, ADR 0035). A heading toward a
+/// point: `atan2_deg(to[1] - from[1], to[0] - from[0])`.
+///
+/// Exact along the axes and the diagonals (0, ±45, ±90, ±135, 180), so a
+/// thing walking along a road or a diagonal turns by whole numbers.
+/// Elsewhere the error is below 1e-13 degrees. `atan2_deg(0, 0)` is 0.
+pub fn atan2_deg(y: f64, x: f64) -> f64 {
+    if !x.is_finite() || !y.is_finite() || (x == 0.0 && y == 0.0) {
+        return 0.0;
+    }
+    let (ax, ay) = (x.abs(), y.abs());
+    // The angle in the first quadrant, 0..=90.
+    let a = if ay == 0.0 {
+        0.0
+    } else if ax == 0.0 {
+        90.0
+    } else if ay == ax {
+        45.0
+    } else if ay < ax {
+        atan_unit(ay / ax) * DEG_PER_RAD
+    } else {
+        90.0 - atan_unit(ax / ay) * DEG_PER_RAD
+    };
+    let a = if x < 0.0 { 180.0 - a } else { a };
+    // Adding 0.0 turns a negative zero into zero.
+    (if y < 0.0 { -a } else { a }) + 0.0
+}
+
+/// The arc tangent of `t` in 0..=1, in radians, from exact operations: past
+/// tan(22.5°) it is 45° less the arc tangent of (1 - t) / (1 + t); then one
+/// halving of the angle (u / (1 + sqrt(1 + u²))) leaves at most 0.2, where
+/// the series, summed from its smallest term, needs 13 terms.
+fn atan_unit(t: f64) -> f64 {
+    const QUARTER_PI: f64 = std::f64::consts::FRAC_PI_4;
+    let (base, u, sign) = if t > TAN_22_5 { (QUARTER_PI, (1.0 - t) / (1.0 + t), -1.0) } else { (0.0, t, 1.0) };
+    let half = u / (1.0 + (1.0 + u * u).sqrt());
+    let h2 = half * half;
+    // 1 - h²/3 + h⁴/5 - ..., from the term of h²⁴.
+    let mut sum = 0.0;
+    for k in (1..13).rev() {
+        let term = 1.0 / (2 * k + 1) as f64;
+        sum = h2 * (if k % 2 == 1 { -term } else { term } + sum);
+    }
+    base + sign * 2.0 * half * (1.0 + sum)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arc_tangent_is_exact_on_the_axes_and_diagonals() {
+        let cases = [
+            ((0.0, 1.0), 0.0),
+            ((1.0, 1.0), 45.0),
+            ((1.0, 0.0), 90.0),
+            ((1.0, -1.0), 135.0),
+            ((0.0, -1.0), 180.0),
+            ((-1.0, -1.0), -135.0),
+            ((-1.0, 0.0), -90.0),
+            ((-1.0, 1.0), -45.0),
+            ((0.0, 0.0), 0.0),
+            ((-0.0, 3.0), 0.0),
+        ];
+        for ((y, x), want) in cases {
+            let got = atan2_deg(y, x);
+            assert_eq!(got.to_bits(), (want as f64).to_bits(), "atan2_deg({y}, {x}) = {got}");
+        }
+    }
+
+    #[test]
+    #[allow(clippy::disallowed_methods)] // the platform's, as the measure only
+    fn arc_tangent_is_close_to_the_platforms() {
+        let mut worst = 0.0f64;
+        for i in -60..=60 {
+            for j in -60..=60 {
+                let (y, x) = (i as f64 * 0.37, j as f64 * 0.29);
+                let want = y.atan2(x).to_degrees();
+                let got = atan2_deg(y, x);
+                if x == 0.0 && y == 0.0 {
+                    continue;
+                }
+                let d = (got - want).abs().min(360.0 - (got - want).abs());
+                worst = worst.max(d);
+            }
+        }
+        assert!(worst < 1e-12, "worst error {worst} degrees");
+        // And the same angle back: a heading turns into a direction and back.
+        for d in [-179.5, -120.0, -33.3, 1.0, 22.5, 67.5, 89.9, 133.0, 179.0] {
+            let (s, c) = sin_cos_deg64(d);
+            assert!((atan2_deg(s, c) - d).abs() < 1e-11, "{d}");
+        }
+    }
+
+    #[test]
+    fn arc_tangent_bits_are_pinned() {
+        // If these change, the state of a game that turns by them changes too.
+        assert_eq!(atan2_deg(1.0, 2.0).to_bits(), ARC_1_2);
+        assert_eq!(atan2_deg(-3.5, -7.25).to_bits(), ARC_M35_M725);
+    }
 
     #[test]
     fn quarter_turns_are_exact() {
@@ -142,4 +243,7 @@ mod tests {
         assert_eq!(bits(17.0), (0x3e95_b1be, 0x3f74_d063));
         assert_eq!(bits(123.4), (0x3f55_b897, 0xbf0c_ec4f));
     }
+
+    const ARC_1_2: u64 = 0x403a_90a7_31a6_1dc4;
+    const ARC_M35_M725: u64 = 0xc063_4761_ab08_b1c9;
 }
