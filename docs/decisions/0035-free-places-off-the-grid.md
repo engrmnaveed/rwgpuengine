@@ -57,9 +57,11 @@ heading = 30             # degrees
 | `sim-bench`, 20 worlds of 1,000 to 50,000 entities | every state hash | the same; one step of 50,000 (town) 1.16 ms → 1.07 ms, every world within noise |
 | an entity in memory | 440 bytes | 488 bytes (`Option<Free>`, 48) |
 | `load-bench`, the town of 50,000 checked | 81.0 ms | 75.8 ms (within noise) |
-| `rwgpu` (`cli.binary_bytes`, limit 3,000,000) | 2,568,816 | 2,585,472 |
-| the CPU web module (`web.wasm_bytes`, 800,000) | 702,512 | 711,823; the stroll's own, with its code, 661,286 |
+| `rwgpu` (`cli.binary_bytes`, limit 3,000,000) | 2,568,816 | 2,601,984 (with the project AGENTS.md's new text) |
+| the CPU web module (`web.wasm_bytes`, 800,000) | 702,512 | 716,530; the stroll's own, with its code, 665,174 |
 | one step of 50,000 actors (`sim_step_us`, 2,000) | 1,143 µs | 1,088 µs |
+| River Town's load and check (`river_town_check_us`, 6,000), main and this branch in turn, three times | 1,737 to 1,765 µs | 1,696 to 1,736 µs |
+| the smoke chain (`smoke_chain_ms`, 4,000), the same way | 235 to 342 ms | 229 to 235 ms |
 | the render list of 5,000 walkers sharing a model: on cells / free at one heading / free at a heading each | — | 56 / 55 / 183 µs (3,600 models; a search for each model instead of a lookup took 2,825 µs) |
 | baking the models of those frames | — | 1 / 1 / 3,556 µs: one bake per distinct heading per frame, about 1 µs for the walker's three shapes |
 | the reference's frame of 1,000 walkers: one heading / a heading each | — | 1.47 / 2.68 ms |
