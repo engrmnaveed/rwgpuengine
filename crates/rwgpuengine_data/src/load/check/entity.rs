@@ -8,9 +8,121 @@ use super::super::order::Sink;
 use super::super::scene::{prefab_exists, prefab_names};
 use super::super::vfs::Vfs;
 use super::shape;
+use rwgpuengine_core::limits;
+
 use crate::defs::{self, EntityDef, LabelPart};
 use crate::node::Table;
 use crate::schema;
+
+/// A free thing's rules (ADR 0035): `at` instead of `pos`, none of the rules
+/// of cells, a place well inside the integers' cells, a body that touches at
+/// most [`limits::FREE_BODY_CELLS`] cells of `cell` metres; and `heading` and
+/// `radius` only with `at`.
+pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cell: f64, out: &mut Sink) {
+    let who = def.name.as_deref().map_or("this entity".to_string(), |n| format!("`{n}`"));
+    let Some(at) = def.at else {
+        if t.has("at") {
+            // An `at` that is not a point: its type said so.
+            return;
+        }
+        for (key, written) in [("heading", def.heading.is_some()), ("radius", def.radius.is_some())] {
+            if !written {
+                continue;
+            }
+            let d = match (t.has(key), def.prefab.as_deref()) {
+                (false, Some(prefab)) => Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!("{who} stands on cells and has `{key}` from prefab `{prefab}`, which is a free thing's"),
+                )
+                .at(src, span)
+                .hint(format!(
+                    "give it `at = [x, y]` (metres) instead of `pos` to stand free, or take `{key}` out of \
+                     prefabs/{prefab}.toml: a thing on cells turns with `turn`"
+                )),
+                _ => Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!("{who} stands on cells and has `{key}`, which is a free thing's"),
+                )
+                .at(src, if t.has(key) { t.key_span(key, span) } else { span })
+                .hint("give it `at = [x, y]` (metres) instead of `pos` to stand free, or remove the key: a thing on cells turns with `turn`"),
+            };
+            out.push(d);
+        }
+        return;
+    };
+    let at_span = t.value_span("at", span);
+    for key in ["pos", "cells"] {
+        if t.has(key) {
+            out.push(
+                Diagnostic::new(&codes::INVALID_VALUE, format!("{who} has both `at` and `{key}`"))
+                    .at(src, t.key_span(key, span))
+                    .hint("`at` stands it free at a point in metres, `pos` on cells: keep one"),
+            );
+        }
+    }
+    let cells_only: Vec<&str> = [
+        ("mover", def.mover.is_some()),
+        ("patrol", def.patrol.is_some()),
+        ("wander", def.wander.is_some()),
+        ("trigger", def.trigger.is_some()),
+        ("solid", def.solid),
+        ("pushable", def.pushable),
+        ("tile", def.tile.is_some()),
+        ("block", def.block.is_some()),
+        ("screen_pos", def.screen_pos.is_some()),
+        ("turn", def.turn != 0),
+    ]
+    .into_iter()
+    .filter(|(_, has)| *has)
+    .map(|(k, _)| k)
+    .collect();
+    if !cells_only.is_empty() {
+        out.push(
+            Diagnostic::new(
+                &codes::INVALID_VALUE,
+                format!(
+                    "{who} stands free (`at`) and has `{}`, which only a thing on cells can have",
+                    cells_only.join("`, `")
+                ),
+            )
+            .at(src, at_span)
+            .hint("draw a free thing with `[[shape]]`, `sprite` or `label`, turn it with `heading`, and move it with game code; or put it on cells with `pos`"),
+        );
+    }
+    if at.iter().take(2).any(|v| !(v / cell).is_finite() || (v / cell).abs() > defs::FREE_FARTHEST) {
+        out.push(
+            Diagnostic::new(
+                &codes::INVALID_VALUE,
+                format!("{who} stands too far away: `at` is more than 2^30 cells out"),
+            )
+            .at(src, at_span)
+            .hint(format!(
+                "keep `at` within {} metres of [0, 0]: 2^30 cells, with `[scene] cell = {cell}`",
+                defs::FREE_FARTHEST * cell
+            )),
+        );
+        return;
+    }
+    // Wherever game code moves it, not only where it starts.
+    let radius = def.radius.unwrap_or(defs::DEFAULT_RADIUS);
+    let side = defs::free_side(radius, cell);
+    let touched = side.saturating_mul(side);
+    let most = limits::FREE_BODY_CELLS.value as i64;
+    if touched > most {
+        let place = if t.has("radius") { t.value_span("radius", span) } else { at_span };
+        out.push(
+            Diagnostic::new(
+                &codes::TOO_LARGE,
+                format!(
+                    "{who}'s body, {radius} metres about its place, can touch {side} x {side} = {touched} cells, \
+                     more than a free body may ({most})"
+                ),
+            )
+            .at(src, place)
+            .hint(format!("a `radius` of at most {} metres, or larger cells (`[scene] cell = {cell}`)", 7.5 * cell)),
+        );
+    }
+}
 
 /// Checks on one entity that need its merged definition: reserved names,
 /// `counts` beside `props`, footprints, labels, pushables and screen

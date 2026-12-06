@@ -33,6 +33,7 @@ mod entity;
 mod hashing;
 mod index;
 mod movement;
+mod near;
 mod payment;
 mod placement;
 mod roads;
@@ -42,7 +43,7 @@ mod taps;
 mod triggers;
 mod wiring;
 
-pub use entity::{Entities, Entity, EntityMut, Mover, Patrol, Trigger, Wander};
+pub use entity::{Entities, Entity, EntityMut, Free, Mover, Patrol, Trigger, Wander};
 pub use index::IndexStats;
 pub use placement::Refusal;
 pub use roads::Way;
@@ -87,6 +88,10 @@ struct Work {
     /// The road searches reached their limit: the road network answers
     /// nothing more in this step.
     roads_cut: bool,
+    /// Cells the questions "who is near" looked at ([`limits::NEAR_CELLS_PER_STEP`]).
+    near_cells: usize,
+    /// They reached their limit: they answer nothing more in this step.
+    near_cut: bool,
 }
 
 /// Game code: what the world calls at each [`Phase`] of a step
@@ -111,6 +116,9 @@ pub struct World {
     pub entities: Entities,
     /// Ground size: movement is limited to 0..size on each axis.
     pub bounds: Option<[i32; 2]>,
+    /// Metres a cell (`[scene] cell`): how free things' points lie on the
+    /// cells (ADR 0035). Part of the world's state.
+    pub cell: f64,
     /// The ground with its terrain (placement rules read it).
     pub ground: Option<GroundDef>,
     /// The scene's `[[connect]]` tables, in file order ([`World::connections`]).
@@ -165,7 +173,7 @@ impl World {
             if let Some(n) = &def.name {
                 names.insert(n.clone(), id);
             }
-            entities.push(make_entity(id, def, lists.place(def)));
+            entities.push(make_entity(id, def, lists.place(def), scene.cell));
         }
         let template_shapes = scene.templates.iter().map(|def| lists.place(def)).collect();
         let connections = wiring::resolve(scene, &names);
@@ -176,7 +184,8 @@ impl World {
             frame: 0,
             seed,
             rng: Rng::new(seed),
-            index: Index::build(&entities, bounds),
+            index: Index::build(&entities, bounds, scene.cell),
+            cell: scene.cell,
             routes: Routes::build(&connections),
             entities: Entities(entities),
             bounds,
@@ -345,7 +354,7 @@ impl World {
     /// Is the index what a rebuild from the entities gives? `Err` says where
     /// it is not. Debug builds ask this at the end of every step.
     pub fn verify_index(&self) -> Result<(), String> {
-        match self.index.differs_from(&Index::build(&self.entities, self.bounds)) {
+        match self.index.differs_from(&Index::build(&self.entities, self.bounds, self.cell)) {
             Some(why) => Err(why),
             None => Ok(()),
         }
@@ -355,7 +364,7 @@ impl World {
     /// answers the same before and after.
     pub fn rebuild_index(&mut self) {
         let changes = self.index.road_changes();
-        self.index = Index::build(&self.entities, self.bounds);
+        self.index = Index::build(&self.entities, self.bounds, self.cell);
         self.keep_roads(changes);
     }
 

@@ -13,11 +13,12 @@
 //! covers what changed. A system keeps no state of its own (`step` takes
 //! `&self`): what it knows is in the world, where `rwgpu inspect` shows it.
 //!
-//! Places: a thing on cells stands on a cell ([`Step::cell`], [`Step::put`]);
-//! [`Step::at`] is the middle of the cells it covers, a point in the world's
-//! units (a cell is one unit; a cell's middle is its integer coordinates).
-//! Free things (piece E7.1) answer the same calls: `at` their point, `cell`
-//! the cell their point lies in.
+//! Places: a thing on cells stands on a cell, a free thing (`at`, ADR 0035)
+//! at a point in metres with any heading. Both answer the same calls:
+//! [`Step::at`] is a point in metres (a free thing's, or the middle of the
+//! cells a thing on cells covers), [`Step::cell`] the cell it stands on,
+//! [`Step::put`] and [`Step::put_at`] move either kind, [`Step::face`] turns
+//! either, and [`Step::near`] asks the cell index who is near a point.
 
 use rwgpuengine_core::json::Json;
 use rwgpuengine_data::PropValue;
@@ -366,22 +367,89 @@ impl<'w> Step<'w> {
     /// The cell it stands on (for a footprint, the covered cell with the
     /// lowest x and y).
     pub fn cell(&self, id: EntityId) -> [i32; 2] {
-        self.entity(id).cell()
+        let e = self.entity(id);
+        match &e.free {
+            Some(f) => self.world.cell_at([f.at[0], f.at[1]]),
+            None => e.cell(),
+        }
     }
 
-    /// The middle of the cells it covers, in the world's units.
+    /// Where it is, in metres: a free thing's point, or the middle of the
+    /// cells a thing on cells covers (cell [x, y]'s middle is [x, y] times
+    /// [`Step::cell_size`]).
     pub fn at(&self, id: EntityId) -> [f64; 2] {
         let e = self.entity(id);
+        if let Some(f) = &e.free {
+            return [f.at[0], f.at[1]];
+        }
         let [x, y] = e.cell();
         let [w, h] = e.footprint;
-        [f64::from(x) + f64::from(w.max(1) - 1) / 2.0, f64::from(y) + f64::from(h.max(1) - 1) / 2.0]
+        let s = self.world.cell;
+        [(f64::from(x) + f64::from(w.max(1) - 1) / 2.0) * s, (f64::from(y) + f64::from(h.max(1) - 1) / 2.0) * s]
+    }
+
+    /// Metres a cell (`[scene] cell`, 1 when not written).
+    pub fn cell_size(&self) -> f64 {
+        self.world.cell
+    }
+
+    /// Does it stand free (`at`), off the grid?
+    pub fn is_free(&self, id: EntityId) -> bool {
+        self.entity(id).free.is_some()
+    }
+
+    /// Its heading in degrees from +x toward +y: a free thing's, or a thing on
+    /// cells' quarter turns times 90.
+    pub fn heading(&self, id: EntityId) -> f64 {
+        let e = self.entity(id);
+        e.free.map_or(f64::from(e.turn) * 90.0, |f| f.heading)
     }
 
     /// Stand it on `cell` (its height stays), and log `moved` if the event
-    /// is wanted. Nothing is checked: ask [`Step::blocker`] first if it
-    /// matters. The index follows.
+    /// is wanted. A free thing stands on the cell's middle. Nothing is
+    /// checked: ask [`Step::blocker`] or [`Step::near`] first if it matters.
+    /// The index follows.
     pub fn put(&mut self, id: EntityId, cell: [i32; 2]) {
-        self.world.put_by_code(id, cell, self.system);
+        if self.is_free(id) {
+            let s = self.world.cell;
+            self.put_at(id, [f64::from(cell[0]) * s, f64::from(cell[1]) * s]);
+        } else {
+            self.world.put_by_code(id, cell, self.system);
+        }
+    }
+
+    /// Stand it at `point` in metres (its height stays): a free thing there,
+    /// a thing on cells on the cell the point lies in. Logs `moved` if the
+    /// event is wanted; the index follows. A point more than 2^30 cells out
+    /// is refused with an `error` event.
+    pub fn put_at(&mut self, id: EntityId, point: [f64; 2]) {
+        if self.is_free(id) {
+            self.world.put_free_by_code(id, point, self.system);
+        } else {
+            let cell = self.world.cell_at(point);
+            self.world.put_by_code(id, cell, self.system);
+        }
+    }
+
+    /// Turn it to face `degrees` from +x toward +y: a free thing to that
+    /// heading exactly, a thing on cells to the nearest quarter turn (as
+    /// [`Step::turn`]). `rwgpuengine::math::atan2_deg` gives the heading
+    /// toward a point.
+    pub fn face(&mut self, id: EntityId, degrees: f64) {
+        if self.is_free(id) {
+            self.world.set_heading(id, degrees);
+        } else if degrees.is_finite() {
+            let quarters = (degrees / 90.0 + 0.5).floor().rem_euclid(4.0) as u8;
+            self.world.turn_by_code(id, quarters);
+        }
+    }
+
+    /// Who is within `distance` metres of `point`, measured to the edge of
+    /// each one's body (a free thing's circle, the cells a thing on cells
+    /// covers), in id order: a question to the cell index. `None` past the
+    /// step's limit on such questions (E0307); ask again in the next step.
+    pub fn near(&mut self, point: [f64; 2], distance: f64) -> Option<Vec<EntityId>> {
+        self.world.near(point, distance)
     }
 
     /// What stops `mover` entering `cell`: an enabled solid, pushable or

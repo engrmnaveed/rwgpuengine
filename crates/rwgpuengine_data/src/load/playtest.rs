@@ -125,8 +125,10 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                 continue;
             }
         } else if t.has("prefab") {
-            let extra: Vec<&str> =
-                ["entity", "enabled", "solid", "props", "text"].into_iter().filter(|k| t.has(k)).collect();
+            let extra: Vec<&str> = ["entity", "enabled", "solid", "props", "text", "at", "heading"]
+                .into_iter()
+                .filter(|k| t.has(k))
+                .collect();
             if !extra.is_empty() {
                 diags.push(
                     Diagnostic::new(
@@ -151,11 +153,11 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
             continue;
         }
         let state_keys: Vec<&str> =
-            ["pos", "enabled", "solid", "props", "text"].into_iter().filter(|k| t.has(k)).collect();
+            ["pos", "enabled", "solid", "props", "text", "at", "heading"].into_iter().filter(|k| t.has(k)).collect();
         if !t.has("event") && (!t.has("entity") || state_keys.is_empty()) {
             diags.push(Diagnostic::new(&codes::INVALID_VALUE, "[[expect]] checks nothing").at(&src, node.span).hint(
-                "use `entity` with `pos`/`enabled`/`solid`/`props`/`text`, `prefab` with `count`, or `event` (optionally \
-                 with `entity`/`signal`)",
+                "use `entity` with `pos`/`at`/`heading`/`enabled`/`solid`/`props`/`text`, `prefab` with `count`, or \
+                 `event` (optionally with `entity`/`signal`)",
             ));
             continue;
         }

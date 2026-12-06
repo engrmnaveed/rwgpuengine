@@ -653,6 +653,7 @@ mod tests {
             .into(),
             footprint: [2, 2],
             turn: 0,
+            heading: None,
         }
     }
 
@@ -665,7 +666,7 @@ mod tests {
             color: Rgba::rgb(10, 200, 30),
             turn: 0,
         };
-        Model { shapes: vec![shape].into(), footprint: [1, 1], turn: 0 }
+        Model { shapes: vec![shape].into(), footprint: [1, 1], turn: 0, heading: None }
     }
 
     #[test]

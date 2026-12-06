@@ -167,6 +167,15 @@ the cell index and placement read the cells as covered and need no rule for turn
 copy by a fixed turn or by an integer prop in degrees, read when the copy is placed. The state hash
 includes shape lists and turns only where there are some, so a world without them hashes as before.
 
+**Free places** ([ADR 0035](decisions/0035-free-places-off-the-grid.md)). An entity stands on cells, as
+above, or stands free: `Entity::free` holds its point `at` in metres, its `heading` in degrees (from +x
+toward +y, as `turn`) and its body, a circle of `radius` metres, all `f64`. A scene says how many metres
+a cell is (`World::cell`, `[scene] cell`, 1 when not written); cell [x, y] is the square of that side whose
+middle is at [x, y] × cell, and `pos` holds the point in cells for the renderer. A free thing has none of
+the cell rules (no mover, trigger, solid, tile, block or turn), blocks nothing and takes no cell; game code
+moves and turns it (`World::put_free`, `World::set_heading`). The state hash includes `cell` only where it
+is not 1 and a free place only where there is one.
+
 `world.rs` is the world, how it is built and the order of a step. The rules are in `world/`, one module per
 responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md)):
 
@@ -180,6 +189,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `placement.rs`, `payment.rs`, `counting.rs` | `spawn` and `can_place` (the cells, then a prefab's `place` rules), a spawn's cost, `counts` props |
 | `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
+| `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -188,17 +198,20 @@ No rule looks at every entity. The world keeps, beside the entities:
 
 - **who is on each cell**: the ground's cells are an array of list heads, each list in id order; a world
   without a ground has the array over where its entities are when it is built; every other cell is in a
-  sorted map. An enabled entity is on every cell its body covers;
+  sorted map. An enabled entity is on every cell its body covers; a free thing on every cell its circle's
+  square touches (at most 256, wherever it stands: E0209 at load);
 - **a fact per entity** (24 bytes: cell, footprint, and whether it is enabled, takes space, is solid, an
-  actor, pushable), so a question about space never reads the entity;
+  actor, pushable, free), so a question about space never reads the entity;
 - **who has each behavior**, in id order: whose turn it is in each part of the step;
 - **enabled copies per prefab**, and who counts each prefab, for `counts`; **every copy of each prefab**, in
   id order, for game code (`Step::with`, `Step::copies`);
 - **how many times a road changed**: the road network keeps its distance fields until then (ADR 0034);
 - **routes**: for a signal and where it came from, the connections that listen.
 
-"What stops a move onto this cell?", "who stands on this plate?", "is there room for a house?" and "who
-listens to this signal?" are answered from these, with the answers the scans gave, in the same order: every
+"What stops a move onto this cell?", "who stands on this plate?", "is there room for a house?", "who is
+within 3 metres of this point?" (game code's `near`: the cells of the circle and one more all round, then
+each candidate measured exactly; 250,000 cells per step, E0307) and "who listens to this signal?" are
+answered from these, with the answers the scans gave, in the same order: every
 list is in id order. One step with 50,000 actors is held to the budget row `time.sim_step_us`; the
 measurements, before and after the index and events at scale, are in
 [ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md) and
@@ -294,8 +307,9 @@ world: the oracle runs every world with everything written and by default, and b
 
 ## Determinism
 
-ADR 0005 has the full contract. In short: fixed timestep; one PCG32 RNG drawn in a fixed order; f32 with
-only IEEE-exact operations (clippy bans libm transcendental functions); `BTreeMap` only (clippy bans
+ADR 0005 has the full contract. In short: fixed timestep; one PCG32 RNG drawn in a fixed order; f32, and
+f64 for free places (ADR 0035), with only IEEE-exact operations and the owned sine, cosine and arc tangent
+of `rwgpuengine_core::math` (clippy bans libm transcendental functions); `BTreeMap` only (clippy bans
 `HashMap`/`HashSet`); no wall-clock time in the engine; integer rasterization. `World::state_hash()` and
 `Frame::image_hash()` (FNV-1a 64) make equality a one-line check.
 
@@ -338,6 +352,9 @@ the wasm's pixels hash to native `rwgpu shot`'s image hashes. The current finger
   card below its anchor shows on the floor it lies on.
 - **Shapes** ([ADR 0029](decisions/0029-shapes-as-text-and-quarter-turns.md)): the list has one `Model` for
   each (shape list, footprint, turn) that is drawn, and an entity with shapes is one instance of its model.
+  A free thing's model is turned by its heading instead ([ADR 0035](decisions/0035-free-places-off-the-grid.md)):
+  one for each (shape list, footprint, heading), baked about the footprint's middle into a square as wide as
+  its diagonal, the instance's box.
   `model::bake` turns a model into flat faces with their final colors: a face's tone is the light's rule,
   `clamp(base + n · toward)`, with the face's true unit normal (a cross product and one square root), so a
   box shape has exactly a block's tones. A cylinder and a cone have 16 sides, from the owned sine and
@@ -385,7 +402,8 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
   anchor, and at and below it in the anchor's level plane, in front of any floor there.
 - **In the iso view the corner columns come from the CPU**, computed and snapped as the reference does, so
   an upright edge of a box is drawn in the reference's pixel column. A model's corners read theirs from a
-  storage buffer, a column for each place a corner of the model stands on.
+  storage buffer, a column for each place a corner of the model stands on, and snap their rows to the
+  reference's 1/256 of a pixel in the shader: a free thing's edge can lie flat on the screen (ADR 0035).
 - **See-through colors** are mixed in the fragment shader with the reference's integer formula, from a copy
   of the picture so far. Things that overlap on the screen take a pass each; things that do not share one.
 - **The 2D layer** is the same shapes with no depth test, in list order.

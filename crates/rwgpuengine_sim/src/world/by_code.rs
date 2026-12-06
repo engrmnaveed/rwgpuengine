@@ -54,6 +54,42 @@ impl World {
         }
     }
 
+    /// Game code stands free thing `id` at `point` (metres; its height stays).
+    pub(crate) fn put_free_by_code(&mut self, id: EntityId, point: [f64; 2], system: &str) {
+        let Some(f) = self.get(id).and_then(|e| e.free) else { return };
+        let to = [point[0], point[1], f.at[2]];
+        if f.at == to {
+            return;
+        }
+        if !self.put_free(id, to) {
+            let msg = format!(
+                "{system} could not put {} at ({}, {}): more than 2^30 cells out, or not a number",
+                self.describe(id),
+                point[0],
+                point[1]
+            );
+            let data = Json::object().with("code", "E0105").with("system", system).with("to", point);
+            self.write(EventKind::Error, Some(id), None, msg, data);
+            return;
+        }
+        if self.wants(EventKind::Moved, Some(id), None) {
+            let msg = format!(
+                "{} moved from ({}, {}) to ({}, {}) ({system})",
+                self.describe(id),
+                f.at[0],
+                f.at[1],
+                point[0],
+                point[1]
+            );
+            let data = Json::object()
+                .with("cause", "code")
+                .with("system", system)
+                .with("from", [f.at[0], f.at[1]])
+                .with("to", point);
+            self.write(EventKind::Moved, Some(id), None, msg, data);
+        }
+    }
+
     /// Game code sets a prop. Returns false, with an `error` event, for a
     /// value of another type than the prop has.
     pub(crate) fn set_by_code(&mut self, id: EntityId, prop: &str, value: PropValue, system: &str) -> bool {
@@ -205,7 +241,7 @@ impl World {
         let id = self.entities.len() as EntityId;
         let mut def = self.templates[i].clone();
         def.pos = [at[0] as f32, at[1] as f32, def.pos[2]];
-        self.entities.0.push(make_entity(id, &def, self.template_shapes[i]));
+        self.entities.0.push(make_entity(id, &def, self.template_shapes[i], self.cell));
         self.index.enter(&self.entities[id as usize]);
         let msg = format!("{} was added at {} (game code: {system})", self.describe(id), fmt_cell(at));
         let data = Json::object().with("prefab", prefab).with("cell", at).with("system", system);

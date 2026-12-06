@@ -1,0 +1,5 @@
+# A copy of examples/tiny_town/prefabs/boulder.toml (Tiny Town's look), so that the
+# walker crosses the same town; an edit to Tiny Town does not reach it.
+doc = "A boulder already on the island: nothing can be built on its cell."
+block = { color = "#80868f", height = 0.4 }
+solid = true

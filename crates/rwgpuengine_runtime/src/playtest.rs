@@ -115,6 +115,12 @@ fn fmt_pos(p: [f32; 3]) -> String {
     format!("[{}, {}, {}]", n(p[0]), n(p[1]), n(p[2]))
 }
 
+/// A point in metres as `inspect` prints it: each number the shortest text
+/// that reads back as the same `f64`.
+fn fmt_point(p: [f64; 3]) -> String {
+    format!("[{}, {}, {}]", p[0], p[1], p[2])
+}
+
 /// `None` if the expectation holds, else an E0401 with notes.
 fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u64) -> Option<Diagnostic> {
     let world = &session.world;
@@ -248,6 +254,22 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
         && (0..3).any(|i| (p[i] - e.pos[i]).abs() > 1e-4)
     {
         problems.push(format!("pos = {} (found {})", fmt_pos(p), fmt_pos(e.pos)));
+    }
+    // A free thing's point and heading, exactly (ADR 0035): the numbers
+    // `inspect` prints read back as the same `f64`.
+    if let Some(want) = exp.at {
+        match &e.free {
+            Some(f) if f.at == want => {}
+            Some(f) => problems.push(format!("at = {} (found {})", fmt_point(want), fmt_point(f.at))),
+            None => problems.push(format!("at = {} (it stands on cells, at pos {})", fmt_point(want), fmt_pos(e.pos))),
+        }
+    }
+    if let Some(want) = exp.heading {
+        match &e.free {
+            Some(f) if f.heading == want => {}
+            Some(f) => problems.push(format!("heading = {want} (found {})", f.heading)),
+            None => problems.push(format!("heading = {want} (it stands on cells, turned {})", u32::from(e.turn) * 90)),
+        }
     }
     if let Some(v) = exp.enabled
         && v != e.enabled

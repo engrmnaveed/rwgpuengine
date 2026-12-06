@@ -1,0 +1,25 @@
+# tiny_town_stroll — a walker crossing Tiny Town off the grid (ADR 0035,
+# piece E7.1): Tiny Town's island and town, and a person who stands free
+# (`at`, metres) and walks from stop to stop at any angle. Game code moves it
+# (system `stroll`, src/lib.rs), so this is a game with code: its own command
+# plays it (`cargo run -p tiny_town_stroll -- test examples/tiny_town_stroll`),
+# and plain `rwgpu` refuses its scene (E0210).
+#
+# Why a project of its own: Tiny Town (examples/tiny_town) is reference game 1
+# and has no code, so plain `rwgpu` checks, tests, serves and exports it. The
+# island's map and four prefabs are copied from it (see scenes/stroll.toml and
+# the head of each copied prefab); they do not follow an edit to Tiny Town.
+
+[project]
+name = "tiny-town-stroll"
+engine = "0.1"
+main_scene = "scenes/stroll.toml"
+
+[display]
+width = 640
+height = 480
+background = "#2a5d8f"
+
+[sim]
+tick_rate = 60
+seed = 1

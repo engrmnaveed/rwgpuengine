@@ -1,0 +1,15 @@
+doc = "A stop on the walker's way: a small flag standing free at its `at`. The walker goes to stop 1, then 2 and so on (prop `order`), and back to 1."
+radius = 0.05
+props = { order = 0 }
+
+[[shape]]
+kind = "cylinder"
+at = [0.47, 0.47, 0]
+size = [0.06, 0.06, 0.5]
+color = "#6b5a45"
+
+[[shape]]
+kind = "box"
+at = [0.53, 0.48, 0.34]
+size = [0.2, 0.04, 0.14]
+color = "#f2d24b"

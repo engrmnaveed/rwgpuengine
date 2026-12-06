@@ -33,13 +33,25 @@ pub const ROUND_SIDES: usize = 16;
 
 /// What a shape list is drawn as: its shapes, in the cells its entity
 /// covers, turned `turn` quarter turns from +x toward +y about the middle of
-/// those cells.
+/// those cells; or, for a free thing (ADR 0035), turned `heading` degrees
+/// about the middle of its footprint, which stands on its point.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
     pub shapes: Arc<[ShapeDef]>,
     /// The cells covered along x and y, as the entity stands (turned).
     pub footprint: [i32; 2],
     pub turn: u8,
+    /// A free thing's heading in degrees. Its points are then from the corner
+    /// of the square of side `2 * free_half(footprint)` about the footprint's
+    /// middle, which holds it at every heading.
+    pub heading: Option<f64>,
+}
+
+/// Half the side of the square a free thing's model is drawn in: half the
+/// diagonal of its footprint, so the model fits at every heading.
+pub fn free_half(footprint: [i32; 2]) -> f64 {
+    let [w, h] = footprint.map(f64::from);
+    (w * w + h * h).sqrt() / 2.0
 }
 
 impl Model {
@@ -166,6 +178,12 @@ pub fn bake(model: &Model, light: &Light) -> Baked {
     let [fw, fh] = model.footprint.map(|v| v as f32);
     let (w, h) = if model.turn.is_multiple_of(2) { (fw, fh) } else { (fh, fw) };
     const N: u32 = ROUND_SIDES as u32;
+    // A free thing's turn: the owned sine and cosine of its heading, exact
+    // operations after them (ADR 0035).
+    let heading = model.heading.map(|h| {
+        let (sin, cos) = sin_cos_deg64(h);
+        (sin, cos, free_half(model.footprint))
+    });
     // The corners of one shape in its own box (every coordinate from 0 to 1).
     let mut unit: Vec<[f32; 3]> = Vec::new();
     for s in model.shapes.iter() {
@@ -196,10 +214,18 @@ pub fn bake(model: &Model, light: &Light) -> Baked {
             }
         }
         // In its box as the list places it (a round shape is the same at
-        // every turn), then with the whole model.
+        // every turn), then with the whole model; a free thing's then turned
+        // its heading about the footprint's middle, from the square's corner.
         out.points.extend(unit.iter().map(|u| {
             let [u0, u1] = turned([u[0], u[1]], if round { 0 } else { s.turn }, 1.0, 1.0);
             let [x, y] = turned([s.at[0] + s.size[0] * u0, s.at[1] + s.size[1] * u1], model.turn, w, h);
+            let [x, y] = match heading {
+                Some((sin, cos, half)) => {
+                    let (dx, dy) = (f64::from(x) - f64::from(fw) / 2.0, f64::from(y) - f64::from(fh) / 2.0);
+                    [(half + dx * cos - dy * sin) as f32, (half + dx * sin + dy * cos) as f32]
+                }
+                None => [x, y],
+            };
             [x, y, s.at[2] + s.size[2] * u[2]]
         }));
         if round {
@@ -246,7 +272,7 @@ mod tests {
     }
 
     fn model(shapes: Vec<ShapeDef>, footprint: [i32; 2], turn: u8) -> Model {
-        Model { shapes: shapes.into(), footprint, turn }
+        Model { shapes: shapes.into(), footprint, turn, heading: None }
     }
 
     fn corners<'a>(b: &'a Baked, f: &Face) -> impl Iterator<Item = [f32; 3]> + 'a {
@@ -303,6 +329,42 @@ mod tests {
                         assert!((0.0..=footprint[0] as f32).contains(&p[0]), "{what}: {p:?}");
                         assert!((0.0..=footprint[1] as f32).contains(&p[1]), "{what}: {p:?}");
                         assert!((0.5..=1.75).contains(&p[2]), "{what}: {p:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_free_thing_at_a_right_angle_is_the_thing_on_cells_at_that_quarter_turn() {
+        // Heading and `turn` both go from +x toward +y (ADR 0035): heading 90 k
+        // is k quarter turns, its square's middle on the footprint's middle.
+        for kind in ShapeKind::ALL {
+            for own in 0..4 {
+                let s = shape(kind, [0.5, 0.25, 0.5], [2.0, 1.5, 1.25], own);
+                for turn in 0..4u8 {
+                    let covered = if turn % 2 == 0 { [3, 2] } else { [2, 3] };
+                    let on_cells = bake(&model(vec![s], covered, turn), &Light::DEFAULT);
+                    let free = Model { heading: Some(f64::from(turn) * 90.0), ..model(vec![s], [3, 2], 0) };
+                    let half = free_half([3, 2]);
+                    let off = [half - f64::from(covered[0]) / 2.0, half - f64::from(covered[1]) / 2.0];
+                    let free = bake(&free, &Light::DEFAULT);
+                    let what = format!("{kind:?} turned {own}, at {turn} quarter turns");
+                    assert_eq!(
+                        (free.points.len(), free.corners, free.faces.len()),
+                        (on_cells.points.len(), on_cells.corners.clone(), on_cells.faces.len()),
+                        "{what}"
+                    );
+                    for (p, q) in free.points.iter().zip(&on_cells.points) {
+                        let moved = [f64::from(p[0]) - off[0], f64::from(p[1]) - off[1], f64::from(p[2])];
+                        assert!(
+                            moved.iter().zip(q).all(|(a, b)| (a - f64::from(*b)).abs() < 1e-5),
+                            "{what}: {moved:?} {q:?}"
+                        );
+                    }
+                    for (f, g) in free.faces.iter().zip(&on_cells.faces) {
+                        let (a, b) = ([f.color.r, f.color.g, f.color.b], [g.color.r, g.color.g, g.color.b]);
+                        assert!(a.iter().zip(&b).all(|(x, y)| x.abs_diff(*y) <= 1), "{what}: {a:?} {b:?}");
                     }
                 }
             }

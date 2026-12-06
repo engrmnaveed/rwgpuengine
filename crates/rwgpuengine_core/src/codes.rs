@@ -255,6 +255,8 @@ The message says which limit and by how much:
   its entities: each prefab's size, once for every entity made from it;
 - a prefab that a `spawn` places covering more than 256 cells (its
   `footprint`, x by y);
+- a free thing whose body can touch more than 256 cells wherever it stands (a
+  `radius` of more than 7.5 cells of the scene's `cell` size);
 - a name or a key of more than 128 characters;
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;
@@ -420,6 +422,16 @@ frame asks again. An `error` event names the goal it stopped at.
 Fix: ask for fewer different goals (a walker going to a building asks for the
 road cells beside it, `roads_beside`, which every walker going there shares), or
 change roads less often. `rwgpu explain limits` lists every limit.";
+
+    NEAR_LIMIT = "E0307", "near-limit", Error, "The questions about what is near looked at too many cells",
+"Game code asked who is within a distance of a point, and the questions of one
+frame looked at more than 250000 cells of the cell index. A question looks at
+every cell its circle touches and one more all round, so a long distance on
+small cells is many cells. The rest of that frame's questions answered nothing;
+the next frame asks again. An `error` event says where it stopped.
+
+Fix: ask for a shorter distance, ask less often, or give the scene larger cells
+(`[scene] cell`, metres a cell). `rwgpu explain limits` lists every limit.";
 
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.

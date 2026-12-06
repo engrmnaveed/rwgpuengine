@@ -305,6 +305,18 @@
       "enum": [0, 90, 180, 270],
       "description": "Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. Default: 0."
     },
+    "heading": {
+      "type": "number",
+      "minimum": -1000000.0,
+      "maximum": 1000000.0,
+      "description": "A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. Default: 0."
+    },
+    "radius": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1000000.0,
+      "description": "A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and \"who is near\" measures to its edge. Only with `at`. Default: 0.25."
+    },
     "place": {
       "anyOf": [
         {

@@ -180,7 +180,13 @@ fn ci() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 4] = ["examples/iso_garden", "examples/coin_vault", "examples/tiny_town", "examples/river_town"];
+const EXAMPLES: [&str; 5] = [
+    "examples/iso_garden",
+    "examples/coin_vault",
+    "examples/tiny_town",
+    "examples/river_town",
+    "examples/tiny_town_stroll",
+];
 
 /// An example with game code in Rust (ADR 0034). Every gate plays it with
 /// its own command, its own web modules and its own native player.
@@ -195,13 +201,22 @@ struct GameCode {
     player_program: &'static str,
 }
 
-const GAMES: [GameCode; 1] = [GameCode {
-    example: "examples/river_town",
-    package: "river_town",
-    command: "river-town",
-    player: "river_town_player",
-    player_program: "river-town-player",
-}];
+const GAMES: [GameCode; 2] = [
+    GameCode {
+        example: "examples/river_town",
+        package: "river_town",
+        command: "river-town",
+        player: "river_town_player",
+        player_program: "river-town-player",
+    },
+    GameCode {
+        example: "examples/tiny_town_stroll",
+        package: "tiny_town_stroll",
+        command: "tiny-town-stroll",
+        player: "tiny_town_stroll_player",
+        player_program: "tiny-town-stroll-player",
+    },
+];
 
 /// An example's crate and command, if it has game code.
 fn game_of(example: &str) -> Option<(&'static str, &'static str)> {
@@ -576,7 +591,7 @@ fn release_cli() -> Result<PathBuf> {
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
 /// The native player of each game with code (GAMES) is one of them.
-const PLAYER_PROGRAMS: [&str; 3] = ["gpu_check", "rwgpu-player", "river-town-player"];
+const PLAYER_PROGRAMS: [&str; 4] = ["gpu_check", "rwgpu-player", "river-town-player", "tiny-town-stroll-player"];
 
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
     let built_s = built.to_string_lossy();
@@ -1187,6 +1202,8 @@ fn gpu(args: &[String]) -> Result {
             "gpu_check",
             "-p",
             "river_town_player",
+            "-p",
+            "tiny_town_stroll_player",
         ],
     )?;
     step("players: clippy (native)");
@@ -1200,6 +1217,8 @@ fn gpu(args: &[String]) -> Result {
         "rwgpuengine_player",
         "-p",
         "river_town_player",
+        "-p",
+        "tiny_town_stroll_player",
         "--target",
         "wasm32-unknown-unknown",
         "--",

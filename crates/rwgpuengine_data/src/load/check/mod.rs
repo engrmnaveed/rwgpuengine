@@ -28,10 +28,15 @@ pub(crate) fn scene(vfs: &Vfs, parsed: &Parsed, r: &Resolved, out: &mut Diags) {
         return;
     }
     let src = &parsed.src;
+    // Metres a cell, for free things (ADR 0035).
+    let empty = crate::node::Table::default();
+    let cell =
+        crate::schema::Fields::new(parsed.root.table("scene").unwrap_or(&empty), &crate::schema::SCENE).num("cell");
     for t in &r.tables {
         let Some(i) = t.checked else { continue };
         let (def, span) = (&r.entities[i], t.node.span);
         entity::rules(def, t.table, span, src, &mut out.at(At::Entity(t.item, EntityStep::Rules)));
+        entity::free(def, t.table, span, src, cell, &mut out.at(At::Entity(t.item, EntityStep::Rules)));
         entity::counts(vfs, def, t.table, span, src, &mut out.at(At::Entity(t.item, EntityStep::Counts)));
     }
     let mut places = connect::Places::default();

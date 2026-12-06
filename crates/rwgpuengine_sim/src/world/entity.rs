@@ -43,6 +43,19 @@ pub struct Trigger {
     pub occupants: Vec<EntityId>,
 }
 
+/// Where a free thing stands, off the grid (ADR 0035). Numbers are `f64`,
+/// changed by exact operations only.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Free {
+    /// Its point, in metres: cell [x, y] is the square of `[scene] cell`
+    /// metres whose middle is at [x, y] times that.
+    pub at: [f64; 3],
+    /// Degrees from +x toward +y, any angle.
+    pub heading: f64,
+    /// Its body: a circle of this radius in metres about `at`.
+    pub radius: f64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entity {
     pub id: EntityId,
@@ -78,6 +91,9 @@ pub struct Entity {
     /// Its `[[shape]]` list, as a place in [`World::shapes`]: the entities
     /// made from one prefab are drawn from one list.
     pub shapes: Option<u32>,
+    /// It stands free (`at`), not on cells. Then `pos` is its point in the
+    /// renderer's units (a cell is one), kept by the world from `at`.
+    pub free: Option<Free>,
 }
 
 impl Entity {
@@ -128,6 +144,7 @@ impl Entity {
     pub fn takes_space(&self) -> bool {
         self.enabled
             && self.in_world()
+            && self.free.is_none()
             && (self.tile.is_some()
                 || self.block.is_some()
                 || self.shapes.is_some()
@@ -236,14 +253,19 @@ impl std::fmt::Debug for EntityMut<'_> {
 }
 
 /// A runtime entity from its definition. `shapes` is the place of its shape
-/// list in the world's.
-pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>) -> Entity {
+/// list in the world's; `cell` the metres of a cell (for a free thing).
+pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, cell: f64) -> Entity {
+    let free = def.at.map(|at| Free {
+        at,
+        heading: def.heading.unwrap_or(0.0),
+        radius: def.radius.unwrap_or(rwgpuengine_data::DEFAULT_RADIUS),
+    });
     Entity {
         id,
         name: def.name.clone(),
         prefab: def.prefab.clone(),
         enabled: def.enabled,
-        pos: def.pos,
+        pos: free.map_or(def.pos, |f| render_point(f.at, cell)),
         footprint: def.covered(),
         turn: def.turn,
         solid: def.solid,
@@ -261,5 +283,11 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>) ->
         counts: def.counts.clone(),
         allow: def.allow.clone(),
         shapes,
+        free,
     }
+}
+
+/// A point in metres in the renderer's units, where a cell is one.
+pub(super) fn render_point(at: [f64; 3], cell: f64) -> [f32; 3] {
+    at.map(|v| (v / cell) as f32)
 }

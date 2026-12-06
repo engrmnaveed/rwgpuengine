@@ -15,6 +15,7 @@
 //!   point: a world entity's `sprite` or `label`.
 //! - The overlay is the 2D layer of screen entities, drawn last.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rwgpuengine_core::color::Rgba;
@@ -173,12 +174,19 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
     let mut models: Vec<Model> = Vec::new();
     // The model of each shape list at each turn, once it is in the list.
     let mut model_of = vec![[u32::MAX; 4]; world.shapes.len()];
+    // The model of each shape list in each footprint at each heading, for
+    // free things: as many as there are headings, so looked up, not searched.
+    let mut free_models = FreeModels::new();
     let mut seq = 0;
     for e in &world.entities {
         if !draw::in_world(e) || !(e.enabled || include_disabled) {
             continue;
         }
         seq += 1;
+        if e.free.is_some() {
+            free_thing(world, e, seq, &mut instances, &mut cards, &mut models, &mut free_models);
+            continue;
+        }
         let [x, y, z] = e.pos;
         let cell = e.cell();
         let [fw, fh] = e.footprint;
@@ -215,10 +223,12 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
             let turn = e.turn % 4;
             let slot = &mut model_of[e.shapes.unwrap_or(0) as usize][turn as usize];
             // The same list in another footprint is another model (rare: one more is looked for).
-            let fits = |m: &Model| Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.turn == turn;
+            let fits = |m: &Model| {
+                Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.turn == turn && m.heading.is_none()
+            };
             if !models.get(*slot as usize).is_some_and(fits) {
                 *slot = models.iter().position(fits).unwrap_or_else(|| {
-                    models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn });
+                    models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn, heading: None });
                     models.len() - 1
                 }) as u32;
             }
@@ -229,6 +239,68 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
         // A sprite and a label stand at the middle of the entity's footprint,
         // on top of its block and its shapes (inside them they could not be seen).
         let anchor = [x + (fw - 1) as f32 / 2.0, y + (fh - 1) as f32 / 2.0, top];
+        cards_of(e, cell, anchor, seq, &mut cards);
+    }
+    RenderList {
+        view: *view,
+        camera: *camera,
+        light: Light::DEFAULT,
+        instances,
+        cards,
+        overlay: draw::overlay(world, include_disabled),
+        models,
+    }
+}
+
+/// A free thing (ADR 0035): its shapes as a model turned to its heading,
+/// in the square about its point that holds them at every heading, and its
+/// sprite and label standing on its point.
+/// A free model's slot by its shape list, its footprint and its heading's bits.
+type FreeModels = BTreeMap<(u32, [i32; 2], u64), usize>;
+
+fn free_thing(
+    world: &World,
+    e: &rwgpuengine_sim::Entity,
+    seq: u32,
+    instances: &mut Vec<Instance>,
+    cards: &mut Vec<Card>,
+    models: &mut Vec<Model>,
+    free_models: &mut FreeModels,
+) {
+    let Some(f) = &e.free else { return };
+    let [x, y, z] = e.pos;
+    let cell = e.cell();
+    let mut top = z;
+    if let Some((n, shapes)) = e.shapes.and_then(|n| Some((n, world.shapes.get(n as usize)?))) {
+        let heading = Some(f.heading);
+        // In the order first met, as the models of things on cells are.
+        let slot = *free_models.entry((n, e.footprint, f.heading.to_bits())).or_insert_with(|| {
+            models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn: 0, heading });
+            models.len() - 1
+        });
+        let half = crate::model::free_half(e.footprint) as f32;
+        let height = models[slot].height();
+        instances.push(Instance {
+            entity: Some(e.id),
+            part: Part::Shape(shapes[0].kind),
+            cell,
+            enabled: e.enabled,
+            mesh: Mesh::Model(slot as u32),
+            pos: [x - half, y - half, z],
+            size: [2.0 * half, 2.0 * half, height],
+            color: Rgba::WHITE,
+            top: Rgba::WHITE,
+            layer: 0,
+            seq,
+        });
+        top = z + height;
+    }
+    cards_of(e, cell, [x, y, top], seq, cards);
+}
+
+/// An entity's sprite and label, standing at `anchor`.
+fn cards_of(e: &rwgpuengine_sim::Entity, cell: [i32; 2], anchor: [f32; 3], seq: u32, cards: &mut Vec<Card>) {
+    {
         if let Some(s) = &e.sprite {
             // The sprite stands on the anchor: bottom edge there, centered.
             cards.push(Card {
@@ -260,14 +332,5 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
                 seq,
             });
         }
-    }
-    RenderList {
-        view: *view,
-        camera: *camera,
-        light: Light::DEFAULT,
-        instances,
-        cards,
-        overlay: draw::overlay(world, include_disabled),
-        models,
     }
 }

@@ -1,0 +1,6 @@
+# A copy of examples/tiny_town/prefabs/house.toml (Tiny Town's look), so that the
+# walker crosses the same town; an edit to Tiny Town does not reach it.
+doc = "A house: 2 x 2 cells, cream walls and a red roof. Costs 3 coins."
+footprint = [2, 2]
+block = { color = "#e8dcc0", top = "#c0533a", height = 1.0 }
+solid = true

@@ -645,6 +645,61 @@ block = { height = 64, color = "#3060c0", top = "#80d0f0" }
 /// standing on shapes, shapes wall to wall with each other and with a
 /// block, one in the air, one disabled; and whole entities turned a quarter,
 /// a half and three quarters (a footprint of 3 by 2 standing 2 by 3).
+/// Free things (ADR 0035): models at points between cells, at any heading,
+/// a sprite and a label on a free point, beside and over things on cells.
+const FREE: &str = r##"
+[ground]
+size = [8, 7]
+
+[[entity]]
+name = "block"
+pos = [3, 3]
+block = { color = "#80868f", height = 0.5 }
+
+[[entity]]
+name = "tile"
+pos = [5, 2]
+tile = { color = "#c0533a" }
+
+[[entity]]
+name = "cart"
+at = [1.3, 1.1]
+heading = 17
+footprint = [2, 1]
+shape = [{ kind = "box", at = [0.1, 0.15, 0.15], size = [1.8, 0.7, 0.3], color = "#8a5a32" }, { kind = "box", at = [1.7, 0.4, 0.45], size = [0.25, 0.2, 0.3], color = "#3a2a1a" }]
+
+[[entity]]
+name = "walker"
+at = [3.75, 1.4]
+heading = 123.4
+shape = [{ kind = "box", at = [0.35, 0.35, 0], size = [0.3, 0.3, 0.5], color = "#2f6fb0" }, { kind = "box", at = [0.65, 0.45, 0.3], size = [0.25, 0.1, 0.08], color = "#e8c39e" }]
+
+[[entity]]
+name = "hut"
+at = [5.8, 4.6, 0.25]
+heading = -45
+footprint = [2, 2]
+shape = [{ kind = "box", at = [0.2, 0.2, 0], size = [1.6, 1.6, 0.8], color = "#e8d8b0" }, { kind = "roof", at = [0.1, 0.1, 0.8], size = [1.8, 1.8, 0.6], color = "#b5523b" }]
+
+[[entity]]
+name = "tower"
+at = [2.2, 5.3]
+heading = 200.5
+shape = [{ kind = "cylinder", at = [0.25, 0.25, 0], size = [0.5, 0.5, 1.2], color = "#c8c8c8" }, { kind = "cone", at = [0.15, 0.15, 1.2], size = [0.7, 0.7, 0.5], color = "#5a6ea0" }, { kind = "wedge", at = [0.7, 0.4, 0], size = [0.3, 0.2, 0.3], color = "#7a6a5a" }]
+
+[[entity]]
+name = "on_the_block"
+at = [3.1, 2.9, 0.5]
+heading = 90
+shape = [{ kind = "box", at = [0.3, 0.3, 0], size = [0.4, 0.4, 0.4], color = "#3f8a3f" }]
+
+[[entity]]
+name = "flag"
+at = [6.4, 1.7]
+sprite = { shape = "diamond", color = "#f2d24b", size = [14, 18] }
+label = { text = "free" }
+"##;
+
 const SHAPES: &str = r##"
 [ground]
 size = [9, 8]
@@ -818,7 +873,7 @@ fn example(out: &mut Vec<Scene>, root: &Path, name: &str) -> Result<(), String> 
 
 pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     let mut out = Vec::new();
-    for name in ["iso_garden", "coin_vault", "tiny_town", "river_town"] {
+    for name in ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll"] {
         example(&mut out, root, name)?;
     }
     out.push(Scene { name: "town of 5,000 boxes".into(), list: town_list(5_000, false)?, source: None });
@@ -838,6 +893,7 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     rule(&mut out, "cards on a floor", CARDS_ON_A_FLOOR, &CAMERAS, false)?;
     rule(&mut out, "see-through", SEE_THROUGH, &CAMERAS, false)?;
     rule(&mut out, "shapes", SHAPES, &CAMERAS, false)?;
+    rule(&mut out, "free things", FREE, &CAMERAS, false)?;
     rule(&mut out, "2D layer", OVERLAY, &[CAMERAS[0], CAMERAS[6]], false)?;
     rule(&mut out, "disabled", DISABLED, &[CAMERAS[0], CAMERAS[2], CAMERAS[5]], true)?;
     let near = [(PER, 0.0, 4.0, [0.0, 0.0]), (PER, 123.0, 8.0, [0.0, 0.0]), (PER, 0.0, 1.0, [0.0, 0.0])];
@@ -1099,7 +1155,8 @@ pub fn upright_tie(list: &RenderList) -> bool {
 /// eighths of a cell, some in the air, some disabled, some with a tile on a
 /// level top or with a sprite or a label standing on them, and some blocks
 /// between. Half of the entities are turned a quarter, a half or three
-/// quarters, footprint and all. No two shapes of a list have upright sides in one plane that
+/// quarters, footprint and all. Up to four free things (ADR 0035) stand on
+/// cells of their own, off the grid, at any heading. No two shapes of a list have upright sides in one plane that
 /// overlap (W0209), and the camera is never where two solids tie along an
 /// upright edge (the top of this file).
 pub fn random_shapes(seed: u64) -> Result<Scene, String> {
@@ -1256,6 +1313,56 @@ pub fn random_shapes(seed: u64) -> Result<Scene, String> {
             ));
         }
         let _ = height;
+    }
+    // Free things (ADR 0035), from a generator of their own so that the rest
+    // of the scene and its camera stay what they were for this seed: each alone
+    // on a cell no one else is on, within a tenth of a metre of its middle, at
+    // any heading. Its shapes keep within a quarter of a cell of the
+    // footprint's middle, so turned anyhow it touches nothing else.
+    let mut free = Rng::new(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4652_4545);
+    for k in 0..free.range_i32(0, 4) {
+        let (x, y) = (free.range_i32(0, size - 1), free.range_i32(0, size - 1));
+        if std::mem::replace(&mut taken[(y * size + x) as usize], true) {
+            continue;
+        }
+        let at = [
+            f64::from(x) + f64::from(free.range_i32(-10, 10)) / 100.0,
+            f64::from(y) + f64::from(free.range_i32(-10, 10)) / 100.0,
+        ];
+        let z = [0, 0, 0, 2, 4][free.below(5) as usize];
+        let heading = f64::from(free.below(3600)) / 10.0 - 180.0;
+        let enabled = if free.below(8) == 0 { "enabled = false\n" } else { "" };
+        let mut list = Vec::new();
+        let kind = kinds[free.below(5) as usize];
+        if free.below(2) == 0 {
+            let (sx, sy) = (free.range_i32(1, 4), free.range_i32(1, 4));
+            let at = [free.range_i32(2, 6 - sx), free.range_i32(2, 6 - sy), 0];
+            let high = free.range_i32(1, 12);
+            list.push(shape(&mut free, kind, at, [sx, sy, high]));
+        } else {
+            // A body with something on it, like the walker.
+            let body = free.range_i32(2, 8);
+            list.push(shape(&mut free, "box", [2, 2, 0], [4, 4, body]));
+            let top = free.range_i32(1, 6);
+            list.push(shape(&mut free, kind, [2, 2, body], [4, 4, top]));
+        }
+        scene.push_str(&format!(
+            "\n[[entity]]\nname = \"f{k}\"\nat = [{}, {}, {}]\nheading = {heading}\nradius = 0.4\n{enabled}shape = [{}]\n",
+            at[0],
+            at[1],
+            e(z),
+            list.join(", ")
+        ));
+        match free.below(4) {
+            0 => scene.push_str(&format!("label = {{ text = \"F{k}\", color = {} }}\n", color(&mut free))),
+            1 => scene.push_str(&format!(
+                "sprite = {{ shape = \"circle\", color = {}, size = [{}, {}] }}\n",
+                color(&mut free),
+                free.range_i32(8, 30),
+                free.range_i32(8, 40)
+            )),
+            _ => {}
+        }
     }
     let view = if rng.below(2) == 0 { ISO } else { PER };
     let mut cam: Cam = (

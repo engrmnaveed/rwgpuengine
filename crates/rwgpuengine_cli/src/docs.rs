@@ -219,6 +219,16 @@ turn when the copy is placed: `turn = {{ entity = "tool", prop = "facing" }}`, a
 is what is checked against the ground, the terrain and what stands there, and
 `rwgpu inspect --place workshop@3,4,90` answers for a turned copy.
 
+**Free places.** A thing stands on cells (`pos`, `turn`, `footprint`), as above, or **stands free**, off the
+grid: `at = [x, y]` (or `[x, y, z]`) in metres instead of `pos`, `heading` in degrees at any angle (from +x
+toward +y, as `turn`; 0 when not written), and a body, a circle of `radius` metres (0.25). `[scene] cell` is
+how many metres a cell is (1 when not written): cell [x, y] is the square of that side whose middle is at
+[x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. A free thing is drawn
+at its point and heading (its shapes turn about the middle of its footprint) and is found by game code's
+`near`; it blocks nothing, takes no cell and has none of the cell rules: no mover, patrol, wander, trigger,
+solid, pushable, tile, block or `turn` (E0105). **Only game code moves it** (see "Game code in Rust").
+`rwgpu inspect` prints `at` and `heading` as the shortest text that reads back as the same number.
+
 **Spawning.** `action = "spawn"` with `prefab` places a new copy of the prefab where the signal happened: on
 the tapped cell for `from = "ground"`, else on the emitter's cell (its back corner there). Every covered cell
 must be inside the ground, on terrain with `build = true` (or one the prefab's `place` lists `on`) and free: no
@@ -606,6 +616,9 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   to count only house placements: `at_most = 0` at the tap's frame and `at_least = 1` one frame later pins
   it to that tap. Prove a hint with `[[expect]] entity = "hint"` + `text` a frame after
   the tap, and a count with `props = {{ houses = 2 }}`.
+- **Prove a walk** (a free thing that game code moves): `[[expect]] entity = "walker"` with `at = [x, y]`
+  and `heading = h` at a `frame`, exactly: copy the numbers `rwgpu inspect --input tests/x.toml --frame N`
+  prints (with the game's command, `cargo run -- inspect ...`). They are the same on every machine.
 
 ## Game code in Rust
 
@@ -633,13 +646,18 @@ each at a named place of the step. The project is then also a Rust crate, in the
 
 - **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
   copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
-  `at(id)` (the middle of its cells), `blocker(cell, id)`, `taken(cell)`, `copy_on(cell, prefabs)`,
-  `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`, `beside`, `is_road`), `random(n)`.
+  `at(id)` (in metres: a free thing's point, or the middle of the cells a thing on cells covers),
+  `heading(id)`, `is_free(id)`, `cell_size()`, `near(point, distance)` (who is within `distance` metres, to
+  the edge of each one's body, in id order; `None` past the step's limit, E0307), `blocker(cell, id)`,
+  `taken(cell)`, `copy_on(cell, prefabs)`, `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`,
+  `beside`, `is_road`), `random(n)`.
   **Input:** `input().taps` are this step's taps, each with `hit` (the entity tapped, if any) and `ground`
   (the ground cell, when nothing was hit); `input().pressed` and `input().down` the actions. A tap that a
   system reads still makes the entity emit `tapped`, which no `[[connect]]` needs to listen to.
   `cargo doc --open` documents every call (`rwgpuengine`).
-- **What it changes, only through `world`:** `put(id, cell)` (logs `moved`), `set(id, prop, value)` (a prop
+- **What it changes, only through `world`:** `put(id, cell)` (logs `moved`; a free thing goes to the cell's
+  middle), `put_at(id, [x, y])` (metres: a free thing there, a thing on cells on the cell the point is in),
+  `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn), `set(id, prop, value)` (a prop
   keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
   quarter_turns)`, `spawn(prefab, cell)` (placement rules, as a `spawn` action), `spawn_unchecked(prefab,
   cell)` (no rules: a walker on a road), `emit(id, signal)` (for `[[connect]]`), `say(id, word)` and
@@ -654,7 +672,9 @@ each at a named place of the step. The project is then also a Rust crate, in the
   spawns, `set` adds the props it needs.
 - **Determinism:** the game must end in the same state on every machine and in a browser. `clippy.toml`
   refuses a clock, a hash map and a platform's sine and says what to use (`world.frame()`, `BTreeMap`,
-  `rwgpuengine::math::sin_cos_deg`); chance comes only from `world.random(n)`. Run `cargo clippy`.
+  `rwgpuengine::math::sin_cos_deg`, and `rwgpuengine::math::atan2_deg(dy, dx)` for the heading toward a
+  point); chance comes only from `world.random(n)`. Places are `f64`: keep to `+ - * /`, `sqrt` and
+  comparisons, which give the same bits everywhere. Run `cargo clippy`.
 - **Unit tests** build a small world from text and call one system (`testing::call`; a system that reads
   input: `testing::call_with(&system, &mut s.world, &testing::tap_on(id))`, or `tap_ground(cell)`; a seed:
   `[scene] seed = N` in the test's scene):
@@ -821,7 +841,8 @@ removing what the player taps (`disable` the copy:
 it disappears and frees its cells), counting copies of a prefab (`counts`), and saying why a placement was
 refused (the ground emits `refused` with the reason). Buildings made of solids written as text (`[[shape]]`),
 turned in quarter turns, footprint and all (`turn`; a `spawn` reads it from a prop), and placed by terrain
-and by what is beside them (`place`). See the Recipes.
+and by what is beside them (`place`). Things that stand free, off the grid, at any point and heading, which
+game code moves (`at`, `heading`). See the Recipes.
 
 | not in this version | what you can do instead (and what it costs) |
 |---|---|
@@ -832,7 +853,7 @@ and by what is beside them (`place`). See the Recipes.
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
 | **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`), flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
 | **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. Game code does the same: `enable(id, false)`, then `spawn` the other look's prefab on its cell (a new entity, without the old one's name). |
-| **Turning things by less than a quarter turn, tilting the camera** | Entities turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
+| **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
 | **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path, or any rule that asks where things are, is game code's: see "Game code in Rust" (the road network answers the way along roads, `copy_on` what stands on a cell). |
 | **Dragging** (drag to build a row, drag to move a building) | Taps only: one tap, one `spawn`. Moving a building is clear (disable) and build again. |
 | **A signal when a `when` stops something** | `skipped` is logged but emits nothing. Write the opposite case as its own `[[connect]]` on the same signal. For prices use `cost` on the spawn instead: too few coins is then a refusal (`refused`, reason `funds`). |

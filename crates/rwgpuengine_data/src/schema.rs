@@ -258,6 +258,14 @@ pub static SCENE: Spec = Spec {
         opt("doc", Ty::Str, None, "What the scene is for."),
         opt("seed", SEED, None, "Overrides the project seed for this scene."),
         opt(
+            "cell",
+            Ty::Num { min: 0.001, max: 1_000_000.0 },
+            Some("1"),
+            "Metres a cell: how a free thing's `at` (metres) lies on the cells. Cell [x, y] is the square of this \
+             side whose middle is at [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell \
+             [3, 4].",
+        ),
+        opt(
             "systems",
             Ty::Names(&limits::SCENE_SYSTEMS),
             None,
@@ -407,8 +415,37 @@ pub static ENTITY: Spec = Spec {
         F_ALLOW,
         F_SHAPE,
         F_TURN,
+        opt(
+            "at",
+            Ty::Pos,
+            None,
+            "Stands free, off the grid, at this point in metres [x, y] or [x, y, z] (ADR 0035): moved by game code, \
+             drawn at any `heading`, found by the cell index in every cell its body (`radius`) touches. Instead of \
+             `pos`. A free thing has no cell rules: no mover, patrol, wander, trigger, solid, pushable, tile or \
+             block, and no `turn`.",
+        ),
+        F_HEADING,
+        F_RADIUS,
     ],
 };
+
+/// A free thing's heading (ADR 0035).
+const F_HEADING: Field = opt(
+    "heading",
+    Ty::Num { min: -1_000_000.0, max: 1_000_000.0 },
+    Some("0"),
+    "A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about \
+     the middle of its footprint. Only with `at`; a thing on cells turns with `turn`.",
+);
+
+/// A free thing's body (ADR 0035).
+const F_RADIUS: Field = opt(
+    "radius",
+    Ty::Num { min: 0.0, max: 1_000_000.0 },
+    Some("0.25"),
+    "A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell \
+     the circle touches, and \"who is near\" measures to its edge. Only with `at`.",
+);
 
 pub static PREFAB_FILE: Spec = Spec {
     id: "prefab",
@@ -436,6 +473,8 @@ pub static PREFAB_FILE: Spec = Spec {
         F_ALLOW,
         F_SHAPE,
         F_TURN,
+        F_HEADING,
+        F_RADIUS,
         opt(
             "place",
             Ty::OneOrUpTo(&PLACE, &limits::PLACE_RULES),
@@ -1019,6 +1058,14 @@ pub static EXPECT: Spec = Spec {
             "Expected position: the entity's `pos`. With `prefab`, copies whose `pos` is this cell: the back corner \
              of the footprint as covered, the cell with the lowest x and y, at any turn.",
         ),
+        opt(
+            "at",
+            Ty::Pos,
+            None,
+            "Expected place of a free thing, in metres, exactly: write what `rwgpu inspect` prints (the shortest \
+             text that reads back as the same number).",
+        ),
+        opt("heading", ANY_NUM, None, "Expected heading of a free thing in degrees, exactly."),
         opt("enabled", Ty::Bool, None, "Expected enabled state."),
         opt("solid", Ty::Bool, None, "Expected solid state."),
         opt("props", Ty::Props, None, "Expected values of these props (others are ignored)."),
@@ -1669,6 +1716,16 @@ impl<'a> Fields<'a> {
         self.node(key).and_then(|n| n.as_num()).unwrap_or(0.0)
     }
 
+    /// A number written here (no default).
+    pub fn opt_num(&self, key: &str) -> Option<f64> {
+        self.table.get(key).and_then(|n| n.as_num())
+    }
+
+    /// A point written here, in metres (no default).
+    pub fn opt_point(&self, key: &str) -> Option<[f64; 3]> {
+        self.table.get(key).and_then(node_point)
+    }
+
     pub fn opt_str(&self, key: &str) -> Option<String> {
         self.node(key).and_then(|n| n.as_str().map(str::to_string))
     }
@@ -1722,6 +1779,17 @@ impl<'a> Fields<'a> {
     pub fn table(&self, key: &str) -> Option<&'a Table> {
         self.table.table(key)
     }
+}
+
+/// `[x, y]` or `[x, y, z]` as a point in metres, each number the nearest
+/// `f64` to its text (z defaults to 0).
+pub fn node_point(n: &Node) -> Option<[f64; 3]> {
+    let items = n.as_array()?;
+    let x = items.first()?.as_num()?;
+    let y = items.get(1)?.as_num()?;
+    let z = items.get(2).and_then(Node::as_num).unwrap_or(0.0);
+    // A point that is not one (NaN, infinite) was reported by its type: none.
+    [x, y, z].iter().all(|v| v.is_finite()).then_some([x, y, z])
 }
 
 /// `[x, y]` or `[x, y, z]` as a position (z defaults to 0).

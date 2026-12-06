@@ -59,6 +59,20 @@ pub(super) fn limit_cases() -> Vec<Case> {
             "limits/footprint-huge",
             scene_with("[[entity]]\npos = [0, 9]\nfootprint = [2147483647, 2147483647]\nblock = {}\nsolid = true\n"),
         ),
+        // A free body can touch (2 radius / cell, rounded up, + 1) cells along x and along y.
+        case("limits/free-body", scene_with("[[entity]]\nname = \"blob\"\nat = [3.5, 2.5]\nradius = 8\n")),
+        case("limits/free-body-exactly", scene_with("[[entity]]\nname = \"blob\"\nat = [3.5, 2.5]\nradius = 7.5\n")),
+        case("limits/free-body-default", scene_with("[[entity]]\nname = \"blob\"\nat = [3.5, 2.5]\n")),
+        case(
+            "limits/free-body-cells",
+            with(&[(
+                "scenes/main.toml",
+                &format!(
+                    "{}\n[[entity]]\nname = \"blob\"\nat = [1, 1]\nradius = 4\n\n[[entity]]\nname = \"bead\"\nat = [1, 1]\nradius = 3.75\n",
+                    base_scene().replacen("seed = 4\n", "seed = 4\ncell = 0.5\n", 1)
+                ),
+            )]),
+        ),
         case(
             "limits/prefab-copies",
             with(&[

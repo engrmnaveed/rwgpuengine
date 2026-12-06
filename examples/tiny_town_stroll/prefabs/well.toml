@@ -1,0 +1,5 @@
+# A copy of examples/tiny_town/prefabs/well.toml (Tiny Town's look), so that the
+# walker crosses the same town; an edit to Tiny Town does not reach it.
+doc = "A stone well with water on top, one cell. Costs 2 coins."
+block = { color = "#9aa0a6", top = "#4f8fd6", height = 0.5 }
+solid = true
