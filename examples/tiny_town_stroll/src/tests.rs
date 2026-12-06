@@ -1,4 +1,4 @@
-//! Unit tests: a small world from text, with Tiny Town's prefabs, and the
+//! Unit tests: a small world from text, with the prefabs of this project, and the
 //! system called on it.
 
 use rwgpuengine::testing::{TestWorld, call};
@@ -107,4 +107,19 @@ fn a_walk_is_the_same_every_time() {
         s.world.state_hash()
     };
     assert_eq!(run(), run());
+}
+
+/// The whole stroll, its end pinned. CI runs this on Linux, macOS and
+/// Windows, and the game's `test` replays the playtest in wasm32: a free
+/// place that came out differently on one machine fails here (ADR 0035).
+#[test]
+fn the_stroll_ends_in_the_same_state_on_every_machine() {
+    let mut s =
+        TestWorld::new(include_str!("../scenes/stroll.toml")).prefabs_from(env!("CARGO_MANIFEST_DIR")).start(game());
+    rwgpuengine::testing::steps(&mut s, 400);
+    let f = free(&s, find(&s, "walker"));
+    // After 400 steps: round once, and on its way from stop 1 to stop 2 again, at -36.87 degrees (a 3-4-5 slope).
+    assert_eq!((f.at, f.heading), ([2.656000000000001, 2.607999999999999, 0.0], -36.86989764584401));
+    // The playtest's final state (`tests/stroll.toml`, the same 400 frames).
+    assert_eq!(format!("{:016x}", s.world.state_hash()), "788cdeff153565c9");
 }

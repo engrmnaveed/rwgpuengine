@@ -4,6 +4,11 @@
 # and the boulders, which stand on cells. Game code moves it (system
 # `stroll`, src/lib.rs); everything else is the island's data.
 #
+# Copied from Tiny Town (examples/tiny_town), which stays a game of data only:
+# the map and terrains of scenes/island.toml, and the prefabs house, tree, well
+# and boulder. They are copies: an edit to Tiny Town does not reach them, and
+# an edit here does not reach Tiny Town. Its own: the walker and the stops.
+#
 # A cell is one metre (no `[scene] cell`): cell [x, y] is the square whose
 # middle is at [x, y] metres. +x runs down-right on screen, +y down-left.
 

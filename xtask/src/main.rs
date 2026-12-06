@@ -180,7 +180,13 @@ fn ci() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 4] = ["examples/iso_garden", "examples/coin_vault", "examples/tiny_town", "examples/river_town"];
+const EXAMPLES: [&str; 5] = [
+    "examples/iso_garden",
+    "examples/coin_vault",
+    "examples/tiny_town",
+    "examples/river_town",
+    "examples/tiny_town_stroll",
+];
 
 /// An example with game code in Rust (ADR 0034). Every gate plays it with
 /// its own command, its own web modules and its own native player.
@@ -197,18 +203,18 @@ struct GameCode {
 
 const GAMES: [GameCode; 2] = [
     GameCode {
-        example: "examples/tiny_town",
-        package: "tiny_town",
-        command: "tiny-town",
-        player: "tiny_town_player",
-        player_program: "tiny-town-player",
-    },
-    GameCode {
         example: "examples/river_town",
         package: "river_town",
         command: "river-town",
         player: "river_town_player",
         player_program: "river-town-player",
+    },
+    GameCode {
+        example: "examples/tiny_town_stroll",
+        package: "tiny_town_stroll",
+        command: "tiny-town-stroll",
+        player: "tiny_town_stroll_player",
+        player_program: "tiny-town-stroll-player",
     },
 ];
 
@@ -365,31 +371,18 @@ fn pages(args: &[String]) -> Result {
     dist_all(&[])?;
     step("pages: the folder GitHub Pages publishes, exported and proved");
     let release = root().join("target/release");
-    // A game with code is exported by its own command with its own web player
-    // (ADR 0034); the engine's otherwise, the one next to `rwgpu`.
-    let (cli, beside, named_player) = match game_code(PAGES_GAME) {
-        Some(g) => {
-            let machine = dist::Machine::here(&root())?;
-            let player = web::build_game(&machine, g.player, example_name(g.example))?;
-            (game_cli(g.package, g.command)?, player.clone(), player)
-        }
-        None => (
-            release.join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX)),
-            release.join(rwgpuengine_cli::web::WEB_PLAYER_DIR),
-            web::out_dir(),
-        ),
-    };
+    let cli = release.join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
+    let beside = release.join(rwgpuengine_cli::web::WEB_PLAYER_DIR);
     // A folder of an earlier run of this command is ours to replace; any other
     // folder must be new or empty (`rwgpu export web` refuses otherwise).
     if out == root().join("target/pages") {
         let _ = std::fs::remove_dir_all(&out);
     }
-    let first = game_code(PAGES_GAME).map(|_| ("--web-player", beside.as_path()));
-    let json = export_web(&cli, PAGES_GAME, &out, first)?;
+    let json = export_web(&cli, PAGES_GAME, &out, None)?;
     expect_player(&json, "webgpu", &beside)?;
     let named = root().join("target/pages-named");
     let _ = std::fs::remove_dir_all(&named);
-    export_web(&cli, PAGES_GAME, &named, Some(("--web-player", &named_player)))?;
+    export_web(&cli, PAGES_GAME, &named, Some(("--web-player", &web::out_dir())))?;
     let files = same_folders(&out, &named)?;
     dist::check_artifacts(&dist::Machine::here(&root())?, &root(), &files)?;
     let expected = web::expected(&cli, &[PAGES_GAME])?;
@@ -598,7 +591,7 @@ fn release_cli() -> Result<PathBuf> {
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
 /// The native player of each game with code (GAMES) is one of them.
-const PLAYER_PROGRAMS: [&str; 4] = ["gpu_check", "rwgpu-player", "river-town-player", "tiny-town-player"];
+const PLAYER_PROGRAMS: [&str; 4] = ["gpu_check", "rwgpu-player", "river-town-player", "tiny-town-stroll-player"];
 
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
     let built_s = built.to_string_lossy();
@@ -1210,7 +1203,7 @@ fn gpu(args: &[String]) -> Result {
             "-p",
             "river_town_player",
             "-p",
-            "tiny_town_player",
+            "tiny_town_stroll_player",
         ],
     )?;
     step("players: clippy (native)");
@@ -1225,7 +1218,7 @@ fn gpu(args: &[String]) -> Result {
         "-p",
         "river_town_player",
         "-p",
-        "tiny_town_player",
+        "tiny_town_stroll_player",
         "--target",
         "wasm32-unknown-unknown",
         "--",

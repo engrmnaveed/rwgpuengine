@@ -1,0 +1,28 @@
+# A walker crossing Tiny Town off the grid (ADR 0035, piece E7.1): game code
+# (ADR 0034) in a project of its own, beside Tiny Town, which has none.
+#
+#   cargo run -p tiny_town_stroll -- test examples/tiny_town_stroll   # its playtest, natively and in wasm
+#   cargo test -p tiny_town_stroll                                    # the system's unit tests
+[package]
+name = "tiny_town_stroll"
+description = "A walker crossing Tiny Town off the grid: free places (ADR 0035) moved by game code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# The game's own command: `rwgpu` with the stroll inside.
+[[bin]]
+name = "tiny-town-stroll"
+path = "src/main.rs"
+
+[dependencies]
+rwgpuengine.workspace = true
+
+[lints]
+workspace = true

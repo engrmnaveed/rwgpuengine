@@ -167,7 +167,7 @@ fn record_hash(record: &str) -> String {
 
 fn examples() -> Vec<Case> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    ["coin_vault", "iso_garden", "tiny_town", "river_town"]
+    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll"]
         .iter()
         .map(|name| {
             let vfs = Vfs::from_dir(&root.join(name)).unwrap_or_else(|e| panic!("examples/{name}: {e}"));

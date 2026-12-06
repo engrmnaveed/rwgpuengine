@@ -873,7 +873,7 @@ fn example(out: &mut Vec<Scene>, root: &Path, name: &str) -> Result<(), String> 
 
 pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     let mut out = Vec::new();
-    for name in ["iso_garden", "coin_vault", "tiny_town", "river_town"] {
+    for name in ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll"] {
         example(&mut out, root, name)?;
     }
     out.push(Scene { name: "town of 5,000 boxes".into(), list: town_list(5_000, false)?, source: None });

@@ -1,6 +1,6 @@
-//! Tiny Town's game code: a walker crossing the island off the grid (ADR
-//! 0035, piece E7.1). The island is data and plays without it; a scene that
-//! names the system (`scenes/stroll.toml`) has a walker.
+//! A walker crossing Tiny Town off the grid (ADR 0035, piece E7.1): Tiny
+//! Town's island and town (copied from `examples/tiny_town`, which has no
+//! code) and the game code that walks a free thing across it.
 //!
 //! **stroll** (after movement): every free `walker` walks toward its next
 //! `stop` (the stop whose prop `order` equals the walker's `next`), `speed`
@@ -26,9 +26,9 @@ pub const PASS_DISTANCE: f64 = 0.6;
 /// What the walker says it passes.
 pub const LANDMARKS: [&str; 4] = ["house", "tree", "well", "boulder"];
 
-/// Tiny Town's game code.
+/// The stroll's game code.
 pub fn game() -> Game {
-    Game::new("tiny-town").system(Stroll)
+    Game::new("tiny-town-stroll").system(Stroll)
 }
 
 rwgpuengine::web_module!(game);

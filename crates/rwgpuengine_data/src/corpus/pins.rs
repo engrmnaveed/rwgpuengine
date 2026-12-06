@@ -46,23 +46,23 @@
 /// `limits/*last-cell*` and `limits/spawned-cells*` came with it.
 ///
 /// Free places (piece E7.1, ADR 0035): nine pins are newer by the keys a
-/// hint lists and one by its files. `at`, `heading` and `radius` are keys
+/// hint lists. `at`, `heading` and `radius` are keys
 /// of an entity, and `heading` and `radius` of a prefab file, where an
 /// unknown key's hint lists the keys there are (`entity/unknown-key-no-hint`,
 /// `entity/all`, `place/in-an-entity`, `hints/after-the-cap`,
 /// `files/prefab-unused-invalid`, `files/prefab-invalid-from-prefab`,
 /// `everything`); an `[[expect]]` that checks nothing names `at` and
 /// `heading` among what it could check (`playtest/expect-checks-nothing`,
-/// `playtest/all`, `everything`). `examples/tiny_town` follows its files:
-/// the stroll (`scenes/stroll.toml`, the prefabs `walker` and `stop`, the
-/// playtest `stroll`) adds the lines that list and decode them; no
-/// diagnostic. Every other line of every record of before is the same byte
-/// for byte. The cases under `free/` and `limits/free-body*` came with it.
+/// `playtest/all`, `everything`). Every other line of every record of before
+/// is the same byte for byte. The cases under `free/` and `limits/free-body*`
+/// came with it, and `examples/tiny_town_stroll`, the walker crossing Tiny
+/// Town (no diagnostic).
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
-    ("examples/tiny_town", "f4eb63be60580565"),
+    ("examples/tiny_town", "bd8547dbcbc2557a"),
     ("examples/river_town", "164e1efeaecc40a3"),
+    ("examples/tiny_town_stroll", "02a3220af82a6766"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

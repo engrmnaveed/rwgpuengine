@@ -512,7 +512,7 @@ dependencies = [
  "rwgpuengine_player",
  "rwgpuengine_render",
  "rwgpuengine_runtime",
- "tiny_town",
+ "tiny_town_stroll",
  "wgpu",
 ]
 
@@ -1754,18 +1754,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "tiny_town"
+name = "tiny_town_stroll"
 version = "0.1.0"
 dependencies = [
  "rwgpuengine",
 ]
 
 [[package]]
-name = "tiny_town_player"
+name = "tiny_town_stroll_player"
 version = "0.1.0"
 dependencies = [
  "rwgpuengine_player",
- "tiny_town",
+ "tiny_town_stroll",
  "wasm-bindgen",
 ]
 

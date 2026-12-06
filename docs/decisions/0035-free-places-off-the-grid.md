@@ -58,18 +58,28 @@ heading = 30             # degrees
 | an entity in memory | 440 bytes | 488 bytes (`Option<Free>`, 48) |
 | `load-bench`, the town of 50,000 checked | 81.0 ms | 75.8 ms (within noise) |
 | `rwgpu` (`cli.binary_bytes`, limit 3,000,000) | 2,568,816 | 2,585,472 |
-| the CPU web module (`web.wasm_bytes`, 800,000) | 702,512 | 711,823; Tiny Town's own, with its code, 661,286 |
+| the CPU web module (`web.wasm_bytes`, 800,000) | 702,512 | 711,823; the stroll's own, with its code, 661,286 |
 | one step of 50,000 actors (`sim_step_us`, 2,000) | 1,143 µs | 1,088 µs |
 | the render list of 5,000 walkers sharing a model: on cells / free at one heading / free at a heading each | — | 56 / 55 / 183 µs (3,600 models; a search for each model instead of a lookup took 2,825 µs) |
 | baking the models of those frames | — | 1 / 1 / 3,556 µs: one bake per distinct heading per frame, about 1 µs for the walker's three shapes |
 | the reference's frame of 1,000 walkers: one heading / a heading each | — | 1.47 / 2.68 ms |
 | `cargo xtask gpu --fast -- --random 3000` (the random scenes now hold up to four free things each) | — | 6,000 scenes, 0 failed, the most apart in one scene 13 pixels |
 
-**Shown:** a walker crossing Tiny Town off the grid (`scenes/stroll.toml`): five stops, past the house,
-the trees, the well and the boulders, which stand on cells; the system `stroll` walks it, faces it with
-`atan2_deg` and asks `near` what it passes. Its playtest expects its exact place and heading at five frames
-and takes a picture; its state is the same natively and in wasm32 (the game's own `test`) and on every
-machine of CI.
+**Shown:** a walker crossing Tiny Town off the grid, `examples/tiny_town_stroll`: five stops, past the
+house, the trees, the well and the boulders, which stand on cells; the system `stroll` walks it, faces it
+with `atan2_deg` and asks `near` what it passes. Its playtest expects its exact place and heading at five
+frames and takes a picture. Its end state (788cdeff153565c9, and the walker's exact place and heading) is
+pinned by a unit test that CI runs on Linux, macOS and Windows; it held on arm64 macOS and on x86-64 macOS
+(Rosetta 2), and the game's `test` reaches it in wasm32.
+
+**A project of its own, beside Tiny Town.** The walker needs game code, and a project with code is played by
+its own command: plain `rwgpu` refuses a scene that runs code (E0210, ADR 0034). Tiny Town is reference
+game 1 and has no code, so `rwgpu check`, `test`, `serve` and `export web` keep working on it, and with
+them the quickstart, the published site and the CLI's examples. The stroll copies Tiny Town's map and four
+prefabs (house, tree, well, boulder); each copy says so at its head, and neither follows an edit to the
+other. It is exported by its own command with its own web module (`cargo run -p tiny_town_stroll -- export
+web examples/tiny_town_stroll --out DIR --wasm MODULE`), as the export check does; `rwgpu export web`
+refuses it.
 
 ## Consequences
 

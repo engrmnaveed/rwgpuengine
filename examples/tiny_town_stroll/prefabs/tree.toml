@@ -1,0 +1,5 @@
+# A copy of examples/tiny_town/prefabs/tree.toml (Tiny Town's look), so that the
+# walker crosses the same town; an edit to Tiny Town does not reach it.
+doc = "A round tree on one cell. Costs 1 coin."
+sprite = { shape = "circle", color = "#2f8a3e", size = [26, 34], offset = [0, -2] }
+solid = true

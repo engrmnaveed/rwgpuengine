@@ -49,7 +49,7 @@ use scenes::Scene;
 pub fn game_for(example: &str) -> rwgpuengine_runtime::Game {
     match example {
         "river_town" => river_town::game(),
-        "tiny_town" => tiny_town::game(),
+        "tiny_town_stroll" => tiny_town_stroll::game(),
         _ => rwgpuengine_runtime::Game::data_only(),
     }
 }
