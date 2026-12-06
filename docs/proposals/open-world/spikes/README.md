@@ -42,7 +42,33 @@ realism/measure.sh /some/scratch/assets OUT           # every level: three runs,
 `realism/assets.tsv` lists every file with its address, SHA-256, size, licence and authors.
 `SPIKE_PARTS=1` adds the cost of each part of level 2's look; `SPIKE_TIMING_ONLY=1` stops after the
 frame times; `SPIKE_DIFF=1` writes where the GPU's picture is more than 8 levels from the CPU
-reference's; `SPIKE_DEBUG=ao` draws the shadow in corners alone (CPU reference).
+reference's, and prints each pixel whose owners differ away from an edge, with both owners' names;
+`SPIKE_DEBUG=ao` draws the shadow in corners alone (CPU reference).
+
+## Beyond level 3 (piece E10)
+
+Level 4 is level 3 with textures made by rule at 512 x 512 (made in the process: no file) and the
+corner shadow at half size, plus parts that are each on or off: `SPIKE_L4` is a list of them, `all`
+(the default) or `none` (which is E9's recommended level 3 to the byte). The report is
+[../realism-beyond-3.md](../realism-beyond-3.md).
+
+| part | what | where |
+|---|---|---|
+| `buildings` | mansards with dormers, bays, shutters, arches, setbacks, turrets, pitched roofs, banded ground floors | `shared/src/district.rs` |
+| `distance` | each block three times (near, full, bare), each drawn at its distance from the camera | `shared/src/scene.rs`, `district.rs`, `frame/src/lib.rs` |
+| `leaves` | the tree's crown as cards of leaves cut out by a layer made by rule | `district.rs`, `photo.rs`, `refcpu.rs`, `shader.wgsl` |
+| `skin` | people on a skeleton of 13 bones, a walk and an idle by rule, skinned on the GPU and for the CPU reference alike | `models/l4/person.toml`, `district.rs`, `scene.rs`, `shader.wgsl` |
+| `reflect` | glass and wet ground reflect the frame itself, then the sky; the time `wet` is a night after rain | `look2.rs`, `refcpu.rs`, `shader.wgsl` |
+| `wear` | dirt at the foot of walls, streaks down them, grime on the ground | `look2.rs`, `shader.wgsl` |
+| `light` | light from the sunlit ground, more sky in shadow, haze toward the sun | `look2.rs`, `shader.wgsl` |
+| `memory` | no relief array for layers made by rule; the corner shadow and the normals in 8 bits | `frame/src/lib.rs`, `look2.rs` |
+
+```bash
+cd tool && SPIKE_LEVEL=4 cargo run --release -- district shot street.png --cam street --time wet
+SPIKE_LEVEL=4 SPIKE_L4=skin cargo run --release -- skin strip strip.png     # one person walking, eight frames
+cd ../frame && SPIKE_LEVEL=4 SPIKE_L4=leaves,reflect cargo run --release -- OUT_DIR
+cd .. && SPIKE_LEVELS="4:none 4:buildings 4:leaves 4:all" sh realism/measure.sh ASSETS OUT   # level 4 reads nothing from ASSETS
+```
 
 ## The frame in a browser
 
@@ -73,7 +99,8 @@ docker run --rm --network none --platform linux/amd64 -v "$CARGO_TARGET_DIR/x86_
 | `SPIKE_BLOCKS=12x10` | `frame` | a city of that many blocks in place of the district of 6 by 5 |
 | `SPIKE_PEOPLE=100,1000,10000` | `frame` | that many more walking people, posed again every frame: the cost table of people only |
 | `SPIKE_KIT=FOLDER` | `frame` | the car, lamp, tree and person from that folder's text (`../records/text-models` are a cold agent's) |
-| `SPIKE_LEVEL=0..3`, `SPIKE_ASSETS=DIR` | `frame`, `ow` | a level of realism and the folder of its fetched files (above) |
+| `SPIKE_LEVEL=0..4`, `SPIKE_ASSETS=DIR` | `frame`, `ow` | a level of realism and the folder of its fetched files (above) |
+| `SPIKE_L4=PARTS` | `frame`, `ow` | level 4's parts: a list, `all` or `none` |
 | `RWGPU_BROWSER`, `SPIKE_FLAGS` | `frame/web/run.mjs` | the browser and its flags |
 
 ## On GitHub's runners
