@@ -48,6 +48,8 @@ pub struct Model {
     pub materials: Vec<Material>,
     /// Moving parts: a name and the point it turns about. Part 0 is the body.
     pub parts: Vec<(String, [f32; 3])>,
+    /// Level 4's skeletons: the part each part hangs from (`parent`; the body when none is named).
+    pub parents: Vec<u32>,
     /// The light the model gives at night: where, how far it reaches, its color in linear light.
     pub light: Option<([f32; 3], f32, [f32; 3])>,
 }
@@ -220,6 +222,22 @@ impl Model {
                 let Some((Value::Str(n), _)) = t.get("name") else { return Err(err("a [[part]] needs a `name`")) };
                 let pivot = t.get("pivot").and_then(|(v, _)| nums::<3>(v)).ok_or_else(|| err("a [[part]] needs `pivot = [x, y, z]`"))?;
                 m.parts.push((n.clone(), pivot));
+            }
+        }
+        // Each part's parent, by name, once every part is known.
+        m.parents = vec![u32::MAX];
+        for (name, line, t) in &tables {
+            if name == "part" {
+                let parent = match t.get("parent") {
+                    Some((Value::Str(p), l)) => m.parts.iter().position(|(n, _)| n == p).ok_or_else(|| Problem { line: *l, message: format!("no [[part]] is named `{p}`") })? as u32,
+                    Some((_, l)) => return Err(Problem { line: *l, message: "`parent` must be a part's name in quotes".into() }),
+                    None => 0,
+                };
+                // This part's index is the number of parents so far; its parent comes before it.
+                if parent as usize >= m.parents.len() {
+                    return Err(Problem { line: *line, message: "a part's parent must be declared before it".into() });
+                }
+                m.parents.push(parent);
             }
         }
         for (name, line, t) in &tables {

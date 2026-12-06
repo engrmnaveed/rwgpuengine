@@ -19,11 +19,14 @@ struct Globals {
   grid_n: vec4<u32>,   // cells along x, along y, shadow map size, flags
   look: vec4<f32>,     // level 2: exposure, clouds, bloom, the camera's near plane
   look2: vec4<f32>,    // level 2: lamp gain, window glow, the texture layers' size, the corner shadow's scale (1 or 2)
+  skin: vec4<u32>,     // level 4: the first skinned copy's instance, bones a copy, 0, 0
 };
 struct Material { color_rough: vec4<f32>, tex_glow: vec4<f32> };
 struct Lamp { pos_radius: vec4<f32>, color: vec4<f32> };
 
 @group(0) @binding(0) var<uniform> g: Globals;
+// Level 4: every skinned copy's bones, three rows each (`scene::skin_point`).
+@group(0) @binding(1) var<storage, read> bones: array<vec4<f32>>;
 @group(1) @binding(0) var<storage, read> materials: array<Material>;
 @group(1) @binding(1) var<storage, read> lamps: array<Lamp>;
 @group(1) @binding(2) var<storage, read> cells: array<vec2<u32>>;
@@ -50,6 +53,7 @@ struct VIn {
   @location(6) r1: vec4<f32>,
   @location(7) r2: vec4<f32>,
   @location(8) inst_owner: u32,
+  @builtin(instance_index) ii: u32,
 };
 struct VOut {
   @builtin(position) clip: vec4<f32>,
@@ -60,8 +64,21 @@ struct VOut {
   @location(4) @interpolate(flat) owner: u32,
 };
 
+// Level 4: a skinned copy's vertex through its two bones (bone 0, bone 1 and the weight of bone 1
+// in the vertex's owner), as `scene::skin_point` does it; any other vertex as it is.
+fn bone_row(k: u32, v: vec3<f32>, t: f32) -> vec3<f32> {
+  return vec3<f32>(dot(bones[k].xyz, v) + bones[k].w * t, dot(bones[k + 1u].xyz, v) + bones[k + 1u].w * t, dot(bones[k + 2u].xyz, v) + bones[k + 2u].w * t);
+}
+fn skinned(i: VIn, v: vec3<f32>, t: f32) -> vec3<f32> {
+  if (i.ii < g.skin.x) { return v; }
+  let base = (i.ii - g.skin.x) * g.skin.y;
+  let b0 = (base + (i.owner & 255u)) * 3u;
+  let b1 = (base + ((i.owner >> 8u) & 255u)) * 3u;
+  let w1 = f32(i.owner >> 16u) / 65535.0;
+  return bone_row(b0, v, t) * (1.0 - w1) + bone_row(b1, v, t) * w1;
+}
 fn world(i: VIn) -> vec3<f32> {
-  let p = vec4<f32>(i.p, 1.0);
+  let p = vec4<f32>(skinned(i, i.p, 1.0), 1.0);
   return vec3<f32>(dot(i.r0, p), dot(i.r1, p), dot(i.r2, p));
 }
 
@@ -70,7 +87,8 @@ fn world(i: VIn) -> vec3<f32> {
   let wp = world(i);
   o.clip = g.view_proj * vec4<f32>(wp, 1.0);
   o.pos = wp;
-  o.n = vec3<f32>(dot(i.r0.xyz, i.n), dot(i.r1.xyz, i.n), dot(i.r2.xyz, i.n));
+  let nm = normalize(skinned(i, i.n, 0.0));
+  o.n = vec3<f32>(dot(i.r0.xyz, nm), dot(i.r1.xyz, nm), dot(i.r2.xyz, nm));
   o.uv = i.uv;
   o.mat = i.mat;
   o.owner = select(i.inst_owner, i.owner, i.inst_owner == 0xffffffffu) + 1u;

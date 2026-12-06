@@ -18,6 +18,8 @@ pub const CAR3: &str = include_str!("../../models/l3/car.toml");
 pub const HATCH3: &str = include_str!("../../models/l3/hatchback.toml");
 pub const PERSON3: &str = include_str!("../../models/l3/person.toml");
 pub const TREE3: &str = include_str!("../../models/l3/tree.toml");
+/// Level 4 (piece E10): the person on a skeleton.
+pub const PERSON4: &str = include_str!("../../models/l4/person.toml");
 
 /// A bay of a facade and the height of a floor: the window texture repeats in these.
 pub const BAY: f32 = 3.2;
@@ -199,7 +201,8 @@ impl Kit {
     pub fn standard() -> Kit {
         let m = |t: &str| Model::parse(t).expect("the spike's own model");
         if crate::level::get().models() {
-            return Kit { lamp: m(LAMP), tree: m(TREE3), car: m(CAR3), person: m(PERSON3), car2: Some(m(HATCH3)) };
+            let person = if crate::level::get().has(crate::level::SKIN) { PERSON4 } else { PERSON3 };
+            return Kit { lamp: m(LAMP), tree: m(TREE3), car: m(CAR3), person: m(person), car2: Some(m(HATCH3)) };
         }
         Kit { lamp: m(LAMP), tree: m(TREE), car: m(CAR), person: m(PERSON), car2: None }
     }
@@ -709,6 +712,101 @@ pub struct Installed {
     pub person_parts: Vec<[f32; 3]>,
     /// How many sets of colors people come in (1 below level 3); each set is five models.
     pub person_variants: u32,
+    /// Level 4 (part `skin`): people are one skinned model per set of colors (from `person0`),
+    /// with these bones: each bone's parent (u32::MAX for the root) and the joint it turns about.
+    pub skeleton: Option<Vec<(u32, [f32; 3], String)>>,
+}
+
+/// How near a joint a vertex must be, in metres, to belong to both bones there.
+const BLEND: f32 = 0.12;
+
+/// Level 4: each vertex of a skinned model gets its own bone (the part of its shape) and, near a
+/// joint, the bone on the other side of it, weighted by how near (at most a half at the joint).
+pub fn skin_weights(mesh: &mut Mesh, parents: &[u32], pivots: &[[f32; 3]]) {
+    for v in &mut mesh.v {
+        let b = v.owner as usize;
+        // The joints of this bone: its own (shared with its parent) and its children's.
+        let mut best: Option<(f32, u32)> = None;
+        let mut consider = |pivot: [f32; 3], other: u32| {
+            let d = crate::mesh::sub(v.p, pivot);
+            let d = crate::mesh::dot(d, d).sqrt();
+            if d < BLEND && best.is_none_or(|(bd, _)| d < bd) {
+                best = Some((d, other));
+            }
+        };
+        if parents[b] != u32::MAX {
+            consider(pivots[b], parents[b]);
+        }
+        for (c, &p) in parents.iter().enumerate() {
+            if p as usize == b {
+                consider(pivots[c], c as u32);
+            }
+        }
+        v.owner = match best {
+            Some((d, other)) => crate::scene::skin_code(b as u32, other, 0.5 * (1.0 - d / BLEND)),
+            None => crate::scene::skin_code(b as u32, b as u32, 0.0),
+        };
+    }
+}
+
+/// The bones' places for a pose: each bone turned about its joint by (yaw, pitch, roll), after its
+/// parent's place; the root moved up by `lift` first.
+pub fn pose(skeleton: &[(u32, [f32; 3], String)], angles: &dyn Fn(&str) -> [f32; 3], lift: f32) -> Vec<Xf> {
+    let mut out: Vec<Xf> = Vec::with_capacity(skeleton.len());
+    for (parent, pivot, name) in skeleton {
+        let a = angles(name);
+        let local = Xf::turn(a[0], a[1], a[2]).about(*pivot);
+        let place = if *parent == u32::MAX { Xf::at([0.0, 0.0, lift]).after(&local) } else { out[*parent as usize].after(&local) };
+        out.push(place);
+    }
+    out
+}
+
+/// Level 4: a walk by rule at a point of its stride (`phase` in turns). The legs swing from the
+/// hips and bend at the knee as they come forward; the arms swing against the legs and bend at the
+/// elbow; the shoulders turn against the hips; the body rises twice a stride and sways.
+pub fn walk(skeleton: &[(u32, [f32; 3], String)], phase: f32) -> Vec<Xf> {
+    let (s, c) = crate::mesh::sc(phase * 360.0);
+    let (s2, c2) = crate::mesh::sc(phase * 720.0);
+    let _ = s2;
+    let angles = |name: &str| -> [f32; 3] {
+        let side = if name.ends_with("_l") { 1.0 } else { -1.0 };
+        let (ls, lc) = (s * side, c * side);
+        match name {
+            "body" => [0.0, 0.0, 2.0 * s],
+            "spine" => [5.0 * s, 3.0, 0.0],
+            "head" => [-4.0 * s, -2.0, 0.0],
+            "thigh_l" | "thigh_r" => [0.0, -24.0 * ls, 0.0],
+            "shin_l" | "shin_r" => [0.0, 6.0 + 32.0 * lc.max(0.0), 0.0],
+            "foot_l" | "foot_r" => [0.0, -8.0 * lc.max(0.0) + 6.0 * ls, 0.0],
+            "arm_l" | "arm_r" => [0.0, 18.0 * ls, 0.0],
+            "fore_l" | "fore_r" => [0.0, -(12.0 + 10.0 * (-ls).max(0.0)), 0.0],
+            _ => [0.0; 3],
+        }
+    };
+    pose(skeleton, &angles, 0.02 * c2)
+}
+
+/// Level 4: standing by rule (`t` in seconds): breathing, the weight moving from foot to foot, the
+/// head turning slowly, the arms hanging a little out from the body, the knees soft.
+pub fn idle(skeleton: &[(u32, [f32; 3], String)], t: f32) -> Vec<Xf> {
+    let (breathe, _) = crate::mesh::sc(t * 100.0);
+    let (shift, _) = crate::mesh::sc(t * 51.0);
+    let (look, _) = crate::mesh::sc(t * 40.0);
+    let angles = |name: &str| -> [f32; 3] {
+        match name {
+            "body" => [0.0, 0.0, 2.0 * shift],
+            "spine" => [0.0, 1.0 + 1.2 * breathe, -1.5 * shift],
+            "head" => [10.0 * look, 0.0, 0.0],
+            "arm_l" => [0.0, -2.0, 5.0],
+            "arm_r" => [0.0, -2.0, -5.0],
+            "fore_l" | "fore_r" => [0.0, -10.0, 0.0],
+            "shin_l" | "shin_r" => [0.0, 3.0, 0.0],
+            "thigh_l" | "thigh_r" => [0.0, -1.5, 0.0],
+            _ => [0.0; 3],
+        }
+    };
+    pose(skeleton, &angles, -0.005)
 }
 
 /// Level 3: people's top, trousers, skin and hair (the first four materials of the person's text).
@@ -796,6 +894,8 @@ pub fn install_kit(scene: &mut Scene, kit: &Kit) -> Installed {
     }
     let person0 = scene.models.len() as u32;
     let variants = if crate::level::get().models() { PEOPLE.len() } else { 1 };
+    let skinned = crate::level::get().has(crate::level::SKIN);
+    let pivots: Vec<[f32; 3]> = kit.person.parts.iter().map(|p| p.1).collect();
     for set in PEOPLE.iter().take(variants) {
         let mut person = kit.person.clone();
         if variants > 1 {
@@ -806,10 +906,18 @@ pub fn install_kit(scene: &mut Scene, kit: &Kit) -> Installed {
                 }
             }
         }
-        let parts = install_parts(scene, &person);
-        scene.models.extend(parts);
+        if skinned {
+            // One mesh, every vertex on its bones.
+            let mut mesh = install(scene, &person);
+            skin_weights(&mut mesh, &person.parents, &pivots);
+            scene.models.push(mesh);
+        } else {
+            let parts = install_parts(scene, &person);
+            scene.models.extend(parts);
+        }
     }
-    Installed { lamp, tree, lamp_light: kit.lamp.light, car0, person0, person_parts: kit.person.parts.iter().map(|p| p.1).collect(), person_variants: variants as u32 }
+    let skeleton = skinned.then(|| kit.person.parts.iter().enumerate().map(|(k, p)| (kit.person.parents[k], p.1, p.0.clone())).collect());
+    Installed { lamp, tree, lamp_light: kit.lamp.light, car0, person0, person_parts: pivots, person_variants: variants as u32, skeleton }
 }
 
 /// One block: its slab, its buildings, its lamps and trees, as one mesh. Lamps' lights are
@@ -1160,7 +1268,18 @@ pub fn build_with(plan: &Plan, kit: &Kit, detail: u32) -> (Scene, Installed) {
                     let owner = scene.owner("person");
                     let phase = rng.below(100) as f32 / 100.0;
                     let yaw = k.yaw + if rng.below(2) == 0 { 90.0 } else { 270.0 };
-                    scene.insts.extend(person(&installed, [k.at[0], k.at[1], KERB], yaw, phase, owner - 1));
+                    match &installed.skeleton {
+                        // Level 4: one skinned copy; two in three walk, the others stand.
+                        Some(sk) => {
+                            let at = [k.at[0], k.at[1], KERB];
+                            let model = installed.person0 + (owner - 1) % installed.person_variants;
+                            let pose = if (owner - 1) % 3 == 0 { idle(sk, phase * 7.0) } else { walk(sk, phase) };
+                            scene.poses.resize(scene.insts.len(), None);
+                            scene.insts.push(Inst { model, xf: Xf::yaw_at(yaw, at), owner: owner - 1 });
+                            scene.poses.push(Some(pose));
+                        }
+                        None => scene.insts.extend(person(&installed, [k.at[0], k.at[1], KERB], yaw, phase, owner - 1)),
+                    }
                 }
             }
         }

@@ -299,11 +299,36 @@ impl Chunk {
     }
 }
 
+/// Level 4 (part `skin`): a skinned model's vertex carries two bones and the second one's weight
+/// in its `owner` (bone 0 in bits 0 to 7, bone 1 in 8 to 15, weight in 16 to 31, of 65535).
+pub fn skin_code(b0: u32, b1: u32, w1: f32) -> u32 {
+    b0 | (b1 << 8) | (((w1.clamp(0.0, 1.0) * 65535.0 + 0.5).floor() as u32) << 16)
+}
+
+/// A point and a direction through two bones, as the GPU's `model_point` does it: each bone's row
+/// dotted with the point, the two blended by the weight.
+pub fn skin_point(pose: &[Xf], code: u32, p: [f32; 3], n: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let (b0, b1) = ((code & 255) as usize, ((code >> 8) & 255) as usize);
+    let w1 = (code >> 16) as f32 / 65535.0;
+    let w0 = 1.0 - w1;
+    let row = |x: &Xf, r: usize, v: [f32; 3], t: f32| x.m[r][0] * v[0] + x.m[r][1] * v[1] + x.m[r][2] * v[2] + t * x.t[r];
+    let mut q = [0.0; 3];
+    let mut m = [0.0; 3];
+    for r in 0..3 {
+        q[r] = row(&pose[b0], r, p, 1.0) * w0 + row(&pose[b1], r, p, 1.0) * w1;
+        m[r] = row(&pose[b0], r, n, 0.0) * w0 + row(&pose[b1], r, n, 0.0) * w1;
+    }
+    (q, crate::mesh::norm(m))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
     pub chunks: Vec<Chunk>,
     pub models: Vec<Mesh>,
     pub insts: Vec<Inst>,
+    /// Level 4: the bones' places of each skinned copy (`None` for a copy that is not skinned),
+    /// one entry per entry of `insts`.
+    pub poses: Vec<Option<Vec<Xf>>>,
     /// Every vertex's `mat` is an index into this list.
     pub materials: Vec<Material>,
     pub lamps: Vec<Lamp>,
@@ -348,8 +373,17 @@ impl Scene {
                 all.append(&c.mesh, &Xf::ID, u32::MAX);
             }
         }
-        for i in &self.insts {
-            all.append(&self.models[i.model as usize], &i.xf, i.owner);
+        for (k, i) in self.insts.iter().enumerate() {
+            match self.poses.get(k).and_then(Option::as_ref) {
+                Some(pose) => {
+                    let mut posed = self.models[i.model as usize].clone();
+                    for v in &mut posed.v {
+                        (v.p, v.n) = skin_point(pose, v.owner, v.p, v.n);
+                    }
+                    all.append(&posed, &i.xf, i.owner);
+                }
+                None => all.append(&self.models[i.model as usize], &i.xf, i.owner),
+            }
         }
         all
     }

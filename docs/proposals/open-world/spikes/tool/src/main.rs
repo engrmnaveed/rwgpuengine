@@ -31,6 +31,7 @@ const HELP: &str = r##"ow: check, measure and draw a model, with no GPU
                                        with blocks made as they come near and dropped behind
   ow textures OUT.png                  the textures, side by side: made by rule, or from level 1 up the pack's (--relief)
   ow sheet OUT.png IN.png...           pictures side by side (--cols N, --size WxH of a cell)
+  ow skin strip OUT.png                one person walking, eight frames from the side (SPIKE_LEVEL=4)
   ow realism pack DIR                  decode the photographs realism/fetch.sh put in DIR into DIR/textures.pack,
                                        which levels 1 and above read (--size N: layers of N x N, default 1024;
                                        --rule: every layer made by rule, no photograph, for SPIKE_TEXTURES=rule)
@@ -511,6 +512,37 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             img::write_png(out, w as u32, h as u32, &rgba)?;
             println!("wrote {out}: {w} x {h}, {} pictures", files.len());
+        }
+        ["skin", "strip", out, ..] => {
+            // Level 4: one person walking, eight points of a stride side by side, from the side.
+            let frames: usize = flag(args, "--frames").and_then(|f| f.parse().ok()).unwrap_or(8);
+            let (fw, fh) = size(args, (240, 400));
+            let kit = Kit::standard();
+            let mut scene = Scene::default();
+            let inst = district::install_kit(&mut scene, &kit);
+            let sk = inst.skeleton.clone().ok_or("the strip needs SPIKE_LEVEL=4 with the part skin")?;
+            let ground = scene.material(&Material { color: [176, 172, 164], texture: 11, rough: 0.9, glow: 0.0 });
+            let mut g = Mesh::default();
+            g.shape(&ow_shared::mesh::Shape { kind: ow_shared::mesh::Kind::Box, at: [-30.0, -30.0, -0.2], size: [60.0, 60.0, 0.2], turn: [0.0; 3], mat: ground, sides: 4, outline: Vec::new(), sections: Vec::new(), part: 0 }, 2.0);
+            scene.chunks = vec![Chunk { mesh: g, ..Chunk::default() }];
+            scene.owners = vec!["ground".into(), "person".into()];
+            let textures = textures()?;
+            let mut env = district::time_of_day("day").ok_or("no day")?;
+            env.fog = 0.0;
+            let cam = Camera::look_at([0.3, -4.6, 1.15], [0.3, 0.0, 0.9], 0.3, fw, fh);
+            let mut strip = vec![0u8; frames * fw as usize * fh as usize * 4];
+            let t = Instant::now();
+            for k in 0..frames {
+                scene.insts = vec![ow_shared::scene::Inst { model: inst.person0 + 1, xf: ow_shared::mesh::Xf::ID, owner: 1 }];
+                scene.poses = vec![Some(district::walk(&sk, k as f32 / frames as f32))];
+                let pic = refcpu::render(&scene, cam, &env, &textures);
+                for y in 0..fh as usize {
+                    let dst = (y * frames * fw as usize + k * fw as usize) * 4;
+                    strip[dst..dst + fw as usize * 4].copy_from_slice(&pic.rgba[y * fw as usize * 4..(y + 1) * fw as usize * 4]);
+                }
+            }
+            img::write_png(out, frames as u32 * fw, fh, &strip)?;
+            println!("wrote {out}: {frames} frames of a stride, {} x {fh} each, CPU reference {:.0} ms a frame", fw, t.elapsed().as_secs_f64() * 1e3 / frames as f64);
         }
         ["realism", "pack", dir, ..] => {
             let size = flag(args, "--size").and_then(|s| s.parse().ok()).unwrap_or(1024);

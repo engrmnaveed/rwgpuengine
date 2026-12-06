@@ -99,6 +99,8 @@ pub struct Gpu {
     l2: Option<Level2>,
     tex_size: u32,
     ao_scale: u32,
+    /// Level 4: the first skinned copy's instance (u32::MAX for none) and its bones a copy.
+    skin: (u32, u32),
     /// Level 4's leaf cards are cut out (the shadow passes then bind the materials).
     leaves: bool,
     /// Bytes held on the GPU: meshes, textures, shadow maps, the frame's own targets.
@@ -356,12 +358,37 @@ impl Gpu {
             .map(|l| shadow.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2), base_array_layer: l, array_layer_count: Some(1), ..Default::default() }))
             .collect();
 
-        let globals = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: 432, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let globals = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: 448, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        // Level 4: the skinned copies' bones, in the order of their copies in the instance buffer;
+        // they must follow each other there (the people are the last models).
+        let (mut bone_rows, mut skin_first, mut per_copy, mut slot) = (Vec::<f32>::new(), u32::MAX, 0u32, 1u32);
+        for k in 0..scene.models.len() {
+            for (n, inst) in scene.insts.iter().enumerate().filter(|(_, i)| i.model as usize == k) {
+                if let Some(Some(pose)) = scene.poses.get(n) {
+                    if skin_first == u32::MAX {
+                        skin_first = slot;
+                    }
+                    assert_eq!(skin_first + (bone_rows.len() / 12) as u32 / pose.len().max(1) as u32, slot, "skinned copies must follow each other");
+                    per_copy = pose.len() as u32;
+                    for b in pose {
+                        for r in 0..3 {
+                            bone_rows.extend([b.m[r][0], b.m[r][1], b.m[r][2], b.t[r]]);
+                        }
+                    }
+                }
+                let _ = inst;
+                slot += 1;
+            }
+        }
+        let bones = buffer(device, queue, wgpu::BufferUsages::STORAGE, &f32s(if bone_rows.is_empty() { &[0.0; 12] } else { &bone_rows }));
         let entry = |binding: u32, visibility: wgpu::ShaderStages, ty: wgpu::BindingType| wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None };
         let buf = |ty: wgpu::BufferBindingType| wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
         let (vf, f) = (wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT, wgpu::ShaderStages::FRAGMENT);
         let ro = wgpu::BufferBindingType::Storage { read_only: true };
-        let layout0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[entry(0, vf, buf(wgpu::BufferBindingType::Uniform))] });
+        let layout0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[entry(0, vf, buf(wgpu::BufferBindingType::Uniform)), entry(1, wgpu::ShaderStages::VERTEX, buf(ro))],
+        });
         let layout1 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
@@ -376,7 +403,11 @@ impl Gpu {
                 entry(8, f, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }),
             ],
         });
-        let bind0 = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &layout0, entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }] });
+        let bind0 = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout0,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: bones.as_entire_binding() }],
+        });
         let bind1 = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &layout1,
@@ -605,6 +636,7 @@ impl Gpu {
             l2,
             tex_size: size,
             ao_scale,
+            skin: (skin_first, per_copy),
             leaves,
             mesh_bytes,
             texture_bytes: textures.bytes() as u64 + if level2 { textures.relief_bytes() as u64 } else { 0 },
@@ -644,7 +676,10 @@ impl Gpu {
             bytes.extend(v.to_le_bytes());
         }
         bytes.extend(f32s(&[env.exposure, env.clouds, env.bloom, cam.near, env.lamp_gain, env.window_glow, self.tex_size as f32, self.ao_scale as f32]));
-        assert_eq!(bytes.len(), 432, "the globals' size");
+        for v in [self.skin.0, self.skin.1, 0, 0] {
+            bytes.extend(v.to_le_bytes());
+        }
+        assert_eq!(bytes.len(), 448, "the globals' size");
         self.submit(device, queue, cam, env, bytes, &cas)
     }
 
