@@ -2,6 +2,8 @@
 //! dusk and dark night (its level 2), blended by how high the sun is, with
 //! an exposure for each.
 
+use std::f64::consts::FRAC_1_SQRT_2;
+
 use rwgpuengine_core::math::sin_cos_deg64;
 
 /// Everything about the hour that lights a pixel. The CPU works it out once
@@ -79,8 +81,8 @@ const MOON: [f64; 3] = [0.35, -0.55, 0.76];
 /// Where the sun rises (on the ground, toward +x and −y) and where it stands
 /// at noon (toward the viewer of a scene's starting view, +x and +y): the
 /// faces a camera sees first are lit in the afternoon.
-const EAST: [f64; 2] = [0.707_106_781_186_547_6, -0.707_106_781_186_547_6];
-const SOUTH: [f64; 2] = [0.707_106_781_186_547_6, 0.707_106_781_186_547_6];
+const EAST: [f64; 2] = [FRAC_1_SQRT_2, -FRAC_1_SQRT_2];
+const SOUTH: [f64; 2] = [FRAC_1_SQRT_2, FRAC_1_SQRT_2];
 
 fn unit(v: [f64; 3]) -> [f64; 3] {
     let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();

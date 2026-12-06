@@ -25,7 +25,8 @@ use rwgpuengine_core::color::Rgba;
 
 pub use env::Env;
 
-use crate::list::Look;
+use crate::list::{Look, Mesh, RenderList};
+use crate::model::Baked;
 
 /// The face buffer's value where nothing of the world shows: the sky.
 pub const SKY: u32 = u32::MAX;
@@ -130,13 +131,86 @@ impl Frame {
         self.faces.push(Face { normal, d, u, v, color, texture, glow, glass });
         (self.faces.len() - 1) as u32
     }
+}
 
-    /// Keep a polygon that casts a shadow.
-    pub fn caster(&mut self, corners: impl Iterator<Item = [f64; 3]>) {
-        let start = self.corners.len() as u32;
-        self.corners.extend(corners.map(|c| c.map(|v| v as f32)));
-        self.polygons.push([start, self.corners.len() as u32 - start]);
+/// What casts a shadow in a list: every face of every opaque box and of
+/// every model, seen or not, as polygons over corners (start and length).
+/// Flat things lie on what is under them and cast none. Both renderers ask
+/// this, so the sun's map covers the same ground in both.
+pub fn casters(list: &RenderList, baked: &[Baked]) -> (Vec<[f32; 3]>, Vec<[u32; 2]>) {
+    let (mut corners, mut polygons) = (Vec::new(), Vec::new());
+    let mut polygon = |corners: &mut Vec<[f32; 3]>, points: &mut dyn Iterator<Item = [f32; 3]>| {
+        let start = corners.len() as u32;
+        corners.extend(points);
+        polygons.push([start, corners.len() as u32 - start]);
+    };
+    for inst in list.instances.iter().filter(|i| i.enabled) {
+        match inst.mesh {
+            Mesh::Box if inst.color.a == 255 && inst.top.a == 255 => {
+                let (p, s) = (inst.pos, inst.size);
+                let corner = |i: usize| {
+                    [
+                        p[0] + if i & 1 != 0 { s[0] } else { 0.0 },
+                        p[1] + if i & 2 != 0 { s[1] } else { 0.0 },
+                        p[2] + if i & 4 != 0 { s[2] } else { 0.0 },
+                    ]
+                };
+                for (_, idx) in crate::reference::BOX_FACES {
+                    polygon(&mut corners, &mut idx.iter().map(|i| corner(*i)));
+                }
+            }
+            Mesh::Model(n) => {
+                let Some(model) = baked.get(n as usize) else { continue };
+                let at = inst.pos.map(f64::from);
+                let world = |i: &u32| {
+                    let q = model.points[*i as usize];
+                    [
+                        (at[0] + f64::from(q[0])) as f32,
+                        (at[1] + f64::from(q[1])) as f32,
+                        (at[2] + f64::from(q[2])) as f32,
+                    ]
+                };
+                for face in &model.faces {
+                    polygon(
+                        &mut corners,
+                        &mut model.corners[face.corners.start as usize..face.corners.end as usize].iter().map(world),
+                    );
+                }
+            }
+            _ => {}
+        }
     }
+    (corners, polygons)
+}
+
+/// The lamps of a list: every shape that glows, of every model, lit at the
+/// middle of its box, in the order of the list.
+pub fn lamps(list: &RenderList, baked: &[Baked]) -> Vec<Lamp> {
+    let cell = list.look.map_or(1.0, |l| l.cell);
+    let mut out = Vec::new();
+    for inst in list.instances.iter().filter(|i| i.enabled) {
+        let Mesh::Model(n) = inst.mesh else { continue };
+        let (Some(model), Some(of)) = (baked.get(n as usize), list.models.get(n as usize)) else { continue };
+        let at = inst.pos.map(f64::from);
+        for (solid, shape) in model.solids.iter().zip(of.shapes.iter()) {
+            let glow = shape.more().glow;
+            if glow <= 0.0 {
+                continue;
+            }
+            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for i in solid.points.clone() {
+                let q = model.points[i as usize];
+                for a in 0..3 {
+                    let v = at[a] + f64::from(q[a]);
+                    lo[a] = lo[a].min(v);
+                    hi[a] = hi[a].max(v);
+                }
+            }
+            let middle = std::array::from_fn(|a| ((lo[a] + hi[a]) / 2.0) as f32);
+            out.push(Lamp::of(middle, shape.color, glow, cell));
+        }
+    }
+    out
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -211,7 +285,7 @@ impl ShadowMap {
                 hi[k] = hi[k].max(q[k]);
             }
         }
-        if !(lo[0] <= hi[0]) {
+        if corners.is_empty() {
             return None;
         }
         // A margin of a hundredth all round, and at least a cell.
@@ -535,7 +609,7 @@ pub fn encode(x: [f32; 3]) -> [u8; 3] {
     ];
     let fit = |v: f32| {
         let v = v.max(0.0);
-        (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081)
+        (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081)
     };
     let m = [fit(i[0]), fit(i[1]), fit(i[2])];
     let o = [

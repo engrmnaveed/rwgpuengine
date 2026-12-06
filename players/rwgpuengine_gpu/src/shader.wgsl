@@ -132,6 +132,22 @@ struct MeshOut {
     @location(2) @interpolate(flat, either) rank: u32,
     // Iso: the reference's depth, for sides.
     @location(3) depth: f32,
+    // The look (ADR 0037): the face's outward normal and `normal . p` for
+    // its points p (taken from the origin); its color before light, and its
+    // texture | glass << 8 | kind << 9 | glow in thousandths << 16, where
+    // kind is 1 for a face (2 for a card, 0 for the sky).
+    @location(4) @interpolate(flat, either) look_n: vec4<f32>,
+    @location(5) @interpolate(flat, either) look_m: vec2<u32>,
+}
+
+// The outward normals of a box's faces, in the reference's order (`BOX_FACES`).
+const BOX_NORMALS = array<vec3<f32>, 6>(
+    vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(-1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0),
+    vec3<f32>(0.0, -1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 0.0, -1.0),
+);
+
+fn pack_rgba(c: vec4<u32>) -> u32 {
+    return c.r | (c.g << 8u) | (c.b << 16u) | (c.a << 24u);
 }
 
 @vertex
@@ -147,10 +163,14 @@ fn vs_mesh(v: MeshIn) -> MeshOut {
         // reference's, and then a whole edge is drawn a pixel off.
         o.clip.x = f32(v.columns[v.corner.x + 2u * v.corner.y]) * (g.frame.x / 256.0) - 1.0;
     }
-    o.color = shade(face, select(v.color, v.top, face >= 4u));
+    let base = select(v.color, v.top, face >= 4u);
+    o.color = shade(face, base);
     o.plane = vec2<f32>(v.pos.z + c.z * v.size.z, 0.0);
     o.rank = v.extra.x;
     o.depth = dot(g.zrow, vec4<f32>(world, 1.0));
+    let n = BOX_NORMALS[face];
+    o.look_n = vec4<f32>(n, dot(n, world));
+    o.look_m = vec2<u32>(pack_rgba(base), v.extra.y | (1u << 9u));
     return o;
 }
 
@@ -169,6 +189,11 @@ struct ModelIn {
     // The instance: where it stands, and its first column in `columns`.
     @location(3) at: vec3<f32>,
     @location(4) first: u32,
+    // The look: its face's outward normal, its shape's color before light,
+    // and its texture, glass, glow in thousandths (low, high).
+    @location(5) normal: vec3<f32>,
+    @location(6) base: vec4<u32>,
+    @location(7) material: vec4<u32>,
 }
 
 @vertex
@@ -188,6 +213,9 @@ fn vs_model(v: ModelIn) -> MeshOut {
     o.plane = vec2<f32>(v.at.z + v.pos.z, 0.0);
     o.rank = v.extra.x;
     o.depth = dot(g.zrow, vec4<f32>(world, 1.0));
+    o.look_n = vec4<f32>(v.normal, dot(v.normal, world));
+    let glow = v.material.z | (v.material.w << 8u);
+    o.look_m = vec2<u32>(pack_rgba(v.base), v.material.x | (v.material.y << 8u) | (1u << 9u) | (glow << 16u));
     return o;
 }
 
@@ -424,4 +452,65 @@ fn fs_overlay_x(i: ShapeOut) -> @location(0) vec4<f32> {
         discard;
     }
     return over(i.color, px);
+}
+
+// ---------------------------------------------------------------------------
+// The look's first pass (ADR 0037): the same pixels as above, and beside the
+// color, which face shows there: its plane and its material. `look.wgsl`
+// lights every pixel from these. A card keeps its color (kind 2); where
+// nothing is drawn the sky shows (kind 0, the clear value).
+
+struct GOut {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec4<f32>,
+    @location(2) material: vec2<u32>,
+}
+
+struct GDepthOut {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec4<f32>,
+    @location(2) material: vec2<u32>,
+    @builtin(frag_depth) depth: f32,
+}
+
+@fragment
+fn fs_side_g(i: MeshOut) -> GOut {
+    var o: GOut;
+    o.color = rgba(i.color);
+    o.plane = i.look_n;
+    o.material = i.look_m;
+    return o;
+}
+
+@fragment
+fn fs_side_iso_g(i: MeshOut) -> GDepthOut {
+    var o: GDepthOut;
+    o.color = rgba(i.color);
+    o.plane = i.look_n;
+    o.material = i.look_m;
+    o.depth = held(i.depth);
+    return o;
+}
+
+@fragment
+fn fs_level_g(i: MeshOut) -> GDepthOut {
+    var o: GDepthOut;
+    o.color = rgba(i.color);
+    o.plane = i.look_n;
+    o.material = i.look_m;
+    o.depth = bitcast<f32>(level_bits(i.clip.xy, i.plane.x) + 2u * i.rank);
+    return o;
+}
+
+@fragment
+fn fs_card_g(i: ShapeOut) -> GDepthOut {
+    if !covers(i, vec2<i32>(floor(i.clip.xy))) {
+        discard;
+    }
+    var o: GDepthOut;
+    o.color = rgba(i.color);
+    o.plane = vec4<f32>(0.0);
+    o.material = vec2<u32>(0u, 2u << 9u);
+    o.depth = card_depth(i, i.clip.xy);
+    return o;
 }

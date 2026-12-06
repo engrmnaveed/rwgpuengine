@@ -32,8 +32,11 @@ pub(crate) const COLUMNS_BYTES: usize = 16;
 
 /// Bytes of one corner of a model's mesh: where it is from the instance
 /// (three floats), its face's color under the light, and four bytes: the
-/// rank of a level face, then the corner's column, low and high.
-pub(crate) const MODEL_VERTEX_BYTES: usize = 20;
+/// rank of a level face, then the corner's column, low and high. Then what
+/// the look needs of its face (ADR 0037): its outward normal (three floats),
+/// its shape's color before light, and four bytes: its texture, whether it
+/// is glass, and its glow in thousandths (low and high byte).
+pub(crate) const MODEL_VERTEX_BYTES: usize = 40;
 /// Bytes of one instance of a model: where it stands, and where its corner
 /// columns begin among all of them.
 pub(crate) const MODEL_INSTANCE_BYTES: usize = 16;
@@ -101,7 +104,7 @@ pub(crate) fn instances(list: &[Instance]) -> Instances {
         f32s(bytes, &i.size);
         rgba(bytes, i.color);
         rgba(bytes, i.top);
-        bytes.extend_from_slice(&[i.layer.saturating_add(1).min(MAX_RANK), 0, 0, 0]);
+        bytes.extend_from_slice(&[i.layer.saturating_add(1).min(MAX_RANK), i.texture, 0, 0]);
     };
     let drawn = |(_, i): &(usize, &Instance)| i.enabled;
     let mut n = 0;
@@ -171,6 +174,9 @@ pub(crate) struct ModelMesh {
 pub(crate) struct Models {
     pub vertices: Vec<u8>,
     pub meshes: Vec<ModelMesh>,
+    /// The faces as the reference baked them: the look asks them what casts
+    /// a shadow and what glows.
+    pub baked: Vec<rwgpuengine_render::Baked>,
 }
 
 /// The faces the reference renderer bakes for each model ([`bake`]: corners,
@@ -180,6 +186,11 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
     let mut out = Models::default();
     for model in list {
         let baked = bake(model, light);
+        // The shape of each face, for the look: a solid's faces are its shape's.
+        let mut shape_of = vec![0usize; baked.faces.len()];
+        for (k, solid) in baked.solids.iter().enumerate() {
+            shape_of[solid.faces.start as usize..solid.faces.end as usize].fill(k);
+        }
         let mut mesh = ModelMesh::default();
         let column: Vec<u16> = baked
             .points
@@ -195,8 +206,10 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
             .collect();
         for level in [true, false] {
             let start = (out.vertices.len() / MODEL_VERTEX_BYTES) as u32;
-            for face in baked.faces.iter().filter(|f| f.level.is_some() == level) {
+            for (f, face) in baked.faces.iter().enumerate().filter(|(_, f)| f.level.is_some() == level) {
                 let corners = &baked.corners[face.corners.start as usize..face.corners.end as usize];
+                let shape = &model.shapes[shape_of[f].min(model.shapes.len() - 1)];
+                let more = shape.more();
                 for k in 1..corners.len() - 1 {
                     for corner in [corners[0], corners[k], corners[k + 1]] {
                         f32s(&mut out.vertices, &baked.points[corner as usize]);
@@ -204,6 +217,10 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
                         let [low, high] = column[corner as usize].to_le_bytes();
                         // A model's level faces have the rank of a box's top.
                         out.vertices.extend_from_slice(&[u8::from(level), low, high, 0]);
+                        f32s(&mut out.vertices, &face.normal.map(|v| v as f32));
+                        rgba(&mut out.vertices, shape.color);
+                        let [low, high] = glow_milli(more.glow).to_le_bytes();
+                        out.vertices.extend_from_slice(&[more.texture, u8::from(more.glass), low, high]);
                     }
                 }
             }
@@ -215,6 +232,7 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
             }
         }
         out.meshes.push(mesh);
+        out.baked.push(baked);
     }
     out
 }
@@ -363,6 +381,90 @@ pub(crate) fn globals(list: &RenderList, view: &View, options: &Options) -> Vec<
     }
     debug_assert_eq!(out.len(), GLOBALS_BYTES);
     out
+}
+
+/// A glow in thousandths, as the GPU's look reads it back (`f32(milli) / 1000`).
+pub(crate) fn glow_milli(glow: f32) -> u16 {
+    (glow * 1000.0 + 0.5).floor().clamp(0.0, 65_535.0) as u16
+}
+
+/// Bytes of the look's uniform block (`Look` in `look.wgsl`).
+pub(crate) const LOOK_BYTES: usize = 304;
+
+/// What the look of a frame needs on the GPU (ADR 0037), worked out by the
+/// reference's own functions: the hour's light, the lamps and their grid,
+/// the sun's map. Positions are taken from the same origin as the frame's.
+pub(crate) struct LookPack {
+    pub uniform: Vec<u8>,
+    pub lamps: Vec<u8>,
+    pub squares: Vec<u8>,
+    pub index: Vec<u8>,
+    /// The sun's map, (x, y, depth) over (point from the origin, 1): `None`
+    /// when nothing casts a shadow.
+    pub shadow: Option<[[f32; 4]; 3]>,
+}
+
+pub(crate) fn look(
+    list: &RenderList,
+    view: &View,
+    origin: [f32; 3],
+    baked: &[rwgpuengine_render::Baked],
+) -> Option<LookPack> {
+    use rwgpuengine_render::look::{Env, LampGrid, ShadowMap, casters, lamps};
+    let look = list.look?;
+    let env = Env::at(look.hour);
+    let o = origin.map(f64::from);
+    let from_origin =
+        |r: &[f64; 4]| [r[0] as f32, r[1] as f32, r[2] as f32, (r[3] + r[0] * o[0] + r[1] * o[1] + r[2] * o[2]) as f32];
+    let mut u = Vec::with_capacity(LOOK_BYTES);
+    for r in view.proj.rows() {
+        f32s(&mut u, &from_origin(r));
+    }
+    f32s(&mut u, &[origin[0], origin[1], origin[2], look.cell]);
+    let eye = view.proj.eye();
+    let e = eye.unwrap_or([0.0; 3]);
+    f32s(
+        &mut u,
+        &[(e[0] - o[0]) as f32, (e[1] - o[1]) as f32, (e[2] - o[2]) as f32, f32::from(u8::from(eye.is_some()))],
+    );
+    let t = view.proj.toward_eye();
+    let l = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
+    let (w, h) = (list.view.width as f32, list.view.height as f32);
+    f32s(&mut u, &[(t[0] / l) as f32, (t[1] / l) as f32, (t[2] / l) as f32, w]);
+    let v4 = |u: &mut Vec<u8>, c: [f32; 3], w: f32| f32s(u, &[c[0], c[1], c[2], w]);
+    v4(&mut u, env.sun_dir, h);
+    v4(&mut u, env.sun, env.fog);
+    v4(&mut u, env.sky, env.night);
+    v4(&mut u, env.ground, env.exposure);
+    v4(&mut u, env.horizon, env.lamp_gain);
+    v4(&mut u, env.zenith, env.window_glow);
+    let (corners, _) = casters(list, baked);
+    let shadow = ShadowMap::rows(env.sun_dir, &corners);
+    let rows = shadow.map(|(rows, _, _)| rows.map(|r| from_origin(&r)));
+    for r in rows.unwrap_or([[0.0; 4]; 3]) {
+        f32s(&mut u, &r);
+    }
+    let (texel, per_cell) = shadow.map_or((0.0, 0.0), |(_, t, p)| (t, p));
+    f32s(&mut u, &[texel, per_cell, f32::from(u8::from(shadow.is_some())), 0.0]);
+    let lamps = lamps(list, baked);
+    let grid = LampGrid::build(&lamps, look.cell);
+    f32s(&mut u, &[grid.origin[0], grid.origin[1], grid.square, 0.0]);
+    for v in [grid.nx, grid.ny, lamps.len() as u32, 0] {
+        u.extend_from_slice(&v.to_le_bytes());
+    }
+    debug_assert_eq!(u.len(), LOOK_BYTES);
+    let mut lamp_bytes = Vec::with_capacity(lamps.len() * 32);
+    for lamp in &lamps {
+        f32s(&mut lamp_bytes, &[lamp.pos[0], lamp.pos[1], lamp.pos[2], lamp.radius]);
+        f32s(&mut lamp_bytes, &[lamp.color[0], lamp.color[1], lamp.color[2], 0.0]);
+    }
+    let mut squares = Vec::with_capacity(grid.squares.len() * 8);
+    for [start, len] in &grid.squares {
+        squares.extend_from_slice(&start.to_le_bytes());
+        squares.extend_from_slice(&len.to_le_bytes());
+    }
+    let index = grid.index.iter().flat_map(|i| i.to_le_bytes()).collect();
+    Some(LookPack { uniform: u, lamps: lamp_bytes, squares, index, shadow: rows })
 }
 
 /// The 40 pixels of each glyph as bits: bit `row * 5 + col`.
@@ -622,6 +724,7 @@ mod tests {
             top: Rgba::rgb(40, 50, 60),
             layer,
             seq: 1,
+            texture: 0,
         };
         let list = [
             inst(Mesh::Box, 255, true, 0),
@@ -736,6 +839,7 @@ mod tests {
             top: Rgba::WHITE,
             layer: 0,
             seq: 1,
+            texture: 0,
         };
         let mut a_box = inst(0, [9.0, 9.0, 0.0], true);
         a_box.mesh = Mesh::Box;
@@ -767,6 +871,7 @@ mod tests {
             tile_h: 32,
             z_h: 32,
             pivot: [320.0, 240.0],
+            look: None,
         };
         for turn in [0.0, 33.3, 217.0] {
             let camera = Camera { view: CameraView::Iso, center: [3.0, 2.5], turn, zoom: 1.75 };

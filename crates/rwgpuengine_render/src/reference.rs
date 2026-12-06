@@ -146,6 +146,10 @@ pub struct Frame {
     /// Owner of each pixel: index into [`Projected::items`] + 1, or 0 for
     /// the background.
     pub owner: Vec<u32>,
+    /// With a look: the face each pixel shows ([`SKY_FACE`], [`FLAT_FACE`]
+    /// or a face of the look), for the edges between faces of one owner.
+    /// Empty without a look.
+    pub faces: Vec<u32>,
 }
 
 impl Frame {
@@ -238,6 +242,12 @@ pub fn project(list: &RenderList) -> Projected {
         }
     }
     out.world = out.items.len();
+    // What casts a shadow and what lights the night: the GPU asks the same functions.
+    #[cfg(feature = "look")]
+    if let Some(frame) = out.look.as_deref_mut() {
+        (frame.corners, frame.polygons) = crate::look::casters(list, &models);
+        frame.lamps = crate::look::lamps(list, &models);
+    }
     for d in &list.overlay {
         out.items.push(Item {
             entity: Some(d.entity),
@@ -301,9 +311,6 @@ impl Projected {
                 // Each corner is projected once, so faces meet without gaps.
                 let hom: [Hom; 8] = std::array::from_fn(|i| proj.hom(corner(i), 0));
                 for (n, idx) in BOX_FACES {
-                    if !see_through {
-                        self.look_caster(idx.iter().map(|i| corner(*i)));
-                    }
                     if !proj.faces_camera(corner(idx[0]), n.map(f64::from)) {
                         continue;
                     }
@@ -361,24 +368,6 @@ impl Projected {
             let start = self.tris.len();
             let shape = &shapes[k.min(shapes.len() - 1)];
             let (texture, glow, glass) = (shape.more().texture, shape.more().glow, shape.more().glass);
-            #[cfg(feature = "look")]
-            if let Some(frame) = self.look.as_deref_mut() {
-                for face in &model.faces[solid.faces.start as usize..solid.faces.end as usize] {
-                    let corners = &model.corners[face.corners.start as usize..face.corners.end as usize];
-                    frame.caster(corners.iter().map(|c| world(*c)));
-                }
-                if glow > 0.0 {
-                    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-                    for p in solid.points.clone().map(world) {
-                        for a in 0..3 {
-                            lo[a] = lo[a].min(p[a]);
-                            hi[a] = hi[a].max(p[a]);
-                        }
-                    }
-                    let middle = std::array::from_fn(|a| ((lo[a] + hi[a]) / 2.0) as f32);
-                    frame.lamps.push(crate::look::Lamp::of(middle, shape.color, glow, frame.look.cell));
-                }
-            }
             for face in &model.faces[solid.faces.start as usize..solid.faces.end as usize] {
                 let corners = &model.corners[face.corners.start as usize..face.corners.end as usize];
                 if !proj.faces_camera(world(corners[0]), face.normal) {
@@ -415,16 +404,6 @@ impl Projected {
             return frame.face(normal, on, color, material);
         }
         FLAT_FACE
-    }
-
-    /// A polygon that casts a shadow in the look.
-    #[allow(unused_variables)]
-    #[inline]
-    fn look_caster(&mut self, corners: impl Iterator<Item = [f64; 3]>) {
-        #[cfg(feature = "look")]
-        if let Some(frame) = self.look.as_deref_mut() {
-            frame.caster(corners);
-        }
     }
 
     /// Add one flat face (its color, rank and plane), cut to the camera's
@@ -897,7 +876,7 @@ pub fn render(p: &Projected) -> Frame {
     let mut owner = vec![0u32; n];
     let mut faces = if p.looked() { vec![SKY_FACE; n] } else { Vec::new() };
     draw(p, &mut rgba, &mut held, Some(&mut owner), p.looked().then_some(&mut faces[..]));
-    Frame { width: p.width, height: p.height, rgba, owner }
+    Frame { width: p.width, height: p.height, rgba, owner, faces }
 }
 
 /// Count, for every item, the pixels it covers, the ones that show it, and

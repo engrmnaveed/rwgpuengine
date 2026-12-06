@@ -170,7 +170,7 @@ pub fn texel(kind: usize, x: usize, y: usize) -> [u8; 4] {
             }
         }
         // stripes
-        14 => grey(if (x / 64) % 2 == 0 { 250 } else { 150 }),
+        14 => grey(if (x / 64).is_multiple_of(2) { 250 } else { 150 }),
         // dirt
         15 => grey(150 + c / 3 + noise(x, y, 128, 99) / 8),
         // plain

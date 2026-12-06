@@ -24,6 +24,7 @@
 //! calls in order, which surface format to pick, what the device must offer,
 //! and the commands of the edit loop.
 
+mod look;
 mod pack;
 
 use std::sync::Arc;
@@ -41,6 +42,10 @@ pub use wgpu;
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// 32-bit float depth: the renderer writes exact bit patterns into it.
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// The look's first pass (ADR 0037): beside the color, each pixel's face's
+/// plane and material. With the color, 28 bytes a pixel: WebGPU allows 32.
+const PLANE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+const MATERIAL: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
 
 /// How see-through colors are mixed with what is behind them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,11 +158,34 @@ enum Pipe {
     LevelGlass,
     CardGlass,
     OverlayGlass,
+    /// The look's first pass: the same rules, and each pixel's face beside its color.
+    GSide,
+    GLevel,
+    GModelSide,
+    GModelLevel,
+    GCard,
 }
 
 impl Pipe {
     fn glass(self) -> bool {
         matches!(self, Pipe::SideGlass | Pipe::LevelGlass | Pipe::CardGlass | Pipe::OverlayGlass)
+    }
+
+    /// Does it write the look's first pass (three targets)?
+    fn g(self) -> bool {
+        matches!(self, Pipe::GSide | Pipe::GLevel | Pipe::GModelSide | Pipe::GModelLevel | Pipe::GCard)
+    }
+
+    /// The same rule in the look's first pass.
+    fn for_look(self) -> Pipe {
+        match self {
+            Pipe::Side => Pipe::GSide,
+            Pipe::Level => Pipe::GLevel,
+            Pipe::ModelSide => Pipe::GModelSide,
+            Pipe::ModelLevel => Pipe::GModelLevel,
+            Pipe::Card => Pipe::GCard,
+            other => other,
+        }
     }
 }
 
@@ -227,6 +255,38 @@ struct Target {
     /// A copy of the picture so far, for see-through colors.
     prev: wgpu::Texture,
     prev_bind: wgpu::BindGroup,
+    /// The look's first pass: each pixel's face's plane and material, made
+    /// the first time a list with a look is drawn at this size.
+    look: Option<LookTarget>,
+}
+
+struct LookTarget {
+    planes: wgpu::TextureView,
+    materials: wgpu::TextureView,
+}
+
+impl Target {
+    /// The look's first pass's textures, at the frame's size.
+    fn look(&mut self, device: &wgpu::Device) -> &LookTarget {
+        let size = wgpu::Extent3d { width: self.width.max(1), height: self.height.max(1), depth_or_array_layers: 1 };
+        self.look.get_or_insert_with(|| {
+            let view = |format| {
+                device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: None,
+                        size,
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    })
+                    .create_view(&Default::default())
+            };
+            LookTarget { planes: view(PLANE), materials: view(MATERIAL) }
+        })
+    }
 }
 
 /// Draws render lists with wgpu.
@@ -259,6 +319,8 @@ pub struct Renderer {
     model_columns: Growing,
     blit: Blit,
     stats: Stats,
+    /// The look's resources, made the first time a list with a look is drawn.
+    look: Option<look::Gpu>,
 }
 
 struct Blit {
@@ -338,6 +400,10 @@ impl Renderer {
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint8x4, offset: 12, shader_location: 1 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint8x4, offset: 16, shader_location: 2 },
+            // The look's: the face's normal, its shape's color, its texture, glass and glow.
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 20, shader_location: 5 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint8x4, offset: 32, shader_location: 6 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint8x4, offset: 36, shader_location: 7 },
         ];
         let model_instance = [
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 3 },
@@ -393,13 +459,32 @@ impl Renderer {
                 operation: wgpu::BlendOperation::Add,
             },
         };
+        let plain_target =
+            [Some(wgpu::ColorTargetState { format: COLOR, blend: None, write_mask: wgpu::ColorWrites::ALL })];
+        let g_targets = [
+            Some(wgpu::ColorTargetState { format: COLOR, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+            Some(wgpu::ColorTargetState { format: PLANE, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+            Some(wgpu::ColorTargetState { format: MATERIAL, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+        ];
         let make = |pipe: Pipe, vs: &str, fs: &str, fs_x: &str, mesh: bool, in_world: bool| {
             let glass = pipe.glass();
             let fs = if glass && exact { fs_x } else { fs };
             let buffers: &[Option<wgpu::VertexBufferLayout>] = match pipe {
-                Pipe::ModelSide | Pipe::ModelLevel => &model_buffers,
+                Pipe::ModelSide | Pipe::ModelLevel | Pipe::GModelSide | Pipe::GModelLevel => &model_buffers,
                 _ if mesh => &mesh_buffers,
                 _ => &shape_buffers,
+            };
+            let glass_target = [Some(wgpu::ColorTargetState {
+                format: COLOR,
+                blend: (glass && !exact).then_some(hardware),
+                write_mask: wgpu::ColorWrites::ALL,
+            })];
+            let targets: &[Option<wgpu::ColorTargetState>] = if pipe.g() {
+                &g_targets
+            } else if glass {
+                &glass_target
+            } else {
+                &plain_target
             };
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(fs),
@@ -434,11 +519,7 @@ impl Renderer {
                     module: &module,
                     entry_point: Some(fs),
                     compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: COLOR,
-                        blend: (glass && !exact).then_some(hardware),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
+                    targets,
                 }),
                 multiview_mask: None,
                 cache: None,
@@ -463,7 +544,17 @@ impl Renderer {
             pipes.push((Pipe::Side, Some(iso), make(Pipe::Side, "vs_mesh", side, side_x, true, true)));
             pipes.push((Pipe::ModelSide, Some(iso), make(Pipe::ModelSide, "vs_model", side, side_x, true, true)));
             pipes.push((Pipe::SideGlass, Some(iso), make(Pipe::SideGlass, "vs_mesh", side, side_x, true, true)));
+            let g = if iso { "fs_side_iso_g" } else { "fs_side_g" };
+            pipes.push((Pipe::GSide, Some(iso), make(Pipe::GSide, "vs_mesh", g, g, true, true)));
+            pipes.push((Pipe::GModelSide, Some(iso), make(Pipe::GModelSide, "vs_model", g, g, true, true)));
         }
+        pipes.push((Pipe::GLevel, None, make(Pipe::GLevel, "vs_mesh", "fs_level_g", "fs_level_g", true, true)));
+        pipes.push((
+            Pipe::GModelLevel,
+            None,
+            make(Pipe::GModelLevel, "vs_model", "fs_level_g", "fs_level_g", true, true),
+        ));
+        pipes.push((Pipe::GCard, None, make(Pipe::GCard, "vs_shape", "fs_card_g", "fs_card_g", false, true)));
 
         let globals = buffer(device, GLOBALS_BYTES as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let model_columns = Growing::new(device, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
@@ -542,6 +633,7 @@ impl Renderer {
                 pipelines: Vec::new(),
             },
             stats: Stats::default(),
+            look: None,
         }
     }
 
@@ -607,6 +699,7 @@ impl Renderer {
             color,
             prev,
             prev_bind,
+            look: None,
         });
     }
 
@@ -662,6 +755,17 @@ impl Renderer {
         queue.write_buffer(&self.globals, 0, &pack::globals(list, &view, &self.options));
         let shapes = pack::shapes(list, &view, solid);
         self.shapes.write(device, queue, &shapes.bytes);
+        // The look (ADR 0037): the hour's light, the lamps and the sun's map,
+        // worked out by the reference's own functions.
+        let origin = match self.options.origin {
+            Origin::Camera => [list.camera.center[0], list.camera.center[1], 0.0],
+            Origin::World => [0.0; 3],
+        };
+        let looked = pack::look(list, &view, origin, &meshes.baked);
+        if let Some(pack) = &looked {
+            self.look.get_or_insert_with(|| look::Gpu::new(device, queue)).write(device, queue, pack);
+            self.target.as_mut().expect("made above").look(device);
+        }
 
         // The frame as runs of draws. A new run starts where a see-through
         // color needs the picture so far and that picture has changed there
@@ -692,6 +796,12 @@ impl Renderer {
         }
         // Pixels drawn since the last copy: everything, after the clear.
         let mut touched = vec![frame];
+        // With a look, what is see-through and the 2D layer come after the
+        // look's pass, over the picture it lit: a run of their own.
+        if looked.is_some() {
+            runs.push(Vec::new());
+            touched.clear();
+        }
         let mut see_through = |runs: &mut Vec<Vec<Cmd>>, bounds: &Rect, glass: bool| {
             if exact && glass && touched.iter().any(|t| !t.intersect(bounds).is_empty()) {
                 runs.push(Vec::new());
@@ -729,26 +839,81 @@ impl Renderer {
         let target = self.target.as_ref().expect("made above");
         let bg = list.view.background;
         let mut encoder = device.create_command_encoder(&Default::default());
-        for (k, run) in runs.iter().enumerate() {
-            if k > 0 {
-                encoder.copy_texture_to_texture(
-                    target.color.as_image_copy(),
-                    target.prev.as_image_copy(),
-                    wgpu::Extent3d { width: target.width, height: target.height, depth_or_array_layers: 1 },
-                );
-            }
-            let clear = wgpu::Color { r: bg.r as f64 / 255.0, g: bg.g as f64 / 255.0, b: bg.b as f64 / 255.0, a: 1.0 };
+        let look_gpu = self.look.as_ref().filter(|_| looked.is_some());
+        // The sun's map: every opaque box and every model, seen from the sun.
+        if let Some(gpu) = look_gpu.filter(|g| g.shadow) {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.color_view,
+                label: Some("sun"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &gpu.sun,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_bind_group(0, &gpu.bind0, &[]);
+            if !solid.boxes.is_empty() {
+                pass.set_pipeline(&gpu.sun_mesh);
+                pass.set_vertex_buffer(1, self.instances.buffer.slice(..));
+                pass.set_vertex_buffer(0, self.sides.slice(..));
+                pass.draw(0..24, solid.boxes.clone());
+                pass.set_vertex_buffer(0, self.levels.slice(..));
+                pass.draw(0..12, solid.boxes.clone());
+                stats.draws += 2;
+            }
+            if !of_models.runs.is_empty() {
+                pass.set_pipeline(&gpu.sun_model);
+                pass.set_vertex_buffer(0, self.model_vertices.buffer.slice(..));
+                pass.set_vertex_buffer(1, self.model_instances.buffer.slice(..));
+                for (model, instances) in &of_models.runs {
+                    let mesh = &meshes.meshes[*model as usize];
+                    for vertices in [&mesh.levels, &mesh.sides] {
+                        if !vertices.is_empty() {
+                            pass.draw(vertices.clone(), instances.clone());
+                            stats.draws += 1;
+                        }
+                    }
+                }
+            }
+            stats.passes += 1;
+        }
+        let copy_to_prev = |encoder: &mut wgpu::CommandEncoder| {
+            encoder.copy_texture_to_texture(
+                target.color.as_image_copy(),
+                target.prev.as_image_copy(),
+                wgpu::Extent3d { width: target.width, height: target.height, depth_or_array_layers: 1 },
+            );
+        };
+        for (k, run) in runs.iter().enumerate() {
+            if k > 0 && run.is_empty() {
+                continue;
+            }
+            if k > 0 {
+                copy_to_prev(&mut encoder);
+            }
+            // The look's first pass: each pixel's face beside its color.
+            let g = if k == 0 { look_gpu.and(target.look.as_ref()) } else { None };
+            let clear = wgpu::Color { r: bg.r as f64 / 255.0, g: bg.g as f64 / 255.0, b: bg.b as f64 / 255.0, a: 1.0 };
+            let attach = |view, load| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: if k == 0 { wgpu::LoadOp::Clear(clear) } else { wgpu::LoadOp::Load },
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
+                    ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+                })
+            };
+            let mut colors =
+                vec![attach(&target.color_view, if k == 0 { wgpu::LoadOp::Clear(clear) } else { wgpu::LoadOp::Load })];
+            if let Some(t) = g {
+                colors.push(attach(&t.planes, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)));
+                colors.push(attach(&t.materials, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)));
+            }
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &colors,
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &target.depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -764,8 +929,9 @@ impl Renderer {
             pass.set_bind_group(0, &self.globals_bind, &[]);
             let mut bound = None;
             for c in run {
-                if bound != Some(c.pipe) {
-                    pass.set_pipeline(self.pipe(c.pipe, iso));
+                let pipe = if g.is_some() { c.pipe.for_look() } else { c.pipe };
+                if bound != Some(pipe) {
+                    pass.set_pipeline(self.pipe(pipe, iso));
                     match c.pipe {
                         Pipe::Side | Pipe::SideGlass => {
                             pass.set_vertex_buffer(0, self.sides.slice(..));
@@ -786,12 +952,33 @@ impl Renderer {
                     if exact && c.pipe.glass() {
                         pass.set_bind_group(1, &target.prev_bind, &[]);
                     }
-                    bound = Some(c.pipe);
+                    bound = Some(pipe);
                 }
                 pass.draw(c.vertices.clone(), c.instances.clone());
                 stats.draws += 1;
             }
             stats.passes += 1;
+            drop(pass);
+            // The look's pass: every pixel lit from what the first pass left.
+            if let (Some(t), Some(gpu)) = (g, look_gpu) {
+                copy_to_prev(&mut encoder);
+                let prev = target.prev.create_view(&Default::default());
+                let bind1 = gpu.bind1(device, &prev, &t.planes, &t.materials);
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("look"),
+                    color_attachments: &[attach(&target.color_view, wgpu::LoadOp::Load)],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_pipeline(&gpu.pass);
+                pass.set_bind_group(0, &gpu.bind0, &[]);
+                pass.set_bind_group(1, &bind1, &[]);
+                pass.draw(0..3, 0..1);
+                stats.draws += 1;
+                stats.passes += 1;
+            }
         }
         self.stats = stats;
         queue.submit([encoder.finish()])
