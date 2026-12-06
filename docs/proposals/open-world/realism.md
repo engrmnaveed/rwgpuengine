@@ -27,15 +27,17 @@ The owner asked whether the study's low-poly look was enough for the reference g
   street furniture, and its night, change every picture.
 - **Every level stays exact.** The CPU reference draws all of it from exact operations, on three
   targets with the same bytes, and the GPU stays as close to it as at level 0: 99.9 % of pixels
-  within 2 to 5 levels of 255, every differing owner on an edge (section 5).
-- **The price is frame time and memory, not exactness.** Level 3 draws in 3.98 ms where level 0 drew in 0.90 (medians, 1 sample, 1920 x 1080), 3.44 ms with the corner shadow at half size; it holds 429 MB on the GPU (252 MB by rule at 512 x 512) against level 0's 93.
+  within 1 to 6 levels of 255 (level 0: 2 to 6), every differing owner on an edge (section 5).
+- **The price is frame time and memory, not exactness.** Level 3 draws in 3.98 ms where level 0
+  drew in 0.90 (medians, 1 sample, 1920 x 1080), and in 3.44 ms with the corner shadow at half size;
+  it holds 429 MB on the GPU (252 MB by rule at 512 x 512) against level 0's 93.
 - **Photographs add grain, not realism.** Level 3 with every texture made by rule (no file at all)
   is close to level 3 with photographs (section 2.4). The owner's choice of files (the study's W4:
   "the reference game uses no file at all") can stand.
 
-**Recommendation: aim the reference game at level 3, with textures made by rule, or with
-photographs held at 512 x 512.** Section 7 has the reasons in numbers and what the next level up
-would cost.
+**Recommendation: aim the reference game at level 3, with its textures made by rule and its corner
+shadow at half size; if the owner wants photographs, hold them at 512 x 512.** Section 7 has the
+reasons in numbers and what the next level up would cost.
 
 ## 2. The pictures
 
@@ -101,9 +103,14 @@ layer made by rule and held at 512 x 512.
 | licences | none | CC0 | CC0 | CC0 | none |
 
 - **The frame's time goes to three things** (`SPIKE_PARTS=1`, each part switched off in turn, street
-  and roof by day and at night, 1 sample): at level 3 the shadow in corners with its prepass, 1.2 to 1.6 ms (0.9 at half size); the glow, 0.3 to 0.5 ms; the rest of level 2 (twice the triangles, the 16-bit target, the night) and level 3's models, 0.8 ms each over level 1. Relief, glass, clouds and the new curve stay within the noise (under 0.2 ms).
-- **The first view a process times reads high** (street by day, up to 1.53 ms at level 0, where the
-  others read 0.8 to 1.1): the GPU is still raising its clock. The medians are the fairer figure.
+  by day and street at night, 1 sample): at level 3 the shadow in corners with its prepass, 1.2 to
+  1.6 ms (0.7 to 1.0 at half size); the glow, 0.3 to 0.5 ms; and with every part of level 2's look
+  off, level 2's triangles, 16-bit target and night still cost 0.7 ms over level 1, and level 3's
+  models 0.6 ms more. Switching off relief, glass, clouds or the new curve moves the frame by less
+  than 0.25 ms either way, which is the noise.
+- **The first view a process times can read high** (street by day at level 1 read 1.53 ms in one run
+  and 0.88 and 0.92 in the other two): the GPU is still raising its clock. The medians are the fairer
+  figure.
 - **Memory: the photographs' layers are most of it, and 512 x 512 is enough at these cameras.** The
   same level 3 with layers of 512 in place of 1024 gives a picture 99.9 % of whose pixels are within 6
   levels of the other's (mean 0.12 levels; `ow diff`), about as close as two GPUs are to each other
@@ -126,7 +133,8 @@ layer made by rule and held at 512 x 512.
 ### Level 0: the study's frame
 
 Drawn again as it was: the CPU reference's street by day is `d2fe4302686143b5` with owners
-`01252335ecbbbac6`, the study's hashes, and the GPU's frames have the study's hashes too. Its frame reads 0.75 to 1.02 ms at 1920 x 1080 here, the study's 0.75 to 1.03.
+`01252335ecbbbac6`, the study's hashes, and the GPU's frames have the study's hashes too. Its frame
+reads 0.75 to 1.02 ms at 1920 x 1080 here, the study's 0.75 to 1.03.
 
 **What a person who expects the owner's yardstick finds missing:** almost everything that makes a
 place look real. Flat patterns for every surface, boxes for buildings with windows painted on, toy
@@ -147,8 +155,8 @@ its pattern, tinted by the district's color.
   smaller copies by the mean of four). The pack is `81ad33e4cb2e5d88` on arm64 macOS, on x86-64 macOS
   under Rosetta 2 and on x86-64 Linux in Docker. Whether JPEG decoders agree in general is not
   shown; this one did on three targets.
-- **What took the time** (26 minutes in all): finding photographs that fit, 9 minutes (Poly Haven's API
-  lists 873 textures and has no facade, no window, no glass); writing the pack, 11; then a plaster that
+- **What took the time** (26 minutes in all): finding photographs that fit, 9 minutes (Poly Haven's
+  API lists 873 textures and has no facade, no window, no glass); writing the pack, 11; then a plaster that
   was too clean to read, and roof tiles and grass that fought the palette.
 - **What is still missing:** the same boxes, lit the same way. Up close the materials read as real; a
   step back, and from the roof, the picture is level 0 with grain.
@@ -181,8 +189,8 @@ drains in the road; paths across the parks; flat roofs of several greys.
 
 - **The district doubles:** 393,540 triangles become 861,228 (the still world 163,868 to 631,556),
   and the mesh on the GPU 12.3 MB to 54.4 MB.
-- **What took the time** (about 20 minutes): the GPU's new passes (a prepass of depth and normals, the shadow in
-  corners and its blur, the light in 16-bit floats, the glow, the curve), written once in Rust and
+- **What took the time** (about 20 minutes): the GPU's new passes (a prepass of depth and normals,
+  the shadow in corners and its blur, the light in 16-bit floats, the glow, the curve), written once in Rust and
   once in WGSL; lining the openings up with the painted windows (a texture offset per piece of wall)
   without two faces in one plane; then tuning the night: shop windows first came out as white boxes.
 - **What is still missing:** the cars, people and trees of level 0; every building a box with one
@@ -206,8 +214,8 @@ half and mirrored, joined with normals averaged over neighbours so the surface r
   and hair. **A tree** (16 shapes): a trunk forking into three boughs and a crown of lumps of several
   sizes, darker inside.
 - **The district:** 1,930,368 triangles; the copies (cars and people) 229,672 to 1,077,136.
-- **What took the time** (about 8 minutes): the rings of a car's body and glass, written by hand; wheels (a
-  turned cylinder turns about the middle of its box); a number plate in the bumper's plane, which the
+- **What took the time** (about 8 minutes): the rings of a car's body and glass, written by hand;
+  wheels (a turned cylinder turns about the middle of its box); a number plate in the bumper's plane, which the
   comparison of the GPU with the CPU reference found at once (721 pixels far apart away from an edge,
   0 after the plate stood 5 mm proud).
 - **What is still missing:** the trees are still lumps (leaves need cards cut out by a texture, which
@@ -234,7 +242,9 @@ Level 3's street by day is the same picture on arm64 macOS, x86-64 macOS (Rosett
 | 3 by rule | 8 (0), 2, 0.040 | 8 (0), 1, 0.029 | 38 (0), 4, 0.082 |
 
 - **The price is the reference's time and the code written twice:** a CPU reference frame grows from
-  about 220 ms to about 510 to 560 ms on one thread; the look is 422 lines of Rust and 377 of WGSL.
+  about 220 ms to about 510 to 560 ms on one thread; the look is 433 lines of Rust (`look2.rs`) and
+  about 100 in the reference's look pass, and 381 lines of WGSL with about 330 of passes and targets in
+  `frame/src/lib.rs`.
 - **Where the two can part:** the GPU keeps the frame's light in 16-bit floats and the CPU in 32;
   each takes the corner shadow from its own depth; reflections follow a normal that two renderers
   interpolate apart by a rounding. None of it reached 8 levels away from an edge in more than 100
@@ -248,15 +258,16 @@ What changes in the study's order of work (its section 7), and what is new:
 
 | piece | for which level | what changes |
 |---|---|---|
-| E7.2, models as text | 3 | a `loft` kind with `mirror` (in the spike: 70 lines of mesh, 30 of the reader); sets of colors per copy (people, cars); a material that says it is glass |
+| E7.2, models as text | 3 | a `loft` kind with `mirror` (in the spike: about 60 lines of mesh, 35 of the reader); sets of colors per copy (people, cars); a material that says it is glass |
 | E7.3, the look | 2 | the list of 4.4 grows: a 16-bit target, a prepass, twelve passes over the frame (corner shadow and blur, five halvings and four doublings of the glow, the curve), the night's lamps and lit rooms, relief, glass, clouds, the ACES fit and an exposure per time of day; each written twice, held by the tolerance W1 proposed, which is enough as measured |
-| E7.5, a district from text | 2 | detail by rule per zone: openings lined up with the facade's texture, trim, signs, roof machines, street furniture (in the spike about 360 lines of rules); detail becomes a third distance (near, full, bare), as from the roof it does not show |
+| E7.5, a district from text | 2 | detail by rule per zone: openings lined up with the facade's texture, trim, signs, roof machines, street furniture (in the spike about 330 lines of rules); detail becomes a third distance (near, full, bare), as from the roof it does not show |
 | the manifest of 4.3 (W4) | 1 and 2 with photographs | the files' list, the fetch and a pack decoded once with whole numbers, as `realism/` does; none of it for textures made by rule |
 | new | 1 to 3 at 1024 | compressed textures (BC7, BC5, ASTC) with a decoder in the CPU reference, or layers of 512 |
 | new | 2 and 3 | a frame's memory budget: section 5's 200 MB is exceeded as measured (417 MB at level 2, 429 MB at level 3, 240 MB at level 3 by rule with the half-size shadow, all with 1 sample); layers of 512 and smaller targets bring it toward it |
 
 The study's budget for a frame, 4 ms at 1920 x 1080 on this machine, holds level 2 and holds level 3
-only with the corner shadow at half size (3.44 ms median, 3.28 to 3.87 with 1 sample; 3.38 by rule).
+only with the corner shadow at half size (3.44 ms median, 3.28 to 3.87 with 1 sample; 3.38 by rule),
+and then only just: with 4 samples one view in eighteen reads 4.03 ms (by rule, two: 4.02 and 4.10).
 
 ## 7. Recommendation
 
@@ -270,12 +281,13 @@ size.** The owner chooses; these are the reasons in numbers.
   (section 2.4): what reads as real is the light, the depth of the walls and the shapes, not the grain.
   With no file, the reference game keeps the study's W4 as proposed: text only, nothing to license,
   nothing to fetch, 21,410 bytes of models and district.
-- **It fits the study's frame budget with the half-size shadow** (3.44 ms median, 3.28 to 3.87 with 1 sample; 3.38 by rule, against 4 ms) **and stays
-  exact**: the CPU reference draws it, the same bytes on three targets, and the GPU within 99.9 % /
-  2 to 5 levels as at level 0.
-- **Its cost is memory:** 240 MB with 1 sample and 323 MB with 4 held on the GPU against the study's proposed 200 MB, mostly the
-  frame's targets; smaller formats for them (8 bits for the corner shadow, 16 for normals) are the next
-  step, not measured.
+- **It fits the study's frame budget with the half-size shadow** (3.38 ms median by rule, 3.29 to
+  3.90 with 1 sample and 3.36 to 4.10 with 4, against 4 ms) **and stays exact**: the CPU reference
+  draws it, the same bytes on three targets, and the GPU within 99.9 % / 1 to 4 levels.
+- **Its cost is memory:** 240 MB with 1 sample and 323 MB with 4 held on the GPU, against the
+  study's proposed 200 MB. The frame's targets are the largest part (81.5 MB with 1 sample, 164.5
+  with 4), then the meshes (66.1); smaller formats for the targets (8 bits for the corner shadow, 16
+  for normals) are the next step, not measured.
 
 **If photographs are wanted, hold them at 512 x 512:** indistinguishable at these cameras, a quarter of
 the memory, and the manifest of 4.3 becomes part of the reference game.
@@ -304,8 +316,8 @@ the street. The pictures in section 2 show it plainly.
 
 - **One GPU, one machine, natively.** No browser, no phone, none of GitHub's runners for levels 1 to 3;
   the probe workflow runs level 0 on them as before.
-- **A shared machine.** Other programs ran during the work; runs whose load rose above 4 are left out
-  and their files kept; the ranges are wide and the first view of each process reads high.
+- **A shared machine.** Other programs ran during the work; runs whose load rose above 4 are left
+  out; the ranges are wide and the first view of a process can read high.
 - **One judge of the pictures so far.** The look was tuned by this session for under an hour; the
   owner is the judge.
 - **The models were written by this session**, with the spike's text before it, not by a cold agent;
