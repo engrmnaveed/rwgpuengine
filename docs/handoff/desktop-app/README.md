@@ -72,7 +72,6 @@ agents. This folder is everything you start from.
 Version 0.1.0, not yet released as a download: it is built from source. Six steps of its plan are built;
 what exists is its first template, a builder on a grid. The engine's [vision](../../vision.md) and
 [plan](../../roadmap.md) say where it goes next, and part 5 says what that means for the studio. A study of
-full 3D was finished on 2026-11-30; its proposal waits for the owner, who asked for more realism than its
-pictures show; studies of levels of realism followed, and the owner asked to go beyond the third. Part 5
-says what that means for
-the studio and changes again with the owner's answers.
+full 3D was finished on 2026-11-30; the owner asked for more realism than its pictures show, studies of
+levels of realism followed, and on 2026-12-06 the owner chose the look and approved the proposal. Part 5
+says what that means for the studio and changes as the pieces are built.

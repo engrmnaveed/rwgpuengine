@@ -1,6 +1,8 @@
 # Proposal: the open-world template (piece E5) — for the owner's approval
 
-> Status: **proposed, 2026-11-30.** Nothing here is built. It is the study the owner asked for when they
+> Status: **proposed on 2026-11-30, approved by the owner on 2026-12-06**, point by point (section 6;
+> decisions Q21 and Q26 to Q33 in [the open questions](../open-questions.md), where Q30 changes two of
+> section 5's rows). Nothing here is built yet. It is the study the owner asked for when they
 > put full 3D games with good-looking graphics in the engine's reach: measured spikes, one proposed
 > architecture, a template with its budgets, the draft spec of its reference game and an order of work.
 > The spike code is in [open-world/spikes/](open-world/spikes/README.md), so every number can be measured

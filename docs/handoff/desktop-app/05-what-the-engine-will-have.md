@@ -29,7 +29,7 @@ mean a working feature.
 | An intake for reports, with states | Planned | E4 | the state of each report, in the Engine screen |
 | Aids for playtests | Planned | E1 | recording a playtest; which rules are proven |
 | Game code in Rust | Planned | E6 | a build step; code in Changes; build problems |
-| Full 3D: an open world with good-looking graphics | Decided; a proposal waits for the owner | E5, E7 | files of models and sounds; a map; a look view |
+| Full 3D: an open world with good-looking graphics | Decided and approved; building starts with E6 | E6, E7 | files of models and sounds; a map; a look view |
 | More templates: strategy, city builder, car-building, children's | Decided as a direction | E8 | views that a kind of game brings with it |
 | Sound | Decided as a mechanism | with a template | a list of sound events; playback in the live view |
 | A long-running session of the engine | Open | none | the engine boundary of part 2 |
@@ -51,7 +51,7 @@ template's and not the engine's.
 | Strategy, for teenagers and adults | Decided as a kind. Needs game code. |
 | City builder, with the reach of Cities: Skylines | Decided as a kind. Needs game code, then people and traffic. |
 | Car-building and simulation | Decided as a kind. Needs movement off the grid and physics. |
-| Open world in full 3D | Decided as a kind. Studied; a proposal waits for the owner. |
+| Open world in full 3D | Decided as a kind; its proposal approved on 2026-12-06. Building starts with E6. |
 
 **Planned shape (piece E2), a draft:**
 
@@ -151,8 +151,8 @@ explain.
 
 **Decided as a direction** by the owner on 2026-11-30: the engine carries full 3D games with good-looking
 graphics, through a template with budgets of its own. **A study has measured it** (piece E5): its
-[proposal](../../proposals/open-world.md) has eight points that wait for the owner's approval, and nothing
-of it is built. The same day the owner said that the reference game **needs more realism** than the
+[proposal](../../proposals/open-world.md) was approved by the owner on 2026-12-06, point by point, and
+nothing of it is built yet. The same day the owner said that the reference game **needs more realism** than the
 study's pictures, which were models written as text with textures made by rule. A second study (piece
 E9, its [report](../../proposals/open-world/realism.md)) then drew the same street at four levels of
 realism; the owner asked to go beyond its highest level, and a third study (piece E10, its
@@ -164,7 +164,7 @@ needs a file, so the reference game has none. Still leave room for models and te
 project, each with its source and its licence, for other games; and for a night after rain as a time
 of day.
 
-What the proposal holds, and what each would mean for the studio. All of it is proposed, none approved:
+What the proposal holds, and what each would mean for the studio. All of it is approved; none of it is built yet:
 
 | the proposal | if it is built, a project gains | the studio would want |
 |---|---|---|
@@ -187,7 +187,7 @@ textures, sounds, with their licences), **Map** (a large world from above), and 
 pictures, the time of day, the frame time). And one assumption to avoid everywhere: that a position is a
 cell.
 
-This section is rewritten again when the owner has answered the proposal's points.
+This section changes as the pieces E6 and E7.1 to E7.9 are built.
 
 ## More templates
 

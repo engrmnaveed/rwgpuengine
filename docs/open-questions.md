@@ -6,28 +6,6 @@ Things the code cannot decide. Each has a recommendation and what it blocks. Whe
 
 ## Waiting for the owner
 
-### Q21. What stays pixel-exact in a template with textures and lighting? (the study's point W1)
-
-Today the CPU reference renderer draws everything, the GPU is held to it within 24 pixels, and no
-tolerance may be added (ADR 0021, approved as point A4 of the 3D proposal). The open-world study measured
-a lit, textured street on four adapters: no two draw the same picture (65 to 94 % of pixels identical
-between two), and a browser on the same GPU differs from the native picture in 0.16 % of pixels. A CPU
-reference written from exact operations draws the look with the same bytes on four machines, in 216 to
-249 ms a frame.
-
-_Recommendation:_ **Yes to the study's option O2.** Structure stays exact, as today: at most 64 pixels per scene may have
-another owner, all on an edge (measured 38). The look is the CPU reference's and exact there, so an agent
-keeps exact pictures with no GPU; each GPU is held to it by a tolerance the template declares (99.9 % of
-pixels within 8 levels of 255; measured 2 to 8). The grid builder keeps its rule: 24 pixels, no tolerance.
-The price: every part of the look is written twice, in Rust and in the shader. Section 4.5 of the
-[proposal](proposals/open-world.md) has the four options. Pieces E9 and E10 held this at every level of
-realism they drew (99.9 % within 1 to 6 levels, every differing owner on an edge), leaves cut out of
-cards included, with one rule for a cut-out: both renderers decide it by the nearest texel of a mip
-level chosen by distance, never by a filtered alpha (section 5 of E10's
-[report](proposals/open-world/realism-beyond-3.md)); 64 needs no change at those scenes.
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
-
 ### Q22. How a report from the studio proves the channel it came through.
 
 The repository is public and anyone can type an issue that claims to be from the studio.
@@ -91,82 +69,6 @@ fired. Both make every later game's playtests cheaper to write and tighter, Rive
 step 8's templates (now E2)**, where it shortens every template. The rest wait for a second game that asks.
 
 **Blocks:** nothing; it sets what every later game's playtests cost. **Record:** [experiments/2026-11-30-cold-agent-10.md](experiments/2026-11-30-cold-agent-10.md).
-
-### Q26. Places off the grid as `f64` numbers with exact operations, in one world beside cells? (W2)
-
-A person who walks anywhere needs a place that is not a cell. The study ran a car and a walker with
-collisions for 10,000 steps on three kinds of number. Each gave the same state hash on five targets (arm64
-and x86-64 macOS, Linux, Windows, wasm32). With 1,000 bodies a step took 277 µs on `f64`, 291 on `f32` and
-374 on fixed point. Fixed point runs out of range at 32.7 km; `f32` has a resolution of 1 mm at 8 km.
-
-_Recommendation:_ **Yes.** `f64` is the fastest and has no range to run out of, and a thing on cells and a free thing live
-in one world, so every rule is written once. Fixed point is the alternative if the type itself should
-refuse a platform's sine; with `f64` that is the work of the lints the engine has and of a check that
-compares state hashes across targets.
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
-
-### Q27. Physics owned and on the ground plane, with no rented library? (W3)
-
-The study wrote the physics the reference game needs in 250 lines: a car that drives and collides, a
-person stopped by walls, on level ground. It also ran the same scenes in the library Rapier. Both give the
-same state hash on every target. With 1,000 bodies the owned code takes 277 µs a step and Rapier 753;
-Rapier brings 43 packages, four of them proc macros, and nine times the web bytes. The owned code has no
-suspension, and nothing in it tumbles or stacks.
-
-_Recommendation:_ **Yes, for the reference game.** The supervisor adds: a car that only slides on level ground will not
-feel like the owner's yardstick. When a game needs jumps, slopes or things that tumble, Rapier is measured
-and ready, and since a budget belongs to a template it can enter the template that needs it. Decide that
-when piece E7.4 can be driven.
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
-
-### Q30. The template `open-world` and its budgets? (W6)
-
-Proposed limits, each three to five times what the spikes measured: a GPU frame of the reference district
-4 ms (6 ms in a browser), a CPU reference frame 1,000 ms, a step with 1,000 bodies 2 ms, 200 MB on the GPU,
-1 s from the files to the first frame, a web download of 2,000,000 bytes, no crate added to the agent's
-half. The grid builder's budgets are untouched.
-
-_Recommendation:_ **Yes, with two rows changed for the look the owner chose (Q33).** GPU memory 400 MB in place of 200:
-level 4 with its six parts holds 304 MB with 1 sample and 387 MB with 4, and the row comes down when
-E7.5 builds the near versions only for blocks within reach and vertices of 20 bytes (section 7 of E10's
-[report](proposals/open-world/realism-beyond-3.md)). A wet night 5 ms (measured 4.22), unless E7.3 draws
-its reflections at half size inside 4 ms. The others stand as proposed: a GPU frame of 4 ms by day and at
-night (measured 3.36), 6 ms in a browser (not yet measured at level 4), a CPU reference frame of 1,000 ms
-(measured 534), a step with 1,000 bodies 2 ms, 1 s from the files to the first frame, 2,000,000 bytes to
-download, no crate added. They become the template's rows when piece E2 gives budgets their home per
-template, and they tighten as the pieces are built.
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
-
-### Q31. The reference game: Lantern Quarter, a courier's night shift in one district? (W7)
-
-An original game: one district of a port city, 6 by 5 blocks; a courier carries parcels on foot and at
-the wheel from 18:00 to 06:00 while the lamps come on; about 120 cars and 300 people use the streets;
-nobody is hurt and nothing is a weapon; all art is text. The [draft](games/lantern-quarter.md) lists six
-choices for the owner, L1 to L6.
-
-_Recommendation:_ **Yes, with the owner's changes.** It is the owner's game to shape. It needs everything the template has
-to prove (a car, a person, traffic, day and night) and little else.
-Its choice L4, "all art is text", stands with the look the owner chose (decision Q31-art).
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [games/lantern-quarter.md](games/lantern-quarter.md). **Decided so far:** Q31-art (under Decided).
-
-### Q32. The order of work: game code first (E6), then the template in nine pieces? (W8)
-
-Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
-River Town's roads; then E7.1 free places, E7.2 models as text, E7.3 the look, E7.4 physics, E7.5 a
-district from text, E7.6 traffic and people, E7.7 people in parts and sound, E7.8 the game, E7.9 the
-cold-agent run. The study proposed the strongest model for three of them, E6's interface, E7.1 and
-E7.3; every piece runs on Opus now (decision models-opus). Each piece ends in something the owner can
-look at. E7.3 begins with a fault the study could not explain: GitHub's macOS
-runner draws the spike's frame wrongly.
-
-_Recommendation:_ **Yes.** Every piece runs on Opus (decision models-opus), so once this is answered a piece waits only
-for the answers to its own questions.
-
-**Blocks:** E6, E7. **Pieces that wait for it:** E6 (Game code in Rust), E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
 
 ### Q34. Keep a few budget rows for the engine as a whole, beside each template's table?
 
@@ -295,3 +197,9 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q28 | **The reference game's models and textures are text and rule, with no file**, settled by the owner's answer to Q33, as its recommendation said it would be: level 4 with its six parts needs none. The study's W4 holds as proposed: models written as text first; when a later game brings files, they come by a list with each file's source, hash and licence, fetched into a folder git ignores; no generator is built. [record](proposals/open-world/realism-beyond-3.md) | 2026-12-06 | owner |
 | Q29 | **The look of the open-world template is level 4's, as chosen in Q33**, settled by that answer: the study's textures made by rule, a sun with shadows, a sky, lamps at night and fog; E9's dark night lit by lamps and windows, shadow in corners at half size, glass that shows the sky, clouds, a glow and a curve for bright light; E10's reflections from the frame with a wet night, and its light. Each part is written twice, for the CPU reference and the GPU, and held by the answer to Q21. [record](proposals/open-world/realism.md) | 2026-12-06 | owner |
 | Q31-art | **Lantern Quarter's choice L4, "all art is text", stands**, settled by the owner's answer to Q33: the look chosen needs no file. The rest of the game's draft waits for the owner. [record](games/lantern-quarter.md) | 2026-12-06 | owner |
+| Q21 | **What stays exact in the open-world template: the study's option O2** (owner, answering "Accept my recommendations on the six remaining study points?" with "Accept all six"; the other answer offered was to take them one by one). Structure stays exact: at most 64 pixels per scene may have another owner than the CPU reference gives, all on an edge. The look is the CPU reference's, the same on every machine, and each GPU is held to it by a tolerance the template declares: 99.9 % of pixels within 8 levels of 255. A cut-out is decided in both renderers by the nearest texel of a mip level chosen by distance (piece E10). The grid builder keeps its rule: 24 pixels, no tolerance. The open-world template's rule gets its ADR when E7.3 builds it, and the rule of AGENTS.md on tolerances changes with it. [record](proposals/open-world.md) | 2026-12-06 | owner |
+| Q26 | **Places off the grid are `f64` numbers with exact operations, in one world beside cells** (owner, answering "Accept my recommendations on the six remaining study points?" with "Accept all six"; the other answer offered was to take them one by one). A thing on cells and a free thing live in one world, so every rule is written once; the lints and a check of state hashes across targets keep `f64` exact. [record](proposals/open-world.md) | 2026-12-06 | owner |
+| Q27 | **The reference game's physics is owned and on the ground plane, with no rented library** (owner, answering "Accept my recommendations on the six remaining study points?" with "Accept all six"; the other answer offered was to take them one by one): a car that drives and collides, a person stopped by walls, on level ground. Rapier stays measured and ready: if a game needs jumps, slopes or things that tumble, it can enter the template that needs it, decided when E7.4 can be driven. [record](proposals/open-world.md) | 2026-12-06 | owner |
+| Q30 | **The template `open-world` and its budgets** (owner, answering "Accept my recommendations on the six remaining study points?" with "Accept all six"; the other answer offered was to take them one by one), with two rows changed for the look chosen in Q33: GPU memory 400 MB (measured 304 with 1 sample, 387 with 4), and a wet night 5 ms unless E7.3 draws its reflections at half size inside 4 ms. The others as proposed: a GPU frame of the reference district of 4 ms at 1920 x 1080 by day and at night, 6 ms in a browser, a CPU reference frame of 1,000 ms, a step with 1,000 bodies of 2 ms, 1 s from the files to the first frame, a web download of 2,000,000 bytes, no crate added to the agent's half. They become the table `[template.open-world]` of `budgets.toml` (ADR 0033) when the template is created, and tighten as the pieces are built. [record](proposals/open-world.md) | 2026-12-06 | owner |
+| Q31 | **The reference game is Lantern Quarter**, a courier's night shift in one district of a port city, on foot and at the wheel (owner, answering "Accept my recommendations on the six remaining study points?" with "Accept all six"; the other answer offered was to take them one by one), as drafted, with its choices L1 to L6 as recommended: nobody is hurt and nothing is a weapon; one district of 6 by 5 blocks; all art is text (Q31-art); "Lantern Quarter" as a working title; publishing asked again when it is built. [record](games/lantern-quarter.md) | 2026-12-06 | owner |
+| Q32 | **The order of work: game code first (E6), then the template in nine pieces, E7.1 to E7.9** (owner, answering "Accept my recommendations on the six remaining study points?" with "Accept all six"; the other answer offered was to take them one by one), as section 7 of the proposal sets them, each ending in something the owner can look at. Every piece runs on Opus (decision models-opus) and starts without waiting for a yes; E7.3 begins with the fault the study could not explain, GitHub's macOS runner drawing the spike's frame wrongly. [record](proposals/open-world.md) | 2026-12-06 | owner |
