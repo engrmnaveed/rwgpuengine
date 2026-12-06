@@ -1102,7 +1102,7 @@ pub fn random_models(seed: u64) -> Result<Scene, String> {
             }
         }
         let turn = rng.below(4);
-        let (fw, fh) = if turn % 2 == 0 { (w, h) } else { (h, w) };
+        let (fw, fh) = if turn.is_multiple_of(2) { (w, h) } else { (h, w) };
         let footprint = if fw * fh == 1 { String::new() } else { format!("footprint = [{fw}, {fh}]\n") };
         let turned = if turn == 0 { String::new() } else { format!("turn = {}\n", turn * 90) };
         let enabled = if rng.below(10) == 0 { "enabled = false\n" } else { "" };
