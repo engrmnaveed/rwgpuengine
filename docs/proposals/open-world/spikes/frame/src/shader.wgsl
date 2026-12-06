@@ -69,12 +69,15 @@ struct VOut {
 fn bone_row(k: u32, v: vec3<f32>, t: f32) -> vec3<f32> {
   return vec3<f32>(dot(bones[k].xyz, v) + bones[k].w * t, dot(bones[k + 1u].xyz, v) + bones[k + 1u].w * t, dot(bones[k + 2u].xyz, v) + bones[k + 2u].w * t);
 }
+// The vertex's owner as bits: the one place the variant FLOAT_IDS (owners as f32) swaps.
+fn owner_bits(i: VIn) -> u32 { return i.owner; }
 fn skinned(i: VIn, v: vec3<f32>, t: f32) -> vec3<f32> {
   if (i.ii < g.skin.x) { return v; }
   let base = (i.ii - g.skin.x) * g.skin.y;
-  let b0 = (base + (i.owner & 255u)) * 3u;
-  let b1 = (base + ((i.owner >> 8u) & 255u)) * 3u;
-  let w1 = f32(i.owner >> 16u) / 65535.0;
+  let bits = owner_bits(i);
+  let b0 = (base + (bits & 255u)) * 3u;
+  let b1 = (base + ((bits >> 8u) & 255u)) * 3u;
+  let w1 = f32(bits >> 16u) / 65535.0;
   return bone_row(b0, v, t) * (1.0 - w1) + bone_row(b1, v, t) * w1;
 }
 fn world(i: VIn) -> vec3<f32> {

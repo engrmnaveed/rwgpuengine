@@ -27,6 +27,19 @@ fn shader_source(variant: u32) -> String {
         swap("  @location(8) inst_owner: u32,", "  @location(8) inst_owner: f32,");
         swap("  o.mat = i.mat;", "  o.mat = u32(i.mat + 0.5);");
         swap("  o.owner = select(i.inst_owner, i.owner, i.inst_owner == 0xffffffffu) + 1u;", "  o.owner = u32(select(i.inst_owner, i.owner, i.inst_owner < 0.0) + 1.5);");
+        // Level 4's skinning reads the owner's bits; the variant runs at level 0 only, with no skin.
+        swap("fn owner_bits(i: VIn) -> u32 { return i.owner; }", "fn owner_bits(i: VIn) -> u32 { return u32(i.owner + 0.5); }");
+    }
+    // Without level 4's skinned people, the vertex stage is the one levels 0 to 3 had, to the
+    // instruction. Through `skinned` (which also normalizes the normal), level 0's GPU frame
+    // changed (other picture hashes in the probe's table, 6 owners apart where there were 3), and
+    // every frame without skin cost about 0.05 ms more.
+    if !ow_shared::level::get().has(ow_shared::level::SKIN) {
+        swap("  let p = vec4<f32>(skinned(i, i.p, 1.0), 1.0);", "  let p = vec4<f32>(i.p, 1.0);");
+        swap(
+            "  let nm = normalize(skinned(i, i.n, 0.0));\n  o.n = vec3<f32>(dot(i.r0.xyz, nm), dot(i.r1.xyz, nm), dot(i.r2.xyz, nm));",
+            "  o.n = vec3<f32>(dot(i.r0.xyz, i.n), dot(i.r1.xyz, i.n), dot(i.r2.xyz, i.n));",
+        );
     }
     if variant & FORWARD_DEPTH != 0 {
         swap("  o.clip = g.view_proj * vec4<f32>(wp, 1.0);", "  o.clip = g.view_proj * vec4<f32>(wp, 1.0);\n  o.clip.z = o.clip.w - o.clip.z;");
