@@ -36,6 +36,28 @@ impl World {
                     for v in s.at.iter().chain(&s.size) {
                         h.f32(*v);
                     }
+                    // What ADR 0036 added, only on a shape that has it.
+                    if let Some(m) = &s.more {
+                        h.u8(0xA3).f32(m.angle).u8(m.axis as u8).f32(m.top).u8(m.mirror).bool(m.glass);
+                        h.u64(m.outline.len() as u64);
+                        for c in &m.outline {
+                            h.f32(c[0]).f32(c[1]);
+                        }
+                        h.u64(m.sections.len() as u64);
+                        for (x, ring) in &m.sections {
+                            h.f32(*x).u64(ring.len() as u64);
+                            for c in ring {
+                                h.f32(c[0]).f32(c[1]);
+                            }
+                        }
+                        h.u64(m.parts.len() as u64);
+                        for p in &m.parts {
+                            h.bytes(p.name.as_bytes()).u8(0).u8(p.axis as u8);
+                            for v in p.pivot {
+                                h.f32(v);
+                            }
+                        }
+                    }
                 }
             }
         }

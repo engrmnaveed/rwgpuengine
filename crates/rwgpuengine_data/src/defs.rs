@@ -483,22 +483,33 @@ pub enum ShapeKind {
     Wedge,
     /// Round and upright.
     Cylinder,
-    /// Round, with its point up.
+    /// Round, with its point up (or a flat top: `ShapeMore::top`).
     Cone,
+    /// Round all over: the solid inside its box.
+    Sphere,
+    /// An outline in x and z pushed through along y (`ShapeMore::outline`).
+    Prism,
+    /// Upright and round, with round ends.
+    Capsule,
+    /// Sections along x joined into one solid (`ShapeMore::sections`).
+    Loft,
 }
 
 impl ShapeKind {
-    pub const ALL: [ShapeKind; 5] =
-        [ShapeKind::Box, ShapeKind::Roof, ShapeKind::Wedge, ShapeKind::Cylinder, ShapeKind::Cone];
+    pub const ALL: [ShapeKind; 9] = [
+        ShapeKind::Box,
+        ShapeKind::Roof,
+        ShapeKind::Wedge,
+        ShapeKind::Cylinder,
+        ShapeKind::Cone,
+        ShapeKind::Sphere,
+        ShapeKind::Prism,
+        ShapeKind::Capsule,
+        ShapeKind::Loft,
+    ];
 
     pub fn name(self) -> &'static str {
-        match self {
-            ShapeKind::Box => "box",
-            ShapeKind::Roof => "roof",
-            ShapeKind::Wedge => "wedge",
-            ShapeKind::Cylinder => "cylinder",
-            ShapeKind::Cone => "cone",
-        }
+        schema::SHAPE_KINDS[self as usize]
     }
 
     pub fn parse(s: &str) -> Option<ShapeKind> {
@@ -508,8 +519,10 @@ impl ShapeKind {
 
 /// One `[[shape]]`: a solid in one flat color that fills the box from `at`
 /// to `at + size`. `at` is counted from the corner of the entity's footprint
-/// with the lowest x and y, at the entity's height.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// with the lowest x and y, at the entity's height. A model's groups,
+/// repeats, mirrors and palettes are already counted out: each `ShapeDef` is
+/// one solid.
+#[derive(Clone, PartialEq)]
 pub struct ShapeDef {
     pub kind: ShapeKind,
     pub at: [f32; 3],
@@ -517,6 +530,141 @@ pub struct ShapeDef {
     pub color: Rgba,
     /// Quarter turns of the solid inside its box, from +x toward +y (0 to 3).
     pub turn: u8,
+    /// What ADR 0036 added, for a shape that uses it.
+    pub more: Option<Arc<ShapeMore>>,
+    /// The written `[[shape]]` table of the list it comes from (a group's
+    /// shapes come from the table that placed the group), for problems.
+    pub source: u16,
+}
+
+/// As ADR 0029 printed a shape, with what ADR 0036 added only when a shape
+/// has it (`source` is a place for problems, not part of the shape).
+impl std::fmt::Debug for ShapeDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ShapeDef");
+        d.field("kind", &self.kind).field("at", &self.at).field("size", &self.size);
+        d.field("color", &self.color).field("turn", &self.turn);
+        if let Some(more) = &self.more {
+            d.field("more", more);
+        }
+        d.finish()
+    }
+}
+
+/// An axis of a model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Axis {
+    X,
+    Y,
+    #[default]
+    Z,
+}
+
+impl Axis {
+    pub fn parse(s: &str) -> Option<Axis> {
+        Some([Axis::X, Axis::Y, Axis::Z][schema::AXES.iter().position(|a| *a == s)?])
+    }
+}
+
+/// A part of a model, as a shape's chain of parts holds it: where it turns.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartLink {
+    pub name: Arc<str>,
+    pub pivot: [f32; 3],
+    pub axis: Axis,
+}
+
+/// What a shape has beyond ADR 0029's five keys (ADR 0036). Points are in
+/// fractions of the shape's box, as its corners are.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ShapeMore {
+    /// Degrees about `axis`, through the middle of its box, from the second
+    /// axis toward the third (z: from +x toward +y, as `turn` goes).
+    pub angle: f32,
+    pub axis: Axis,
+    /// A cone's top, as a part of its base (0: a point).
+    pub top: f32,
+    /// A prism's outline: corners `[x, z]`, counter-clockwise seen from -y.
+    pub outline: Vec<[f32; 2]>,
+    /// A loft's sections along x: each an `x` and its corners `[y, z]`,
+    /// counter-clockwise seen from -x, as many in each.
+    pub sections: Vec<(f32, Vec<[f32; 2]>)>,
+    /// Reflected across the middle of the footprint: 1 along x, 2 along y.
+    pub mirror: u8,
+    /// Its material is glass (drawn as its color until the look, E7.3).
+    pub glass: bool,
+    /// Its part first, then the part that one hangs from, up to the body.
+    pub parts: Vec<PartLink>,
+}
+
+impl ShapeDef {
+    /// What ADR 0036 added, or nothing.
+    pub fn more(&self) -> &ShapeMore {
+        static NONE: ShapeMore = ShapeMore {
+            angle: 0.0,
+            axis: Axis::Z,
+            top: 0.0,
+            outline: Vec::new(),
+            sections: Vec::new(),
+            mirror: 0,
+            glass: false,
+            parts: Vec::new(),
+        };
+        self.more.as_deref().unwrap_or(&NONE)
+    }
+
+    /// The box the solid reaches, turned its `angle` and reflected, in a
+    /// footprint of `fw` by `fh` cells before the model turns: its lowest and
+    /// highest corner. A shape with neither is its own box.
+    pub fn reach(&self, fw: f32, fh: f32) -> ([f32; 3], [f32; 3]) {
+        let m = self.more();
+        if m.angle == 0.0 {
+            // A box as ADR 0029 summed it, in single precision.
+            let (mut lo, mut hi): ([f32; 3], [f32; 3]) = (self.at, std::array::from_fn(|k| self.at[k] + self.size[k]));
+            for (k, side) in [(0, fw), (1, fh)] {
+                if m.mirror >> k & 1 == 1 {
+                    (lo[k], hi[k]) = (side - hi[k], side - lo[k]);
+                }
+            }
+            return (lo, hi);
+        }
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        let (sin, cos) = rwgpuengine_core::math::sin_cos_deg64(f64::from(m.angle));
+        let mid: [f64; 3] = std::array::from_fn(|k| f64::from(self.at[k]) + f64::from(self.size[k]) / 2.0);
+        for c in 0..8 {
+            let mut p: [f64; 3] =
+                std::array::from_fn(|k| f64::from(self.at[k]) + if c >> k & 1 == 1 { f64::from(self.size[k]) } else { 0.0 });
+            if m.angle != 0.0 {
+                p = turn_about(p, mid, m.axis, sin, cos);
+            }
+            for (k, side) in [(0, fw), (1, fh)] {
+                if m.mirror >> k & 1 == 1 {
+                    p[k] = f64::from(side) - p[k];
+                }
+            }
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k] as f32);
+                hi[k] = hi[k].max(p[k] as f32);
+            }
+        }
+        (lo, hi)
+    }
+}
+
+/// `p` turned about the line through `mid` along `axis`, by the angle whose
+/// sine and cosine these are, from the second axis toward the third.
+pub fn turn_about(p: [f64; 3], mid: [f64; 3], axis: Axis, sin: f64, cos: f64) -> [f64; 3] {
+    let (a, b) = match axis {
+        Axis::X => (1, 2),
+        Axis::Y => (2, 0),
+        Axis::Z => (0, 1),
+    };
+    let (da, db) = (p[a] - mid[a], p[b] - mid[b]);
+    let mut out = p;
+    out[a] = mid[a] + da * cos - db * sin;
+    out[b] = mid[b] + da * sin + db * cos;
+    out
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1145,28 +1293,6 @@ pub(crate) fn decode_terrain(t: &Table) -> TerrainDef {
         alt_color: f.opt_color("alt_color").unwrap_or(color.scale(9, 10)),
         build: f.bool("build"),
     }
-}
-
-/// A `shape` list. `None` for a list with nothing in it (an entity can write
-/// `shape = []` to have none of its prefab's), and for a list the schema
-/// refused: its rules are then not checked on values it does not have.
-pub(crate) fn decode_shapes(n: &Node) -> Option<Arc<[ShapeDef]>> {
-    let shape = |item: &Node| {
-        let t = item.as_table()?;
-        let f = Fields::new(t, &schema::SHAPE);
-        let three = t.get("size")?.as_array()?.len() == 3;
-        let size = f.opt_pos("size").filter(|s| three && s.iter().all(|v| *v > 0.0))?;
-        let turn = f.opt_int("turn").filter(|v| matches!(v, 0 | 90 | 180 | 270))?;
-        Some(ShapeDef {
-            kind: ShapeKind::parse(&f.str("kind"))?,
-            at: f.opt_pos("at")?,
-            size,
-            color: f.opt_color("color")?,
-            turn: (turn / 90) as u8,
-        })
-    };
-    let shapes: Vec<ShapeDef> = n.as_array()?.iter().map(shape).collect::<Option<_>>()?;
-    (!shapes.is_empty()).then(|| shapes.into())
 }
 
 /// A prefab's `place`: one table or a list of them; `None` without rules.

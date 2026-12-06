@@ -643,7 +643,7 @@ mod tests {
 
     fn house() -> Model {
         use rwgpuengine_data::{ShapeDef, ShapeKind};
-        let shape = |kind, at, size, turn| ShapeDef { kind, at, size, color: Rgba::rgb(200, 120, 60), turn };
+        let shape = |kind, at, size, turn| ShapeDef { kind, at, size, color: Rgba::rgb(200, 120, 60), turn, more: None, source: 0 };
         Model {
             shapes: vec![
                 shape(ShapeKind::Box, [0.125, 0.125, 0.0], [1.75, 1.75, 1.25], 0),
@@ -654,6 +654,7 @@ mod tests {
             footprint: [2, 2],
             turn: 0,
             heading: None,
+            pose: None,
         }
     }
 
@@ -665,8 +666,10 @@ mod tests {
             size: [1.0, 1.0, 2.0],
             color: Rgba::rgb(10, 200, 30),
             turn: 0,
+            more: None,
+            source: 0,
         };
-        Model { shapes: vec![shape].into(), footprint: [1, 1], turn: 0, heading: None }
+        Model { shapes: vec![shape].into(), footprint: [1, 1], turn: 0, heading: None, pose: None }
     }
 
     #[test]

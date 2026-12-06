@@ -96,6 +96,9 @@ pub struct Session {
     pub camera_bound: Bound,
     /// Warnings found while loading (the session still runs).
     pub warnings: Vec<Diagnostic>,
+    /// Parts turned in every picture (`rwgpu shot --pose`, ADR 0036). Not
+    /// part of the world: a view of its models.
+    pub pose: Option<rwgpuengine_render::model::Pose>,
     script: Script,
     /// The game's code: its systems, of which the scene names those that run.
     game: Game,
@@ -172,7 +175,7 @@ impl Session {
         let camera = Camera::new(&scene);
         let camera_bound = Bound::new(&world, camera.center);
         let script = Script::new(playtest.as_ref().map(|p| p.inputs.clone()).unwrap_or_default());
-        Ok(Session { project, scene, playtest, world, view, camera, camera_bound, warnings: diags, script, game })
+        Ok(Session { project, scene, playtest, world, view, camera, camera_bound, warnings: diags, pose: None, script, game })
     }
 
     pub fn frame(&self) -> u64 {
@@ -319,7 +322,16 @@ impl Session {
 
     /// What the current frame draws: the list every renderer reads.
     pub fn render_list(&self, include_disabled: bool) -> RenderList {
-        list::build(&self.world, &self.view, &self.camera, include_disabled)
+        let mut list = list::build(&self.world, &self.view, &self.camera, include_disabled);
+        if let Some(pose) = &self.pose {
+            list.pose(pose);
+        }
+        list
+    }
+
+    /// The parts of `pose` that no model of the current frame has.
+    pub fn unknown_parts(&self, pose: &rwgpuengine_render::model::Pose) -> Vec<String> {
+        list::build(&self.world, &self.view, &self.camera, true).pose(pose)
     }
 
     /// The render list seen from the camera: what picking and the reference

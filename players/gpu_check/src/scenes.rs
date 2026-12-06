@@ -37,6 +37,7 @@ use std::path::Path;
 
 use rwgpuengine_data::{CameraMove, CameraView, Vfs};
 use rwgpuengine_render::camera::to_fixed;
+use rwgpuengine_render::model::Pose;
 use rwgpuengine_render::{Mesh, Projector, RenderList, bake};
 use rwgpuengine_runtime::{Game, Session, SessionConfig};
 
@@ -99,6 +100,8 @@ pub fn shaped_town_list(buildings: usize, iso: bool) -> Result<RenderList, Strin
 pub const RANDOM_SCENES: u64 = 200;
 /// And how many random scenes of shapes after those.
 pub const RANDOM_SHAPES: u64 = 100;
+/// And how many of models of ADR 0036 (the new kinds, angles, mirrors, poses).
+pub const RANDOM_MODELS: u64 = 100;
 
 type Cam = (CameraView, f32, f32, [f32; 2]);
 
@@ -700,6 +703,84 @@ sprite = { shape = "diamond", color = "#f2d24b", size = [14, 18] }
 label = { text = "free" }
 "##;
 
+/// Models of ADR 0036: the four new kinds and a cone with a flat top, shapes at
+/// an angle about each axis, mirrors, a repeated group, palettes, a free
+/// thing, and a doll whose parts the posed scenes turn.
+const MODELS: &str = r##"
+[ground]
+size = [12, 10]
+
+[[entity]]
+name = "round"
+pos = [1, 1]
+footprint = [3, 1]
+shape = [{ kind = "sphere", at = [0.125, 0.125, 0], size = [0.75, 0.75, 0.75], color = "#c04040" }, { kind = "capsule", at = [1.25, 0.25, 0], size = [0.5, 0.5, 1.5], color = "#4060c0" }, { kind = "cone", at = [2.125, 0.125, 0], size = [0.75, 0.75, 1], top = 0.5, color = "#40a060" }]
+
+[[entity]]
+name = "car"
+pos = [1, 3]
+footprint = [3, 2]
+turn = 90
+shape = [{ kind = "prism", at = [0.25, 0.25, 0.125], outline = [[0, 0], [0.5, 0], [0.625, 0.25], [0.875, 0.25], [1, 0], [1.75, 0], [1.875, 0.25], [2.125, 0.25], [2.25, 0], [2.5, 0], [2.5, 0.5], [1.75, 0.625], [1.375, 1], [0.625, 1], [0.25, 0.5], [0, 0.5]], depth = 1.5, color = "#2f5fa8" }, { kind = "cylinder", at = [0.75, 0.125, 0], size = [0.5, 0.5, 0.125], angle = 90, axis = "x", color = "#202020", mirror = "y" }, { kind = "cylinder", at = [2, 0.125, 0], size = [0.5, 0.5, 0.125], angle = 90, axis = "x", color = "#202020", mirror = "y" }]
+
+[[entity]]
+name = "boat"
+pos = [5, 1]
+footprint = [4, 2]
+turn = 270
+shape = [{ kind = "loft", at = [0.25, 1, 0], sections = [[0, [0, 0.375], [0.25, 0.5], [0.25, 0.75], [0, 0.75]], [1.5, [0, 0], [0.75, 0.25], [0.875, 0.75], [0, 0.75]], [3.5, [0, 0.25], [0.375, 0.375], [0.5, 0.75], [0, 0.75]]], mirror = "y", color = "#a06030" }]
+
+[[entity]]
+name = "tilted"
+pos = [5, 4]
+footprint = [3, 2]
+shape = [{ kind = "box", at = [0.25, 0.5, 0], size = [1, 0.5, 0.5], angle = 30, color = "#b0a040" }, { kind = "box", at = [1.5, 0.5, 0.25], size = [1, 0.5, 0.25], angle = 20, axis = "y", color = "#40b0a0" }, { kind = "roof", at = [0.5, 1.25, 0], size = [2, 0.5, 0.5], angle = -15, axis = "x", color = "#a040b0" }]
+
+[[entity]]
+name = "terrace"
+pos = [9, 1]
+footprint = [3, 3]
+shape = [{ kind = "box", at = [0.25, 0.25, 0], size = [2.5, 2.5, 1], color = "#d8c8a0" }, { group = "window", at = [0.375, 0.125, 0.25], repeat = 3, step = [0.75, 0, 0], mirror = "y" }]
+
+[[entity.group]]
+name = "window"
+shape = [{ kind = "box", size = [0.5, 0.125, 0.5], color = "#203040", glass = true }, { kind = "wedge", at = [0, 0, 0.5], size = [0.5, 0.125, 0.125], turn = 90, color = "#806040" }]
+
+[[entity]]
+cells = [[1, 6], [2, 6], [3, 6]]
+palettes = [["#c03030", "#e0e0e0"], ["#3060c0", "#303030"], ["#40a040", "#f0d060"]]
+shape = [{ kind = "box", at = [0.125, 0.125, 0], size = [0.75, 0.75, 0.5], paint = 0 }, { kind = "sphere", at = [0.25, 0.25, 0.5], size = [0.5, 0.5, 0.5], paint = 1 }]
+
+[[entity]]
+name = "rover"
+at = [5.5, 7.5]
+heading = 35
+radius = 0.4
+shape = [{ kind = "prism", at = [0.125, 0.25, 0], outline = [[0, 0], [0.75, 0], [0.75, 0.25], [0.375, 0.5], [0, 0.25]], depth = 0.5, color = "#c08040" }, { kind = "sphere", at = [0.375, 0.375, 0.5], size = [0.25, 0.25, 0.25], color = "#404040" }]
+
+[[entity]]
+name = "doll"
+pos = [8, 6]
+footprint = [2, 2]
+shape = [{ kind = "capsule", at = [0.75, 0.75, 1], size = [0.5, 0.5, 1], color = "#c04040" }, { kind = "sphere", at = [0.8125, 0.8125, 2], size = [0.375, 0.375, 0.375], color = "#e0b090" }, { kind = "capsule", at = [0.8125, 0.75, 0], size = [0.1875, 0.1875, 1], part = "leg_l", color = "#303050" }, { kind = "capsule", at = [0.8125, 1.0625, 0], size = [0.1875, 0.1875, 1], part = "leg_r", color = "#303050" }, { kind = "capsule", at = [0.875, 0.5, 1], size = [0.1875, 0.1875, 0.875], part = "arm_l", color = "#c04040" }, { kind = "capsule", at = [0.875, 1.3125, 1], size = [0.1875, 0.1875, 0.875], part = "arm_r", color = "#c04040" }]
+
+[[entity.part]]
+name = "leg_l"
+pivot = [0.9, 0.85, 1]
+
+[[entity.part]]
+name = "leg_r"
+pivot = [0.9, 1.15, 1]
+
+[[entity.part]]
+name = "arm_l"
+pivot = [0.96, 0.6, 1.8]
+
+[[entity.part]]
+name = "arm_r"
+pivot = [0.96, 1.4, 1.8]
+"##;
+
 const SHAPES: &str = r##"
 [ground]
 size = [9, 8]
@@ -873,7 +954,7 @@ fn example(out: &mut Vec<Scene>, root: &Path, name: &str) -> Result<(), String> 
 
 pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     let mut out = Vec::new();
-    for name in ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll"] {
+    for name in ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog"] {
         example(&mut out, root, name)?;
     }
     out.push(Scene { name: "town of 5,000 boxes".into(), list: town_list(5_000, false)?, source: None });
@@ -893,6 +974,15 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     rule(&mut out, "cards on a floor", CARDS_ON_A_FLOOR, &CAMERAS, false)?;
     rule(&mut out, "see-through", SEE_THROUGH, &CAMERAS, false)?;
     rule(&mut out, "shapes", SHAPES, &CAMERAS, false)?;
+    rule(&mut out, "models", MODELS, &CAMERAS, false)?;
+    // The doll walking: each part turned, in every view.
+    let walk = Pose(vec![("leg_l".into(), 30.0), ("leg_r".into(), -25.0), ("arm_l".into(), -40.0), ("arm_r".into(), 35.0)]);
+    let mut posed = Vec::new();
+    rule(&mut posed, "models posed", MODELS, &CAMERAS, false)?;
+    for mut s in posed {
+        s.list.pose(&walk);
+        out.push(s);
+    }
     rule(&mut out, "free things", FREE, &CAMERAS, false)?;
     rule(&mut out, "2D layer", OVERLAY, &[CAMERAS[0], CAMERAS[6]], false)?;
     rule(&mut out, "disabled", DISABLED, &[CAMERAS[0], CAMERAS[2], CAMERAS[5]], true)?;
@@ -909,7 +999,172 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     for seed in 1..=RANDOM_SHAPES {
         out.push(random_shapes(seed)?);
     }
+    for seed in 1..=RANDOM_MODELS {
+        out.push(random_models(seed)?);
+    }
     Ok(out)
+}
+
+/// A random scene of models of ADR 0036, from a generator of its own: the new
+/// kinds, a cone with a flat top, shapes at an angle about each axis, mirrors,
+/// palettes, free things, and a figure whose parts are turned. Each shape has
+/// a cell of its own, a margin in from its edges, and a mirror reflects it into
+/// the half its cell is not in, so no two faces of a list share a plane.
+pub fn random_models(seed: u64) -> Result<Scene, String> {
+    use rwgpuengine_core::rng::Rng;
+    let mut rng = Rng::new(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4D4F_4445_4C53);
+    let size = rng.range_i32(5, 9);
+    let mut scene = format!("[ground]\nsize = [{size}, {size}]\n");
+    let color = |rng: &mut Rng| format!("\"#{:06x}\"", rng.next_u32() & 0xff_ffff);
+    let e = |n: i32| format!("{}", n as f32 / 8.0);
+    // Outlines in eighths of a box of 6 by 6: three that are convex, two that are not.
+    const OUTLINES: [&[[i32; 2]]; 5] = [
+        &[[0, 0], [6, 0], [3, 6]],
+        &[[0, 0], [6, 0], [6, 3], [4, 6], [0, 6]],
+        &[[1, 0], [5, 0], [6, 3], [5, 6], [1, 6], [0, 3]],
+        &[[0, 0], [6, 0], [6, 6], [4, 6], [4, 2], [2, 2], [2, 6], [0, 6]],
+        &[[0, 0], [2, 0], [2, 1], [4, 1], [4, 0], [6, 0], [6, 4], [3, 6], [0, 4]],
+    ];
+    let solid = |rng: &mut Rng, at: [i32; 3], room: i32| -> String {
+        let (sx, sy) = (rng.range_i32(2, room), rng.range_i32(2, room));
+        let high = rng.range_i32(2, 14);
+        let mut s = match rng.below(6) {
+            0 => format!("kind = \"sphere\", size = [{}, {}, {}]", e(sx), e(sy), e(high.min(8))),
+            1 => format!("kind = \"capsule\", size = [{}, {}, {}]", e(sx), e(sy), e(high)),
+            2 => format!("kind = \"cone\", size = [{}, {}, {}], top = {}", e(sx), e(sy), e(high), rng.range_i32(1, 7) as f32 / 8.0),
+            3 => {
+                let o = OUTLINES[rng.below(OUTLINES.len() as u32) as usize];
+                let (kx, kz) = (rng.range_i32(1, 2), rng.range_i32(1, 2));
+                let corners: Vec<String> =
+                    o.iter().map(|c| format!("[{}, {}]", e(c[0] * kx * room / 12), e(c[1] * kz * room / 8))).collect();
+                format!("kind = \"prism\", outline = [{}], depth = {}", corners.join(", "), e(sy))
+            }
+            4 => {
+                // Two or three sections, each a ring of four to six corners, along x.
+                let n = rng.range_i32(4, 6);
+                let mut sections = Vec::new();
+                let mut x = 0;
+                for _ in 0..rng.range_i32(2, 3) {
+                    let r = rng.range_i32(2, room.min(6));
+                    let ring: Vec<String> = (0..n)
+                        .map(|k| {
+                            let (sin, cos) = rwgpuengine_core::math::sin_cos_deg64(f64::from(k) * 360.0 / f64::from(n));
+                            format!("[{}, {}]", (f64::from(r) * (1.0 + cos) / 16.0), (f64::from(r) * (1.0 + sin) / 16.0))
+                        })
+                        .collect();
+                    sections.push(format!("[{}, {}]", e(x), ring.join(", ")));
+                    x += rng.range_i32(1, (room / 2).max(1));
+                }
+                format!("kind = \"loft\", sections = [{}]", sections.join(", "))
+            }
+            _ => format!("kind = \"box\", size = [{}, {}, {}]", e(sx), e(sy), e(high)),
+        };
+        if rng.below(2) == 0 {
+            let axis = ["x", "y", "z"][rng.below(3) as usize];
+            s.push_str(&format!(", angle = {}, axis = \"{axis}\"", rng.range_i32(-60, 60)));
+        }
+        format!("{{ {s}, at = [{}, {}, {}], color = {} }}", e(at[0]), e(at[1]), e(at[2]), color(rng))
+    };
+    let mut taken = vec![false; (size * size) as usize];
+    for k in 0..rng.range_i32(4, 9) {
+        let (x, y) = (rng.range_i32(0, size - 1), rng.range_i32(0, size - 1));
+        let (w, h) = (rng.range_i32(1, 2).min(size - x), rng.range_i32(1, 2).min(size - y));
+        let mut free = true;
+        for cy in y..y + h {
+            for cx in x..x + w {
+                free &= !taken[(cy * size + cx) as usize];
+            }
+        }
+        if !free {
+            continue;
+        }
+        for cy in y..y + h {
+            for cx in x..x + w {
+                taken[(cy * size + cx) as usize] = true;
+            }
+        }
+        let turn = rng.below(4);
+        let (fw, fh) = if turn % 2 == 0 { (w, h) } else { (h, w) };
+        let footprint = if fw * fh == 1 { String::new() } else { format!("footprint = [{fw}, {fh}]\n") };
+        let turned = if turn == 0 { String::new() } else { format!("turn = {}\n", turn * 90) };
+        let enabled = if rng.below(10) == 0 { "enabled = false\n" } else { "" };
+        let mut list = Vec::new();
+        for cy in 0..fh {
+            for cx in 0..fw {
+                if rng.below(4) == 0 {
+                    continue;
+                }
+                let mut one = solid(&mut rng, [8 * cx + 1, 8 * cy + 1, 0], 6);
+                // A mirror into the half this cell is not in.
+                let (half_x, half_y) = (fw > 1 && cx < fw / 2 && fw % 2 == 0, fh > 1 && cy < fh / 2 && fh % 2 == 0);
+                match (half_x, half_y, rng.below(3)) {
+                    (true, _, 0) => one = one.replace(" }", ", mirror = \"x\" }"),
+                    (_, true, 1) => one = one.replace(" }", ", mirror = \"y\" }"),
+                    _ => {}
+                }
+                list.push(one);
+            }
+        }
+        if list.is_empty() {
+            continue;
+        }
+        let palettes = if rng.below(4) == 0 {
+            list[0] = list[0].replacen(&list[0][list[0].rfind("color = ").unwrap_or(0)..], "paint = 0 }", 1);
+            format!("palettes = [[{}], [{}]]\n", color(&mut rng), color(&mut rng))
+        } else {
+            String::new()
+        };
+        scene.push_str(&format!(
+            "\n[[entity]]\nname = \"m{k}\"\npos = [{x}, {y}]\n{enabled}{footprint}{turned}{palettes}allow = [\"W0208\"]\nshape = [{}]\n",
+            list.join(", ")
+        ));
+    }
+    // A free thing at any heading, and a figure whose parts are turned.
+    let mut figure = None;
+    for (k, (x, y)) in [(0, 0), (size - 1, size - 1)].into_iter().enumerate() {
+        if std::mem::replace(&mut taken[(y * size + x) as usize], true) {
+            continue;
+        }
+        if k == 0 {
+            let one = solid(&mut rng, [2, 2, 0], 4);
+            scene.push_str(&format!(
+                "\n[[entity]]\nname = \"free\"\nat = [{x}, {y}]\nheading = {}\nradius = 0.4\nallow = [\"W0208\"]\nshape = [{one}]\n",
+                f64::from(rng.below(3600)) / 10.0 - 180.0
+            ));
+        } else {
+            scene.push_str(&format!(
+                "\n[[entity]]\nname = \"figure\"\npos = [{x}, {y}]\nallow = [\"W0208\"]\nshape = [{{ kind = \"capsule\", at = [0.375, 0.375, 0.5], size = [0.25, 0.25, 0.5], color = {} }}, {{ kind = \"capsule\", at = [0.4375, 0.25, 0], size = [0.125, 0.125, 0.5], part = \"leg\", color = {} }}, {{ kind = \"box\", at = [0.4375, 0.5625, 0.5], size = [0.125, 0.125, 0.375], part = \"arm\", color = {} }}]\n\n[[entity.part]]\nname = \"leg\"\npivot = [0.5, 0.3, 0.5]\n\n[[entity.part]]\nname = \"arm\"\npivot = [0.5, 0.6, 0.875]\naxis = \"{}\"\n",
+                color(&mut rng),
+                color(&mut rng),
+                color(&mut rng),
+                ["x", "y", "z"][rng.below(3) as usize]
+            ));
+            figure = Some(Pose(vec![
+                ("leg".into(), f64::from(rng.range_i32(-60, 60))),
+                ("arm".into(), f64::from(rng.range_i32(-90, 90))),
+            ]));
+        }
+    }
+    let view = if rng.below(2) == 0 { ISO } else { PER };
+    let mut cam: Cam = (
+        view,
+        rng.below(3600) as f32 / 10.0,
+        [0.5, 0.75, 1.0, 1.25, 1.6, 2.0, 3.0][rng.below(7) as usize],
+        [rng.range_i32(-8, 8) as f32 / 4.0, rng.range_i32(-8, 8) as f32 / 4.0],
+    );
+    let disabled = rng.below(4) == 0;
+    loop {
+        let mut out = Vec::new();
+        rule(&mut out, &format!("random models {seed}"), &scene, &[cam], disabled)?;
+        let mut scene = out.remove(0);
+        if let Some(pose) = &figure {
+            scene.list.pose(pose);
+        }
+        if !upright_tie(&scene.list) {
+            return Ok(scene);
+        }
+        cam.1 = (cam.1 * 10.0 + 1.0).round() % 3600.0 / 10.0;
+    }
 }
 
 /// The case outside the gate (the top of this file), in its two forms.

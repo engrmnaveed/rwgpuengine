@@ -11,6 +11,7 @@
 //! after it is resolved or checked. Everything else is checked in stage 3.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
@@ -325,6 +326,8 @@ fn entities<'p>(
     let mut tables = Vec::new();
     let mut names: BTreeMap<String, usize> = BTreeMap::new();
     let mut sizes = Sizes::default();
+    // How many copies of each model have been painted so far.
+    let mut painted: BTreeMap<usize, usize> = BTreeMap::new();
     for (item, node) in root.array("entity").unwrap_or(&[]).iter().enumerate() {
         let Some(t) = node.as_table() else { continue };
         let at = |step| At::Entity(item, step);
@@ -346,11 +349,21 @@ fn entities<'p>(
             }
             None => (Table::default().merged_with(t), (None, None)),
         };
-        // Its own shape list, or the one every copy of its prefab shares.
+        // Its own shape list, or the one every copy of its prefab shares; a
+        // copy takes the palette it names, or the next in turn.
         let (inherited, place) = inherited;
-        let shapes = match t.get("shape") {
-            Some(own) => defs::decode_shapes(own),
+        let lists = match t.get("shape") {
+            Some(_) => crate::shapes::decode(t, src, &mut |d| out.at(at(EntityStep::Rules)).push(d)),
             None => inherited,
+        };
+        let palette = Fields::new(&merged, &schema::ENTITY).opt_int("palette");
+        let mut next_paint = || {
+            lists.as_ref().map(|l| {
+                let key = Arc::as_ptr(l) as *const () as usize;
+                let nth = painted.entry(key).or_insert(0);
+                *nth += 1;
+                crate::shapes::painted(l, palette, *nth - 1)
+            })
         };
         let origin = Origin { file: path.to_string(), line: src.locate(node.span.start).0, span: node.span };
         let z = t.get("pos").and_then(schema::node_pos).map_or(0.0, |p| p[2]);
@@ -379,13 +392,13 @@ fn entities<'p>(
             for (i, c) in cells.into_iter().enumerate() {
                 let span = cells_node.as_array().and_then(|a| a.get(i)).map_or(cells_node.span, |n| n.span);
                 let origin = Origin { span, line: src.locate(span.start).0, ..origin.clone() };
-                let (shapes, place) = (shapes.clone(), place.clone());
+                let (shapes, place) = (next_paint(), place.clone());
                 entities.push(defs::decode_entity(&merged, [c[0] as f32, c[1] as f32, z], origin, shapes, place));
             }
             tables.push(EntityTable { item, node, table: t, checked });
         } else {
             let pos = Fields::new(t, &schema::ENTITY).opt_pos("pos").unwrap_or([0.0, 0.0, 0.0]);
-            let def = defs::decode_entity(&merged, pos, origin, shapes, place);
+            let def = defs::decode_entity(&merged, pos, origin, next_paint(), place);
             if let Some(name) = &def.name {
                 if let Some(&first_line) = names.get(name) {
                     out.at(at(EntityStep::Name)).push(

@@ -24,9 +24,12 @@ pub(crate) struct Written<'a> {
 }
 
 impl Written<'_> {
-    /// The place of `key` in shape `i`, or the shape, or the list's owner.
-    fn at(&self, i: usize, key: &str) -> Span {
-        let Some(item) = self.list.and_then(Node::as_array).and_then(|a| a.get(i)) else { return self.span };
+    /// The place of `key` in the written table shape `s` comes from, or that
+    /// table, or the list's owner.
+    fn at(&self, s: &ShapeDef, key: &str) -> Span {
+        let Some(item) = self.list.and_then(Node::as_array).and_then(|a| a.get(usize::from(s.source))) else {
+            return self.span;
+        };
         item.as_table().map_or(item.span, |t| t.value_span(key, item.span))
     }
 
@@ -37,13 +40,15 @@ impl Written<'_> {
 
 /// Every rule, on a list where it is written.
 pub(crate) fn list(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out: &mut dyn FnMut(Diagnostic)) {
-    for (i, s) in shapes.iter().enumerate() {
-        if s.color.a < 255 {
+    // A table counted out into many solids is reported once.
+    let mut told = std::collections::BTreeSet::new();
+    for s in shapes {
+        if s.color.a < 255 && told.insert(s.source) {
             out(Diagnostic::new(
                 &codes::INVALID_VALUE,
                 format!("the `color` of a shape cannot be see-through, found \"{}\"", s.color.to_hex()),
             )
-            .at(w.src, w.at(i, "color"))
+            .at(w.src, w.at(s, "color"))
             .hint("write it without the last two digits: \"#rrggbb\""));
         }
     }
@@ -51,8 +56,11 @@ pub(crate) fn list(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out: &
     if w.allows(codes::SHAPES_IN_ONE_PLANE.code) {
         return;
     }
+    let mut told = std::collections::BTreeSet::new();
     for (j, s) in shapes.iter().enumerate() {
-        if let Some(i) = shapes[..j].iter().position(|o| shared_plane(o, s)) {
+        if let Some(i) = shapes[..j].iter().position(|o| shared_plane(o, s))
+            && told.insert((shapes[i].source, s.source))
+        {
             out(Diagnostic::new(
                 &codes::SHAPES_IN_ONE_PLANE,
                 format!(
@@ -60,10 +68,10 @@ pub(crate) fn list(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out: &
                      plane, facing the same way, and the two overlap",
                     s.kind.name(),
                     shapes[i].kind.name(),
-                    i + 1
+                    usize::from(shapes[i].source) + 1
                 ),
             )
-            .at(w.src, w.at(j, "at"))
+            .at(w.src, w.at(s, "at"))
             .hint("no rule says which shows: move one of them a little with `at`, for example by 0.05"));
         }
     }
@@ -76,10 +84,11 @@ pub(crate) fn inside(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out:
     }
     // Sizes are written in decimals: a sum of two may be a hair past a whole cell.
     const SLACK: f64 = 1.0e-4;
-    for (i, s) in shapes.iter().enumerate() {
-        let outside =
-            |k: usize| (s.at[k] as f64) < -SLACK || s.at[k] as f64 + s.size[k] as f64 > footprint[k] as f64 + SLACK;
-        if outside(0) || outside(1) {
+    let mut told = std::collections::BTreeSet::new();
+    for s in shapes {
+        let (lo, hi) = s.reach(footprint[0] as f32, footprint[1] as f32);
+        let outside = |k: usize| (lo[k] as f64) < -SLACK || hi[k] as f64 > footprint[k] as f64 + SLACK;
+        if (outside(0) || outside(1)) && told.insert(s.source) {
             out(Diagnostic::new(
                 &codes::SHAPE_OUTSIDE_FOOTPRINT,
                 format!(
@@ -89,7 +98,7 @@ pub(crate) fn inside(shapes: &[ShapeDef], footprint: [i32; 2], w: &Written, out:
                     footprint[1]
                 ),
             )
-            .at(w.src, w.at(i, "size"))
+            .at(w.src, w.at(s, "size"))
             .hint(
                 "placement and taps go by the footprint: move the shape (`at`), make it smaller, or set \
                  `footprint`; `allow = [\"W0208\"]` if it is meant",
@@ -107,10 +116,12 @@ fn flat_sides(s: &ShapeDef) -> [bool; 4] {
     // end of it the wedge's high side is at.
     let run = (s.turn % 2) as usize;
     std::array::from_fn(|side| match s.kind {
+        // A shape turned, reflected or in a part is not compared (ADR 0036).
+        _ if s.more.is_some() => false,
         ShapeKind::Box => true,
         ShapeKind::Roof => side / 2 == run,
         ShapeKind::Wedge => side / 2 != run || (side % 2 == 1) == (s.turn < 2),
-        ShapeKind::Cylinder | ShapeKind::Cone => false,
+        _ => false,
     })
 }
 

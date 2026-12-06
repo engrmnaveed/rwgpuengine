@@ -12,7 +12,7 @@ use super::order::{At, Diags};
 use super::parse::{self, Parsed};
 use super::resolve::{self, Resolved};
 use super::vfs::Vfs;
-use crate::defs::{self, EntityDef, Origin, PlaceDef, SceneDef, ShapeDef};
+use crate::defs::{self, EntityDef, Origin, PlaceDef, SceneDef};
 use crate::node::Table;
 use crate::schema::{self, Fields};
 
@@ -21,7 +21,8 @@ use crate::schema::{self, Fields};
 #[derive(Clone)]
 pub(crate) struct Prefab {
     pub table: Table,
-    pub shapes: Option<Arc<[ShapeDef]>>,
+    /// Its shape list, one for each palette.
+    pub shapes: Option<crate::shapes::ShapeLists>,
     /// Its `place` rules, decoded once.
     pub place: Option<Arc<[PlaceDef]>>,
 }
@@ -76,9 +77,9 @@ impl<'a> SceneLoader<'a> {
         else {
             return None;
         };
-        let shapes = root.get("shape").and_then(defs::decode_shapes);
         let before = self.diags.len();
-        if let Some(shapes) = &shapes {
+        let shapes = crate::shapes::decode(&root, &src, &mut |d| self.diags.push(d));
+        if let Some(shapes) = shapes.as_ref().map(|l| &l[0]) {
             let f = Fields::new(&root, &schema::PREFAB_FILE);
             let allow = f.strs("allow");
             let w = check::shape::Written { src: &src, list: root.get("shape"), span: Span::default(), allow: &allow };
@@ -182,7 +183,9 @@ impl<'a> SceneLoader<'a> {
         let origin = Origin { file: src.path.clone(), line: src.locate(span.start).0, span };
         // Decoded from the cached table, not a copy of it: a scene may spawn one prefab many times.
         let p = self.prefab_at(name, out, at)?;
-        let mut def = defs::decode_entity(&p.table, [0.0, 0.0, 0.0], origin, p.shapes.clone(), p.place.clone());
+        let palette = Fields::new(&p.table, &schema::ENTITY).opt_int("palette");
+        let shapes = p.shapes.as_ref().map(|l| crate::shapes::painted(l, palette, 0));
+        let mut def = defs::decode_entity(&p.table, [0.0, 0.0, 0.0], origin, shapes, p.place.clone());
         def.prefab = Some(name.to_string());
         Some(def)
     }

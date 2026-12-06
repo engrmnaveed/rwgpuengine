@@ -403,6 +403,28 @@ pub fn shot(p: &Parsed, games: &GameFactory) -> Outcome {
         Err(d) => return Outcome::usage(d),
     };
     session.run_to(frame);
+    if let Some(text) = p.value("--pose") {
+        let pose = match rwgpuengine_render::model::Pose::parse(text) {
+            Ok(pose) => pose,
+            Err(why) => {
+                return Outcome::usage(
+                    Diagnostic::new(&codes::BAD_ARGUMENT, format!("--pose {text}: {why}"))
+                        .hint("write each part as `name=degrees`, joined by commas: --pose leg_l=30,leg_r=-30"),
+                );
+            }
+        };
+        let unknown = session.unknown_parts(&pose);
+        if !unknown.is_empty() {
+            return Outcome::failed(vec![
+                Diagnostic::new(
+                    &codes::UNKNOWN_PART,
+                    format!("--pose turns {}, which no model of this frame has", unknown.join(", ")),
+                )
+                .hint("a part is a `[[part]]` of a prefab or an entity; `rwgpu inspect` lists each entity's shapes"),
+            ]);
+        }
+        session.pose = Some(pose);
+    }
     let (fb, report) = session.render();
     let stem = session.scene.path.rsplit('/').next().unwrap_or("scene").trim_end_matches(".toml").to_string();
     let out_path = match p.value("--out") {

@@ -260,7 +260,13 @@ The message says which limit and by how much:
 - a name or a key of more than 128 characters;
 - a playtest of more than 100000 `[[input]]`, `[[expect]]` and `[[shot]]`
   tables;
-- a list of more than 64 `[[shape]]` tables;
+- a list of more than 64 `[[shape]]` tables, or a model of more than 512
+  shapes once its groups, repeats and mirrors are counted;
+- a prism's `outline` or a loft's `sections` of more than 64 corners or
+  sections, or a section of more than 64 corners;
+- a model of more than 32 `[[group]]` tables, 32 `[[part]]` tables or 32
+  palettes, or a palette of more than 32 colors; groups placed inside one
+  another more than 4 deep (a group that places itself);
 - a scene's `systems` of more than 32 names;
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them.
@@ -355,6 +361,21 @@ between two cameras and between the two renderers.
 
 Fix: move one shape a little (`at`), so that its side is in front of the
 other or behind it, or make them meet without overlapping.";
+
+    UNKNOWN_GROUP = "E0211", "unknown-group", Error, "A shape places a group its model does not have",
+"A `[[shape]]` says `group = \"name\"`, and no `[[group]]` of its model (the
+prefab file, or the entity that writes its own `shape` list) has that name.
+
+Fix: add the `[[group]]` with that `name` beside the list, or correct the
+name; the message lists the groups there are.";
+
+    UNKNOWN_PART = "E0212", "unknown-part", Error, "A shape or a pose names a part its model does not have",
+"A `[[shape]]` says `part = \"name\"`, a `[[part]]` says `parent = \"name\"`,
+or `rwgpu shot --pose` turns a part, and the model has no `[[part]]` with that
+name.
+
+Fix: add the `[[part]]` with that `name` (and its `pivot`), or correct the
+name; the message lists the parts there are.";
 
     // ---- x03xx: runtime and frame report ------------------------------------
     SIGNAL_LIMIT = "E0301", "signal-limit", Error, "Too many signals in one frame",
