@@ -239,8 +239,8 @@ track = "E"
 title = "The open-world template"
 what = "Nine pieces, E7.1 to E7.9, in section 7 of the [open-world proposal](proposals/open-world.md): free places, models as text, the look, physics, a district from text, traffic and people, people in parts and sound, the reference game, the cold-agent run. Its look is level 4 with six parts (Q33); what that changes in the pieces is in section 6 of [E9's report](proposals/open-world/realism.md) and section 8 of [E10's](proposals/open-world/realism-beyond-3.md)."
 done_when = "A cold agent builds the district from its spec."
-runs_on = "Opus"
-state = "planned"
+runs_on = "Opus; E7.1 in the session that built E6 (branch `free-places`)"
+state = "active"
 
 [[piece]]
 id = "E8"
