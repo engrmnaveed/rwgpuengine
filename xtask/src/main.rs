@@ -83,7 +83,7 @@ fn main() -> ExitCode {
         "ci" => ci(),
         "repo-check" => repo_check(),
         "dist" => dist_all(rest),
-        "web" => web().map(|_| ()),
+        "web" => web().and_then(|_| web_open_world()).map(|_| ()),
         "web-player" => dist::Machine::here(&root()).and_then(|m| web::build(&m)).map(|_| ()),
         "smoke" => smoke().map(|_| ()),
         "budgets" => budgets(),
@@ -95,6 +95,7 @@ fn main() -> ExitCode {
         "export-check" => export_check(),
         "pages" => pages(rest),
         "render-bench" => render_bench(),
+        "look-bench" => look_bench(),
         "sim-bench" => sim_bench::run(rest),
         "sim-step" => sim_bench::budget_step_us().map(|us| println!("{us}")),
         "load-bench" => load_bench::run(rest, &root()),
@@ -282,14 +283,16 @@ fn wasm_check() -> Result {
         return Ok(());
     }
     let wasm = web()?.to_string_lossy().into_owned();
+    let open_world = web_open_world()?.to_string_lossy().into_owned();
     let cli = release_cli()?.to_string_lossy().into_owned();
     for example in EXAMPLES {
-        // A game with code: its own module against its own command.
+        // A game with code: its own module against its own command; an open world: its template's module.
         let (wasm, cli) = match game_of(example) {
             Some((package, bin)) => (
                 game_web(package)?.to_string_lossy().into_owned(),
                 game_cli(package, bin)?.to_string_lossy().into_owned(),
             ),
+            None if template_of(example)? == "open-world" => (open_world.clone(), cli.clone()),
             None => (wasm.clone(), cli.clone()),
         };
         run("node", &["web/check.mjs", &wasm, example, "--native", &cli])?;
@@ -323,6 +326,7 @@ fn export_check() -> Result {
     let dir = root().join("target/export-check");
     let _ = std::fs::remove_dir_all(&dir);
     let built = Built::here()?;
+    let open_world = Built::open_world()?;
     let start = Instant::now();
     for example in EXAMPLES {
         let name = Path::new(example).file_name().and_then(|n| n.to_str()).ok_or("example name")?;
@@ -332,6 +336,7 @@ fn export_check() -> Result {
                 game = Built::game(g)?;
                 &game
             }
+            None if template_of(example)? == "open-world" => &open_world,
             None => &built,
         };
         prove_export(built, example, &dir.join(name), &["/", &format!("/games/{name}/")])?;
@@ -463,7 +468,21 @@ impl Built {
         std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
         let cli = bin.join(release.file_name().ok_or("rwgpu")?);
         std::fs::copy(&release, &cli).map_err(|e| format!("{}: {e}", cli.display()))?;
-        let beside = module_beside(&wasm, &cli)?;
+        let beside = module_beside(&wasm, &cli, rwgpuengine_cli::web::CPU_MODULE)?;
+        Ok(Built { wasm, cli, beside, machine: dist::Machine::here(&root())? })
+    }
+
+    /// The same for an open world (ADR 0037): `rwgpu` in a folder of its own
+    /// with the open world's module next to it, under its name.
+    fn open_world() -> Result<Built> {
+        let wasm = web_open_world()?;
+        let release = release_cli()?;
+        let dir = root().join("target/export-check/bin-open-world");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let cli = dir.join(release.file_name().ok_or("rwgpu")?);
+        std::fs::copy(&release, &cli).map_err(|e| format!("{}: {e}", cli.display()))?;
+        let beside = module_beside(&wasm, &cli, rwgpuengine_cli::web::CPU_MODULE_OPEN_WORLD)?;
         Ok(Built { wasm, cli, beside, machine: dist::Machine::here(&root())? })
     }
 
@@ -478,9 +497,16 @@ impl Built {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let cli = dir.join(release.file_name().ok_or("the game's command")?);
         std::fs::copy(&release, &cli).map_err(|e| format!("{}: {e}", cli.display()))?;
-        let beside = module_beside(&wasm, &cli)?;
+        let beside = module_beside(&wasm, &cli, rwgpuengine_cli::web::CPU_MODULE)?;
         Ok(Built { wasm, cli, beside, machine: dist::Machine::here(&root())? })
     }
+}
+
+/// The template of an example's project (ADR 0033): which CPU module plays it.
+fn template_of(example: &str) -> Result<String> {
+    let dir = root().join(example);
+    let vfs = rwgpuengine_data::Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    rwgpuengine_data::load_project(&vfs).0.map(|p| p.template).ok_or_else(|| format!("{example}: no project"))
 }
 
 /// A path for messages: relative to the repository when it is inside it.
@@ -489,9 +515,9 @@ fn display(p: &Path) -> String {
 }
 
 /// The module next to the release `rwgpu`, as `cargo xtask dist` leaves it and
-/// as `rwgpu serve` and `rwgpu export web` look for it.
-fn module_beside(wasm: &Path, cli: &Path) -> Result<PathBuf> {
-    let to = cli.with_file_name("rwgpuengine_web.wasm");
+/// as `rwgpu serve` and `rwgpu export web` look for it, under `name`.
+fn module_beside(wasm: &Path, cli: &Path, name: &str) -> Result<PathBuf> {
+    let to = cli.with_file_name(name);
     std::fs::copy(wasm, &to).map_err(|e| format!("{}: {e}", to.display()))?;
     Ok(to)
 }
@@ -581,6 +607,32 @@ fn web() -> Result<PathBuf> {
     Ok(wasm)
 }
 
+/// The open world's CPU module (ADR 0037): the same crate with the look built
+/// in, in a target folder of its own so that the grid builder's is not built
+/// again each time.
+fn web_open_world() -> Result<PathBuf> {
+    step("web build: the open world's module");
+    let machine = dist::Machine::here(&root())?;
+    let args = [
+        "build",
+        "-p",
+        "rwgpuengine_web",
+        "--features",
+        "look",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--profile",
+        "web",
+        "--target-dir",
+        "target/open-world",
+    ];
+    dist::cargo_release(&machine, &root(), &args)?;
+    let wasm = root().join("target/open-world/wasm32-unknown-unknown/web/rwgpuengine_web.wasm");
+    eprintln!("built {} ({} bytes)", display(&wasm), file_size(&wasm)?);
+    dist::check_artifacts(&machine, &root(), std::slice::from_ref(&wasm))?;
+    Ok(wasm)
+}
+
 /// The release `rwgpu` command, built and checked like the web module.
 fn release_cli() -> Result<PathBuf> {
     let machine = dist::Machine::here(&root())?;
@@ -619,9 +671,11 @@ fn dist_all(args: &[String]) -> Result {
     step("dist: the rwgpu command");
     let cli = release_cli()?;
     let wasm = web()?;
-    // Next to rwgpu, where `rwgpu serve` and `rwgpu export web` look for it.
-    let beside = module_beside(&wasm, &cli)?;
-    let mut artifacts = vec![cli, wasm, beside];
+    let open_world = web_open_world()?;
+    // Next to rwgpu, where `rwgpu serve` and `rwgpu export web` look for them.
+    let beside = module_beside(&wasm, &cli, rwgpuengine_cli::web::CPU_MODULE)?;
+    let open_world_beside = module_beside(&open_world, &cli, rwgpuengine_cli::web::CPU_MODULE_OPEN_WORLD)?;
+    let mut artifacts = vec![cli, wasm, beside, open_world, open_world_beside];
     if args.is_empty() {
         step("dist: the players' programs");
         let machine = dist::Machine::here(&root())?;
@@ -931,7 +985,11 @@ fn budgets() -> Result {
         cli_texts::check(&game)?;
         wasm_bytes = wasm_bytes.max(bytes);
     }
-    m.add("web.wasm_bytes", wasm_bytes);
+    // Each template's module is held to its own row (ADR 0037).
+    m.add_for("grid-builder", "web.wasm_bytes", wasm_bytes);
+    let open_world = web_open_world()?;
+    cli_texts::check(&open_world)?;
+    m.add_for("open-world", "web.wasm_bytes", file_size(&open_world)?);
 
     let cli = release_cli()?;
     m.add("cli.binary_bytes", file_size(&cli)?);
@@ -963,6 +1021,7 @@ fn budgets() -> Result {
     )?;
     bench("simulation step (release, native)", "sim-step", &["time.sim_step_us"])?;
     bench("load and check (release, native)", "load-check", &["time.load_check_ms"])?;
+    bench("the open world's reference frame (release, native)", "look-bench", &["time.look_frame_ms"])?;
     bench(
         "the finished River Town (release, native)",
         "river-town-bench",
@@ -1029,6 +1088,40 @@ fn check_web_profile() -> Result {
 /// list, its projection and the pixels with their owners, median of 5
 /// batches of 10. Printed on stdout as `render paint town`; meant for a
 /// release build (`budgets` runs it that way).
+/// The open world's reference frame (Q30): the street at 1920 x 1080, at
+/// noon and at night, drawn by the CPU reference with its look (the
+/// projection, the pixels with their owners, the sun's map and the look's
+/// pass), as `rwgpu shot` draws it. Prints the slower of the two medians of
+/// three, in milliseconds. The street stands in for the district (E7.5).
+fn look_bench() -> Result {
+    use rwgpuengine_runtime::{Game, Session, SessionConfig};
+    let dir = root().join("examples/street");
+    let mut vfs = rwgpuengine_data::Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let project = vfs.get("rwgpu.toml").ok_or("examples/street: no rwgpu.toml")?;
+    let big = project.replace("width = 960", "width = 1920").replace("height = 540", "height = 1080");
+    vfs.insert("rwgpu.toml", big);
+    let mut session =
+        Session::load(&vfs, &SessionConfig::default(), Game::data_only()).map_err(|d| format!("{d:?}"))?;
+    let noon = session.render_list(false);
+    session.run_to(600);
+    let night = session.render_list(false);
+    let mut worst = 0u128;
+    for list in [noon, night] {
+        let mut times: Vec<u128> = (0..3)
+            .map(|_| {
+                let start = Instant::now();
+                let frame = rwgpuengine_render::render(&rwgpuengine_render::project(&list));
+                std::hint::black_box(frame);
+                start.elapsed().as_millis()
+            })
+            .collect();
+        times.sort_unstable();
+        worst = worst.max(times[1]);
+    }
+    println!("{worst}");
+    Ok(())
+}
+
 fn render_bench() -> Result {
     use rwgpuengine_runtime::{Game, Presenter, Session, SessionConfig};
     let vfs = rwgpuengine_data::Vfs::from_dir(&root().join("examples/tiny_town")).map_err(|e| e.to_string())?;
@@ -1162,7 +1255,21 @@ fn gpu(args: &[String]) -> Result {
     let pixels = b.engine("players.pixels_apart").to_string();
     // The check holds a real GPU's frame to the least limit a template gives.
     let frame_us = b.tightest("players.gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
-    let limits = ["--max-pixels", pixels.as_str(), "--frame-budget-us", frame_us.as_str()];
+    // The open world's tolerance (ADR 0037), from its own rows.
+    let look_limits = format!(
+        "{},{},{}",
+        b.tightest("players.look_structure_pixels_apart").unwrap_or(64),
+        b.tightest("players.look_far_ppm").unwrap_or(1_000),
+        b.tightest("players.look_mean_milli").map_or(500, |m| m + 1)
+    );
+    let limits = [
+        "--max-pixels",
+        pixels.as_str(),
+        "--frame-budget-us",
+        frame_us.as_str(),
+        "--look-limits",
+        look_limits.as_str(),
+    ];
 
     // Release builds of the players' half go to one folder of their own.
     // The gate empties it first (it times a clean build); --fast and --study
@@ -1286,10 +1393,16 @@ fn gpu(args: &[String]) -> Result {
     }
     // Only a real GPU is held to the frame times; a software adapter's are printed.
     let real_gpu = measured("real_gpu") == Some(1);
-    for row in ["gpu_frame_us", "river_town_gpu_frame_us"] {
+    for row in ["gpu_frame_us", "river_town_gpu_frame_us", "look_gpu_frame_us"] {
         if let Some(us) = measured(row) {
             let name = format!("players.{row}");
             if real_gpu { m.add(&name, us) } else { m.add_printed(&name, us) }
+        }
+    }
+    // The open world's tolerance and its GPU memory (ADR 0037).
+    for row in ["look_structure_pixels_apart", "look_far_ppm", "look_mean_milli", "look_gpu_memory_bytes"] {
+        if let Some(v) = measured(row) {
+            m.add(&format!("players.{row}"), v);
         }
     }
     let played = player_programs(&built, b.engine("players.pixels_apart"), window);

@@ -646,6 +646,25 @@ impl Renderer {
         self.stats
     }
 
+    /// The bytes of GPU memory this renderer holds: its buffers and textures
+    /// as made (what a driver adds around them is not known here).
+    pub fn memory_bytes(&self) -> u64 {
+        let buffers = [&self.instances, &self.columns, &self.shapes, &self.model_vertices, &self.model_instances]
+            .iter()
+            .chain([&self.model_columns].iter())
+            .map(|g| g.buffer.size())
+            .sum::<u64>()
+            + self.globals.size()
+            + self.sides.size()
+            + self.levels.size();
+        let frame = self.target.as_ref().map_or(0, |t| {
+            let px = u64::from(t.width) * u64::from(t.height);
+            // Color, its copy and depth; the look's planes and materials.
+            px * (4 + 4 + 4) + if t.look.is_some() { px * (16 + 8) } else { 0 }
+        });
+        buffers + frame + self.look.as_ref().map_or(0, look::Gpu::memory_bytes)
+    }
+
     /// The frame's size in pixels: the size of the last list drawn.
     pub fn size(&self) -> Option<(u32, u32)> {
         self.target.as_ref().map(|t| (t.width, t.height))

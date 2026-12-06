@@ -230,6 +230,20 @@ impl Gpu {
         }
     }
 
+    /// The bytes it holds: every level of every texture, the sun's map, the
+    /// uniform block and the lamps' buffers.
+    pub fn memory_bytes(&self) -> u64 {
+        let textures: u64 =
+            (0..tex::LEVELS).map(|l| ((tex::SIZE >> l).max(1) as u64).pow(2) * 4).sum::<u64>() * tex::COUNT as u64;
+        let sun = (SHADOW_SIZE as u64).pow(2) * 4;
+        textures
+            + sun
+            + self.uniform.size()
+            + self.lamps.buffer.size()
+            + self.squares.buffer.size()
+            + self.index.buffer.size()
+    }
+
     /// Send this frame's look: its uniform block, its lamps and their grid.
     pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, pack: &LookPack) {
         queue.write_buffer(&self.uniform, 0, &pack.uniform);

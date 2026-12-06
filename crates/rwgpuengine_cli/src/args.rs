@@ -54,8 +54,9 @@ const WEB_PLAYER: Flag = flag(
 const WASM: Flag = flag(
     "--wasm",
     Some("FILE"),
-    "The CPU player's module, rwgpuengine_web.wasm, instead of the WebGPU player. Default, when no WebGPU player is \
-     found: RWGPU_WEB_WASM, else next to rwgpu, else (from the source tree) where `cargo xtask web` writes it.",
+    "The CPU player's module, instead of the WebGPU player: rwgpuengine_web.wasm, or for an open world \
+     rwgpuengine_web_open_world.wasm (the look built in). Default, when no WebGPU player is found: RWGPU_WEB_WASM, else \
+     the project's template's next to rwgpu, else (from the source tree) where `cargo xtask web` writes it.",
 );
 
 /// How `serve` and `export web` find the web player: one lookup for both
@@ -64,9 +65,10 @@ macro_rules! player_lookup {
     () => {
         "The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn \
 with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in \
-one line. Otherwise it is the CPU player (rwgpuengine_web.wasm). A flag names the one place and beats a variable: \
+one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world \
+rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: \
 --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. With none, `web-player` next to rwgpu, then (from the \
-source tree) target/web-player, then rwgpuengine_web.wasm in the same two places. E0008 when none is found; \
+source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; \
 `cargo xtask dist` puts both players next to the release rwgpu."
     };
 }

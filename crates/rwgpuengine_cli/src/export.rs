@@ -98,7 +98,8 @@ pub fn export(p: &Parsed) -> Outcome {
         o.line("export refused: the project does not pass `rwgpu check`");
         return o;
     }
-    let player = match web::find_player(p) {
+    let template = report.project.as_ref().map_or_else(String::new, |p| p.template.clone());
+    let player = match web::find_player(p, &template) {
         Ok(f) => f,
         Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
         Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),

@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | WebGPU (ADR 0024), with the CPU reference renderer as its fallback | `index.html`, `player.js`, `rwgpu_web.js`, `rwgpu_web_bg.wasm` | a folder `cargo xtask web-player` writes (`web-player` next to `rwgpu` in a package) |
 //! | CPU (ADR 0008), when there is no WebGPU player | `index.html`, `player.js` | compiled into `rwgpu` from `web/` |
-//! | | `player.wasm` | `rwgpuengine_web.wasm`, built on its own |
+//! | | `player.wasm` | `rwgpuengine_web.wasm`, built on its own; for an open world, `rwgpuengine_web_open_world.wasm`, the same with the look built in (ADR 0037) |
 //!
 //! The game's files are the same for both: `project.json` and `bundle.txt`,
 //! made from the project by [`game`] (and `bundle-hash.txt`, which only `serve`
@@ -50,9 +50,23 @@ pub const BUNDLE: &str = "bundle.txt";
 /// The bundle's content hash, which the page polls to reload: `rwgpu serve` only.
 pub const BUNDLE_HASH: &str = "bundle-hash.txt";
 
+/// The open world's CPU module (ADR 0037): the same crate with the look
+/// built in, which the grid builder's does not carry.
+pub const CPU_MODULE_OPEN_WORLD: &str = "rwgpuengine_web_open_world.wasm";
+
 /// Where the workspace builds each player, relative to the repository.
 const WEB_PLAYER_BUILT: &str = "target/web-player";
 const CPU_MODULE_BUILT: &str = "target/wasm32-unknown-unknown/web/rwgpuengine_web.wasm";
+const CPU_MODULE_OPEN_WORLD_BUILT: &str = "target/open-world/wasm32-unknown-unknown/web/rwgpuengine_web.wasm";
+
+/// The CPU module of a project's template: its name next to `rwgpu`, and
+/// where the workspace builds it.
+pub fn cpu_module(template: &str) -> (&'static str, &'static str) {
+    match template {
+        "open-world" => (CPU_MODULE_OPEN_WORLD, CPU_MODULE_OPEN_WORLD_BUILT),
+        _ => (CPU_MODULE, CPU_MODULE_BUILT),
+    }
+}
 
 /// The flags and variables that name a player.
 pub const WEB_PLAYER_FLAG: &str = "--web-player";
@@ -240,9 +254,14 @@ impl Named {
 /// A flag names the one place, and a flag beats a variable: `--web-player`,
 /// `--wasm`, then `RWGPU_WEB_PLAYER`, `RWGPU_WEB_WASM`. Otherwise a WebGPU
 /// player anywhere beats a CPU one: `web-player` next to `rwgpu`, the
-/// workspace's build (debug builds only), then `rwgpuengine_web.wasm` in the
-/// same two places.
-pub fn places(named: &Named, program: Option<&Path>, tree: Option<&Path>) -> (Vec<(Kind, PathBuf)>, Option<String>) {
+/// workspace's build (debug builds only), then the template's CPU module
+/// ([`cpu_module`]) in the same two places.
+pub fn places(
+    named: &Named,
+    program: Option<&Path>,
+    tree: Option<&Path>,
+    template: &str,
+) -> (Vec<(Kind, PathBuf)>, Option<String>) {
     let one = |kind: Kind, p: PathBuf, how: String| (vec![(kind, p)], Some(how));
     if let Some(f) = &named.web_player {
         return one(Kind::Webgpu, PathBuf::from(f), format!("{WEB_PLAYER_FLAG} {f}"));
@@ -257,9 +276,8 @@ pub fn places(named: &Named, program: Option<&Path>, tree: Option<&Path>) -> (Ve
         return one(Kind::Cpu, PathBuf::from(v), format!("{WASM_ENV}={}", v.to_string_lossy()));
     }
     let mut all = Vec::new();
-    for (kind, beside, built) in
-        [(Kind::Webgpu, WEB_PLAYER_DIR, WEB_PLAYER_BUILT), (Kind::Cpu, CPU_MODULE, CPU_MODULE_BUILT)]
-    {
+    let (module, module_built) = cpu_module(template);
+    for (kind, beside, built) in [(Kind::Webgpu, WEB_PLAYER_DIR, WEB_PLAYER_BUILT), (Kind::Cpu, module, module_built)] {
         all.extend(program.map(|d| (kind, d.join(beside))));
         all.extend(tree.map(|t| (kind, crate::out::normalize(&t.join(built)))));
     }
@@ -275,13 +293,13 @@ pub fn holds(kind: Kind, place: &Path) -> bool {
     }
 }
 
-/// The web player for `serve` and `export web`: the one place a flag or a
-/// variable names, or the first player found (WebGPU first). None found is
-/// E0008, with the way to get one.
-pub fn find_player(p: &Parsed) -> Result<Player, Diagnostic> {
+/// The web player for `serve` and `export web` of a project of `template`:
+/// the one place a flag or a variable names, or the first player found
+/// (WebGPU first). None found is E0008, with the way to get one.
+pub fn find_player(p: &Parsed, template: &str) -> Result<Player, Diagnostic> {
     let named = Named::from(p)?;
     let program = program_dir();
-    let (places, how) = places(&named, program.as_deref(), SOURCE_TREE.map(Path::new));
+    let (places, how) = places(&named, program.as_deref(), SOURCE_TREE.map(Path::new), template);
     let found = places.iter().find(|(kind, place)| holds(*kind, place));
     match found {
         Some((kind, place)) => {
@@ -525,7 +543,7 @@ mod tests {
     #[test]
     fn a_flag_or_a_variable_names_the_one_place() {
         let (program, tree) = (Path::new("bin"), Path::new("src"));
-        let at = |named: &Named| places(named, Some(program), Some(tree));
+        let at = |named: &Named| places(named, Some(program), Some(tree), "grid-builder");
         let flag = Named { web_player: Some("w".into()), wasm_env: Some("e.wasm".into()), ..Named::default() };
         assert_eq!(at(&flag), (vec![(Kind::Webgpu, PathBuf::from("w"))], Some("--web-player w".into())));
         let flag = Named { wasm: Some("m.wasm".into()), web_player_env: Some("v".into()), ..Named::default() };
@@ -547,7 +565,7 @@ mod tests {
             ]
         );
         // A release program has no source tree.
-        assert_eq!(places(&Named::default(), Some(program), None).0.len(), 2);
+        assert_eq!(places(&Named::default(), Some(program), None, "grid-builder").0.len(), 2);
     }
 
     #[test]
@@ -570,7 +588,7 @@ mod tests {
         let d = player_missing(&[(Kind::Webgpu, dir.join("no"))], Some("--web-player no".into()));
         assert_eq!(d.code, "E0008");
         assert!(d.render_human().contains("rwgpu_web_bg.wasm"), "{}", d.render_human());
-        let d = player_missing(&places(&Named::default(), Some(&dir), None).0, None);
+        let d = player_missing(&places(&Named::default(), Some(&dir), None, "grid-builder").0, None);
         assert!(d.render_human().contains("cargo xtask dist"), "{}", d.render_human());
         let _ = std::fs::remove_dir_all(dir);
     }

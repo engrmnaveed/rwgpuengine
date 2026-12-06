@@ -683,6 +683,25 @@ fn run() -> Result<bool, String> {
         results.push_str(&format!("river_town_gpu_frame_us {}\n", (still * 1e3).round() as u64));
     }
     if a.timing && a.only.is_none() && a.random == 0 {
+        // The open world's reference game at 1920 x 1080, by day and by night (Q30): the street, until the
+        // district (piece E7.5). A budget row, held only on a real GPU; and the GPU memory the renderer holds.
+        println!("\nframe time, the open world's street at 1920 x 1080 (median; the GPU has finished the frame)");
+        let (mut worst, mut memory) = (0.0f64, 0u64);
+        for (hour, list) in scenes::street_lists(&root())? {
+            let mut renderer = Renderer::new(&gpu.device, Options::default());
+            timed(5, 1_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
+            let (still, n) = timed(60, 3_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
+            memory = memory.max(renderer.memory_bytes());
+            println!(
+                "{hour:>6}: {still:>8.3} ms with nothing uploaded ({n} frames); {} bytes of GPU memory",
+                renderer.memory_bytes()
+            );
+            worst = worst.max(still);
+        }
+        results
+            .push_str(&format!("look_gpu_frame_us {}\nlook_gpu_memory_bytes {memory}\n", (worst * 1e3).round() as u64));
+    }
+    if a.timing && a.only.is_none() && a.random == 0 {
         // A town of shapes (ADR 0029): one mesh for each of its 24 models, an instance a building.
         // Printed, not a budget; a software adapter draws the smaller town only.
         println!("\nframe time, generated town of shapes at 1280 x 720 (median; the GPU has finished the frame)");

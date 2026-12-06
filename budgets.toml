@@ -188,5 +188,46 @@ river_town_folder_bytes = 1_600_000
 # of the reference district 4 ms at 1920 x 1080 by day and by night, 6 ms in
 # a browser, 5 ms on a wet night; 400 MB of GPU memory; the CPU reference's
 # frame 1,000 ms; a web download of 2,000,000 bytes; no crate added to the
-# agent's half (the engine's `runtime_crates`).
-[template.open-world]
+# agent's half (the engine's `runtime_crates`). The street (examples/street)
+# stands in for the district until E7.5 brings it; the browser's frame time
+# and the wet night are not measured yet (see each row).
+
+[template.open-world.web]
+# rwgpuengine_web.wasm with the look built in (`--features look`): the open
+# world's CPU module (ADR 0037). Measured 799,070 bytes on 2026-12-07, the
+# grid builder's, without the look, 772,455 built the same way. The limit
+# leaves a fifth for the rest of the look (E9's and E10's parts).
+wasm_bytes = 1_000_000
+
+[template.open-world.time]
+# The CPU reference's frame of the reference game at 1920 x 1080, the slower
+# of noon and night, with its look: the projection, the pixels and their
+# owners, the sun's map and the look's pass (`cargo xtask look-bench`). The
+# owner's limit (Q30). Measured 66 to 69 ms on an Apple M5 Pro (the street).
+look_frame_ms = 1_000
+
+[template.open-world.players]
+# The same download as the grid builder's row (one WebGPU player, the look
+# in it): the owner's limit (Q30).
+web_download_bytes = 2_000_000
+# One frame of the reference game at 1920 x 1080, the slower of noon and
+# night, nothing uploaded, until the GPU has finished it; held on a real GPU
+# only, like the other frame times. The owner's limit for the district (Q30);
+# the street measured 0.73 (noon) and 0.75 ms (night) on an Apple M5 Pro.
+# In a browser the owner's limit is 6 ms: not measured yet (the browser
+# check plays the pictures, it does not time them).
+look_gpu_frame_us = 4_000
+# The GPU memory the renderer holds for that frame (its buffers and
+# textures: the frame and the look's targets, the sixteen textures with
+# their levels, the sun's map). The owner's limit (Q30). Measured
+# 116,047,312 bytes (the street at 1920 x 1080).
+look_gpu_memory_bytes = 400_000_000
+# The tolerance the GPU's look is held to (ADR 0037, Q21), for every scene
+# with a look: its structure (the list drawn without the look) at most this
+# many pixels apart, all on an edge; at most this many pixels a million more
+# than 8 levels apart (99.9 % within 8), and of them as many off an edge;
+# the mean of each pixel's largest difference in thousandths of a level,
+# under 500. Measured on Metal (an Apple M5 Pro): 2, 4 and 1.
+look_structure_pixels_apart = 64
+look_far_ppm = 1_000
+look_mean_milli = 499
