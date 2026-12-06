@@ -18,7 +18,7 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > 8. Levels of realism, with pictures and costs (Four levels on the study's street at 1920 x 1080: 0.90, 0.98, 3.24 and 3.98 ms a frame, 93 to 429 MB on the GPU; level 3 with textures made by rule and the corner shadow at half size 3.38 ms and 240 MB, with no file. Every level exact: the CPU reference the same bytes on three targets, the GPU within 1 to 6 levels on 99.9 % of pixels.).
 > 9. One home per fact, views generated (20 facts stood in two or more files and 7 disagreed; now one home each. 668 links checked. The view: 47 files, 814,540 bytes.).
 >
-> **Being built:** E1, what exists, put in order. **Next:** E2, templates and their budgets. **Waiting for the owner:** 10 questions ([open questions](docs/open-questions.md)).
+> **Being built:** E1, what exists, put in order; E10, realism beyond level 3. **Next:** E2, templates and their budgets. **Waiting for the owner:** 9 questions ([open questions](docs/open-questions.md)).
 <!-- status: end -->
 
 Where it is going: a 3D engine on the GPU through wgpu, native and web, for every kind of game through

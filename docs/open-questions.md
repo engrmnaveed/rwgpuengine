@@ -117,32 +117,6 @@ when piece E7.4 can be driven.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
-### Q33. Which level of realism does the open-world reference game aim for?
-
-Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
-1920 x 1080 on the reference machine: its [report](proposals/open-world/realism.md), and the levels side
-by side [by day](proposals/open-world/pictures/realism/levels-street-day.jpg), [at
-night](proposals/open-world/pictures/realism/levels-street-night.jpg), and [with photographs or textures
-made by rule](proposals/open-world/pictures/realism/photographs-or-rule.jpg). Level 0 is the study's: 0.90
-ms a frame, 93 MB on the GPU. Level 1 puts photographed CC0 textures on the same models: 0.98 ms, 188 MB,
-11 MB of files, and from a step back little changes. Level 2 adds a dark night lit by lamps and windows,
-shadow in corners, relief, glass that shows the sky, clouds, and detail made by rule on buildings and
-streets: 3.24 ms, 417 MB. Level 3 writes cars, people and trees again as text: 3.98 ms, 429 MB. Level 3
-with every texture made by rule and the corner shadow at half size: 3.38 ms and 240 MB, with no file at
-all. Every level stays exact: the CPU reference draws it with the same bytes on three targets, and the GPU
-stays within 1 to 6 levels of it on 99.9 % of pixels.
-
-_Recommendation:_ **Level 3, with its textures made by rule and its corner shadow at half size**, as the report
-recommends: the first level that reads as a real street, no file to fetch or license, inside the 4 ms
-frame of Q30 (only just), and exact. Its cost is memory: 240 MB on the GPU against the 200 MB Q30
-proposed. If photographs are wanted, hold them at 512 x 512, by the list of Q28. The supervisor adds:
-level 3 is still well short of the owner's yardstick. Leafy trees, people who walk like people,
-buildings that are not boxes, the street reflected in glass and wet roads, and wear are the next level
-up, not measured (section 7 of the report). The answer also settles where art comes from (Q28), the
-parts of the look (Q29) and the game's choice L4, "all art is text" (Q31).
-
-**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world/realism.md](proposals/open-world/realism.md).
-
 ### Q32. The order of work: game code first (E6), then the template in nine pieces? (W8)
 
 Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
@@ -160,6 +134,30 @@ for the answers to its own questions.
 
 ## Open, decided with later work
 
+### Q33. Which level of realism does the open-world reference game aim for?
+
+Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
+1920 x 1080 on the reference machine: its [report](proposals/open-world/realism.md), and the levels side
+by side [by day](proposals/open-world/pictures/realism/levels-street-day.jpg), [at
+night](proposals/open-world/pictures/realism/levels-street-night.jpg), and [with photographs or textures
+made by rule](proposals/open-world/pictures/realism/photographs-or-rule.jpg). Level 0 is the study's: 0.90
+ms a frame, 93 MB on the GPU. Level 1 puts photographed CC0 textures on the same models: 0.98 ms, 188 MB,
+11 MB of files, and from a step back little changes. Level 2 adds a dark night lit by lamps and windows,
+shadow in corners, relief, glass that shows the sky, clouds, and detail made by rule on buildings and
+streets: 3.24 ms, 417 MB. Level 3 writes cars, people and trees again as text: 3.98 ms, 429 MB. Level 3
+with every texture made by rule and the corner shadow at half size: 3.38 ms and 240 MB, with no file at
+all. Every level stays exact: the CPU reference draws it with the same bytes on three targets, and the GPU
+stays within 1 to 6 levels of it on 99.9 % of pixels.
+
+_Recommendation:_ **Decide on the pictures of piece E10.** The owner asked to go beyond level 3 (decision Q33-beyond,
+below). E10 builds a level 4 on level 3 by rule, on the same street, part by part, each with its cost:
+buildings that are not boxes, trees with leaves, people who walk like people, the street reflected in
+glass and wet roads, wear, light that fills shadows, smaller targets for memory. The owner then chooses
+which parts the reference game takes. The answer also settles where art comes from (Q28), the parts of
+the look (Q29) and the game's choice L4, "all art is text" (Q31).
+
+**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world/realism.md](proposals/open-world/realism.md). **Decided so far:** Q33-beyond (under Decided).
+
 ### Q28. Where the models and textures of a realistic game come from (the study's point W4)
 
 Three agents that had never seen the tools each made a car, a house, a tree, a lamp and a person. Written
@@ -174,6 +172,7 @@ with every texture made by rule is close to level 3 with photographs, so text fi
 study proposed. No car or person could be fetched as a file by a program (Poly Haven has neither), so
 E9 wrote them again as text. If photographs are wanted, they come at 512 x 512 by a list with each
 file's source, hash and licence, fetched into a folder git ignores, as E9's `realism/fetch.sh` does.
+The owner then asked to go beyond level 3 (Q33-beyond): piece E10 says whether that needs any file.
 
 **Blocks:** E7. **Record:** [proposals/open-world/records/README.md](proposals/open-world/records/README.md). **Decided so far:** Q28-realism (under Decided).
 
@@ -326,3 +325,4 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q9 | **The bridge to agents is built into the studio: Claude Code and Codex, each by its command line or through the Claude desktop app** (owner: "it will bridge with claude-code and codex (both option either via cli or desktop app of claude) so support of that will be built-in to this studio app"). The engine's contract stays the command line with `--json`; it gets no MCP server of its own unless a need is measured. [record](handoff/desktop-app/02-what-to-build.md) | 2026-11-30 | owner |
 | studio-told-early | **The studio is told early what the engine has decided or planned and not built** (templates and their kinds among them), so that its plan and screens leave room (owner). A forecast and not a contract; it is rewritten when a piece of the plan lands or the owner approves a study. [record](handoff/desktop-app/05-what-the-engine-will-have.md) | 2026-11-30 | owner |
 | models-opus | **All remaining work on the engine runs on Opus, and no sub-session runs on Fable** (owner, on moving the supervisor's session from Fable 5.2 to Opus 5.5: "create no sub-session on fable ... can use haiku, sonnet and opus (depending on complexity of work choose just from these 3)"). A piece's sub-session runs on Opus, Sonnet or Haiku, chosen by how hard the work is. The three pieces the open-world study proposed for the strongest model, E6's interface, E7.1 and E7.3, run on Opus. Until now a piece on Fable waited for the owner's yes; with none left, a piece waits only for the owner's answers to its questions. [record](roadmap.md) | 2026-12-06 | owner |
+| Q33-beyond | **The open-world reference game aims beyond level 3 of realism** (owner, answering "Which level of realism should the open-world reference game aim for?" with "Go beyond level 3"; the other answer offered was level 3 with textures made by rule, the report's recommendation). How far, part by part and at what cost, is shown first with pictures (piece E10). [record](proposals/open-world/realism.md) | 2026-12-06 | owner |

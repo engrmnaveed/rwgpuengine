@@ -236,7 +236,7 @@ title = "The open-world template"
 what = "Nine pieces, E7.1 to E7.9, in section 7 of the [open-world proposal](proposals/open-world.md): free places, models as text, the look, physics, a district from text, traffic and people, people in parts and sound, the reference game, the cold-agent run."
 done_when = "A cold agent builds the district from its spec."
 runs_on = "Opus"
-waits_for = "the owner's answers to Q21 and Q26 to Q33"
+waits_for = "the owner's answers to Q21 and Q26 to Q33, after the pictures of E10"
 state = "waiting"
 
 [[piece]]
@@ -260,6 +260,16 @@ state = "done"
 done = "2026-12-06"
 measured = "Four levels on the study's street at 1920 x 1080: 0.90, 0.98, 3.24 and 3.98 ms a frame, 93 to 429 MB on the GPU; level 3 with textures made by rule and the corner shadow at half size 3.38 ms and 240 MB, with no file. Every level exact: the CPU reference the same bytes on three targets, the GPU within 1 to 6 levels on 99.9 % of pixels."
 links = ["proposals/open-world/realism.md", "proposals/open-world/spikes/README.md", "proposals/open-world.md"]
+
+[[piece]]
+id = "E10"
+track = "E"
+title = "Realism beyond level 3"
+what = "The owner asked for more than level 3 of piece E9 (Q33). On the same street, in the study's spikes, a level 4 built on level 3 by rule, part by part: buildings that are not boxes, with detail by distance; trees with leaves; people who walk like people; the street reflected in glass and wet roads; wear by rule; light that fills shadows; smaller targets for memory."
+done_when = "The owner can choose from pictures which parts the reference game takes, each with what it costs (frame time, memory on the GPU, bytes, an agent's time, licences) and what stays exact."
+runs_on = "Opus, in the session of E9"
+state = "active"
+links = ["proposals/open-world/realism.md"]
 
 [[piece]]
 id = "D1"
@@ -318,7 +328,7 @@ text = "**E3**, versions and releases. The studio's update flow needs it."
 text = "**E5**, the open-world study, is done: its proposal waits for the owner, point by point (Q21, Q26 to Q32)."
 
 [[order]]
-text = "**E9**, levels of realism with pictures and costs, is done: the owner chooses a level from its pictures (Q33)."
+text = "**E10**, realism beyond level 3: the owner asked for more than level 3 (Q33)."
 
 [[order]]
 text = "**E4**, **E6**, then **E7** and **E8** as the owner orders them."
