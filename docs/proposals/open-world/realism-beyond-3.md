@@ -5,7 +5,7 @@
 > into the engine. Level 4 stands on the level 3 that E9 recommended (textures made by rule at
 > 512 x 512, the corner shadow at half size) and adds seven parts, each switched on or off alone
 > (`SPIKE_L4`), so that each can be taken or left. Numbers are from an Apple M5 Pro on 2026-12-06
-> between 14:32 and 14:38, with a load average of 1.0 to 2.5, unless they say otherwise. One command
+> between 14:58 and 15:03, with a load average of 1.4 to 2.3, unless they say otherwise. One command
 > draws and measures every part again ([the spikes' README](spikes/README.md#beyond-level-3-piece-e10)).
 
 ## 1. In one page
@@ -18,17 +18,17 @@ them is copied or imitated, and no figure about them is used here.
 
 | level 4 with | what a person sees | GPU frame, 1920 x 1080, 1 sample | against level 3 | held on the GPU | exact |
 |---|---|---|---|---|---|
-| no part (level 3) | E9's recommended level | 3.41 ms | | 243 MB | yes |
-| `buildings` | roofs that differ: mansards with dormers, pitched slates, tanks on legs, copper turrets at corners; offices that step back; bays, shutters, arches | 3.63 ms | +0.22 | 261 MB | yes |
-| `distance` | nothing, when it works: far blocks lose their detail | 3.27 ms | −0.14 | 313 MB | yes |
-| `leaves` | crowns with ragged edges and sky through them | 4.08 ms | +0.67 | 240 MB | yes, by the rule of section 5 |
-| `skin` | people who walk, or stand and shift their weight | 3.10 ms | −0.31 | 242 MB | yes |
-| `reflect` | the street in shop windows; on a wet night, lamps and shopfronts in the road | 3.83 ms (wet night 4.66) | +0.42 (+0.82) | 259 MB | yes |
-| `wear` | dirt at the foot of near walls, hardly seen | 3.47 ms | +0.06 | 243 MB | yes |
-| `light` | shadows a little more open | 3.41 ms | 0.00 | 243 MB | yes |
-| `memory` | nothing | 3.38 ms | −0.03 | 201 MB | yes |
-| every part but `leaves` | | 3.38 ms (wet night 4.24) | −0.03 | 304 MB | yes |
-| every part | | 4.17 ms (wet night 5.14) | +0.76 | 297 MB | yes |
+| no part (level 3) | E9's recommended level | 3.36 ms | | 243 MB | yes |
+| `buildings` | roofs that differ: mansards with dormers, pitched slates, tanks on legs, copper turrets at corners; offices that step back; bays, shutters, arches | 3.56 ms | +0.20 | 261 MB | yes |
+| `distance` | nothing, when it works: far blocks lose their detail | 3.23 ms | −0.13 | 313 MB | yes |
+| `leaves` | crowns with ragged edges and sky through them | 4.01 ms | +0.65 | 240 MB | yes, by the rule of section 5 |
+| `skin` | people who walk, or stand and shift their weight | 3.09 ms | −0.27 | 242 MB | yes |
+| `reflect` | the street in shop windows; on a wet night, lamps and shopfronts in the road | 3.77 ms (wet night 4.61) | +0.41 (+0.83) | 259 MB | yes |
+| `wear` | dirt at the foot of near walls, hardly seen | 3.43 ms | +0.07 | 243 MB | yes |
+| `light` | shadows a little more open | 3.36 ms | 0.00 | 243 MB | yes |
+| `memory` | nothing | 3.34 ms | −0.02 | 201 MB | yes |
+| every part but `leaves` | | 3.36 ms (wet night 4.22) | 0.00 | 304 MB | yes |
+| every part | | 4.14 ms (wet night 5.11) | +0.78 | 297 MB | yes |
 
 - **The skyline and the people change most.** From the roof, level 4's blocks no longer read as one
   box repeated: roofs pitch, corners carry turrets, offices step back. In the street, people walk.
@@ -37,10 +37,10 @@ them is copied or imitated, and no figure about them is used here.
 - **Every part stays exact.** The CPU reference draws all of it from exact operations, the same bytes
   on three targets, and the GPU holds W1 at every view (99.9 % within 1 to 6 levels of 255, every
   differing owner on an edge), the cut-out leaves included, by one rule (section 5).
-- **Level 4 with every part is over the study's 4 ms** (4.17 ms median, 3.97 to 4.62), and the wet
-  night more (5.14). **Without leaves it costs what level 3 costs** (3.38 ms against 3.41): skinned
+- **Level 4 with every part is over the study's 4 ms** (4.14 ms median, 3.96 to 4.61), and the wet
+  night more (5.11). **Without leaves it costs what level 3 costs** (3.36 ms, as level 3): skinned
   people and detail by distance pay for the buildings and the reflections. The wet night stays over
-  (4.24 ms).
+  (4.22 ms).
 - **Memory goes the other way:** detail by distance holds three versions of every block (+70 MB of
   meshes); every part holds 297 MB with 1 sample against level 3's 243 and the study's proposed
   200 MB (Q30), though the part `memory` alone takes level 3 to 201 MB.
@@ -101,39 +101,39 @@ roof, by day and at night) in three runs that take the variants in turn; the wet
 
 | level 4 with | GPU frame, 1 sample: median of 18 (range) | 4 samples, 8x anisotropic | wet night, 1 / 4 samples | draws, street by day | triangles drawn, street by day | held on the GPU, 1 / 4 samples | CPU reference, street by day, 1280 x 720 |
 |---|---|---|---|---|---|---|---|
-| no part (level 3) | 3.41 ms (3.31 to 4.15) | 3.57 ms | 3.84 / 3.98 ms | 62 | 1,767,884 | 242.7 / 325.6 MB | 519 ms |
-| `buildings` | 3.63 ms (3.44 to 4.44) | 3.80 ms | 4.05 / 4.18 ms | 62 | 1,905,220 | 260.5 / 343.4 MB | 554 ms |
-| `distance` | 3.27 ms (2.98 to 3.56) | 3.38 ms | 3.61 / 3.74 ms | 62 | 1,548,252 | 312.5 / 395.5 MB | 498 ms |
-| `buildings`, `distance` | 3.31 ms (3.05 to 3.66) | 3.43 ms | 3.70 / 3.85 ms | 62 | 1,581,442 | 330.3 / 413.3 MB | 521 ms |
-| `leaves` | 4.08 ms (3.91 to 4.73) | 4.24 ms | 4.58 / 4.75 ms | 62 | 1,629,772 | 239.9 / 322.8 MB | 569 ms |
-| `skin` | 3.10 ms (3.01 to 4.07) | 3.25 ms | 3.55 / 3.68 ms | 38 | 1,767,884 | 241.9 / 324.9 MB | 540 ms |
-| `reflect` | 3.83 ms (3.63 to 4.14) | 4.01 ms | 4.66 / 4.82 ms | 62 | 1,767,884 | 259.3 / 342.2 MB | 560 ms (wet 614) |
-| `wear` | 3.47 ms (3.38 to 3.84) | 3.65 ms | 3.90 / 4.04 ms | 62 | 1,767,884 | 242.7 / 325.6 MB | 546 ms |
-| `light` | 3.41 ms (3.31 to 3.78) | 3.57 ms | 3.84 / 3.99 ms | 62 | 1,767,884 | 242.7 / 325.6 MB | 540 ms |
-| `memory` | 3.38 ms (3.29 to 3.80) | 3.54 ms | 3.81 / 3.95 ms | 62 | 1,767,884 | 200.5 / 283.5 MB | 538 ms |
-| every part but `leaves` | 3.38 ms (3.23 to 4.15) | 3.51 ms | 4.24 / 4.41 ms | 38 | 1,581,442 | 304.0 / 387.0 MB | 547 ms |
-| every part | 4.17 ms (3.97 to 4.62) | 4.29 ms | 5.14 / 5.32 ms | 38 | 1,478,274 | 297.0 / 379.9 MB | 573 ms (wet 635) |
+| no part (level 3) | 3.36 ms (3.26 to 3.72) | 3.52 ms | 3.78 / 3.93 ms | 62 | 1,767,884 | 242.7 / 325.6 MB | 517 ms |
+| `buildings` | 3.56 ms (3.39 to 3.93) | 3.75 ms | 3.99 / 4.13 ms | 62 | 1,905,220 | 260.5 / 343.4 MB | 549 ms |
+| `distance` | 3.23 ms (2.94 to 3.51) | 3.35 ms | 3.57 / 3.70 ms | 62 | 1,548,252 | 312.5 / 395.5 MB | 486 ms |
+| `buildings`, `distance` | 3.28 ms (3.02 to 3.60) | 3.39 ms | 3.65 / 3.79 ms | 62 | 1,581,442 | 330.3 / 413.3 MB | 504 ms |
+| `leaves` | 4.01 ms (3.84 to 4.44) | 4.14 ms | 4.50 / 4.65 ms | 62 | 1,629,772 | 239.9 / 322.8 MB | 558 ms |
+| `skin` | 3.09 ms (2.99 to 3.81) | 3.24 ms | 3.52 / 3.65 ms | 38 | 1,767,884 | 241.9 / 324.9 MB | 526 ms |
+| `reflect` | 3.77 ms (3.58 to 4.10) | 3.97 ms | 4.61 / 4.77 ms | 62 | 1,767,884 | 259.3 / 342.2 MB | 552 ms (wet 607) |
+| `wear` | 3.43 ms (3.34 to 3.79) | 3.61 ms | 3.84 / 4.00 ms | 62 | 1,767,884 | 242.7 / 325.6 MB | 533 ms |
+| `light` | 3.36 ms (3.27 to 3.73) | 3.53 ms | 3.79 / 3.93 ms | 62 | 1,767,884 | 242.7 / 325.6 MB | 530 ms |
+| `memory` | 3.34 ms (3.25 to 3.84) | 3.51 ms | 3.77 / 3.90 ms | 62 | 1,767,884 | 200.5 / 283.5 MB | 535 ms |
+| every part but `leaves` | 3.36 ms (3.22 to 3.71) | 3.49 ms | 4.22 / 4.39 ms | 38 | 1,581,442 | 304.0 / 387.0 MB | 534 ms |
+| every part | 4.14 ms (3.96 to 4.61) | 4.27 ms | 5.11 / 5.29 ms | 38 | 1,478,274 | 297.0 / 379.9 MB | 565 ms (wet 633) |
 
-"Every part but `leaves`" was measured in a run of its own (14:37 to 14:38, load 1.0 to 1.5), beside
-level 3 and every part, which read 3.41 and 4.17 ms there too. The district holds 1,930,368 triangles
+The twelve were measured in one run, with the vertex stage of level 3 wherever `skin` is off
+(section 5). The district holds 1,930,368 triangles
 at level 3 and 2,674,904 with every part (three versions of each block, 1,597,768 in 91 chunks, and
 1,077,136 in 778 copies of 12 models).
 
-- **The parts add up.** Their changes one by one sum to +0.71 ms; every part together measures +0.76.
-- **The leaves are the dearest part** (+0.67 ms; +0.74 on the wet night): a
+- **The parts add up.** Their changes one by one sum to +0.76 ms; every part together measures +0.78.
+- **The leaves are the dearest part** (+0.65 ms; +0.72 on the wet night): a
   card's pixel reads a texture before it is kept, in the prepass, the main pass and each shadow map.
   How much each pass pays was not measured apart.
 - **Two parts make the frame cheaper.** `skin` draws each person once (38 draws in the street where
   level 3 makes 62, 778 copies where it makes 2,146); `distance` draws 12 % fewer triangles in the
   street. Together they pay for `buildings` and `reflect`.
-- **The reflections cost by what reflects:** +0.42 ms by day (glass), +0.82 on the wet night (the road
+- **The reflections cost by what reflects:** +0.41 ms by day (glass), +0.83 on the wet night (the road
   and the pavement too), and a second 16-bit target (+17 MB).
 - **Memory:** `memory` takes 42 MB off for no time; `distance` adds 70 MB (all three versions held),
-  `buildings` 18 MB, `reflect` 17 MB. The CPU reference grows from 519 to 573 ms a frame (635 on the
+  `buildings` 18 MB, `reflect` 17 MB. The CPU reference grows from 517 to 565 ms a frame (633 on the
   wet night), on one thread.
 - **What fits in 4 ms on this GPU at 1920 x 1080:** level 3 with every part but `leaves`, by day and
-  at night (3.38 ms median; one view in eighteen read 4.15, the others 3.74 at most). Not the leaves on top (4.17), and not the
-  wet night with reflections in any combination measured (4.24 at best). No budget is raised here.
+  at night (3.36 ms median, 3.22 to 3.71). Not the leaves on top (4.14), and not the wet night with
+  reflections in any combination measured (4.22 at best). No budget is raised here.
 
 ## 4. Each part
 
@@ -174,7 +174,7 @@ layer made by rule: 110 ellipses with a vein, in four greens, alpha 255 on a lea
 pass (and in its shadow maps), as the GPU discards there. The rule both use: **a card's pixel stays where
 the nearest texel of the leaf layer, at the level its distance asks for, has alpha of a half or more.**
 A nearest texel at a whole level changes only where the two renderers round a coordinate across a
-texel's edge; a filtered alpha would change wherever it sits near a half. With the cut, the leaves move owners by 5 or 6 pixels a scene against level 3 (13, 13 and 43 apart against 8, 8 and 37, every one on an edge): the cut's edges are edges like any other.
+texel's edge; a filtered alpha would change wherever it sits near a half. With the cut, the leaves move owners by 4 to 6 pixels a scene against level 3 (12, 12 and 44 apart against 8, 8 and 38, every one on an edge): the cut's edges are edges like any other.
 
 What it took: 5 minutes (13:59 to 14:04) and 326 lines: 68 of WGSL, 86 in the reference's cut, 46 for the layer of leaves. What is still missing: one tree shape everywhere, no branches inside the crown, no
 leaf that moves, and cards that show their edges when seen flat on from close by.
@@ -234,20 +234,21 @@ before and after each part).
 
 | level 4 with | street by day: owners apart (off an edge), 99.9 % within, mean | street at night | roof by day | wet night |
 |---|---|---|---|---|
-| no part (level 3) | 8 (0), 2, 0.040 | 8 (0), 1, 0.029 | 37 (0), 4, 0.082 | 8 (0), 1, 0.028 |
-| `buildings` | 10 (0), 2, 0.040 | 10 (0), 1, 0.028 | 16 (0), 4, 0.078 | 10 (0), 1, 0.027 |
-| `distance` | 8 (0), 2, 0.040 | 8 (0), 1, 0.029 | 37 (0), 4, 0.081 | 8 (0), 1, 0.028 |
-| `buildings`, `distance` | 10 (0), 2, 0.040 | 10 (0), 1, 0.028 | 20 (0), 4, 0.079 | 10 (0), 1, 0.027 |
-| `leaves` | 13 (0), 3, 0.039 | 13 (0), 2, 0.029 | 43 (0), 5, 0.083 | 13 (0), 2, 0.028 |
+| no part (level 3) | 8 (0), 2, 0.040 | 8 (0), 1, 0.029 | 38 (0), 4, 0.082 | 8 (0), 1, 0.027 |
+| `buildings` | 8 (0), 2, 0.040 | 8 (0), 1, 0.028 | 17 (0), 4, 0.078 | 8 (0), 1, 0.026 |
+| `distance` | 8 (0), 2, 0.040 | 8 (0), 1, 0.029 | 38 (0), 4, 0.081 | 8 (0), 1, 0.027 |
+| `buildings`, `distance` | 8 (0), 2, 0.040 | 8 (0), 1, 0.028 | 21 (0), 4, 0.079 | 8 (0), 1, 0.026 |
+| `leaves` | 12 (0), 3, 0.039 | 12 (0), 2, 0.029 | 44 (0), 5, 0.083 | 12 (0), 2, 0.027 |
 | `skin` | 8 (0), 2, 0.040 | 8 (0), 1, 0.029 | 37 (0), 4, 0.082 | 8 (0), 1, 0.027 |
-| `reflect` | 8 (0), 2, 0.049 | 8 (0), 2, 0.031 | 37 (0), 5, 0.083 | 8 (0), 2, 0.034 |
-| `wear` | 8 (0), 2, 0.039 | 8 (0), 2, 0.028 | 37 (0), 5, 0.084 | 8 (0), 2, 0.027 |
-| `light` | 8 (0), 3, 0.051 | 8 (0), 1, 0.029 | 37 (0), 5, 0.083 | 8 (0), 1, 0.028 |
-| `memory` | 8 (0), 2, 0.044 | 8 (0), 1, 0.030 | 37 (0), 4, 0.082 | 8 (0), 1, 0.028 |
+| `reflect` | 8 (0), 2, 0.049 | 8 (0), 2, 0.031 | 38 (0), 5, 0.083 | 8 (0), 2, 0.033 |
+| `wear` | 8 (0), 2, 0.039 | 8 (0), 2, 0.028 | 38 (0), 5, 0.084 | 8 (0), 2, 0.027 |
+| `light` | 8 (0), 3, 0.050 | 8 (0), 1, 0.029 | 38 (0), 5, 0.083 | 8 (0), 1, 0.027 |
+| `memory` | 8 (0), 2, 0.044 | 8 (0), 1, 0.030 | 38 (0), 4, 0.082 | 8 (0), 1, 0.028 |
+| every part but `leaves` | 10 (0), 3, 0.061 | 10 (0), 2, 0.030 | 20 (0), 5, 0.084 | 10 (0), 2, 0.033 |
 | every part | 15 (0), 4, 0.057 | 15 (0), 2, 0.030 | 26 (0), 6, 0.085 | 15 (0), 2, 0.033 |
 
 - **Every part holds W1** at every view: 99.9 % of pixels within 1 to 6 levels of 255, every differing
-  owner on an edge. Pixels more than 8 levels apart away from an edge are at most 113 of 921,600
+  owner on an edge. Pixels more than 8 levels apart away from an edge are at most 117 of 921,600
   (`reflect`, the street by day; where they lie was not looked at), against the study's 318 at
   level 0.
 - **The comparison found a fault of mine, again a tie of faces in one plane:** with `buildings`, the
@@ -257,6 +258,13 @@ before and after each part).
   into the lot behind. The district has the same tie at levels 0 to 3, left as it is so that their
   hashes hold; a rule that no face of one building lies in the plane of another's belongs in the
   district's checks (section 8).
+- **The study's probe found a second fault, after this report was first pushed:** level 4's skinning
+  sent every vertex through `skinned` and normalized every normal, at every level. That changed level
+  0's GPU frame (other picture hashes, 6 owners apart where there were 3, all on an edge) and cost
+  about 0.05 ms in every frame without skin; the float-owner variant of the probe did not compile at
+  all. Without `skin` the vertex stage is now level 3's to the instruction: the probe's output at
+  level 0 is the same as before this piece in every line but the times, and level 3's roof view is
+  back to E9's 38 owners apart. Every figure here is measured after the fix.
 - **Where the two part:** the reflections take the frame's light, which the GPU keeps in 16-bit floats
   and the CPU in 32, and each marches its own depth; the 8-bit targets of `memory` round alike on both (the CPU reference quantizes as the GPU
   stores), so they cost nothing in exactness.
@@ -325,15 +333,15 @@ E9 listed ([realism.md](realism.md), section 6):
 **Take `buildings`, `distance`, `skin`, `reflect`, `light` and `memory` into the reference game's
 look now; take `leaves` once they cost less; leave `wear` as it is made.**
 
-- **Those six cost what level 3 costs** (3.38 ms against 3.41 by day and at night, 1 sample, measured
+- **Those six cost what level 3 costs** (3.36 ms, as level 3, by day and at night, 1 sample, measured
   with `wear` on as well) and fit the study's 4 ms; they stay exact; they need no file. They change
   what a person notices first: the skyline, the people, and the night after rain.
-- **The leaves are worth having and too dear as built** (+0.67 ms takes the frame to 4.17). The next
+- **The leaves are worth having and too dear as built** (+0.65 ms takes the frame to 4.14). The next
   step of section 7 (cards near, crowns far) is cheap to try and should be measured before they are
   taken.
-- **The wet night is over 4 ms with reflections** (4.24 ms at best). Whether a wet night may cost more
+- **The wet night is over 4 ms with reflections** (4.22 ms at best). Whether a wet night may cost more
   than a dry one, or its reflections must be drawn at half size, is the owner's to decide.
-- **Wear, as made, is not seen**; it costs little (0.06 ms) and would need tuning, near the camera
+- **Wear, as made, is not seen**; it costs little (0.07 ms) and would need tuning, near the camera
   only, before it is worth keeping. **Light** costs nothing measurable and changes little; it can stay.
 - **Memory is the cost that grows:** 304 MB with the six parts and `wear` (1 sample), over the proposed 200 MB.
   Detail by distance is most of it; section 7 says how it could shrink.
