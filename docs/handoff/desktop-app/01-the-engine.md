@@ -174,7 +174,7 @@ can leave room.
 | No MCP adapter. | The studio hosts the MCP server, built on the commands above (part 2). |
 | One template so far, the grid builder (`rwgpu templates`). | "New project" offers the templates `rwgpu templates --json` lists; `rwgpu new PATH --template NAME`. |
 | No releases; the `engine` key of `rwgpu.toml` names a minor version ("0.1"), and `check` warns with W0205 when the running engine differs. | Keep the exact engine version per project in the studio's own file. E3 brings releases and the patch number. |
-| The world is cells. Shapes are written as text, with flat colours. No sound, no animation, no imported models, no physics. Game rules are data tables, with game code in Rust for what tables cannot express (`rwgpu new --code`). | Show what exists. `rwgpu explain limits` prints the list an agent sees; show it to the user instead of a list of your own. |
+| The world is cells, and a thing may also stand free, in metres at any heading (E7.1). Models are written as text: boxes to spheres, prisms and lofted bodies, groups, palettes per copy, and parts that `rwgpu shot --pose` turns (E7.2); colours are flat. No sound, no animation, no imported models, no physics. Game rules are data tables, with game code in Rust for what tables cannot express (`rwgpu new --code`). | Show what exists. `rwgpu explain limits` prints the list an agent sees; show it to the user instead of a list of your own. |
 | Text on screen is basic Latin only. | The same. |
 | Touch works in the web player and has not been tried on a real device. | Nothing; the studio is a desktop app. |
 
