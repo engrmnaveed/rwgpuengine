@@ -111,6 +111,7 @@ Floor cells from [0, 0] to [size_x - 1, size_y - 1], drawn as a checkerboard. Gi
 | `map` | ["...", ...] | — | Rows of terrain characters, all the same length: row y, character x is cell [x, y]. Every character must be declared by a `[[terrain]]` `char`. |
 | `color` | color | `"#6fa86a"` | Floor color (without `map`). |
 | `alt_color` | color | — | Color of every other cell. Default: `color`, slightly darker. |
+| `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule the floor's color tints (without `map`), in an open world's look (`[look]`). |
 
 ### `[[terrain]]`
 
@@ -123,6 +124,7 @@ A kind of ground for `[ground] map`: its character, look, and whether things can
 | `color` | color | `"#6fa86a"` | Cell color. |
 | `alt_color` | color | — | Color of every other cell (checkerboard). Default: `color`, slightly darker. |
 | `build` | bool | `true` | Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's `place` can still list it `on`). |
+| `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule its color tints, in an open world's look (`[look]`): `asphalt` for a road, `pavers` for a pavement, `grass`. |
 
 ### `entity`
 
@@ -295,7 +297,7 @@ One solid of an entity's shape list: a `kind` that fills the box from `at` to `a
 | `paint` | integer 0–31 | — | Take its color from each copy's palette: the color in this place of the list (0 is the first). The model needs `palettes`. |
 | `glass` | bool | `false` | Its material is glass. Drawn as its color until the look's piece. |
 | `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color. |
-| `glow` | number 0–50 | `0` | How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. |
+| `glow` | number 0–50 | `0` | How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). |
 
 ### `sprite`
 

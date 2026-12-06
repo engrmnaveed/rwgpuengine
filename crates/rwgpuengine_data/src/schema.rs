@@ -148,8 +148,22 @@ pub const SHAPE_KINDS: &[&str] = &["box", "roof", "wedge", "cylinder", "cone", "
 pub const TEMPLATES: &[&str] = &["grid-builder", "open-world"];
 /// The textures made by rule that a shape's `texture` names (the open world's look, ADR 0037).
 pub const TEXTURES: &[&str] = &[
-    "plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers",
-    "planks", "shopfront", "stripes", "dirt",
+    "plain",
+    "brick",
+    "plaster",
+    "concrete",
+    "asphalt",
+    "windows",
+    "tiles",
+    "bark",
+    "leaves",
+    "metal",
+    "grass",
+    "pavers",
+    "planks",
+    "shopfront",
+    "stripes",
+    "dirt",
 ];
 /// The axes a shape turns about and a part swings about.
 pub const AXES: &[&str] = &["x", "y", "z"];
@@ -372,6 +386,12 @@ pub static GROUND: Spec = Spec {
         ),
         opt("color", Ty::Color, Some("\"#6fa86a\""), "Floor color (without `map`)."),
         opt("alt_color", Ty::Color, None, "Color of every other cell. Default: `color`, slightly darker."),
+        opt(
+            "texture",
+            Ty::Enum(TEXTURES),
+            None,
+            "The texture made by rule the floor's color tints (without `map`), in an open world's look (`[look]`).",
+        ),
     ],
 };
 
@@ -398,6 +418,13 @@ pub static TERRAIN: Spec = Spec {
             Some("true"),
             "Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's \
              `place` can still list it `on`).",
+        ),
+        opt(
+            "texture",
+            Ty::Enum(TEXTURES),
+            None,
+            "The texture made by rule its color tints, in an open world's look (`[look]`): `asphalt` for a road, \
+             `pavers` for a pavement, `grass`.",
         ),
     ],
 };
@@ -800,8 +827,9 @@ pub static SHAPE: Spec = Spec {
             "glow",
             Ty::Num { min: 0.0, max: 50.0 },
             Some("0"),
-            "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also \
-             lights what is around it, as far as three metres a step of glow.",
+            "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what \
+             is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's \
+             glass of 14 reaches 17 m).",
         ),
     ],
 };
@@ -815,7 +843,12 @@ pub static LOOK: Spec = Spec {
           playtest's `[[shot]]` is drawn with it; the state of the world does not depend on it.",
     ),
     fields: &[
-        opt("hour", Ty::Num { min: 0.0, max: 24.0 }, Some("13"), "The hour the scene starts at: 13 is early afternoon, 22 night."),
+        opt(
+            "hour",
+            Ty::Num { min: 0.0, max: 24.0 },
+            Some("13"),
+            "The hour the scene starts at: 13 is early afternoon, 22 night.",
+        ),
         opt(
             "minutes_per_second",
             Ty::Num { min: 0.0, max: 1440.0 },
@@ -823,7 +856,6 @@ pub static LOOK: Spec = Spec {
             "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an \
              hour a second.",
         ),
-        opt("wet", Ty::Bool, Some("false"), "The streets are wet: it has rained."),
     ],
 };
 

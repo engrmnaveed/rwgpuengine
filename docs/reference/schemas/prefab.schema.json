@@ -401,7 +401,7 @@
             "type": "number",
             "minimum": 0.0,
             "maximum": 50.0,
-            "description": "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. Default: 0."
+            "description": "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). Default: 0."
           }
         },
         "additionalProperties": false
@@ -566,7 +566,7 @@
                   "type": "number",
                   "minimum": 0.0,
                   "maximum": 50.0,
-                  "description": "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. Default: 0."
+                  "description": "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). Default: 0."
                 }
               },
               "additionalProperties": false

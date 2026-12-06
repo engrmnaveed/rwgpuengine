@@ -19,6 +19,8 @@ pub mod draw;
 pub mod font;
 pub mod image;
 pub mod list;
+#[cfg(feature = "look")]
+pub mod look;
 pub mod model;
 pub mod paint;
 pub mod pick;
@@ -28,11 +30,11 @@ pub mod view;
 
 pub use camera::{Camera, CardPlace, FacePlanes, Projector};
 pub use draw::{DrawItem, Part, Rect, Shape};
-pub use list::{Card, CardBody, Instance, Light, Mesh, RenderList};
+pub use list::{Card, CardBody, Instance, Light, Look, Mesh, RenderList};
 pub use model::{Baked, Model, bake};
 pub use reference::{Coverage, Frame, Item, ItemStats, Painter, Projected, project, render};
 pub use report::{EntityReport, FrameReport, build_report};
-pub use view::View;
+pub use view::{LookClock, View};
 
 #[cfg(test)]
 mod tests;

@@ -29,8 +29,8 @@
 // This tool measures wall-clock time on purpose; the ban is for the engine.
 #![allow(clippy::disallowed_methods)]
 
-mod probe;
 mod player;
+mod probe;
 mod scenes;
 #[path = "../../../xtask/src/town.rs"]
 mod town;

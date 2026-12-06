@@ -85,8 +85,9 @@
 /// unknown key (`shape/unknown-key-no-hint`, `shape/all`,
 /// `shape/prefab-invalid`); a script compared their records with main's,
 /// those two words taken out: every line is the same byte for byte. A
-/// project's `template` and a scene's `[look]` print only where they are
-/// written, so every other pin holds. The cases under `look/` came with it.
+/// project's `template`, a scene's `[look]` and a terrain's `texture` print
+/// only where they are written, so every other pin holds. The cases under
+/// `look/` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -738,9 +739,12 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("model/prefab-unknown-kind", "7fddd2ab5a923eb4"),
     ("model/prefab-missing-names", "d002ea2b653b47fe"),
     ("look/open-world", "385ba5204cdf3928"),
-    ("look/lit", "93c294798d432000"),
-    ("look/wrong", "f63adb648b605c36"),
-    ("look/grid-builder", "a004ff8b16be2e51"),
+    ("look/lit", "d1d4bacede932654"),
+    ("look/wrong", "bd853a8c01cc2009"),
+    ("look/grid-builder", "af1220014ec0fc89"),
     ("look/template-unknown", "ae3b3ce7db1c4bbf"),
+    ("look/ground", "d9a3500a876e8d23"),
+    ("look/ground-wrong", "4c4769da1369396d"),
+    ("look/ground-plain", "23204823e6d3f120"),
     ("look/template-far", "a7fe3ff80b9dd272"),
 ];

@@ -98,10 +98,6 @@
           "minimum": 0.0,
           "maximum": 1440.0,
           "description": "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. Default: 0."
-        },
-        "wet": {
-          "type": "boolean",
-          "description": "The streets are wet: it has rained. Default: false."
         }
       },
       "additionalProperties": false
@@ -136,6 +132,10 @@
           "type": "string",
           "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
           "description": "Color of every other cell. Default: `color`, slightly darker."
+        },
+        "texture": {
+          "enum": ["plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers", "planks", "shopfront", "stripes", "dirt"],
+          "description": "The texture made by rule the floor's color tints (without `map`), in an open world's look (`[look]`)."
         }
       },
       "additionalProperties": false
@@ -168,6 +168,10 @@
           "build": {
             "type": "boolean",
             "description": "Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's `place` can still list it `on`). Default: true."
+          },
+          "texture": {
+            "enum": ["plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers", "planks", "shopfront", "stripes", "dirt"],
+            "description": "The texture made by rule its color tints, in an open world's look (`[look]`): `asphalt` for a road, `pavers` for a pavement, `grass`."
           }
         },
         "required": ["char"],
@@ -605,7 +609,7 @@
                   "type": "number",
                   "minimum": 0.0,
                   "maximum": 50.0,
-                  "description": "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. Default: 0."
+                  "description": "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). Default: 0."
                 }
               },
               "additionalProperties": false
@@ -770,7 +774,7 @@
                         "type": "number",
                         "minimum": 0.0,
                         "maximum": 50.0,
-                        "description": "How brightly it shines at night in an open world's look: a lamp's head, a lit sign. From 1 up it also lights what is around it, as far as three metres a step of glow. Default: 0."
+                        "description": "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). Default: 0."
                       }
                     },
                     "additionalProperties": false

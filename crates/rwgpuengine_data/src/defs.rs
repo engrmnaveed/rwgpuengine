@@ -100,7 +100,6 @@ pub struct LookDef {
     pub hour: f32,
     /// Minutes of the day a second of steps takes.
     pub minutes_per_second: f32,
-    pub wet: bool,
     /// Where the table is written.
     pub span: Span,
 }
@@ -239,7 +238,7 @@ pub struct GroundDef {
 }
 
 /// A kind of ground cell (`[[terrain]]`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct TerrainDef {
     pub ch: char,
     pub name: String,
@@ -247,12 +246,34 @@ pub struct TerrainDef {
     pub alt_color: Rgba,
     /// Spawned entities can be placed on it.
     pub build: bool,
+    /// The texture its color tints in the open world's look (a place in
+    /// `schema::TEXTURES`; 0 is plain).
+    pub texture: u8,
+}
+
+/// As derived, with `texture` only where it is set: the loader's oracle pins
+/// hash this text.
+impl std::fmt::Debug for TerrainDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("TerrainDef");
+        d.field("ch", &self.ch).field("name", &self.name).field("color", &self.color);
+        d.field("alt_color", &self.alt_color).field("build", &self.build);
+        if self.texture != 0 {
+            d.field("texture", &self.texture);
+        }
+        d.finish()
+    }
+}
+
+/// The place of a texture's name in `schema::TEXTURES` (0, plain, when none is written).
+pub(crate) fn texture_of(name: Option<String>) -> u8 {
+    name.and_then(|t| schema::TEXTURES.iter().position(|n| *n == t)).unwrap_or(0) as u8
 }
 
 impl GroundDef {
     /// Plain ground of one buildable terrain.
     pub fn plain(size: [i32; 2], color: Rgba, alt_color: Rgba) -> GroundDef {
-        let terrain = TerrainDef { ch: '.', name: "ground".into(), color, alt_color, build: true };
+        let terrain = TerrainDef { ch: '.', name: "ground".into(), color, alt_color, build: true, texture: 0 };
         let n = (size[0].max(0) as usize) * (size[1].max(0) as usize);
         GroundDef { size, terrains: vec![terrain], cells: vec![0; n], has_map: false }
     }
@@ -1333,12 +1354,7 @@ pub(crate) fn decode_project(root: &Table) -> ProjectDef {
 /// A scene's `[look]`, from its table.
 pub(crate) fn decode_look(t: &Table, span: Span) -> LookDef {
     let f = Fields::new(t, &schema::LOOK);
-    LookDef {
-        hour: f.num("hour") as f32,
-        minutes_per_second: f.num("minutes_per_second") as f32,
-        wet: f.bool("wet"),
-        span,
-    }
+    LookDef { hour: f.num("hour") as f32, minutes_per_second: f.num("minutes_per_second") as f32, span }
 }
 
 pub(crate) fn decode_camera(t: Option<&Table>) -> CameraDef {
@@ -1357,7 +1373,9 @@ pub(crate) fn decode_camera(t: Option<&Table>) -> CameraDef {
 pub(crate) fn decode_plain_ground(t: &Table) -> GroundDef {
     let g = Fields::new(t, &schema::GROUND);
     let color = g.color("color");
-    GroundDef::plain(g.cell("size"), color, g.opt_color("alt_color").unwrap_or(color.scale(9, 10)))
+    let mut ground = GroundDef::plain(g.cell("size"), color, g.opt_color("alt_color").unwrap_or(color.scale(9, 10)));
+    ground.terrains[0].texture = texture_of(g.opt_str("texture"));
+    ground
 }
 
 pub(crate) fn decode_terrain(t: &Table) -> TerrainDef {
@@ -1370,6 +1388,7 @@ pub(crate) fn decode_terrain(t: &Table) -> TerrainDef {
         color,
         alt_color: f.opt_color("alt_color").unwrap_or(color.scale(9, 10)),
         build: f.bool("build"),
+        texture: texture_of(f.opt_str("texture")),
     }
 }
 

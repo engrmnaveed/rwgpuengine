@@ -264,6 +264,26 @@ impl Projector {
         &self.m
     }
 
+    /// The eye of a perspective camera, in world units; `None` for iso.
+    pub fn eye(&self) -> Option<[f64; 3]> {
+        match self.eye {
+            Eye::Point(e) => Some(e),
+            Eye::Direction(_) => None,
+        }
+    }
+
+    /// Toward the camera along every line of sight, for iso (not of unit
+    /// length); for perspective, from the center it looks at.
+    pub fn toward_eye(&self) -> [f64; 3] {
+        match self.eye {
+            Eye::Direction(d) => d,
+            Eye::Point(_) => {
+                let w = &self.m[3];
+                [-w[0], -w[1], -w[2]]
+            }
+        }
+    }
+
     /// The depths that are drawn: from −1 (nearest) to this one (farthest).
     pub fn far_depth(&self) -> f64 {
         self.planes[1][3]
@@ -492,6 +512,7 @@ mod tests {
             tile_h: 32,
             z_h: 32,
             pivot: [320.0, 240.0],
+            look: None,
         }
     }
 

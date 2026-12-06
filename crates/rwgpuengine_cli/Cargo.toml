@@ -19,8 +19,9 @@ path = "src/main.rs"
 rwgpuengine_core.workspace = true
 rwgpuengine_data.workspace = true
 rwgpuengine_sim.workspace = true
-rwgpuengine_render.workspace = true
-rwgpuengine_runtime.workspace = true
+# `rwgpu` draws every template's scenes, the open world's look among them (ADR 0037).
+rwgpuengine_render = { workspace = true, features = ["look"] }
+rwgpuengine_runtime = { workspace = true, features = ["look"] }
 
 [lints]
 workspace = true
