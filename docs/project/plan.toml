@@ -227,8 +227,11 @@ track = "E"
 title = "Game code in Rust"
 what = "The earlier step 7. Its interface is section 4.11 of the [open-world proposal](proposals/open-world.md): systems in named places of the step, for things on cells and free things alike."
 done_when = "A simulation the data rules cannot express, written and tested by a cold agent. Its first test stays people and carts on the roads of River Town."
-runs_on = "Opus, as the sub-session `game-code` (branch `game-code`)"
-state = "active"
+runs_on = "Opus"
+state = "done"
+done = "2026-12-06"
+measured = "River Town's people and carts as systems in Rust: its streets step in 23 µs, its slowest valley step unchanged at 129 µs; an edit of its code to its playtests passing natively and in wasm32 in 1.03 s; the 18 earlier playtests' state hashes unchanged; `rwgpu` 2,568,816 bytes, the CPU web module 702,512, the WebGPU download 856,252. Cold-agent run 11 passed: a forest fire in game code in 11 min 53 s."
+links = ["decisions/0034-game-code-in-rust.md", "experiments/2026-12-06-cold-agent-11.md"]
 
 [[piece]]
 id = "E7"
@@ -237,8 +240,7 @@ title = "The open-world template"
 what = "Nine pieces, E7.1 to E7.9, in section 7 of the [open-world proposal](proposals/open-world.md): free places, models as text, the look, physics, a district from text, traffic and people, people in parts and sound, the reference game, the cold-agent run. Its look is level 4 with six parts (Q33); what that changes in the pieces is in section 6 of [E9's report](proposals/open-world/realism.md) and section 8 of [E10's](proposals/open-world/realism-beyond-3.md)."
 done_when = "A cold agent builds the district from its spec."
 runs_on = "Opus"
-waits_for = "E6, by the order of work (Q32)"
-state = "waiting"
+state = "planned"
 
 [[piece]]
 id = "E8"
@@ -334,4 +336,4 @@ text = "**E5**, the open-world study, is done and approved point by point (Q21, 
 text = "**E9** and **E10**, levels of realism, are done: the owner chose level 4 with six parts (Q33)."
 
 [[order]]
-text = "**E6**, game code in Rust, now; then **E7** in its nine pieces, E7.1 to E7.9 (Q32). **E4** when the owner sets up the channel (Q22); **E8** as the owner orders it."
+text = "**E6**, game code in Rust, is done ([ADR 0034](decisions/0034-game-code-in-rust.md)); **E7** next, in its nine pieces, E7.1 to E7.9 (Q32). **E4** when the owner sets up the channel (Q22); **E8** as the owner orders it."

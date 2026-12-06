@@ -23,12 +23,12 @@ mean a working feature.
 
 | what is coming | state | piece of the plan | the studio leaves room for |
 |---|---|---|---|
-| Templates, one per kind of game | Decided | E2, E8 | a gallery by kind; a project knows its template |
-| Budgets that belong to a template | Decided | E2 | a budget view per project |
+| Templates, one per kind of game | Built for the grid builder; more decided | E2, E8 | a gallery by kind; a project knows its template |
+| Budgets that belong to a template | Built | E2 | a budget view per project |
 | Versions and releases of the engine | Planned | E3 | an engine manager; update prompts |
 | An intake for reports, with states | Planned | E4 | the state of each report, in the Engine screen |
 | Aids for playtests | Planned | E1 | recording a playtest; which rules are proven |
-| Game code in Rust | Planned | E6 | a build step; code in Changes; build problems |
+| Game code in Rust | Built | E6 | a build step; code in Changes; build problems |
 | Full 3D: an open world with good-looking graphics | Decided and approved; building starts with E6 | E6, E7 | files of models and sounds; a map; a look view |
 | More templates: strategy, city builder, car-building, children's | Decided as a direction | E8 | views that a kind of game brings with it |
 | Sound | Decided as a mechanism | with a template | a list of sound events; playback in the live view |
@@ -53,33 +53,37 @@ template's and not the engine's.
 | Car-building and simulation | Decided as a kind. Needs movement off the grid and physics. |
 | Open world in full 3D | Decided as a kind; its proposal approved on 2026-12-06. Building starts with E6. |
 
-**Planned shape (piece E2), a draft:**
+**Built (piece E2, [ADR 0033](../../decisions/0033-templates-and-their-budgets.md)).** A template is a
+folder of the engine's repository, `templates/NAME/`, with one file and its starter project; `rwgpu`
+holds them all.
 
 ```text
 rwgpu templates --json          lists the templates this engine has
-rwgpu new PATH --template NAME  starts a project from one
+rwgpu new PATH --template NAME  starts a project from one (with no --template, the default)
 ```
+
+What `rwgpu templates --json` says today, shortened:
 
 ```json
 {
   "command": "templates",
+  "default": "grid-builder",
   "templates": [
     {
       "name": "grid-builder",
-      "title": "Builder on a grid",
-      "kind": "planning-builder",
-      "summary": "Place buildings on a map of cells, within a budget, toward goals.",
-      "world": "grid",
-      "reference_games": ["tiny_town", "river_town"],
-      "parts": ["shapes-as-text", "placement-rules", "counts"],
-      "budgets": { "web_download_bytes": 1500000, "frame_us": 4000, "step_us": 2000 }
+      "kind": "A builder on a grid",
+      "about": "A 3D world of simple shapes on a grid of cells, ...",
+      "parts": ["grid", "shapes", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player", "game-code"],
+      "budgets": "grid-builder",
+      "reference_game": "examples/river_town",
+      "default": true,
+      "files": ["rwgpu.toml", "scenes/main.toml", "prefabs/player.toml", "...", "AGENTS.md"]
     }
   ]
 }
 ```
 
-Every name and number in that block is an illustration. What will hold: a list, a name per template, a
-kind, a line for people, what it is made of, its budgets, its reference game.
+The open-world template comes with piece E7; its budgets are decided (Q30).
 
 **The studio leaves room for:**
 
@@ -130,12 +134,16 @@ exercised.
 
 ## Game code in Rust
 
-**Planned (piece E6), after the study.** Today a game's rules are tables in text files. Rules that tables
-cannot express will be Rust code inside the project. This changes how a project feels more than any other
+**Built on 2026-12-06 (piece E6, [ADR 0034](../../decisions/0034-game-code-in-rust.md)).** A game's rules are
+tables in text files; rules that tables cannot express are Rust code inside the project: systems at named
+places of the step, in a crate that depends on the engine's crate `rwgpuengine`. `rwgpu new PATH --code`
+starts such a project; its own command (`cargo run -- test .` in its folder) plays every playtest natively
+and again in wasm32 and compares the states. A scene names the systems it runs, and `rwgpu` itself refuses
+such a scene (E0210) and says which command to use. This changes how a project feels more than any other
 item on this page:
 
-- A project gains source code, and with it a **build**: seconds or more, where today a change shows at
-  once.
+- A project gains source code, and with it a **build**: about 71 s the first time, then about a second
+  from an edit to its playtests passing, where a data change shows at once.
 - A build can fail. Its errors are the Rust compiler's, with a file and a line, and belong in Problems
   beside the engine's.
 - The machine needs the Rust toolchain. The engine's repository pins its version.

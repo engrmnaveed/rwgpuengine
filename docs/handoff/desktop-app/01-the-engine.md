@@ -172,9 +172,9 @@ can leave room.
 |---|---|
 | Each command starts the program anew. There is no long-running session to step, scrub and inspect. | Start `rwgpu` per call and measure it. On an Apple M5 Pro, with the start of the program included, `check` of River Town returns in 6 ms, `inspect` of a frame in 8 to 10 ms, and its seven playtests in about 120 ms. If scrubbing needs more, report it (part 3); the engine adds a session when a number says so. |
 | No MCP adapter. | The studio hosts the MCP server, built on the commands above (part 2). |
-| One starter, no choice of template. | "New project" offers one kind. The engine's piece E2 adds `rwgpu templates` and `rwgpu new --template`. |
+| One template so far, the grid builder (`rwgpu templates`). | "New project" offers the templates `rwgpu templates --json` lists; `rwgpu new PATH --template NAME`. |
 | No releases; the `engine` key of `rwgpu.toml` names a minor version ("0.1"), and `check` warns with W0205 when the running engine differs. | Keep the exact engine version per project in the studio's own file. E3 brings releases and the patch number. |
-| The world is cells. Shapes are written as text, with flat colours. No sound, no animation, no imported models, no physics. Game rules are data tables; game code in Rust comes later. | Show what exists. `rwgpu explain limits` prints the list an agent sees; show it to the user instead of a list of your own. |
+| The world is cells. Shapes are written as text, with flat colours. No sound, no animation, no imported models, no physics. Game rules are data tables, with game code in Rust for what tables cannot express (`rwgpu new --code`). | Show what exists. `rwgpu explain limits` prints the list an agent sees; show it to the user instead of a list of your own. |
 | Text on screen is basic Latin only. | The same. |
 | Touch works in the web player and has not been tried on a real device. | Nothing; the studio is a desktop app. |
 

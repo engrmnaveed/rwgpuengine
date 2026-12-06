@@ -87,6 +87,35 @@ question comes back with the measurement.
 
 **Blocks:** nothing. **Record:** [decisions/0033-templates-and-their-budgets.md](decisions/0033-templates-and-their-budgets.md).
 
+### Q35. People and carts in River Town's valley itself, and the bridge job checked along roads?
+
+River Town's people and carts are game code now (piece E6), shown in a scene of their own,
+`scenes/streets.toml`, a corner of the town already built. Its spec says they come "in this same town"
+(choice T3). Running the systems in the valley, where the player builds, changes every valley playtest's
+state hash and pictures, and a walker on a road may stand where a playtest's tap aims. With the road
+network, the Village's job "a bridge to the far bank" could also be checked exactly: the far bank reached
+along roads and bridges, where today it counts bridge cells.
+
+_Recommendation:_ **Yes, as a small piece on Opus.** It is what the spec asked for, and the town's stages read better with
+people in them. The valley's playtests get new numbers on purpose, each looked at, with the commit saying
+so; their pictures are looked at before they are replaced.
+
+**Blocks:** nothing. **Record:** [games/river-town.md](games/river-town.md).
+
+### Q36. How does a game outside the engine's repository depend on the engine?
+
+A game with code is a Rust crate that depends on one crate of the engine, `rwgpuengine` (ADR 0034).
+Inside the repository it uses a path; `rwgpu new --code --engine DIR` writes a path too. Outside, the
+choices are: a git dependency on the public repository's default branch (moves under the game at every
+merge), a git dependency on a tag (needs releases, Q25), or crates published on crates.io (needs an
+account of the owner's, and every engine crate published).
+
+_Recommendation:_ **A git dependency on a release's tag**, written by `rwgpu new --code` from the version it is, once E3
+makes releases (Q25). It needs no account and pins a game to a version, which the studio's update flow
+needs. Publishing on crates.io can come later, when the interface for game code has settled.
+
+**Blocks:** games with code outside the repository. **Record:** [decisions/0034-game-code-in-rust.md](decisions/0034-game-code-in-rust.md).
+
 ## Open, decided with later work
 
 ### Q5. Text rendering
