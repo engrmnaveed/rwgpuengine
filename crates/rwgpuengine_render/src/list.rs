@@ -139,6 +139,30 @@ pub struct RenderList {
     pub models: Vec<Model>,
 }
 
+impl RenderList {
+    /// Turn the parts of every model that has them (ADR 0036): each part
+    /// `pose` names, by its degrees about its pivot. The names no model has
+    /// are returned, so a command can say so.
+    pub fn pose(&mut self, pose: &crate::model::Pose) -> Vec<String> {
+        let pose = std::sync::Arc::new(pose.clone());
+        let mut seen = vec![false; pose.0.len()];
+        for m in &mut self.models {
+            let has = |name: &str| m.shapes.iter().any(|s| s.more().parts.iter().any(|p| &*p.name == name));
+            let mut any = false;
+            for (k, (name, _)) in pose.0.iter().enumerate() {
+                if has(name) {
+                    seen[k] = true;
+                    any = true;
+                }
+            }
+            if any {
+                m.pose = Some(pose.clone());
+            }
+        }
+        pose.0.iter().zip(seen).filter(|(_, s)| !s).map(|((n, _), _)| n.clone()).collect()
+    }
+}
+
 pub const LAYER_TILE: u8 = 1;
 pub const LAYER_FLAT_BLOCK: u8 = 2;
 pub const LIFT_SPRITE: u8 = 0;
@@ -228,7 +252,13 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
             };
             if !models.get(*slot as usize).is_some_and(fits) {
                 *slot = models.iter().position(fits).unwrap_or_else(|| {
-                    models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn, heading: None });
+                    models.push(Model {
+                        shapes: shapes.clone(),
+                        footprint: e.footprint,
+                        turn,
+                        heading: None,
+                        pose: None,
+                    });
                     models.len() - 1
                 }) as u32;
             }
@@ -275,7 +305,7 @@ fn free_thing(
         let heading = Some(f.heading);
         // In the order first met, as the models of things on cells are.
         let slot = *free_models.entry((n, e.footprint, f.heading.to_bits())).or_insert_with(|| {
-            models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn: 0, heading });
+            models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn: 0, heading, pose: None });
             models.len() - 1
         });
         let half = crate::model::free_half(e.footprint) as f32;

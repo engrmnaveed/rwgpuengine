@@ -50,6 +50,7 @@ mod free;
 mod generated;
 mod inputs;
 mod limits;
+mod models;
 mod pins;
 mod place;
 mod shapes;
@@ -60,6 +61,7 @@ use free::*;
 use generated::*;
 use inputs::*;
 use limits::*;
+use models::*;
 use pins::*;
 use place::*;
 use shapes::*;
@@ -167,7 +169,7 @@ fn record_hash(record: &str) -> String {
 
 fn examples() -> Vec<Case> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll"]
+    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog"]
         .iter()
         .map(|name| {
             let vfs = Vfs::from_dir(&root.join(name)).unwrap_or_else(|e| panic!("examples/{name}: {e}"));
@@ -221,6 +223,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(file_cases());
     v.extend(shape_cases());
     v.extend(turn_cases());
+    v.extend(model_cases());
     v.extend(place_cases());
     v.extend(free_cases());
     v.push(case("everything", everything()));

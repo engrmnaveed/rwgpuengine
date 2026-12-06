@@ -149,6 +149,10 @@ A thing in the world. Starts from an optional prefab; keys here override it (com
 | `counts` | table: prop = "prefab" | — | Props that count enabled copies of a prefab, kept up to date by the engine: `counts = { houses = "house" }` makes `houses` an integer prop equal to the number of enabled `house` entities (placed in the scene or spawned; an entity with `prefab = "house"` is a copy whatever keys it overrides). It changes when a copy is spawned, disabled or enabled again; the entity then emits `changed`, so labels, `when` conditions and `[[expect]] props` read it like any prop. `add`/`set` cannot change it. |
 | `allow` | ["W....", ...] | — | Warning codes that are intended for this entity and should not be reported, e.g. `["W0201"]` for deliberately stacked solids. Errors cannot be allowed. |
 | `shape` | [[shape]] | — | What it is built of: solids with flat colors, one `[[shape]]` table each (in a scene: `[[entity.shape]]`, or `shape = [{ ... }]`). A list here replaces the prefab's. |
+| `group` | [[group]] | — | Shapes written once and placed by name from the shape list, `[[group]]` each (in a scene: `[[entity.group]]`). They belong with the list they are placed from. |
+| `part` | [[part]] | — | Parts of the model that turn in a pose, `[[part]]` each: a pivot and the part each hangs from. |
+| `palettes` | [[color, ...], ...] | — | Colors that change from copy to copy: each palette a list of colors, as many in each; a shape's `paint` takes the color in its place of its copy's palette. |
+| `palette` | integer 0–31 | — | Which of the model's `palettes` this copy is painted with (0 is the first). Without it, the copies of a scene take them in turn, in the order the scene lists them. |
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. |
 | `at` | [x, y, z?] | — | Stands free, off the grid, at this point in metres [x, y] or [x, y, z] (ADR 0035): moved by game code, drawn at any `heading`, found by the cell index in every cell its body (`radius`) touches. Instead of `pos`. A free thing has no cell rules: no mover, patrol, wander, trigger, solid, pushable, tile or block, and no `turn`. |
 | `heading` | number -1000000–1000000 | `0` | A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. |
@@ -232,6 +236,10 @@ A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus
 | `counts` | table: prop = "prefab" | — | Props that count enabled copies of a prefab, kept up to date by the engine: `counts = { houses = "house" }` makes `houses` an integer prop equal to the number of enabled `house` entities (placed in the scene or spawned; an entity with `prefab = "house"` is a copy whatever keys it overrides). It changes when a copy is spawned, disabled or enabled again; the entity then emits `changed`, so labels, `when` conditions and `[[expect]] props` read it like any prop. `add`/`set` cannot change it. |
 | `allow` | ["W....", ...] | — | Warning codes that are intended for this entity and should not be reported, e.g. `["W0201"]` for deliberately stacked solids. Errors cannot be allowed. |
 | `shape` | [[shape]] | — | What it is built of: solids with flat colors, one `[[shape]]` table each (in a scene: `[[entity.shape]]`, or `shape = [{ ... }]`). A list here replaces the prefab's. |
+| `group` | [[group]] | — | Shapes written once and placed by name from the shape list, `[[group]]` each (in a scene: `[[entity.group]]`). They belong with the list they are placed from. |
+| `part` | [[part]] | — | Parts of the model that turn in a pose, `[[part]]` each: a pivot and the part each hangs from. |
+| `palettes` | [[color, ...], ...] | — | Colors that change from copy to copy: each palette a list of colors, as many in each; a shape's `paint` takes the color in its place of its copy's palette. |
+| `palette` | integer 0–31 | — | Which of the model's `palettes` this copy is painted with (0 is the first). Without it, the copies of a scene take them in turn, in the order the scene lists them. |
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns about the vertical, from +x toward +y (as a camera turned as far shows the world): its shapes turn about the middle of its footprint, and at 90 and 270 a `footprint = [w, h]` covers h cells along x and w along y. `pos` is always the covered cell with the lowest x and y. |
 | `heading` | number -1000000–1000000 | `0` | A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about the middle of its footprint. Only with `at`; a thing on cells turns with `turn`. |
 | `radius` | number 0–1000000 | `0.25` | A free thing's body: a circle of this radius in metres about `at`. The cell index enters it in every cell the circle touches, and "who is near" measures to its edge. Only with `at`. |
@@ -262,15 +270,28 @@ An isometric box filling the entity's cell (or its whole `footprint`). Left and 
 
 ### `[[shape]]`
 
-One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof on a 2 x 2 house 1.5 high. Shapes are drawn in list order and stay inside the footprint (W0208). Two shapes must not have upright sides in one plane that overlap (W0209).
+One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof on a 2 x 2 house 1.5 high. A prism's `outline` and a loft's `sections` are in cells from `at` too (metres where a cell is a metre), and their box is where they reach. Shapes are drawn in list order and stay inside the footprint (W0208). Two shapes must not have upright sides in one plane that overlap (W0209). A table with `group` places a `[[group]]` of the model instead of one solid.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `kind` | box \| roof \| wedge \| cylinder \| cone | **required** | `box`; `roof`: a gable roof, its ridge along x; `wedge`: a ramp or lean-to roof that rises toward +x; `cylinder` and `cone`: round, upright. |
+| `kind` | box \| roof \| wedge \| cylinder \| cone \| sphere \| prism \| capsule \| loft | — | `box`; `roof`: a gable roof, its ridge along x; `wedge`: a ramp or lean-to roof that rises toward +x; `cylinder` and `cone`: round, upright (a cone with `top` has a flat top); `sphere`: round all over; `capsule`: upright, with round ends; `prism`: an `outline` pushed through `depth` along y; `loft`: `sections` along x joined into one solid. Required unless the table places a `group`. |
 | `at` | [x, y, z?] | `[0, 0, 0]` | The corner of its box with the lowest x, y and z. |
-| `size` | [x, y, z] | **required** | The size of its box along x, y and z, in cells. |
+| `size` | [x, y, z] | — | The size of its box along x, y and z, in cells. Required for every kind but a prism and a loft, whose box is where their corners reach. |
 | `color` | color | `"#9aa0a6"` | Its color (no see-through colors). |
 | `turn` | 0 \| 90 \| 180 \| 270 | `0` | Quarter turns of the solid inside its box, from +x toward +y: at 90 a roof's ridge runs along y and a wedge rises toward +y, at 180 toward -x. |
+| `angle` | number -360–360 | `0` | Degrees the solid turns about `axis`, through the middle of its box, after `turn`: about z from +x toward +y, about x from +y toward +z, about y from +z toward +x. A wheel is a cylinder at 90 about x. |
+| `axis` | x \| y \| z | `"z"` | The axis `angle` turns the solid about. |
+| `top` | number 0–1 | `0` | A cone's flat top, as a part of its base: 0 is a point, 0.5 a top half as wide as the base. |
+| `outline` | [[a, b], ...] | — | A prism's corners `[x, z]` in cells from `at`, counter-clockwise seen from -y (x to the right, z up), with no edge crossing another. |
+| `depth` | number 0.001–64 | `1` | How far a prism's outline is pushed along +y. |
+| `sections` | [[x, [y, z], ...], ...] | — | A loft's sections along x: `[x, [y, z], [y, z], ...]` in cells from `at`, each with its corners counter-clockwise seen from -x (y to the left, z up) and as many in each. With `mirror = "y"`, corners that start and end on the middle of the footprint are half of each section, and the loft is one solid. |
+| `mirror` | x \| y \| xy | — | Draw it again reflected across the middle of the footprint: `x` swaps its low and high x, `y` its y, `xy` both, which is four copies. |
+| `repeat` | integer 1–64 | `1` | How many copies, each `step` from the last. |
+| `step` | [x, y, z?] | `[0, 0, 0]` | Where each copy of `repeat` is from the one before, in cells. |
+| `group` | name | — | Place the model's `[[group]]` of this name: its shapes, from `at`, with this table's `repeat`, `step`, `mirror` and `part`. |
+| `part` | name | — | The `[[part]]` it belongs to: it turns with that part in a pose. Without one it is the body's. |
+| `paint` | integer 0–31 | — | Take its color from each copy's palette: the color in this place of the list (0 is the first). The model needs `palettes`. |
+| `glass` | bool | `false` | Its material is glass. Drawn as its color until the look's piece. |
 
 ### `sprite`
 
@@ -468,6 +489,10 @@ single values are in the tables above.
 | characters in a name | 128 | load | E0209 | Characters in a name or in a key. A file with a longer one is not read past its schema check. |
 | tables in a playtest | 100000 | load | E0209 | `[[input]]`, `[[expect]]` and `[[shot]]` tables in one playtest. A longer playtest is not run. |
 | shapes in a list | 64 | load | E0209 | `[[shape]]` tables in one list, a prefab's or an entity's. A file with a longer list is not read past its schema check. |
+| shapes in a model | 512 | load | E0209 | Shapes one model is drawn with, once every `group` placed, every `repeat` and every `mirror` is counted. A model with more is not drawn. |
+| corners in a shape | 64 | load | E0209 | Corners in a prism's `outline`, sections in a loft's `sections`, and corners in one section. A file with more is not read past its schema check. |
+| groups, parts and palettes in a model | 32 | load | E0209 | `[[group]]` tables, `[[part]]` tables and `palettes` in one model, each counted apart, and colors in one palette. A file with more is not read past its schema check. |
+| groups inside groups | 4 | load | E0209 | Groups placed inside one another, counting the shape list as the first: a group that places itself, directly or through others, stops here. |
 | systems a scene runs | 32 | load | E0209 | Names in a scene's `systems`: the systems of game code that run in it. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
 | "did you mean" hints per file | 300 | load | — | Unknown names in one file (an entity, prefab, prop or terrain) that get a "did you mean": each is compared with every name there is. Past them, the hint says where the names are. Not an error. |
@@ -529,6 +554,20 @@ the footprint (W0208), and do not put two upright sides in one plane where they 
 chimney in from the wall, not flush with it. Every entity made from a prefab is drawn from the prefab's one
 list; `shape = [...]` on an entity replaces it. `rwgpu shot --json` lists an entity's shapes with the pixels
 each shows, and `rwgpu inspect` prints them under `shape`.
+
+**Models.** A list can also hold a `sphere`, a `capsule`, a cone with a flat top (`top = 0.5`), a `prism` (an
+`outline` of corners `[x, z]` in cells from `at`, pushed through `depth` along y) and a `loft` (`sections`
+along x: `[x, [y, z], ...]`); any shape turns by `angle` about `axis` ("x", "y" or "z"), through its box's
+middle (a wheel: a cylinder at 90 about x). Write a thing once and place it again: `mirror = "y"` draws a
+shape again reflected across the middle of the footprint, `repeat = 4` with `step = [1.5, 0, 0]` draws it
+four times, and a `[[group]]` of shapes is placed by `group = "window"` on a `[[shape]]`, with its own `at`,
+`repeat` and `mirror`. Colors that change from copy to copy: `palettes = [["#c03030", "#202020"], ...]` beside
+the list, `paint = 0` on a shape (its place in the palette), and copies take the palettes in turn (or say
+`palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs
+from, a shape says `part = "leg_l"`, and `rwgpu shot --pose leg_l=30,leg_r=-30` shows them turned (the world
+does not change; nothing animates them yet). `glass = true` marks a material as glass; it is drawn as its
+color. `examples/model_catalog` in the engine's repository has a car, a house, a tree, a lamp and a person
+written this way.
 
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of

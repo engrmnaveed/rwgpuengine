@@ -74,6 +74,13 @@ pub enum Ty {
     OneOrUpTo(&'static Spec, &'static limits::Limit),
     /// Inline list of tables: `[{ ... }, { ... }]`.
     List(&'static Spec),
+    /// Corners `[a, b]`: three or more, at most the limit's (E0209 beyond it).
+    Points(&'static limits::Limit),
+    /// A loft's sections: two or more `[x, [y, z], [y, z], ...]`, each with as
+    /// many corners (three or more); sections and corners up to the limit.
+    Sections(&'static limits::Limit),
+    /// Palettes: lists of colors, as many in each; lists and colors up to the limit.
+    Palettes(&'static limits::Limit),
 }
 
 /// One key of a table.
@@ -136,7 +143,11 @@ pub const EVENT_KINDS: &[&str] = &[
 ];
 pub const SPRITE_SHAPES: &[&str] = &["circle", "rect", "diamond"];
 /// The solids a `[[shape]]` can be.
-pub const SHAPE_KINDS: &[&str] = &["box", "roof", "wedge", "cylinder", "cone"];
+pub const SHAPE_KINDS: &[&str] = &["box", "roof", "wedge", "cylinder", "cone", "sphere", "prism", "capsule", "loft"];
+/// The axes a shape turns about and a part swings about.
+pub const AXES: &[&str] = &["x", "y", "z"];
+/// Which ways a shape is drawn again, reflected across the middle of its footprint.
+pub const MIRRORS: &[&str] = &["x", "y", "xy"];
 pub const PATROL_MODES: &[&str] = &["loop", "pingpong"];
 /// Why a move was refused (the `reason` of `blocked` events).
 pub const BLOCK_REASONS: &[&str] =
@@ -414,6 +425,10 @@ pub static ENTITY: Spec = Spec {
         F_COUNTS,
         F_ALLOW,
         F_SHAPE,
+        F_GROUP,
+        F_PART,
+        F_PALETTES,
+        F_PALETTE,
         F_TURN,
         opt(
             "at",
@@ -472,6 +487,10 @@ pub static PREFAB_FILE: Spec = Spec {
         F_COUNTS,
         F_ALLOW,
         F_SHAPE,
+        F_GROUP,
+        F_PART,
+        F_PALETTES,
+        F_PALETTE,
         F_TURN,
         F_HEADING,
         F_RADIUS,
@@ -590,6 +609,37 @@ const F_SHAPE: Field = opt(
      or `shape = [{ ... }]`). A list here replaces the prefab's.",
 );
 
+const F_GROUP: Field = opt(
+    "group",
+    Ty::TablesUpTo(&GROUP, &limits::MODEL_TABLES),
+    None,
+    "Shapes written once and placed by name from the shape list, `[[group]]` each (in a scene: \
+     `[[entity.group]]`). They belong with the list they are placed from.",
+);
+
+const F_PART: Field = opt(
+    "part",
+    Ty::TablesUpTo(&PART, &limits::MODEL_TABLES),
+    None,
+    "Parts of the model that turn in a pose, `[[part]]` each: a pivot and the part each hangs from.",
+);
+
+const F_PALETTES: Field = opt(
+    "palettes",
+    Ty::Palettes(&limits::MODEL_TABLES),
+    None,
+    "Colors that change from copy to copy: each palette a list of colors, as many in each; a shape's `paint` \
+     takes the color in its place of its copy's palette.",
+);
+
+const F_PALETTE: Field = opt(
+    "palette",
+    Ty::Int { min: 0, max: 31 },
+    None,
+    "Which of the model's `palettes` this copy is painted with (0 is the first). Without it, the copies of a \
+     scene take them in turn, in the order the scene lists them.",
+);
+
 const F_TURN: Field = opt(
     "turn",
     Ty::Turn,
@@ -627,18 +677,29 @@ pub static SHAPE: Spec = Spec {
         "One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat \
           color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner \
           (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof \
-          on a 2 x 2 house 1.5 high. Shapes are drawn in list order and stay inside the footprint (W0208). Two \
-          shapes must not have upright sides in one plane that overlap (W0209).",
+          on a 2 x 2 house 1.5 high. A prism's `outline` and a loft's `sections` are in cells from `at` too (metres \
+          where a cell is a metre), and their box is where they reach. Shapes are drawn in list order and stay \
+          inside the footprint (W0208). Two shapes must not have upright sides in one plane that overlap (W0209). \
+          A table with `group` places a `[[group]]` of the model instead of one solid.",
     ),
     fields: &[
-        req(
+        opt(
             "kind",
             Ty::Enum(SHAPE_KINDS),
+            None,
             "`box`; `roof`: a gable roof, its ridge along x; `wedge`: a ramp or lean-to roof that rises toward +x; \
-             `cylinder` and `cone`: round, upright.",
+             `cylinder` and `cone`: round, upright (a cone with `top` has a flat top); `sphere`: round all over; \
+             `capsule`: upright, with round ends; `prism`: an `outline` pushed through `depth` along y; `loft`: \
+             `sections` along x joined into one solid. Required unless the table places a `group`.",
         ),
         opt("at", Ty::Pos, Some("[0, 0, 0]"), "The corner of its box with the lowest x, y and z."),
-        req("size", Ty::Size3 { max: 64.0 }, "The size of its box along x, y and z, in cells."),
+        opt(
+            "size",
+            Ty::Size3 { max: 64.0 },
+            None,
+            "The size of its box along x, y and z, in cells. Required for every kind but a prism and a loft, whose \
+             box is where their corners reach.",
+        ),
         opt("color", Ty::Color, Some("\"#9aa0a6\""), "Its color (no see-through colors)."),
         opt(
             "turn",
@@ -646,6 +707,100 @@ pub static SHAPE: Spec = Spec {
             Some("0"),
             "Quarter turns of the solid inside its box, from +x toward +y: at 90 a roof's ridge runs along y and \
              a wedge rises toward +y, at 180 toward -x.",
+        ),
+        opt(
+            "angle",
+            Ty::Num { min: -360.0, max: 360.0 },
+            Some("0"),
+            "Degrees the solid turns about `axis`, through the middle of its box, after `turn`: about z from +x \
+             toward +y, about x from +y toward +z, about y from +z toward +x. A wheel is a cylinder at 90 about x.",
+        ),
+        opt("axis", Ty::Enum(AXES), Some("\"z\""), "The axis `angle` turns the solid about."),
+        opt(
+            "top",
+            Ty::Num { min: 0.0, max: 1.0 },
+            Some("0"),
+            "A cone's flat top, as a part of its base: 0 is a point, 0.5 a top half as wide as the base.",
+        ),
+        opt(
+            "outline",
+            Ty::Points(&limits::CORNERS_IN_A_SHAPE),
+            None,
+            "A prism's corners `[x, z]` in cells from `at`, counter-clockwise seen from -y (x to the right, z up), \
+             with no edge crossing another.",
+        ),
+        opt("depth", Ty::Num { min: 0.001, max: 64.0 }, Some("1"), "How far a prism's outline is pushed along +y."),
+        opt(
+            "sections",
+            Ty::Sections(&limits::CORNERS_IN_A_SHAPE),
+            None,
+            "A loft's sections along x: `[x, [y, z], [y, z], ...]` in cells from `at`, each with its corners \
+             counter-clockwise seen from -x (y to the left, z up) and as many in each. With `mirror = \"y\"`, \
+             corners that start and end on the middle of the footprint are half of each section, and the loft is \
+             one solid.",
+        ),
+        opt(
+            "mirror",
+            Ty::Enum(MIRRORS),
+            None,
+            "Draw it again reflected across the middle of the footprint: `x` swaps its low and high x, `y` its y, \
+             `xy` both, which is four copies.",
+        ),
+        opt("repeat", Ty::Int { min: 1, max: 64 }, Some("1"), "How many copies, each `step` from the last."),
+        opt("step", Ty::Pos, Some("[0, 0, 0]"), "Where each copy of `repeat` is from the one before, in cells."),
+        opt(
+            "group",
+            Ty::Name,
+            None,
+            "Place the model's `[[group]]` of this name: its shapes, from `at`, with this table's `repeat`, \
+             `step`, `mirror` and `part`.",
+        ),
+        opt(
+            "part",
+            Ty::Name,
+            None,
+            "The `[[part]]` it belongs to: it turns with that part in a pose. Without one it is the body's.",
+        ),
+        opt(
+            "paint",
+            Ty::Int { min: 0, max: 31 },
+            None,
+            "Take its color from each copy's palette: the color in this place of the list (0 is the first). The \
+             model needs `palettes`.",
+        ),
+        opt("glass", Ty::Bool, Some("false"), "Its material is glass. Drawn as its color until the look's piece."),
+    ],
+};
+
+pub static GROUP: Spec = Spec {
+    id: "group",
+    title: "[[group]]",
+    doc: cli_text(
+        "Shapes written once and placed several times: a `[[shape]]` with `group = \"name\"` places them, from its \
+          `at`. A group can place other groups.",
+    ),
+    fields: &[
+        req("name", Ty::Name, "Its name, as a shape's `group` says it."),
+        req("shape", Ty::TablesUpTo(&SHAPE, &limits::SHAPES_IN_A_LIST), "Its shapes, `[[group.shape]]` each."),
+    ],
+};
+
+pub static PART: Spec = Spec {
+    id: "part",
+    title: "[[part]]",
+    doc: cli_text(
+        "A part of a model that turns in a pose (`rwgpu shot --pose`): the shapes that name it turn about its \
+          `pivot`, and so does every part that hangs from it.",
+    ),
+    fields: &[
+        req("name", Ty::Name, "Its name, as a shape's `part` and a pose say it."),
+        opt("pivot", Ty::Pos, Some("[0, 0, 0]"), "The point it turns about, in cells from the entity's corner."),
+        opt("parent", Ty::Name, None, "The part it hangs from; without one it hangs from the body."),
+        opt(
+            "axis",
+            Ty::Enum(AXES),
+            Some("\"y\""),
+            "The axis it turns about in a pose: a leg or an arm that swings forward along x turns about y.",
         ),
     ],
 };
@@ -1196,6 +1351,8 @@ pub static ALL_SPECS: &[&Spec] = &[
     &TILE,
     &BLOCK,
     &SHAPE,
+    &GROUP,
+    &PART,
     &SPRITE,
     &MOVER,
     &PATROL,
@@ -1268,6 +1425,9 @@ impl Ty {
             Ty::Tables(spec) | Ty::TablesUpTo(spec, _) => format!("an array of tables ({})", spec.title),
             Ty::OneOrUpTo(spec, _) => format!("a table or a list of tables ({})", spec.title),
             Ty::List(spec) => format!("a list of inline tables like [{{ ... }}] ({})", spec.title),
+            Ty::Points(_) => "a list of three or more corners like [[0, 0], [2, 0], [1, 1]]".into(),
+            Ty::Sections(_) => "a list of two or more sections like [0, [0, 0], [1, 0], [0, 1]]".into(),
+            Ty::Palettes(_) => "a list of palettes like [[\"#c03030\", \"#202020\"]]".into(),
         }
     }
 
@@ -1301,6 +1461,9 @@ impl Ty {
             Ty::Tables(spec) | Ty::TablesUpTo(spec, _) => format!("[[{}]]", spec.title.trim_matches(['[', ']'])),
             Ty::OneOrUpTo(spec, _) => format!("table: {} \\| [{{ {} }}, ...]", spec.id, spec.id),
             Ty::List(spec) => format!("[{{ {} }}, ...]", spec.id),
+            Ty::Points(_) => "[[a, b], ...]".into(),
+            Ty::Sections(_) => "[[x, [y, z], ...], ...]".into(),
+            Ty::Palettes(_) => "[[color, ...], ...]".into(),
         }
     }
 }
@@ -1625,6 +1788,73 @@ impl Checker<'_> {
                 }
                 _ => true,
             },
+            Ty::Points(limit) | Ty::Sections(limit) | Ty::Palettes(limit) => {
+                let Some(items) = node.as_array() else { return wrong_type(self) };
+                let num = |n: &Node| n.as_num().is_some_and(f64::is_finite);
+                let pair = |n: &Node| matches!(n.as_array(), Some([a, b]) if num(a) && num(b));
+                // How many corners (or colors) each item has; `None` for an item of the wrong form.
+                let counts: Option<Vec<usize>> = items
+                    .iter()
+                    .map(|i| match ty {
+                        Ty::Points(_) => pair(i).then_some(1),
+                        Ty::Sections(_) => match i.as_array()? {
+                            [x, ring @ ..] if num(x) && ring.iter().all(pair) => Some(ring.len()),
+                            _ => None,
+                        },
+                        _ => {
+                            let colors = i.as_array()?;
+                            colors.iter().all(|c| c.as_str().is_some()).then_some(colors.len())
+                        }
+                    })
+                    .collect();
+                let Some(counts) = counts else { return wrong_type(self) };
+                let most = limit.get();
+                let longest = counts.iter().copied().max().unwrap_or(0);
+                let what = match ty {
+                    Ty::Points(_) => "corners",
+                    Ty::Sections(_) => "sections or corners in a section",
+                    _ => "palettes or colors in a palette",
+                };
+                if items.len() > most || (!matches!(ty, Ty::Points(_)) && longest > most) {
+                    self.error(
+                        Diagnostic::new(
+                            &codes::TOO_LARGE,
+                            format!("this `{label}` has more {what} than a shape can have ({})", limit.value),
+                        )
+                        .at(self.src, node.span)
+                        .hint("use fewer, or split the solid into two shapes"),
+                    );
+                    return false;
+                }
+                let even = counts.iter().all(|n| *n == counts[0]);
+                let bad = match ty {
+                    Ty::Points(_) => (items.len() < 3).then_some("three corners or more"),
+                    Ty::Sections(_) => (items.len() < 2 || counts[0] < 3 || !even)
+                        .then_some("two sections or more, each with as many corners, three or more"),
+                    _ => (items.is_empty() || counts[0] == 0 || !even)
+                        .then_some("one palette or more, each with as many colors"),
+                };
+                if let Some(bad) = bad {
+                    return invalid(self, format!("`{label}` needs {bad}, found {}", node.preview()), None);
+                }
+                if let Ty::Palettes(_) = ty {
+                    for c in items.iter().flat_map(|i| i.as_array().unwrap_or(&[])) {
+                        let color = c.as_str().and_then(Rgba::parse_hex);
+                        if color.is_none_or(|c| c.a < 255) {
+                            self.error(
+                                Diagnostic::new(
+                                    &codes::INVALID_VALUE,
+                                    format!("`{label}` holds {}, not a color a shape can have", c.preview()),
+                                )
+                                .at(self.src, c.span)
+                                .hint("write each as \"#rrggbb\", with nothing see-through"),
+                            );
+                            return false;
+                        }
+                    }
+                }
+                true
+            }
             Ty::Table(spec) => match node.as_table() {
                 None => wrong_type(self),
                 Some(t) => self.table(t, spec, node.span),
@@ -1947,6 +2177,36 @@ fn ty_schema(ty: &Ty) -> Json {
         Ty::OneOrUpTo(spec, limit) => {
             Json::object().with("anyOf", vec![table_schema(spec), ty_schema(&Ty::TablesUpTo(spec, limit))])
         }
+        Ty::Points(limit) => Json::object()
+            .with("type", "array")
+            .with("items", num_array("number", 2, 2))
+            .with("minItems", 3)
+            .with("maxItems", limit.value),
+        Ty::Sections(limit) => Json::object()
+            .with("type", "array")
+            .with(
+                "items",
+                Json::object()
+                    .with("type", "array")
+                    .with("prefixItems", vec![Json::object().with("type", "number")])
+                    .with("items", num_array("number", 2, 2))
+                    .with("minItems", 4)
+                    .with("maxItems", limit.value + 1),
+            )
+            .with("minItems", 2)
+            .with("maxItems", limit.value),
+        Ty::Palettes(limit) => Json::object()
+            .with("type", "array")
+            .with(
+                "items",
+                Json::object()
+                    .with("type", "array")
+                    .with("items", ty_schema(&Ty::Color))
+                    .with("minItems", 1)
+                    .with("maxItems", limit.value),
+            )
+            .with("minItems", 1)
+            .with("maxItems", limit.value),
     }
 }
 

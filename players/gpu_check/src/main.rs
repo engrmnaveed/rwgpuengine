@@ -409,8 +409,12 @@ fn run() -> Result<bool, String> {
     println!("adapter: {}", describe(&gpu.info));
     let mut scenes = match a.random {
         0 => scenes::all(&root())?,
-        // As many of boxes, tiles and cards, and as many of shapes.
-        n => (1..=n).map(scenes::random).chain((1..=n).map(scenes::random_shapes)).collect::<Result<Vec<_>, _>>()?,
+        // As many of boxes, tiles and cards, as many of shapes, and as many of models.
+        n => (1..=n)
+            .map(scenes::random)
+            .chain((1..=n).map(scenes::random_shapes))
+            .chain((1..=n).map(scenes::random_models))
+            .collect::<Result<Vec<_>, _>>()?,
     };
     if let Some(only) = &a.only {
         scenes.retain(|s| s.name.contains(only.as_str()));

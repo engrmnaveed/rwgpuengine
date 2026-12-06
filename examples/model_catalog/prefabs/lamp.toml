@@ -1,0 +1,63 @@
+# A street lamp, about 6 m tall, its arm reaching 2 m over the road (+x).
+# Run A's lamp (docs/proposals/open-world/records/text-models/lamp.toml) in the
+# engine's model text, as it was written: measured from the footprint's corner,
+# its turned shapes at an `angle`; the look's keys are E7.3's.
+footprint = [3, 1]
+
+[[shape]]
+kind = "cylinder"
+at = [0.26, 0.26, 0]
+size = [0.48, 0.48, 0.06]
+color = "#2b3437"
+
+[[shape]]
+kind = "cylinder"
+at = [0.35, 0.35, 0]
+size = [0.3, 0.3, 1.1]
+color = "#2f3a3d"
+
+[[shape]]
+kind = "cone"
+at = [0.35, 0.35, 1.1]
+size = [0.3, 0.3, 0.5]
+color = "#2f3a3d"
+
+[[shape]]
+kind = "cylinder"
+at = [0.425, 0.425, 0]
+size = [0.15, 0.15, 5.6]
+color = "#2f3a3d"
+
+[[shape]]
+kind = "sphere"
+at = [0.41, 0.41, 5.5]
+size = [0.18, 0.18, 0.18]
+color = "#2f3a3d"
+
+[[shape]]
+kind = "cylinder"
+at = [0.883, 0.45, 5.3]
+size = [0.1, 0.1, 1]
+angle = 60
+axis = "y"
+color = "#2f3a3d"
+
+[[shape]]
+kind = "cylinder"
+at = [1.6, 0.45, 5.67]
+size = [0.1, 0.1, 0.72]
+angle = 90
+axis = "y"
+color = "#2f3a3d"
+
+[[shape]]
+kind = "sphere"
+at = [1.75, 0.31, 5.92]
+size = [0.82, 0.38, 0.2]
+color = "#2b3437"
+
+[[shape]]
+kind = "sphere"
+at = [1.9, 0.36, 5.87]
+size = [0.58, 0.28, 0.13]
+color = "#fff1c4"

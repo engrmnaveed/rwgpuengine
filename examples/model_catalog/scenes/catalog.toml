@@ -1,0 +1,72 @@
+[scene]
+name = "catalog"
+doc = "Run A's five models written as text (a house, cars, a tree, a street lamp, people), copies painted from their palettes, one car and one person free at an angle, and a row of every kind a shape can be."
+
+[camera]
+zoom = 0.5
+center = [14.5, 7]
+
+[ground]
+size = [32, 18]
+color = "#5f7f4f"
+
+[[entity]]
+name = "house"
+prefab = "house"
+pos = [1, 1]
+
+[[entity]]
+name = "tree"
+prefab = "tree"
+pos = [26, 1]
+
+[[entity]]
+name = "lamp"
+prefab = "lamp"
+pos = [13, 7]
+
+# Four cars: each copy takes the next palette, in the order they are listed.
+[[entity]]
+cells = [[14, 1], [20, 1], [14, 4]]
+prefab = "car"
+
+[[entity]]
+name = "parked"
+prefab = "car"
+at = [22.5, 6]
+heading = 30
+radius = 2.3
+
+# Five people: four in a row, painted in turn, and one free, turned to the street.
+[[entity]]
+cells = [[17, 8], [18, 8], [19, 8], [20, 8]]
+prefab = "person"
+
+[[entity]]
+name = "walker"
+prefab = "person"
+at = [23.5, 9.5]
+heading = 135
+
+# Every kind a shape can be, from the left: a box, a roof, a wedge, a cylinder,
+# a cone, a cone with a flat top, a sphere, a capsule, a prism with a notch, a
+# loft made whole by its mirror, and a box at an angle about each axis.
+[[entity]]
+name = "kinds"
+pos = [1, 13]
+footprint = [28, 2]
+shape = [
+    { kind = "box", at = [0.25, 0.25, 0], size = [1.5, 1.5, 1.5], color = "#c8b088" },
+    { kind = "roof", at = [2.25, 0.25, 0], size = [1.5, 1.5, 1], color = "#b5523b" },
+    { kind = "wedge", at = [4.25, 0.25, 0], size = [1.5, 1.5, 1], color = "#8a7a5a" },
+    { kind = "cylinder", at = [6.25, 0.25, 0], size = [1.5, 1.5, 1.5], color = "#9aa0a6" },
+    { kind = "cone", at = [8.25, 0.25, 0], size = [1.5, 1.5, 1.75], color = "#3f8a3f" },
+    { kind = "cone", at = [10.25, 0.25, 0], size = [1.5, 1.5, 1.25], top = 0.5, color = "#5a6ea0" },
+    { kind = "sphere", at = [12.25, 0.25, 0], size = [1.5, 1.5, 1.5], color = "#c04848" },
+    { kind = "capsule", at = [14.5, 0.5, 0], size = [1, 1, 2], color = "#d0a040" },
+    { kind = "prism", at = [16.25, 0.25, 0], outline = [[0, 0], [1.5, 0], [1.5, 1.5], [1, 1.5], [1, 0.5], [0.5, 0.5], [0.5, 1.5], [0, 1.5]], depth = 1.5, color = "#6a8ac0" },
+    { kind = "loft", at = [18.25, 1, 0], sections = [[0, [0, 0], [0.4, 0], [0.5, 0.6], [0, 0.8]], [0.75, [0, 0], [0.75, 0], [0.75, 1.2], [0, 1.5]], [1.5, [0, 0], [0.3, 0], [0.4, 0.5], [0, 0.6]]], mirror = "y", color = "#a06a3a" },
+    { kind = "box", at = [20.5, 0.5, 0], size = [1, 1, 1], angle = 30, color = "#b0a040" },
+    { kind = "box", at = [22.5, 0.5, 0.25], size = [1, 1, 1], angle = 30, axis = "x", color = "#40a0a0" },
+    { kind = "box", at = [24.5, 0.5, 0.25], size = [1, 1, 1], angle = 30, axis = "y", color = "#a040a0" },
+]

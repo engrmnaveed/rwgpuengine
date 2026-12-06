@@ -329,6 +329,58 @@ pub const SHAPES_IN_A_LIST: Limit = Limit {
     ),
 };
 
+/// Shapes in one model once its groups, repeats and mirrors are counted:
+/// every one is baked into faces for each copy's turn or heading.
+pub const SHAPES_IN_A_MODEL: Limit = Limit {
+    name: "shapes in a model",
+    value: 512,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Shapes one model is drawn with, once every `group` placed, every `repeat` and every `mirror` is counted. \
+          A model with more is not drawn.",
+    ),
+};
+
+/// Corners in a prism's outline, sections in a loft, and corners in one of
+/// a loft's sections.
+pub const CORNERS_IN_A_SHAPE: Limit = Limit {
+    name: "corners in a shape",
+    value: 64,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Corners in a prism's `outline`, sections in a loft's `sections`, and corners in one section. A file with \
+          more is not read past its schema check.",
+    ),
+};
+
+/// `[[group]]` tables, `[[part]]` tables and palettes in one model, and
+/// colors in one palette.
+pub const MODEL_TABLES: Limit = Limit {
+    name: "groups, parts and palettes in a model",
+    value: 32,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "`[[group]]` tables, `[[part]]` tables and `palettes` in one model, each counted apart, and colors in one \
+          palette. A file with more is not read past its schema check.",
+    ),
+};
+
+/// Groups placed inside one another: a group that places itself, directly or
+/// through others, stops here.
+pub const GROUP_DEPTH: Limit = Limit {
+    name: "groups inside groups",
+    value: 4,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Groups placed inside one another, counting the shape list as the first: a group that places itself, \
+          directly or through others, stops here.",
+    ),
+};
+
 /// Rules in one prefab's `place`, and names in one of its lists: every rule
 /// and name is looked at for each cell beside a copy at every spawn.
 pub const PLACE_RULES: Limit = Limit {
@@ -369,6 +421,10 @@ pub const ALL: &[&Limit] = &[
     &NAME_CHARS,
     &PLAYTEST_TABLES,
     &SHAPES_IN_A_LIST,
+    &SHAPES_IN_A_MODEL,
+    &CORNERS_IN_A_SHAPE,
+    &MODEL_TABLES,
+    &GROUP_DEPTH,
     &SCENE_SYSTEMS,
     &PLACE_RULES,
     &HINTS_PER_FILE,

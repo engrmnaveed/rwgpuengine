@@ -59,6 +59,8 @@ opt-level = 2
 [profile.release]
 debug = false
 strip = true
+# One unit: `rwgpu` 10.6 % smaller on macOS, no budget's time slower (ADR 0036).
+codegen-units = 1
 
 # Browser build (cargo xtask web): size-first, except the hot path
 # (ADR 0017). Measured on Tiny Town (640x480, browser): "s" 674,719 bytes and

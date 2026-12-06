@@ -208,6 +208,20 @@ chimney in from the wall, not flush with it. Every entity made from a prefab is 
 list; `shape = [...]` on an entity replaces it. `rwgpu shot --json` lists an entity's shapes with the pixels
 each shows, and `rwgpu inspect` prints them under `shape`.
 
+**Models.** A list can also hold a `sphere`, a `capsule`, a cone with a flat top (`top = 0.5`), a `prism` (an
+`outline` of corners `[x, z]` in cells from `at`, pushed through `depth` along y) and a `loft` (`sections`
+along x: `[x, [y, z], ...]`); any shape turns by `angle` about `axis` ("x", "y" or "z"), through its box's
+middle (a wheel: a cylinder at 90 about x). Write a thing once and place it again: `mirror = "y"` draws a
+shape again reflected across the middle of the footprint, `repeat = 4` with `step = [1.5, 0, 0]` draws it
+four times, and a `[[group]]` of shapes is placed by `group = "window"` on a `[[shape]]`, with its own `at`,
+`repeat` and `mirror`. Colors that change from copy to copy: `palettes = [["#c03030", "#202020"], ...]` beside
+the list, `paint = 0` on a shape (its place in the palette), and copies take the palettes in turn (or say
+`palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs
+from, a shape says `part = "leg_l"`, and `rwgpu shot --pose leg_l=30,leg_r=-30` shows them turned (the world
+does not change; nothing animates them yet). `glass = true` marks a material as glass; it is drawn as its
+color. `examples/model_catalog` in the engine's repository has a car, a house, a tree, a lamp and a person
+written this way.
+
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of
 the cells it covers, and the footprint turns with it: `footprint = [2, 3]` covers 3 cells along x and 2 along
@@ -839,8 +853,9 @@ with placement rules and a price, `cost`; `from_prefab` wires every copy), sever
 (`actions = [...]`),
 removing what the player taps (`disable` the copy:
 it disappears and frees its cells), counting copies of a prefab (`counts`), and saying why a placement was
-refused (the ground emits `refused` with the reason). Buildings made of solids written as text (`[[shape]]`),
-turned in quarter turns, footprint and all (`turn`; a `spawn` reads it from a prop), and placed by terrain
+refused (the ground emits `refused` with the reason). Buildings, cars and people made of solids written as
+text (`[[shape]]`: grouped, mirrored, repeated, painted per copy, with parts a pose turns), turned in quarter
+turns, footprint and all (`turn`; a `spawn` reads it from a prop), and placed by terrain
 and by what is beside them (`place`). Things that stand free, off the grid, at any point and heading, which
 game code moves (`at`, `heading`). See the Recipes.
 
@@ -851,7 +866,7 @@ game code moves (`at`, `heading`). See the Recipes.
 | **Several independently controlled characters** (two players, co-op, switching characters, two people standing on plates at once) | Every enabled `mover` responds to the same input, so they move together. Use one mover; other characters are patrols or wanderers. Holding several plates at once is supported without characters: push crates onto them (`pushable`). |
 | **Pulling, lifting, or pushing several crates in a row** | A mover pushes one `pushable` one cell; a crate with another crate behind it does not move (reason `push`). |
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
-| **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`), flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
+| **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `loft`, at any `angle`), grouped, mirrored and repeated, painted per copy from `palettes`, with `[[part]]`s that `rwgpu shot --pose` turns (shown, not animated); flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
 | **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. Game code does the same: `enable(id, false)`, then `spawn` the other look's prefab on its cell (a new entity, without the old one's name). |
 | **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
 | **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path, or any rule that asks where things are, is game code's: see "Game code in Rust" (the road network answers the way along roads, `copy_on` what stands on a cell). |

@@ -66,12 +66,31 @@ pub fn entity_json(world: &World, e: &Entity) -> Json {
         let shapes: Vec<Json> = list
             .iter()
             .map(|s| {
-                Json::object()
+                let mut j = Json::object()
                     .with("kind", s.kind.name())
                     .with("at", vec_json(&s.at))
                     .with("size", vec_json(&s.size))
                     .with("color", s.color.to_hex())
-                    .with("turn", s.turn as u32 * 90)
+                    .with("turn", s.turn as u32 * 90);
+                // What ADR 0036 added, only where a shape has it: as counted out, a solid each.
+                let m = s.more();
+                if m.angle != 0.0 {
+                    j.set("angle", num(m.angle));
+                    j.set("axis", rwgpuengine_data::schema::AXES[m.axis as usize]);
+                }
+                if m.top != 0.0 {
+                    j.set("top", num(m.top));
+                }
+                if m.mirror != 0 {
+                    j.set("mirror", rwgpuengine_data::schema::MIRRORS[usize::from(m.mirror) - 1]);
+                }
+                if m.glass {
+                    j.set("glass", true);
+                }
+                if let Some(part) = m.parts.first() {
+                    j.set("part", &*part.name);
+                }
+                j
             })
             .collect();
         j.set("shape", shapes);

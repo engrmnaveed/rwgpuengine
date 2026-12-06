@@ -1,0 +1,14 @@
+# model_catalog — models written as text (ADR 0036): the five things of the
+# open-world study's asset run A (a car, a house, a tree, a street lamp and a
+# person), written again with groups, mirrors, palettes and parts, and a row of
+# every kind a shape can be. `rwgpu shot --pose leg_l=30,leg_r=-30` turns the
+# people's legs. It is a catalog, not a game.
+[project]
+name = "model-catalog"
+engine = "0.1"
+main_scene = "scenes/catalog.toml"
+
+[display]
+width = 960
+height = 540
+background = "#243042"

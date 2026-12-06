@@ -7,6 +7,7 @@
 //! - [`node`]: span-preserving document tree (TOML parsed by `toml_edit`).
 //! - [`schema`]: the format registry: validation, defaults, JSON Schema, docs.
 //! - [`defs`]: typed definitions the simulation is built from.
+//! - [`shapes`]: a model's shape list counted out into solids (ADR 0036).
 //! - [`load`]: the virtual file set, loaders and `check_project`.
 //! - [`template`]: a template's file (ADR 0033), read by `rwgpu` and the gate.
 
@@ -14,6 +15,7 @@ pub mod defs;
 pub mod load;
 pub mod node;
 pub mod schema;
+pub mod shapes;
 pub mod template;
 
 pub use defs::*;

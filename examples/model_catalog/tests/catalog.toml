@@ -1,0 +1,31 @@
+[test]
+doc = "The catalog of models written as text: run A's five models and every kind of shape, pinned as a picture in each view."
+scene = "scenes/catalog.toml"
+frames = 2
+
+# The whole catalog as the scene starts: the isometric view.
+[[shot]]
+frame = 0
+reference = "tests/refs/catalog_iso.png"
+
+# In perspective, closer, from the street.
+[[input]]
+frame = 0
+camera = { view = "perspective", zoom = 0.8, turn = 15 }
+
+[[shot]]
+frame = 1
+reference = "tests/refs/catalog_perspective.png"
+
+# Four cars and five people, each copy painted from its prefab's palettes.
+[[expect]]
+prefab = "car"
+count = 4
+
+[[expect]]
+prefab = "person"
+count = 5
+
+[[expect]]
+prefab = "house"
+count = 1

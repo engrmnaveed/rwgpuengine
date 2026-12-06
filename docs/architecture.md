@@ -126,7 +126,8 @@ Every command is a **pure function of (files, input script, seed, frame)**. `sho
   `[[connect]]`.
 - `prefabs/<name>.toml`: an entity template; entity keys override it, component tables merge key by key.
   A `[[shape]]` list (what a building is drawn with) is taken whole: an entity's own list replaces its
-  prefab's, and every copy of a prefab shares the prefab's one list.
+  prefab's, and every copy of a prefab shares the prefab's one list (one for each of its palettes). The
+  model's `[[group]]`, `[[part]]` and `palettes` live beside the list they serve.
 - `tests/*.toml`: playtests — `[test]`, `[[input]]`, `[[expect]]`, `[[shot]]`.
 
 Parsing pipeline (ADR 0003): `toml_edit` parses → converted at once into an owned `Node` tree that keeps
@@ -166,6 +167,16 @@ and 270), and `pos` is the covered cell with the lowest x and y at every turn: b
 the cell index and placement read the cells as covered and need no rule for turns. A `spawn` turns its
 copy by a fixed turn or by an integer prop in degrees, read when the copy is placed. The state hash
 includes shape lists and turns only where there are some, so a world without them hashes as before.
+
+**Models as text, extended** ([ADR 0036](decisions/0036-models-as-text-extended.md)). A list can also hold
+spheres, capsules, cones with a flat top, prisms (an outline pushed through) and lofts (sections joined),
+any shape at an angle about an axis, mirrors, repeats, named groups placed several times, colors from a
+palette, glass, and parts that turn about pivots. The loader counts a model out into solids at load
+(`rwgpuengine_data::shapes`), one list for each palette, so the world, the hash and both renderers see only
+solids: a `ShapeDef` keeps ADR 0029's five fields and carries the rest in an optional `ShapeMore`, which the
+hash reads only when it is there. A copy takes the palette it names or the next in turn. A pose is not
+state: `RenderList::pose` (and `Session::pose`, for `rwgpu shot --pose`) sets it on the models whose
+parts it names.
 
 **Free places** ([ADR 0035](decisions/0035-free-places-off-the-grid.md)). An entity stands on cells, as
 above, or stands free: `Entity::free` holds its point `at` in metres, its `heading` in degrees (from +x
@@ -358,7 +369,11 @@ the wasm's pixels hash to native `rwgpu shot`'s image hashes. The current finger
   `model::bake` turns a model into flat faces with their final colors: a face's tone is the light's rule,
   `clamp(base + n · toward)`, with the face's true unit normal (a cross product and one square root), so a
   box shape has exactly a block's tones. A cylinder and a cone have 16 sides, from the owned sine and
-  cosine. The reference bakes the models of a frame and draws each shape as an item of its own: a level
+  cosine; a sphere 16 by 8, a capsule's ends 4 bands each. Every face is flat and convex, because both
+  renderers fill a face as a fan from its first corner: a concave cap is cut into triangles and a loft's
+  quads into two. A shape's angle, its parts' pose and its mirror are applied in double precision between
+  its box and the model's turn (ADR 0036); a reflection turns a face's corners round. The GPU still
+  computes no face and no color. The reference bakes the models of a frame and draws each shape as an item of its own: a level
   face in its plane with the rank of a box's top, every other face by its corners' depth. The frame report
   lists an entity's shapes with the pixels each drew and shows, and a tap on any of them hits the entity.
 - `Painter` gives the same pixels without owners, for players, through `rwgpuengine_runtime::Presenter`,
@@ -411,7 +426,7 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
 `cargo xtask gpu` draws a fixed set of scenes with both renderers (every frame the example playtests shoot, River
 Town's catalog of buildings among them; a town of 5,000 boxes under five cameras; a scene per rule under iso
 and perspective cameras, one of them every shape at every turn; three copies of what random scenes found;
-200 random scenes and 100 random scenes of shapes, the same on every run). A pixel that differs must lie on an
+200 random scenes, 100 random scenes of shapes and 100 of models (ADR 0036), the same on every run). A pixel that differs must lie on an
 edge of the reference picture, and a scene may have at most `pixels_apart` of them (`budgets.toml`, an
 engine row). There
 is no per-channel tolerance. No GPU picture is ever a reference image: they differ between systems by a

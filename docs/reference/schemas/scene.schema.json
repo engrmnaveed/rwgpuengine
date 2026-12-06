@@ -440,11 +440,11 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof on a 2 x 2 house 1.5 high. Shapes are drawn in list order and stay inside the footprint (W0208). Two shapes must not have upright sides in one plane that overlap (W0209).",
+              "description": "One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof on a 2 x 2 house 1.5 high. A prism's `outline` and a loft's `sections` are in cells from `at` too (metres where a cell is a metre), and their box is where they reach. Shapes are drawn in list order and stay inside the footprint (W0208). Two shapes must not have upright sides in one plane that overlap (W0209). A table with `group` places a `[[group]]` of the model instead of one solid.",
               "properties": {
                 "kind": {
-                  "enum": ["box", "roof", "wedge", "cylinder", "cone"],
-                  "description": "`box`; `roof`: a gable roof, its ridge along x; `wedge`: a ramp or lean-to roof that rises toward +x; `cylinder` and `cone`: round, upright."
+                  "enum": ["box", "roof", "wedge", "cylinder", "cone", "sphere", "prism", "capsule", "loft"],
+                  "description": "`box`; `roof`: a gable roof, its ridge along x; `wedge`: a ramp or lean-to roof that rises toward +x; `cylinder` and `cone`: round, upright (a cone with `top` has a flat top); `sphere`: round all over; `capsule`: upright, with round ends; `prism`: an `outline` pushed through `depth` along y; `loft`: `sections` along x joined into one solid. Required unless the table places a `group`."
                 },
                 "at": {
                   "type": "array",
@@ -464,7 +464,7 @@
                   },
                   "minItems": 3,
                   "maxItems": 3,
-                  "description": "The size of its box along x, y and z, in cells."
+                  "description": "The size of its box along x, y and z, in cells. Required for every kind but a prism and a loft, whose box is where their corners reach."
                 },
                 "color": {
                   "type": "string",
@@ -474,13 +474,330 @@
                 "turn": {
                   "enum": [0, 90, 180, 270],
                   "description": "Quarter turns of the solid inside its box, from +x toward +y: at 90 a roof's ridge runs along y and a wedge rises toward +y, at 180 toward -x. Default: 0."
+                },
+                "angle": {
+                  "type": "number",
+                  "minimum": -360.0,
+                  "maximum": 360.0,
+                  "description": "Degrees the solid turns about `axis`, through the middle of its box, after `turn`: about z from +x toward +y, about x from +y toward +z, about y from +z toward +x. A wheel is a cylinder at 90 about x. Default: 0."
+                },
+                "axis": {
+                  "enum": ["x", "y", "z"],
+                  "description": "The axis `angle` turns the solid about. Default: \"z\"."
+                },
+                "top": {
+                  "type": "number",
+                  "minimum": 0.0,
+                  "maximum": 1.0,
+                  "description": "A cone's flat top, as a part of its base: 0 is a point, 0.5 a top half as wide as the base. Default: 0."
+                },
+                "outline": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 3,
+                  "maxItems": 64,
+                  "description": "A prism's corners `[x, z]` in cells from `at`, counter-clockwise seen from -y (x to the right, z up), with no edge crossing another."
+                },
+                "depth": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 64.0,
+                  "description": "How far a prism's outline is pushed along +y. Default: 1."
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "minItems": 4,
+                    "maxItems": 65
+                  },
+                  "minItems": 2,
+                  "maxItems": 64,
+                  "description": "A loft's sections along x: `[x, [y, z], [y, z], ...]` in cells from `at`, each with its corners counter-clockwise seen from -x (y to the left, z up) and as many in each. With `mirror = \"y\"`, corners that start and end on the middle of the footprint are half of each section, and the loft is one solid."
+                },
+                "mirror": {
+                  "enum": ["x", "y", "xy"],
+                  "description": "Draw it again reflected across the middle of the footprint: `x` swaps its low and high x, `y` its y, `xy` both, which is four copies."
+                },
+                "repeat": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64,
+                  "description": "How many copies, each `step` from the last. Default: 1."
+                },
+                "step": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "description": "Where each copy of `repeat` is from the one before, in cells. Default: [0, 0, 0]."
+                },
+                "group": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$",
+                  "description": "Place the model's `[[group]]` of this name: its shapes, from `at`, with this table's `repeat`, `step`, `mirror` and `part`."
+                },
+                "part": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$",
+                  "description": "The `[[part]]` it belongs to: it turns with that part in a pose. Without one it is the body's."
+                },
+                "paint": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31,
+                  "description": "Take its color from each copy's palette: the color in this place of the list (0 is the first). The model needs `palettes`."
+                },
+                "glass": {
+                  "type": "boolean",
+                  "description": "Its material is glass. Drawn as its color until the look's piece. Default: false."
                 }
               },
-              "required": ["kind", "size"],
               "additionalProperties": false
             },
             "maxItems": 64,
             "description": "What it is built of: solids with flat colors, one `[[shape]]` table each (in a scene: `[[entity.shape]]`, or `shape = [{ ... }]`). A list here replaces the prefab's."
+          },
+          "group": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Shapes written once and placed several times: a `[[shape]]` with `group = \"name\"` places them, from its `at`. A group can place other groups.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$",
+                  "description": "Its name, as a shape's `group` says it."
+                },
+                "shape": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "One solid of an entity's shape list: a `kind` that fills the box from `at` to `at + size`, in one flat color, shaded by the scene's light like a block. `at` is counted in cells from the entity's own corner (the lowest x and y of its footprint, at its height): `at = [0, 0, 1.5]`, `size = [2, 2, 0.8]` is a roof on a 2 x 2 house 1.5 high. A prism's `outline` and a loft's `sections` are in cells from `at` too (metres where a cell is a metre), and their box is where they reach. Shapes are drawn in list order and stay inside the footprint (W0208). Two shapes must not have upright sides in one plane that overlap (W0209). A table with `group` places a `[[group]]` of the model instead of one solid.",
+                    "properties": {
+                      "kind": {
+                        "enum": ["box", "roof", "wedge", "cylinder", "cone", "sphere", "prism", "capsule", "loft"],
+                        "description": "`box`; `roof`: a gable roof, its ridge along x; `wedge`: a ramp or lean-to roof that rises toward +x; `cylinder` and `cone`: round, upright (a cone with `top` has a flat top); `sphere`: round all over; `capsule`: upright, with round ends; `prism`: an `outline` pushed through `depth` along y; `loft`: `sections` along x joined into one solid. Required unless the table places a `group`."
+                      },
+                      "at": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "description": "The corner of its box with the lowest x, y and z. Default: [0, 0, 0]."
+                      },
+                      "size": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 64.0
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "The size of its box along x, y and z, in cells. Required for every kind but a prism and a loft, whose box is where their corners reach."
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+                        "description": "Its color (no see-through colors). Default: \"#9aa0a6\"."
+                      },
+                      "turn": {
+                        "enum": [0, 90, 180, 270],
+                        "description": "Quarter turns of the solid inside its box, from +x toward +y: at 90 a roof's ridge runs along y and a wedge rises toward +y, at 180 toward -x. Default: 0."
+                      },
+                      "angle": {
+                        "type": "number",
+                        "minimum": -360.0,
+                        "maximum": 360.0,
+                        "description": "Degrees the solid turns about `axis`, through the middle of its box, after `turn`: about z from +x toward +y, about x from +y toward +z, about y from +z toward +x. A wheel is a cylinder at 90 about x. Default: 0."
+                      },
+                      "axis": {
+                        "enum": ["x", "y", "z"],
+                        "description": "The axis `angle` turns the solid about. Default: \"z\"."
+                      },
+                      "top": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "description": "A cone's flat top, as a part of its base: 0 is a point, 0.5 a top half as wide as the base. Default: 0."
+                      },
+                      "outline": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "minItems": 3,
+                        "maxItems": 64,
+                        "description": "A prism's corners `[x, z]` in cells from `at`, counter-clockwise seen from -y (x to the right, z up), with no edge crossing another."
+                      },
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0.001,
+                        "maximum": 64.0,
+                        "description": "How far a prism's outline is pushed along +y. Default: 1."
+                      },
+                      "sections": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "minItems": 4,
+                          "maxItems": 65
+                        },
+                        "minItems": 2,
+                        "maxItems": 64,
+                        "description": "A loft's sections along x: `[x, [y, z], [y, z], ...]` in cells from `at`, each with its corners counter-clockwise seen from -x (y to the left, z up) and as many in each. With `mirror = \"y\"`, corners that start and end on the middle of the footprint are half of each section, and the loft is one solid."
+                      },
+                      "mirror": {
+                        "enum": ["x", "y", "xy"],
+                        "description": "Draw it again reflected across the middle of the footprint: `x` swaps its low and high x, `y` its y, `xy` both, which is four copies."
+                      },
+                      "repeat": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 64,
+                        "description": "How many copies, each `step` from the last. Default: 1."
+                      },
+                      "step": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "description": "Where each copy of `repeat` is from the one before, in cells. Default: [0, 0, 0]."
+                      },
+                      "group": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_/-]+$",
+                        "description": "Place the model's `[[group]]` of this name: its shapes, from `at`, with this table's `repeat`, `step`, `mirror` and `part`."
+                      },
+                      "part": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_/-]+$",
+                        "description": "The `[[part]]` it belongs to: it turns with that part in a pose. Without one it is the body's."
+                      },
+                      "paint": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31,
+                        "description": "Take its color from each copy's palette: the color in this place of the list (0 is the first). The model needs `palettes`."
+                      },
+                      "glass": {
+                        "type": "boolean",
+                        "description": "Its material is glass. Drawn as its color until the look's piece. Default: false."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "maxItems": 64,
+                  "description": "Its shapes, `[[group.shape]]` each."
+                }
+              },
+              "required": ["name", "shape"],
+              "additionalProperties": false
+            },
+            "maxItems": 32,
+            "description": "Shapes written once and placed by name from the shape list, `[[group]]` each (in a scene: `[[entity.group]]`). They belong with the list they are placed from."
+          },
+          "part": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A part of a model that turns in a pose (`rwgpu shot --pose`): the shapes that name it turn about its `pivot`, and so does every part that hangs from it.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$",
+                  "description": "Its name, as a shape's `part` and a pose say it."
+                },
+                "pivot": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "description": "The point it turns about, in cells from the entity's corner. Default: [0, 0, 0]."
+                },
+                "parent": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_/-]+$",
+                  "description": "The part it hangs from; without one it hangs from the body."
+                },
+                "axis": {
+                  "enum": ["x", "y", "z"],
+                  "description": "The axis it turns about in a pose: a leg or an arm that swings forward along x turns about y. Default: \"y\"."
+                }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            },
+            "maxItems": 32,
+            "description": "Parts of the model that turn in a pose, `[[part]]` each: a pivot and the part each hangs from."
+          },
+          "palettes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              },
+              "minItems": 1,
+              "maxItems": 32
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "description": "Colors that change from copy to copy: each palette a list of colors, as many in each; a shape's `paint` takes the color in its place of its copy's palette."
+          },
+          "palette": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "description": "Which of the model's `palettes` this copy is painted with (0 is the first). Without it, the copies of a scene take them in turn, in the order the scene lists them."
           },
           "turn": {
             "enum": [0, 90, 180, 270],
