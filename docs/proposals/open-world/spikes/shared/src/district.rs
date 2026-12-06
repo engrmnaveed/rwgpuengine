@@ -257,6 +257,11 @@ impl Out<'_> {
         let texture = crate::tex::index(texture).expect("a texture of the list") as u32;
         self.scene.material(&Material { color: color(hex).expect("a color"), texture, rough, glow })
     }
+    /// The color of `mat` on another layer (level 4's panels of plain wall).
+    fn same_colour(&mut self, mat: u32, texture: &str) -> u32 {
+        let m = Material { texture: crate::tex::index(texture).expect("a texture of the list") as u32, ..self.scene.materials[mat as usize].clone() };
+        self.scene.material(&m)
+    }
     fn add(&mut self, kind: Kind, at: [f32; 3], size: [f32; 3], mat: u32) {
         self.turned(kind, at, size, mat, [0.0; 3]);
     }
@@ -274,6 +279,95 @@ impl Out<'_> {
     fn round(&mut self, kind: Kind, at: [f32; 3], size: [f32; 3], mat: u32, sides: u32) {
         let tile = crate::tex::tile(self.scene.materials[mat as usize].texture as usize);
         self.mesh.shape(&Shape { kind, at, size, turn: [0.0; 3], mat, sides, outline: Vec::new(), sections: Vec::new(), part: 0 }, tile);
+    }
+    /// A loft along x (level 4's mansard roofs): rings in y and z at stations along x.
+    fn loft(&mut self, sections: Vec<(f32, Vec<[f32; 2]>)>, mat: u32) {
+        let tile = crate::tex::tile(self.scene.materials[mat as usize].texture as usize);
+        self.mesh.shape(&Shape { kind: Kind::Loft, at: [0.0; 3], size: [1.0; 3], turn: [0.0; 3], mat, sides: 3, outline: Vec::new(), sections, part: 0 }, tile);
+    }
+    /// A prism (level 4's arches): an outline in x and z, fractions of the box, pushed along y.
+    fn prism(&mut self, at: [f32; 3], size: [f32; 3], outline: Vec<[f32; 2]>, mat: u32) {
+        let tile = crate::tex::tile(self.scene.materials[mat as usize].texture as usize);
+        self.mesh.shape(&Shape { kind: Kind::Prism, at, size, turn: [0.0; 3], mat, sides: 3, outline, sections: Vec::new(), part: 0 }, tile);
+    }
+}
+
+/// Level 4: a band of an arch over an opening, as a prism's outline (counter-clockwise).
+fn arch() -> Vec<[f32; 2]> {
+    let mut o = Vec::new();
+    // The outer half-ellipse from the right foot over the top to the left foot, then the inner
+    // one back from left to right, 15 % of the width in from each foot.
+    for k in 0..=8 {
+        let (s, c) = crate::mesh::sc(k as f32 * 22.5);
+        o.push([0.5 + 0.5 * c, s]);
+    }
+    for k in (0..=8).rev() {
+        let (s, c) = crate::mesh::sc(k as f32 * 22.5);
+        o.push([0.5 + 0.35 * c, 0.55 * s]);
+    }
+    o.dedup();
+    o
+}
+
+/// Level 4's additions to a building (part `buildings`, near only): what makes it not a box. The
+/// building's style is a number of its seed, so no draw of the rule's own stream moves.
+struct Beyond {
+    on: bool,
+    style: u32,
+}
+
+impl Beyond {
+    fn of(lot: &Lot, detail: u32) -> Beyond {
+        Beyond { on: crate::level::get().has(crate::level::BUILDINGS) && detail == 0, style: (lot.seed >> 3) % 4 }
+    }
+}
+
+/// The parts of a floor's front between its openings, along x (level 4's banded ground floors).
+fn piers(w: f32) -> Vec<(f32, f32)> {
+    let bays = (w / BAY + 0.5) as u32;
+    (0..=bays)
+        .map(|b| (if b == 0 { 0.0 } else { b as f32 * BAY - (BAY - HOLE[1]) }, if b == bays { w } else { b as f32 * BAY + HOLE[0] }))
+        .filter(|(a, b)| b > a)
+        .collect()
+}
+
+/// Level 4: the openings' surrounds by style and floor. Style 0 arches over the windows above the
+/// ground floor, 1 nothing more (its roof differs), 2 bay windows, 3 shutters; on every style the
+/// top floor's windows are shorter, a panel of wall closing their upper part.
+#[allow(clippy::too_many_arguments)]
+fn surrounds(o: &mut Out, w: f32, z0: f32, floors: u32, style: u32, wall: u32, plain_wall: u32, stone: u32, colour: u32, roof: u32, skip: Option<u32>) {
+    let bays = (w / BAY + 0.5) as u32;
+    for f in 0..floors {
+        let zf = z0 + f as f32 * BAY;
+        for b in 0..bays {
+            if f == 0 && skip == Some(b) {
+                continue;
+            }
+            let (x0, x1) = (b as f32 * BAY + HOLE[0], b as f32 * BAY + HOLE[1]);
+            if f + 1 == floors && floors > 1 {
+                o.add(Kind::Box, [x0, REC - 0.03, zf + HOLE[3] - 0.55], [x1 - x0, 0.02, 0.55], plain_wall);
+            }
+            match style {
+                0 if f > 0 => o.prism([x0 - 0.16, -0.07, zf + HOLE[3] + 0.2], [x1 - x0 + 0.32, 0.07, 0.6], arch(), stone),
+                3 => {
+                    o.add(Kind::Box, [x0 - 0.66, -0.05, zf + HOLE[2]], [0.62, 0.05, HOLE[3] - HOLE[2]], colour);
+                    o.add(Kind::Box, [x1 + 0.04, -0.05, zf + HOLE[2]], [0.62, 0.05, HOLE[3] - HOLE[2]], colour);
+                }
+                _ => {}
+            }
+        }
+    }
+    if style == 2 && floors > 1 {
+        // A bay window over one bay in three, from the first floor to the top, its front showing
+        // the facade's own windows.
+        let origin = [0.0, REC, z0];
+        for b in (0..bays).filter(|b| (b + 1) % 3 == 0 || bays == 1) {
+            let x0 = b as f32 * BAY + 0.45;
+            let (zb, zt) = (z0 + BAY - 0.1, z0 + floors as f32 * BAY - 0.35);
+            o.piece([x0, -0.62, zb], [2.3, 0.62, zt - zb], wall, origin);
+            o.add(Kind::Box, [x0 - 0.06, -0.7, zt], [2.42, 0.7, 0.14], roof);
+            o.add(Kind::Box, [x0 + 0.25, -0.48, zb - 0.32], [1.8, 0.48, 0.32], stone);
+        }
     }
 }
 
@@ -387,8 +481,22 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let door_bay = rng.below((w / BAY) as u32) as f32;
             let door = o.mat(pick(&mut rng, &["#3d2a20", "#27412f", "#5a2424", "#2a3550"]), "planks", 0.6, 0.0);
             let l2 = crate::level::get().look() && detail != 1;
+            let l4 = Beyond::of(lot, detail);
             o.add(Kind::Box, if l2 { [0.0, REC, 0.0] } else { [0.0, 0.0, 0.0] }, if l2 { [w, d - REC, h] } else { [w, d, h] }, wall);
-            o.add(Kind::Roof, [0.0, -0.35, h], [w, d + 0.7, 2.3], roof);
+            if l4.on && l4.style == 1 {
+                // A mansard: a steep lower slope all round the front and back, a flat top, dormers.
+                let ring = vec![[-0.3, h], [0.55, h + 2.5], [d - 0.55, h + 2.5], [d + 0.3, h]];
+                o.loft(vec![(0.0, ring.clone()), (w, ring)], roof);
+                let bays = (w / BAY + 0.5) as u32;
+                for b in 0..bays {
+                    let x0 = b as f32 * BAY + 0.7;
+                    // A dormer stands out of the slope; its front shows one of the facade's windows.
+                    o.piece([x0, -0.22, h + 0.4], [1.8, 1.4, 1.85], wall, [0.0, REC, h - 0.25]);
+                    o.turned(Kind::Roof, [x0 + 0.9 - 0.75, 0.45 - 1.0, h + 2.25], [1.5, 2.0, 0.6], roof, [90.0, 0.0, 0.0]);
+                }
+            } else {
+                o.add(Kind::Roof, [0.0, -0.35, h], [w, d + 0.7, 2.3], roof);
+            }
             if detail != 1 {
                 let brick = o.mat("#a8644e", "brick", 0.9, 0.0);
                 let stone = o.mat("#b9b5ad", "concrete", 0.9, 0.0);
@@ -410,6 +518,17 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                     let sill = o.mat("#e3ddd0", "concrete", 0.85, 0.0);
                     let trim = o.mat("#ece7dc", "plaster", 0.85, 0.0);
                     openings(&mut o, w, 0.0, lot.floors, wall, sill, door, Trim::Rows { door: door_bay as u32 }, &mut extra);
+                    if l4.on {
+                        let plain = o.same_colour(wall, "plaster");
+                        let colour = o.mat(["#3f5f4a", "#40506a", "#6b4a3a", "#55595c"][(lot.seed % 4) as usize], "planks", 0.6, 0.0);
+                        surrounds(&mut o, w, 0.0, lot.floors, l4.style, wall, plain, sill, colour, roof, Some(door_bay as u32));
+                        // A ground floor unlike the floors above: bands of stone across its piers.
+                        for (a, b) in piers(w) {
+                            for z in [0.95, 1.55, 2.15] {
+                                o.add(Kind::Box, [a, -0.03, z], [b - a, 0.03, 0.06], sill);
+                            }
+                        }
+                    }
                     // A string course over the ground floor and a cornice under the eaves.
                     o.add(Kind::Box, [0.0, -0.06, BAY - 0.16], [w, 0.06, 0.16], trim);
                     o.add(Kind::Box, [0.0, -0.22, h - 0.32], [w, 0.22, 0.32], trim);
@@ -433,6 +552,7 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let front = o.mat(pick(&mut rng, &["#3f4a52", "#5b4636", "#2f4f45", "#6a3030", "#3a3f66"]), "shopfront", 0.5, 0.0);
             let cap = o.mat("#8c8c88", "concrete", 0.9, 0.0);
             let l2 = crate::level::get().look() && detail != 1;
+            let l4 = Beyond::of(lot, detail);
             o.add(Kind::Box, [0.0, 0.0, 0.0], [w, d, BAY], front);
             o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
             let cap = if l2 { o.mat(["#8c8c88", "#7a746c", "#9a958c", "#6f7276", "#857a6e"][(lot.seed % 5) as usize], "concrete", 0.9, 0.0) } else { cap };
@@ -472,6 +592,25 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                     o.add(Kind::Box, [w * 0.55, d * 0.25, h + 0.35], [1.0, 0.8, 0.7], metal);
                     o.round(Kind::Cylinder, [w * 0.35, d * 0.7, h + 0.35], [0.25, 0.25, 1.2], metal, 8);
                     o.add(Kind::Box, [0.0, -0.15, h + 0.35], [w, 0.2, 0.55], stone);
+                    if l4.on {
+                        let slate = o.mat("#5f646b", "tiles", 0.8, 0.0);
+                        let plain = o.same_colour(wall, "plaster");
+                        let colour = o.mat("#2f3a40", "planks", 0.6, 0.0);
+                        // Window kinds by style: arches, bays (an oriel over the shop), or shutters.
+                        surrounds(&mut o, w, BAY, lot.floors - 1, [0, 3, 2, 0][l4.style as usize], wall, plain, stone, colour, slate, None);
+                        match l4.style {
+                            // A pitched roof of slates behind the parapet.
+                            0 | 2 => o.add(Kind::Roof, [0.0, -0.05, h + 0.35], [w, d + 0.2, 2.4], slate),
+                            // A water tank on legs.
+                            _ => {
+                                for (lx, ly) in [(0.0, 0.0), (1.6, 0.0), (0.0, 1.6), (1.6, 1.6)] {
+                                    o.add(Kind::Box, [w * 0.7 + lx, d * 0.55 + ly, h + 0.35], [0.12, 0.12, 1.6], metal);
+                                }
+                                o.round(Kind::Cylinder, [w * 0.7 - 0.1, d * 0.55 - 0.1, h + 1.95], [1.9, 1.9, 1.8], metal, 12);
+                                o.round(Kind::Cone, [w * 0.7 - 0.15, d * 0.55 - 0.15, h + 3.75], [2.0, 2.0, 0.6], metal, 12);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -480,10 +619,19 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
             let lobby = o.mat("#2c3338", "shopfront", 0.3, 0.0);
             let cap = o.mat("#7d7f80", "concrete", 0.9, 0.0);
             let l2 = crate::level::get().look() && detail != 1;
+            let l4 = Beyond::of(lot, detail);
+            // Level 4: the top two floors of a tall office stand back, behind a terrace.
+            let back = if l4.on && lot.floors >= 7 { 2.6 } else { 0.0 };
+            let low = h - 2.0 * BAY;
             o.add(Kind::Box, [0.0, 0.0, 0.0], [w, d, BAY], lobby);
-            o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
+            if back > 0.0 {
+                o.add(Kind::Box, [0.0, REC, BAY], [w, d - REC, low - BAY], wall);
+                o.add(Kind::Box, [0.0, REC + back, low], [w, d - REC - back, h - low], wall);
+            } else {
+                o.add(Kind::Box, if l2 { [0.0, REC, BAY] } else { [0.0, 0.0, BAY] }, if l2 { [w, d - REC, h - BAY] } else { [w, d, h - BAY] }, wall);
+            }
             let cap = if l2 { o.mat(["#7d7f80", "#6c6964", "#8e8a84", "#62666a", "#77706a"][(lot.seed % 5) as usize], "concrete", 0.9, 0.0) } else { cap };
-            o.add(Kind::Box, [-0.2, -0.2, h], [w + 0.4, d + 0.4, 0.5], cap);
+            o.add(Kind::Box, [-0.2, back - 0.2, h], [w + 0.4, d - back + 0.4, 0.5], cap);
             if detail != 1 {
                 let metal = o.mat("#9aa0a4", "metal", 0.4, 0.0);
                 let dark = o.mat("#3a3f44", "metal", 0.4, 0.0);
@@ -494,9 +642,25 @@ fn building(scene: &mut Scene, lot: &Lot, detail: u32) -> Mesh {
                 if l2 {
                     let mut extra = Rng::new(lot.seed as u64 ^ 0x5eed_0e9);
                     let fin = o.mat("#c9ccce", "concrete", 0.7, 0.0);
-                    openings(&mut o, w, BAY, lot.floors - 1, wall, fin, dark, Trim::Offices, &mut extra);
+                    if back > 0.0 {
+                        openings(&mut o, w, BAY, lot.floors - 3, wall, fin, dark, Trim::Offices, &mut extra);
+                        // The top floors' front, made where it would stand and moved back.
+                        let mut top = Out { mesh: Mesh::default(), scene: &mut *o.scene, office: true };
+                        openings(&mut top, w, low, 2, wall, fin, dark, Trim::Offices, &mut extra);
+                        let m = top.mesh;
+                        o.mesh.append(&m, &Xf::at([0.0, back, 0.0]), u32::MAX);
+                        // The terrace's slab edge and its rail.
+                        o.add(Kind::Box, [-0.2, -0.35, low], [w + 0.4, 0.35, 0.25], cap);
+                        o.add(Kind::Box, [0.0, -0.25, low + 1.05], [w, 0.06, 0.06], dark);
+                        let posts = (w / 1.6) as u32;
+                        for k in 0..=posts {
+                            o.add(Kind::Box, [(k as f32 * 1.6).min(w - 0.05), -0.24, low + 0.25], [0.05, 0.05, 0.8], dark);
+                        }
+                    } else {
+                        openings(&mut o, w, BAY, lot.floors - 1, wall, fin, dark, Trim::Offices, &mut extra);
+                    }
                     // A parapet round the roof, machines on it.
-                    o.add(Kind::Box, [-0.2, -0.2, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
+                    o.add(Kind::Box, [-0.2, back - 0.2, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
                     o.add(Kind::Box, [-0.2, d, h + 0.5], [w + 0.4, 0.2, 0.9], cap);
                     for k in 0..(2 + extra.below(3)) {
                         o.add(Kind::Box, [w * 0.1 + k as f32 * 2.1, d * 0.62, h + 0.5], [1.4, 1.1, 0.9], metal);
@@ -665,6 +829,11 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
             }
         }
     }
+    if crate::level::get().has(crate::level::BUILDINGS) && detail == 0 && matches!(zone, Zone::Shops | Zone::Offices) {
+        let towers = turrets(plan, scene, bx, by);
+        let owner = scene.owner(format!("corner towers {bx}.{by}"));
+        mesh.append(&towers, &Xf::ID, owner - 1);
+    }
     if crate::level::get().look() && detail != 1 {
         let things = street_things(plan, scene, bx, by);
         let owner = scene.owner(format!("street things {bx}.{by}"));
@@ -672,6 +841,32 @@ pub fn block(plan: &Plan, scene: &mut Scene, kit: &Installed, bx: u32, by: u32, 
     }
     let (clo, chi) = mesh.bounds();
     Chunk { mesh, lo: clo, hi: chi, band: 0 }
+}
+
+/// Level 4: a turret at each corner of a block of shops or offices, a floor higher than the
+/// building it stands on, eight-sided, with the facade's windows and a roof of copper.
+fn turrets(plan: &Plan, scene: &mut Scene, bx: u32, by: u32) -> Mesh {
+    let lo = plan.block_lo(bx, by);
+    let [bw, bh] = plan.block;
+    let lots = lots(plan, bx, by);
+    let mut o = Out { mesh: Mesh::default(), scene, office: false };
+    let wall = o.mat("#d6cdbd", "windows", 0.85, 0.0);
+    let copper = o.mat("#5f8f7f", "metal", 0.45, 0.0);
+    let stone = o.mat("#e3ddd0", "concrete", 0.85, 0.0);
+    let r = 3.1;
+    for (cx, cy) in [(lo[0] + 2.4, lo[1] + 2.4), (lo[0] + bw - 2.4, lo[1] + 2.4), (lo[0] + 2.4, lo[1] + bh - 2.4), (lo[0] + bw - 2.4, lo[1] + bh - 2.4)] {
+        // The floors of the building whose ground holds the turret's middle.
+        let floors = lots.iter().find(|l| {
+            let (m, half) = l.rect();
+            (cx - m[0]).abs() <= half[0] && (cy - m[1]).abs() <= half[1]
+        });
+        let Some(lot) = floors else { continue };
+        let h = (lot.floors + 1) as f32 * BAY;
+        o.round(Kind::Cylinder, [cx - r, cy - r, KERB], [2.0 * r, 2.0 * r, h], wall, 8);
+        o.round(Kind::Cylinder, [cx - r - 0.25, cy - r - 0.25, KERB + h], [2.0 * r + 0.5, 2.0 * r + 0.5, 0.45], stone, 8);
+        o.round(Kind::Cone, [cx - r - 0.1, cy - r - 0.1, KERB + h + 0.45], [2.0 * r + 0.2, 2.0 * r + 0.2, 4.8], copper, 8);
+    }
+    o.mesh
 }
 
 /// Level 2: what stands on a block's pavement besides lamps and trees, made by rule: kerb stones,
