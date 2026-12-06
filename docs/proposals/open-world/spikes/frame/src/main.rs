@@ -336,9 +336,13 @@ fn level_report(run: &Run, n: u32, plan: &Plan, scene: &Scene, textures: &Textur
         );
         println!("| camera | time | draws | triangles | shadow draws | shadow triangles | 1 sample | 4 samples, 8x aniso (as the pictures) |");
         println!("|---|---|---|---|---|---|---|---|");
-        for (cam_name, time) in shots.iter().chain(&[("corner", "day"), ("corner", "night"), ("roof", "night")]) {
-            let cam = district::camera(plan, cam_name, w, h).unwrap();
-            let env = district::time_of_day(time).unwrap();
+        let mut timed: Vec<(&str, &str)> = shots.iter().chain(&[("corner", "day"), ("corner", "night"), ("roof", "night")]).copied().collect();
+        if n >= 4 {
+            timed.push(("street", "wet"));
+        }
+        for (cam_name, time) in timed {
+            let cam = district::camera(plan, &cam_name, w, h).unwrap();
+            let env = district::time_of_day(&time).unwrap();
             let (one, frames, counts) = run.timed(&gpu1, &cam, &env);
             let (four, _, _) = run.timed(&gpu4, &cam, &env);
             println!(

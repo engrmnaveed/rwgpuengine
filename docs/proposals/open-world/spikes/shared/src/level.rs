@@ -72,8 +72,10 @@ impl Level {
 
 /// The parts named in `SPIKE_L4`.
 pub fn parts_from(text: &str) -> u32 {
-    if text == "none" {
-        return 0;
+    match text {
+        "none" => return 0,
+        "all" => return u32::MAX,
+        _ => {}
     }
     text.split(',').filter(|w| !w.is_empty()).map(|w| PARTS.iter().find(|(n, _)| *n == w).unwrap_or_else(|| panic!("no part `{w}` of level 4; they are {}", PARTS.map(|p| p.0).join(", "))).1).fold(0, |a, b| a | b)
 }
