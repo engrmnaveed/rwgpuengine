@@ -87,7 +87,8 @@
 /// those two words taken out: every line is the same byte for byte. A
 /// project's `template`, a scene's `[look]` and a terrain's `texture` print
 /// only where they are written, so every other pin holds. The cases under
-/// `look/` came with it.
+/// `look/` came with it, and `examples/street`, the open-world template's
+/// reference game (no diagnostic).
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -95,6 +96,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/river_town", "164e1efeaecc40a3"),
     ("examples/tiny_town_stroll", "02a3220af82a6766"),
     ("examples/model_catalog", "871deb9ce8ceb98a"),
+    ("examples/street", "538b03b9b3f593b3"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

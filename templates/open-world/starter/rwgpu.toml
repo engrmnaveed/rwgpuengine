@@ -1,0 +1,20 @@
+# Project settings. This folder is the project root: every path in the
+# project is relative to it. Reference: AGENTS.md, or `rwgpu explain rwgpu.toml`.
+#
+# An open world (template "open-world"): a cell is a metre, the camera looks
+# in perspective, and scenes have a `[look]`.
+
+[project]
+name = "{{name}}"
+engine = "{{engine}}"
+main_scene = "scenes/main.toml"
+template = "open-world"
+
+[display]
+width = 960
+height = 540
+background = "#87a8c8"
+
+[sim]
+tick_rate = 60
+seed = 1

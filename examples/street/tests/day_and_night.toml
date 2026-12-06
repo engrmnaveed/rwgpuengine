@@ -1,0 +1,37 @@
+# The street from noon into the night, an hour a second, drawn by the CPU
+# reference in the open world's look (ADR 0037). `cargo xtask gpu` holds the
+# GPU's frames of the same steps to these pictures by the template's
+# tolerance. The world does not change: only the hour does.
+
+[test]
+doc = "The street at noon, at dusk and at night, pinned as pictures; everything stays where it stands."
+scene = "scenes/street.toml"
+frames = 601
+
+# Noon: the sun high and toward the camera, the trees' shadows on the pavement.
+[[shot]]
+frame = 0
+reference = "tests/refs/street_noon.png"
+
+# Half past six: the sun low and orange, the first windows lit.
+[[shot]]
+frame = 390
+reference = "tests/refs/street_dusk.png"
+
+# Ten at night: lamps light pools on the pavement, windows the facades.
+[[shot]]
+frame = 600
+reference = "tests/refs/street_night.png"
+
+[[expect]]
+prefab = "lamp"
+count = 4
+
+[[expect]]
+entity = "parked"
+at = [33, 21.6]
+heading = 180
+
+[[expect]]
+entity = "shopper"
+at = [20.5, 13.6]

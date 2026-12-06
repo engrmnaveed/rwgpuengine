@@ -181,6 +181,8 @@ pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
 pub const TEMPLATE_PARTS: &[&str] = &[
     "grid",
     "shapes",
+    "free-places",
+    "look",
     "reference-renderer",
     "gpu-renderer",
     "native-player",

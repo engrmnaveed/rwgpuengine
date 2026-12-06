@@ -1,0 +1,22 @@
+# street — the open-world template's reference game (ADR 0037, piece E7.3):
+# a street of a town in metres, in the look the owner chose, from noon into
+# the night. Its models are the model catalog's (examples/model_catalog,
+# ADR 0036) with the look's textures; its people and its parked car stand
+# free, off the grid (ADR 0035). Its playtest pins the street at noon, at
+# dusk and at night, drawn by the CPU reference; `cargo xtask gpu` holds the
+# GPU to those pictures by the template's tolerance.
+
+[project]
+name = "street"
+engine = "0.1"
+main_scene = "scenes/street.toml"
+template = "open-world"
+
+[display]
+width = 960
+height = 540
+background = "#87a8c8"
+
+[sim]
+tick_rate = 60
+seed = 1

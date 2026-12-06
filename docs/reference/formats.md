@@ -711,7 +711,7 @@ What the template is for, what it uses, what it is held to and what proves it. T
 | `name` | name | **required** | The template's name: its folder's name, as `rwgpu new --template` takes it. |
 | `kind` | string | **required** | The kind of game, in a few words. |
 | `about` | string | — | What games it is for and how they look, in a sentence or two. |
-| `parts` | [grid \| shapes \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
+| `parts` | [grid \| shapes \| free-places \| look \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
 | `budgets` | name | **required** | Its table in the engine's budgets.toml, [template.NAME]. |
 | `reference_game` | string | **required** | The example of the engine's repository that proves it. |
 
