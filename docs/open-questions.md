@@ -117,6 +117,32 @@ when piece E7.4 can be driven.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
+### Q33. Which level of realism does the open-world reference game aim for?
+
+Piece E9 drew the study's street at four levels, each adding to the one below, and measured each at
+1920 x 1080 on the reference machine: its [report](proposals/open-world/realism.md), and the levels side
+by side [by day](proposals/open-world/pictures/realism/levels-street-day.jpg), [at
+night](proposals/open-world/pictures/realism/levels-street-night.jpg), and [with photographs or textures
+made by rule](proposals/open-world/pictures/realism/photographs-or-rule.jpg). Level 0 is the study's: 0.90
+ms a frame, 93 MB on the GPU. Level 1 puts photographed CC0 textures on the same models: 0.98 ms, 188 MB,
+11 MB of files, and from a step back little changes. Level 2 adds a dark night lit by lamps and windows,
+shadow in corners, relief, glass that shows the sky, clouds, and detail made by rule on buildings and
+streets: 3.24 ms, 417 MB. Level 3 writes cars, people and trees again as text: 3.98 ms, 429 MB. Level 3
+with every texture made by rule and the corner shadow at half size: 3.38 ms and 240 MB, with no file at
+all. Every level stays exact: the CPU reference draws it with the same bytes on three targets, and the GPU
+stays within 1 to 6 levels of it on 99.9 % of pixels.
+
+_Recommendation:_ **Level 3, with its textures made by rule and its corner shadow at half size**, as the report
+recommends: the first level that reads as a real street, no file to fetch or license, inside the 4 ms
+frame of Q30 (only just), and exact. Its cost is memory: 240 MB on the GPU against the 200 MB Q30
+proposed. If photographs are wanted, hold them at 512 x 512, by the list of Q28. The supervisor adds:
+level 3 is still well short of the owner's yardstick. Leafy trees, people who walk like people,
+buildings that are not boxes, the street reflected in glass and wet roads, and wear are the next level
+up, not measured (section 7 of the report). The answer also settles where art comes from (Q28), the
+parts of the look (Q29) and the game's choice L4, "all art is text" (Q31).
+
+**Blocks:** E7. **Pieces that wait for it:** E7 (The open-world template). **Record:** [proposals/open-world/realism.md](proposals/open-world/realism.md).
+
 ### Q32. The order of work: game code first (E6), then the template in nine pieces? (W8)
 
 Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
@@ -130,7 +156,7 @@ runner draws the spike's frame wrongly.
 _Recommendation:_ **Yes.** Every piece runs on Opus (decision models-opus), so once this is answered a piece waits only
 for the answers to its own questions.
 
-**Blocks:** E6, E7. **Pieces that wait for it:** E6 (Game code in Rust), E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
+**Blocks:** E6, E7. **Pieces that wait for it:** E6 (Game code in Rust). **Record:** [proposals/open-world.md](proposals/open-world.md).
 
 ## Open, decided with later work
 
@@ -143,10 +169,11 @@ of 5, each over 100,000 triangles with no texture, then a quota. The
 [picture](proposals/open-world/pictures/assets-three-ways.jpg) shows the three rows. The owner then
 decided that the reference game needs more realism than the study's pictures (Q28-realism, below).
 
-_Recommendation:_ **Decide on pictures, after piece E9.** E9 draws the study's own street at rising levels of realism,
-each with what it costs: photographed open-licence textures on the same models, a fuller look, then
-models from files. Files come by a list with each file's source and licence, fetched into a folder git
-ignores, as the study proposed; that part can be approved now.
+_Recommendation:_ **Settled by the answer to Q33.** Piece E9 found that photographs add grain, not realism: level 3
+with every texture made by rule is close to level 3 with photographs, so text first can stand, as the
+study proposed. No car or person could be fetched as a file by a program (Poly Haven has neither), so
+E9 wrote them again as text. If photographs are wanted, they come at 512 x 512 by a list with each
+file's source, hash and licence, fetched into a folder git ignores, as E9's `realism/fetch.sh` does.
 
 **Blocks:** E7. **Record:** [proposals/open-world/records/README.md](proposals/open-world/records/README.md). **Decided so far:** Q28-realism (under Decided).
 
@@ -159,7 +186,10 @@ corners. The study says of its own pictures that the colors and light were tuned
 
 _Recommendation:_ **Yes.** Each part is written twice, for the CPU reference and for the GPU, which is what keeps Q21's
 answer true. The parts left out are decided one by one, each with a picture, when a game needs them.
-It is decided with the pictures of piece E9, since the owner asked for more realism than this look gives.
+Piece E9 measured the parts left out: a dark night lit by lamps and windows, shadow in corners, relief,
+glass that shows the sky, clouds, a glow and a curve for bright light (level 2 of its
+[report](proposals/open-world/realism.md)). Each is written twice and held to the CPU reference within
+1 to 5 levels on 99.9 % of pixels; the corner shadow is most of the cost. Settled by the answer to Q33.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
@@ -172,7 +202,10 @@ half. The grid builder's budgets are untouched.
 
 _Recommendation:_ **Yes.** They become the template's rows when piece E2 gives budgets their home per template, and they
 tighten as the pieces are built.
-The numbers change with the level of realism the owner chooses after piece E9: textures and models as files raise the download and the memory on the GPU.
+Piece E9 measured them per level: the 4 ms frame holds level 3 only with the corner shadow at half size
+(3.38 ms), and 200 MB on the GPU holds no level above 1 (level 3 by rule: 240 MB with 1 sample, 323 MB
+with 4). If the owner chooses level 3 (Q33), the memory row rises or the frame's targets shrink, which
+is not measured. Decided after Q33.
 
 **Blocks:** E7. **Record:** [proposals/open-world.md](proposals/open-world.md).
 
@@ -185,7 +218,8 @@ choices for the owner, L1 to L6.
 
 _Recommendation:_ **Yes, with the owner's changes.** It is the owner's game to shape. It needs everything the template has
 to prove (a car, a person, traffic, day and night) and little else.
-Its choice L4, "all art is text", no longer holds: the owner asked for more realism. The spec is revised after piece E9.
+Its choice L4, "all art is text", can stand if the owner takes piece E9's recommendation (Q33): level 3
+with every texture made by rule needs no file. The spec is revised after Q33.
 
 **Blocks:** E7. **Record:** [games/lantern-quarter.md](games/lantern-quarter.md).
 

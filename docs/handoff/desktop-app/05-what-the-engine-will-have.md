@@ -153,8 +153,10 @@ explain.
 graphics, through a template with budgets of its own. **A study has measured it** (piece E5): its
 [proposal](../../proposals/open-world.md) has eight points that wait for the owner's approval, and nothing
 of it is built. The same day the owner said that the reference game **needs more realism** than the
-study's pictures, which were models written as text with textures made by rule. So expect more than text
-in a project: models and textures as files, each with its source and its licence.
+study's pictures, which were models written as text with textures made by rule. A second study (piece
+E9, its [report](../../proposals/open-world/realism.md)) then drew the same street at four levels of
+realism; the level it recommends needs no file, and the owner has not chosen yet. So leave room for
+models and textures as files in a project, each with its source and its licence, without assuming them.
 
 What the proposal holds, and what each would mean for the studio. All of it is proposed, none approved:
 
@@ -172,7 +174,7 @@ What the proposal holds, and what each would mean for the studio. All of it is p
 | Game code that rebuilds in 0.13 to 0.29 s after an edit (measured) | a short build | the "building" state, shown briefly |
 
 Its reference game is drafted as [Lantern Quarter](../../games/lantern-quarter.md), a courier's night shift
-in one district. The draft says "all art is text", which the owner's answer on realism changes.
+in one district. The draft says "all art is text"; that stands or changes with the level the owner chooses.
 
 **The studio leaves room for:** three areas that a grid builder's project leaves empty: **Files** (models,
 textures, sounds, with their licences), **Map** (a large world from above), and **Look** (the two
