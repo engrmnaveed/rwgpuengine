@@ -122,11 +122,13 @@ when piece E7.4 can be driven.
 Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
 River Town's roads; then E7.1 free places, E7.2 models as text, E7.3 the look, E7.4 physics, E7.5 a
 district from text, E7.6 traffic and people, E7.7 people in parts and sound, E7.8 the game, E7.9 the
-cold-agent run. Three need the strongest model: E6's interface, E7.1 and E7.3. Each piece ends in
-something the owner can look at. E7.3 begins with a fault the study could not explain: GitHub's macOS
+cold-agent run. The study proposed the strongest model for three of them, E6's interface, E7.1 and
+E7.3; every piece runs on Opus now (decision models-opus). Each piece ends in something the owner can
+look at. E7.3 begins with a fault the study could not explain: GitHub's macOS
 runner draws the spike's frame wrongly.
 
-_Recommendation:_ **Yes.** Each piece on the strongest model still waits for its own yes.
+_Recommendation:_ **Yes.** Every piece runs on Opus (decision models-opus), so once this is answered a piece waits only
+for the answers to its own questions.
 
 **Blocks:** E6, E7. **Pieces that wait for it:** E6 (Game code in Rust), E7 (The open-world template). **Record:** [proposals/open-world.md](proposals/open-world.md).
 
@@ -289,3 +291,4 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q23 | **The studio is named GameStudio16x** (owner, answering "Which name for the studio?" with "GameStudio16x"; the other name offered was Studio16x). Its command and repository are `gamestudio16x`, its short name `gs16x`, and its credit "by 16X Brains", in the form of the firm's DiskUse16x. No trademark, domain or package search has been done; that check comes before the name is used in public. [record](handoff/desktop-app/04-names-and-brand.md) | 2026-11-30 | owner |
 | Q9 | **The bridge to agents is built into the studio: Claude Code and Codex, each by its command line or through the Claude desktop app** (owner: "it will bridge with claude-code and codex (both option either via cli or desktop app of claude) so support of that will be built-in to this studio app"). The engine's contract stays the command line with `--json`; it gets no MCP server of its own unless a need is measured. [record](handoff/desktop-app/02-what-to-build.md) | 2026-11-30 | owner |
 | studio-told-early | **The studio is told early what the engine has decided or planned and not built** (templates and their kinds among them), so that its plan and screens leave room (owner). A forecast and not a contract; it is rewritten when a piece of the plan lands or the owner approves a study. [record](handoff/desktop-app/05-what-the-engine-will-have.md) | 2026-11-30 | owner |
+| models-opus | **All remaining work on the engine runs on Opus, and no sub-session runs on Fable** (owner, on moving the supervisor's session from Fable 5.2 to Opus 5.5: "create no sub-session on fable ... can use haiku, sonnet and opus (depending on complexity of work choose just from these 3)"). A piece's sub-session runs on Opus, Sonnet or Haiku, chosen by how hard the work is. The three pieces the open-world study proposed for the strongest model, E6's interface, E7.1 and E7.3, run on Opus. Until now a piece on Fable waited for the owner's yes; with none left, a piece waits only for the owner's answers to its questions. [record](roadmap.md) | 2026-12-06 | owner |

@@ -240,12 +240,14 @@ context = """
 Section 7 of the [proposal](proposals/open-world.md): E6, game code in Rust, with people and carts on
 River Town's roads; then E7.1 free places, E7.2 models as text, E7.3 the look, E7.4 physics, E7.5 a
 district from text, E7.6 traffic and people, E7.7 people in parts and sound, E7.8 the game, E7.9 the
-cold-agent run. Three need the strongest model: E6's interface, E7.1 and E7.3. Each piece ends in
-something the owner can look at. E7.3 begins with a fault the study could not explain: GitHub's macOS
+cold-agent run. The study proposed the strongest model for three of them, E6's interface, E7.1 and
+E7.3; every piece runs on Opus now (decision models-opus). Each piece ends in something the owner can
+look at. E7.3 begins with a fault the study could not explain: GitHub's macOS
 runner draws the spike's frame wrongly.
 """
 recommendation = """
-**Yes.** Each piece on the strongest model still waits for its own yes.
+**Yes.** Every piece runs on Opus (decision models-opus), so once this is answered a piece waits only
+for the answers to its own questions.
 """
 blocks = "E6, E7"
 record = "proposals/open-world.md"
@@ -772,3 +774,17 @@ kinds among them), so that its plan and screens leave room (owner). A forecast a
 rewritten when a piece of the plan lands or the owner approves a study.
 """
 record = "handoff/desktop-app/05-what-the-engine-will-have.md"
+
+[[decision]]
+id = "models-opus"
+date = "2026-12-06"
+by = "owner"
+decision = """
+**All remaining work on the engine runs on Opus, and no sub-session runs on Fable** (owner, on moving the
+supervisor's session from Fable 5.2 to Opus 5.5: "create no sub-session on fable ... can use haiku, sonnet
+and opus (depending on complexity of work choose just from these 3)"). A piece's sub-session runs on Opus,
+Sonnet or Haiku, chosen by how hard the work is. The three pieces the open-world study proposed for the
+strongest model, E6's interface, E7.1 and E7.3, run on Opus. Until now a piece on Fable waited for the
+owner's yes; with none left, a piece waits only for the owner's answers to its questions.
+"""
+record = "roadmap.md"

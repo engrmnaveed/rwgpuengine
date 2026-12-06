@@ -557,10 +557,10 @@ Each piece is approved on its own and ends with measurements. "Shown" is what th
 
 | piece | what | done when | runs on | shown |
 |---|---|---|---|---|
-| E6 | **Game code in Rust** (4.11): systems in named phases, the lints, the cross-target check in `rwgpu test`; River Town's people and carts. | A cold agent writes and tests a simulation the data rules cannot express. | Fable for the interface, Opus for the game | people and carts on River Town's roads |
-| E7.1 | **Free places**: `at` and `heading`, `f64` with exact operations, the owned arc tangent, the index's "who is near". | A free walker and a thing on cells in one scene; state hashes equal on five targets; the oracles unchanged. | Fable | a walker crossing Tiny Town off the grid |
+| E6 | **Game code in Rust** (4.11): systems in named phases, the lints, the cross-target check in `rwgpu test`; River Town's people and carts. | A cold agent writes and tests a simulation the data rules cannot express. | Opus | people and carts on River Town's roads |
+| E7.1 | **Free places**: `at` and `heading`, `f64` with exact operations, the owned arc tangent, the index's "who is near". | A free walker and a thing on cells in one scene; state hashes equal on five targets; the oracles unchanged. | Opus | a walker crossing Tiny Town off the grid |
 | E7.2 | **Models as text, extended** (4.3), through the reference renderer, wgpu, the check and the frame report. | The five things of run A load, check and draw; `rwgpu shot --pose`. | Opus | a catalog of models |
-| E7.3 | **The look** (4.4) in the CPU reference and in wgpu, with the check of 4.5 and the template's tolerance in `cargo xtask gpu`; the macOS runner's fault found first. | A lit, textured scene within the tolerance on Metal, WARP and lavapipe, natively and in a browser. | Fable | a street by day and by night, from both renderers |
+| E7.3 | **The look** (4.4) in the CPU reference and in wgpu, with the check of 4.5 and the template's tolerance in `cargo xtask gpu`; the macOS runner's fault found first. | A lit, textured scene within the tolerance on Metal, WARP and lavapipe, natively and in a browser. | Opus | a street by day and by night, from both renderers |
 | E7.4 | **Owned physics** (4.6): bodies on the ground plane, a car's driving, collisions. | A playtest drives a car into a wall and the event log says what stopped it; 1,000 bodies inside the budget. | Opus | a car driven by keys |
 | E7.5 | **A district from text** that streams (4.9), with the manifest for files. | A district loads in its budget; a drive across a city holds its memory. | Opus | the district from a roof |
 | E7.6 | **Traffic and people** on the road network (4.10), with the handover to physics. | 120 cars and 300 people keep to their lanes and lights for an hour of steps; the player's car can hit one. | Opus | streets with traffic |
@@ -569,6 +569,9 @@ Each piece is approved on its own and ends with measurements. "Shown" is what th
 | E7.9 | **The cold-agent run.** | A fresh agent builds the district from the spec with the template's AGENTS.md alone. | Opus | its record |
 
 E7.2 and E7.4 to E7.6 touch different files and can run beside each other after E7.1.
+
+The column "runs on" first proposed Fable for E6's interface, E7.1 and E7.3. On 2026-12-06 the owner
+decided that all work runs on Opus (decision models-opus in [the open questions](../open-questions.md)).
 
 ## 8. What this replaces in earlier decisions
 
