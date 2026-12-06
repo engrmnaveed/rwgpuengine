@@ -316,6 +316,7 @@ E9 listed ([realism.md](realism.md), section 6):
 | E7.3, the look | `reflect`, `wear`, `light`, `memory` | a reflection pass from the frame and its twin; the wet switch; wear and light by rule; 8-bit targets where the twin quantizes alike |
 | E7.3, the check | `leaves` | the CPU reference's structure pass reads a texture for a cut-out material; the rule of section 5 |
 | E7.5, a district from text | `buildings`, `distance` | styles per zone chosen from a lot's seed; mansards, bays, setbacks, turrets as rules; each block built in three bands and drawn by distance, by the same Rust for both renderers |
+| E7.5, the district's checks | `buildings` | a check that no face of one building lies in the plane of another's (section 5's tie: the two renderers agree only by luck there) |
 | E7.7, people in parts | `skin` | replaced by skinned people: one copy a person (778 copies in place of 2,146 at the district) |
 | new | `distance` | the band's distances (90 and 260 m here) belong to the template, beside its budgets |
 
