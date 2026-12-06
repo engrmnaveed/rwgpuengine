@@ -71,7 +71,7 @@ a download is a template's.
 | `players.crates`, `players.proc_macro_crates`, `players.clean_release_build_ms` | engine | the players' workspace |
 | `players.pixels_apart` | engine | the wgpu renderer against the reference, on the engine's 271 scenes |
 | `web.wasm_bytes`, `players.web_download_bytes`, `players.river_town_folder_bytes` | grid builder | what a browser downloads for its games |
-| the other ten `time.*` rows, `players.gpu_frame_us`, `players.river_town_gpu_frame_us` | grid builder | measured on its starter, Tiny Town, its towns of 50,000 and River Town |
+| the other nine `time.*` rows, `players.gpu_frame_us`, `players.river_town_gpu_frame_us` | grid builder | measured on its starter, Tiny Town, its towns of 50,000 and River Town |
 | `tablet.startup_ms` | grid builder | its tablets (not enforced yet, Q8) |
 
 That the agent's half needs no GPU stays a rule, not a row: `cargo xtask ci` never builds wgpu, and
@@ -97,10 +97,10 @@ numbers: the measurements that pass the grid builder fail it on its own two smal
 and a smoke chain over the grid builder's limit and within `tiny-test`'s fails the grid builder alone.
 
 **Time rows on shared runners.** In the 32 most recent `ci` runs that reached the budgets (2026-11-28
-to 2026-12-06, 96 jobs on three runners, the latest attempt of each) every time row passed; the two failures recorded on
-2026-11-30 (`time.sim_step_us` 8,107 of 8,000 on Linux, `time.river_town_step_us` 5,849 of 4,000 on
-macOS) were first attempts that passed when the job ran again. The spread is that of the machine, not
-the code:
+to 2026-12-06, 96 jobs on three runners, the latest attempt of each) every time row passed; the two
+failures recorded on 2026-11-30 (`time.sim_step_us` 8,107 of 8,000 on Linux,
+`time.river_town_step_us` 5,849 of 4,000 on macOS) were first attempts that passed when the job ran
+again. The spread is that of the machine, not the code:
 
 | row (limit × 4) | runner | median | most | limit ÷ median |
 |---|---|---:|---:|---:|
