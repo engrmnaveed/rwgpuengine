@@ -183,9 +183,8 @@ track = "E"
 title = "Templates and their budgets"
 what = "A template is a folder with one file that names the kind of game, the parts of the engine it uses, its budgets and its reference game, and with its starter project. `rwgpu templates` lists them; `rwgpu new --template NAME` starts from one. `budgets.toml` holds a table per template. ADR 0033 is written with the build."
 done_when = "`rwgpu new --template grid-builder` writes today's starter and passes `check`. The gate checks the grid builder against today's numbers, unchanged. A second template in the tests carries other numbers and fails only on its own."
-runs_on = "Opus"
-waits_for = "none"
-state = "planned"
+runs_on = "Opus, as the sub-session `templates` (branch `templates`)"
+state = "active"
 
 [[piece]]
 id = "E3"
