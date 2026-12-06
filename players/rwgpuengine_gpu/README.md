@@ -113,7 +113,8 @@ cargo xtask gpu --study                # the options of ADR 0021 on this machine
 
 ## Budgets
 
-`budgets.toml`, section `[players]`, is measured on this workspace by `cargo xtask gpu`. A window library
+`budgets.toml`, the sections `[engine.players]` and `[template.NAME.players]`, is measured on this workspace by
+`cargo xtask gpu`. A window library
 goes into `players/Cargo.toml`, never into the root workspace. Count what it adds before adopting it: on
 Windows the proc-macro budget is already full (6 of 6; two come with Direct3D 12), and Linux has 65 of 130
 rented crates.

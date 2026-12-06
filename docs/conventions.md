@@ -28,7 +28,7 @@ How the gate enforces it ([ADR 0023](decisions/0023-release-builds-without-local
 
 - `cargo xtask repo-check`, the first step of `cargo xtask ci`, reads every tracked file. It fails on a home
   path of any user, on build output (by folder, by name, or by a program's first bytes), and on a file over
-  `[repo] file_bytes` in `budgets.toml`. Untracked build output that `.gitignore` misses fails too. The
+  `[engine.repo] file_bytes` in `budgets.toml`. Untracked build output that `.gitignore` misses fails too. The
   only exception is the placeholder name `someone`, in `xtask/src/repo.rs`.
 - After every release build, xtask reads the artifact's bytes for this machine's home folder, the repository
   and Cargo's home. `cargo xtask ci` checks the `rwgpu` command and the web module; `cargo xtask gpu` the
@@ -67,7 +67,7 @@ cannot tell which to believe.
 | questions for the owner, decisions made | [project/questions.toml](project/questions.toml); an architectural decision also gets an ADR in [decisions/](decisions/README.md) | [open-questions.md](open-questions.md), the plan's owner table, the project view |
 | what a decision measured, the options it weighed | its ADR | linked, never copied |
 | commands, formats, diagnostic codes, limits on work and sizes | the engine's registries (`args::COMMANDS`, `schema`, `codes`, `limits`) | [reference/](reference/cli.md), `rwgpu help`, `rwgpu explain` |
-| budgets | `budgets.toml` | `cargo xtask budgets` |
+| budgets: the engine's rows and each template's | `budgets.toml`; its rows declared in `xtask/src/budgets.rs` | `cargo xtask budgets` |
 | a finding that is not code | the week's file of the [log](log/README.md) | the project view's "what changed last" |
 | an experiment | its record in [experiments/](experiments/README.md) | the list there |
 | the detail of a change | its commit and its pull request | GitHub |
@@ -127,8 +127,12 @@ The contract is [ADR 0005](decisions/0005-determinism-model.md). In engine crate
 
 ## Budgets
 
-- Limits live in `budgets.toml`; `cargo xtask budgets` measures and fails when over. The `[players]` section
-  is measured by `cargo xtask gpu`.
+- Limits live in `budgets.toml`; `cargo xtask budgets` measures and fails when over. A budget belongs to a
+  template ([ADR 0033](decisions/0033-templates-and-their-budgets.md)): `[template.NAME]` holds a template's
+  rows, `[engine]` the rows every template shares. The `players` rows are measured by `cargo xtask gpu`.
+- A time row over its limit is measured again, three attempts at most, and keeps the least; a row that
+  fails all three is a regression or a machine that stayed busy: check `uptime` and run it again on a quiet
+  machine before suspecting the code.
 - Limits only go up in a commit that explains why and shows the measurement.
 
 ## Formatting and lints

@@ -621,3 +621,29 @@ One fixed light shades every face by the way it looks: a top keeps its color, an
 (+y), 0.65 (+x), 0.5 (-x) and 0.35 (-y) of theirs, so turning the camera shows the darker sides. A slope
 and the side of a round shape are in between: a roof's slope toward +y is as light as a top, the one toward
 -y darker, the more so the steeper it is. A cylinder and a cone have 16 flat sides.
+
+## Templates: templates/NAME/template.toml
+
+Not a file of a game project: a file of the engine's repository (ADR 0033). Each template's folder holds it and the starter project, the folder `starter`; both are held inside `rwgpu`, and `rwgpu templates` lists them.
+
+### `template.toml`
+
+A template of the engine: the engine set up for one kind of game (ADR 0033). Its folder in the engine's repository, templates/NAME, holds this file and the starter project `rwgpu new --template NAME` writes (the folder `starter`). `rwgpu templates` lists the templates this rwgpu holds.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `template` | table: template | **required** | The template. |
+
+### `[template]`
+
+What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a window: `rwgpu play`), `web-player` (the WebGPU web player) and `cpu-web-player` (the CPU web player, rwgpuengine_web.wasm).
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `name` | name | **required** | The template's name: its folder's name, as `rwgpu new --template` takes it. |
+| `kind` | string | **required** | The kind of game, in a few words. |
+| `about` | string | — | What games it is for and how they look, in a sentence or two. |
+| `parts` | [grid \| shapes \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player, ...] | **required** | The parts of the engine it uses. |
+| `budgets` | name | **required** | Its table in the engine's budgets.toml, [template.NAME]. |
+| `reference_game` | string | **required** | The example of the engine's repository that proves it. |
+
