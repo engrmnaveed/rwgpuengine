@@ -1,0 +1,14 @@
+doc = "A bollard on one cell: it stops the car and the people."
+solid = true
+
+[[shape]]
+kind = "cylinder"
+at = [0.3, 0.3, 0]
+size = [0.4, 0.4, 0.9]
+color = "#d8d2c4"
+
+[[shape]]
+kind = "cylinder"
+at = [0.3, 0.3, 0.9]
+size = [0.4, 0.4, 0.12]
+color = "#d9a02b"

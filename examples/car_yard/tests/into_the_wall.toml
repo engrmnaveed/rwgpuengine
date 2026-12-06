@@ -1,0 +1,63 @@
+[test]
+doc = "Up held: the car drives along +x into the east wall, bounces back a little and hits it again slower, then rests against it. The event log says what stopped it: `hit`, with the wall as `other`."
+scene = "scenes/yard.toml"
+frames = 300
+
+[[input]]
+frame = 1
+hold = "up"
+for = 299
+
+# ---- what stopped it: the east wall, first at step 153 (12.7 m/s), then again
+# slower after it bounced back (1.7 m/s), and nothing else
+
+[[expect]]
+frame = 153
+event = "hit"
+entity = "car"
+at_most = 0
+
+[[expect]]
+frame = 154
+event = "hit"
+entity = "car"
+other = "east_wall"
+at_least = 1
+
+[[expect]]
+frame = 300
+event = "hit"
+entity = "car"
+other = "east_wall"
+at_least = 2
+
+[[expect]]
+frame = 300
+event = "hit"
+entity = "car"
+other = "north_wall"
+at_most = 0
+
+# ---- where it rests: its nose on the wall's face, x = 23.5 - 2.2; and the
+# people pacing meanwhile, places exactly as `inspect` prints them
+
+[[expect]]
+frame = 300
+entity = "car"
+at = [21.3, 8]
+heading = 0
+
+[[expect]]
+frame = 300
+entity = "ann"
+at = [19.945555555555575, 3]
+
+[[expect]]
+frame = 300
+entity = "bo"
+at = [12.542777777777856, 12.5]
+heading = 180
+
+[[shot]]
+frame = 300
+reference = "tests/refs/into_the_wall.png"

@@ -20,8 +20,8 @@ use rwgpuengine_runtime::{Session, SessionConfig};
 
 use crate::{Args, compare, write_pictures};
 
-pub const EXAMPLES: [&str; 6] =
-    ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog"];
+pub const EXAMPLES: [&str; 7] =
+    ["iso_garden", "coin_vault", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "car_yard"];
 
 /// One replayed playtest.
 pub struct Replayed {

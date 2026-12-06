@@ -113,6 +113,15 @@ impl World {
             if let Some(f) = &e.free {
                 h.u8(15).f64(f.at[0]).f64(f.at[1]).f64(f.at[2]).f64(f.heading).f64(f.radius);
             }
+            // A body the physics moves (ADR 0038), only where there is one.
+            if let Some(b) = &e.body {
+                let [length, width] = b.def.size().unwrap_or([0.0, 0.0]);
+                h.u8(16).f64(length).f64(width).f64(b.def.mass).f64(b.def.bounce);
+                h.f64(b.velocity[0]).f64(b.velocity[1]).f64(b.wish[0]).f64(b.wish[1]);
+                if let Some(d) = &b.drive {
+                    h.u8(17).f64(d.power).f64(d.brake).f64(d.top).f64(d.reverse).f64(d.steer).f64(d.grip).f64(d.drag);
+                }
+            }
             for (k, v) in &e.props {
                 h.str(k);
                 match v {

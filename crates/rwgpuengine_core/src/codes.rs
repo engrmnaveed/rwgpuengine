@@ -453,6 +453,15 @@ the next frame asks again. An `error` event says where it stopped.
 
 Fix: ask for a shorter distance, ask less often, or give the scene larger cells
 (`[scene] cell`, metres a cell). `rwgpu explain limits` lists every limit.";
+    CONTACT_LIMIT = "E0308", "contact-limit", Error, "The bodies tested too many contacts in one frame",
+"The physics (ADR 0038) tests every body against what stands on the cells around
+it, and in one frame it tested more than 500000 pairs. Bodies stood too close
+together: many in one cell, or large bodies on small cells. The rest of that
+frame's collisions were not looked at, so bodies may overlap until the next
+frame. An `error` event says where it stopped.
+
+Fix: fewer bodies in one place, smaller bodies, or larger cells (`[scene]
+cell`, metres a cell). `rwgpu explain limits` lists every limit.";
 
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.

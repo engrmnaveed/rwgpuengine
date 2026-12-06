@@ -240,8 +240,29 @@ how many metres a cell is (1 when not written): cell [x, y] is the square of tha
 [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. A free thing is drawn
 at its point and heading (its shapes turn about the middle of its footprint) and is found by game code's
 `near`; it blocks nothing, takes no cell and has none of the cell rules: no mover, patrol, wander, trigger,
-solid, pushable, tile, block or `turn` (E0105). **Only game code moves it** (see "Game code in Rust").
+solid, pushable, tile, block or `turn` (E0105). **Only game code moves it** (see "Game code in Rust"),
+by putting it somewhere or, with a `body`, by saying where its driver wants to go.
 `rwgpu inspect` prints `at` and `heading` as the shortest text that reads back as the same number.
+
+**Bodies.** A free thing with `body` is moved by the physics on the ground plane (ADR 0038): every step it
+goes its velocity, then is pushed out of what it overlaps. Solid, pushable and actor things on cells stop it
+(their cells as boxes), so do the ground's edge and other bodies; two bodies push each other apart and trade
+speed by their `mass` (a car of 1200 hardly notices a person of 80), and a body keeps `bounce` of its speed
+into what it hit (0.2). A body is the circle of `radius`, or a box of `length` by `width` metres turned with
+its `heading` (a car, its nose toward +x at heading 0). `drive` makes it drive like a car: game code sets a
+throttle and a steering (`world.drive(id, throttle, steering)`, each -1 to 1; a throttle against the way it
+rolls brakes it, then reverses it), and `power`, `brake`, `top`, `reverse`, `steer`, `grip` and `drag` say
+how it answers. Without `drive`, game code sets the velocity it walks toward (`world.walk(id, [vx, vy])`,
+metres a second). A contact that is new this step at 0.5 m/s or faster writes a `hit` event naming what was
+hit (`other`; none for the ground's edge); leaning on a wall writes nothing more. Level ground only: nothing
+jumps, climbs a slope, tumbles or stacks. Example: `examples/car_yard` in the engine's repository.
+
+```toml
+# prefabs/car.toml: a box 4.4 by 1.8 m that drives
+footprint = [5, 2]        # its shapes, written with the nose toward +x
+body = {{ length = 4.4, width = 1.8, mass = 1200 }}
+drive = {{}}              # the defaults: 6 m/s each second at full throttle, 28 m/s at most
+```
 
 **Spawning.** `action = "spawn"` with `prefab` places a new copy of the prefab where the signal happened: on
 the tapped cell for `from = "ground"`, else on the emitter's cell (its back corner there). Every covered cell
@@ -296,7 +317,7 @@ they stand: it cannot count only those in one place or in a row (see the limits)
 
 **Events.** Every step logs what happened and what was refused, with a sentence and structured fields.
 Read them with `rwgpu inspect --events` or `rwgpu run --events`; `rwgpu explain events` prints this table.
-In a step with more than 256 `moved` events (or `blocked` events of moves, `trigger` or `custom` events),
+In a step with more than 256 `moved` events (or `blocked` events of moves, `trigger`, `custom` or `hit` events),
 the first 256 of that kind are written and the others counted: an `omitted` event at the end of the step
 says how many, and `event_counts` counts every event that happened, written or not (`events_omitted` the
 ones not written). Watching writes everything about an entity whatever the count: `--watch NAME` on
@@ -633,6 +654,9 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
 - **Prove a walk** (a free thing that game code moves): `[[expect]] entity = "walker"` with `at = [x, y]`
   and `heading = h` at a `frame`, exactly: copy the numbers `rwgpu inspect --input tests/x.toml --frame N`
   prints (with the game's command, `cargo run -- inspect ...`). They are the same on every machine.
+- **Prove a crash** (a body): `[[expect]] event = "hit"`, `entity = "car"`, `other = "east_wall"` with
+  `at_least = 1`; `at_most = 0` a frame earlier pins the moment. `cargo run -- run . --input tests/x.toml
+  --events` lists every `hit` with its step and speed.
 
 ## Game code in Rust
 
@@ -661,7 +685,7 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
   copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
   `at(id)` (in metres: a free thing's point, or the middle of the cells a thing on cells covers),
-  `heading(id)`, `is_free(id)`, `cell_size()`, `near(point, distance)` (who is within `distance` metres, to
+  `heading(id)`, `is_free(id)`, `cell_size()`, `velocity(id)` and `has_body(id)` (a body's), `near(point, distance)` (who is within `distance` metres, to
   the edge of each one's body, in id order; `None` past the step's limit, E0307), `blocker(cell, id)`,
   `taken(cell)`, `copy_on(cell, prefabs)`, `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`,
   `beside`, `is_road`), `random(n)`.
@@ -671,7 +695,9 @@ each at a named place of the step. The project is then also a Rust crate, in the
   `cargo doc --open` documents every call (`rwgpuengine`).
 - **What it changes, only through `world`:** `put(id, cell)` (logs `moved`; a free thing goes to the cell's
   middle), `put_at(id, [x, y])` (metres: a free thing there, a thing on cells on the cell the point is in),
-  `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn), `set(id, prop, value)` (a prop
+  `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn), `drive(id, throttle,
+  steering)` and `walk(id, [vx, vy])` (what a body's driver wants, kept until changed; the physics moves it),
+  `set(id, prop, value)` (a prop
   keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
   quarter_turns)`, `spawn(prefab, cell)` (placement rules, as a `spawn` action), `spawn_unchecked(prefab,
   cell)` (no rules: a walker on a road), `emit(id, signal)` (for `[[connect]]`), `say(id, word)` and
@@ -868,7 +894,8 @@ game code moves (`at`, `heading`). See the Recipes.
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
 | **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `loft`, at any `angle`), grouped, mirrored and repeated, painted per copy from `palettes`, with `[[part]]`s that `rwgpu shot --pose` turns (shown, not animated); flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
 | **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. Game code does the same: `enable(id, false)`, then `spawn` the other look's prefab on its cell (a new entity, without the old one's name). |
-| **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
+| **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"); with a `body`, game code says where its driver wants to go and the physics moves it (see "Bodies"). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
+| **Jumps, slopes, things that tumble, stack or hang from joints** (a ramp to jump, a crate that topples, a car on a hill) | Bodies move on level ground (`body`, see "Bodies"): they drive, walk, collide and slide, and nothing leaves the ground or turns over. Fake a jump in game code with `put_at` and a shape's height, or keep the ground level and say so in the game. |
 | **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path, or any rule that asks where things are, is game code's: see "Game code in Rust" (the road network answers the way along roads, `copy_on` what stands on a cell). |
 | **Dragging** (drag to build a row, drag to move a building) | Taps only: one tap, one `spawn`. Moving a building is clear (disable) and build again. |
 | **A signal when a `when` stops something** | `skipped` is logged but emits nothing. Write the opposite case as its own `[[connect]]` on the same signal. For prices use `cost` on the spawn instead: too few coins is then a refusal (`refused`, reason `funds`). |

@@ -33,6 +33,8 @@ mod free_tests;
 #[cfg(test)]
 mod oracle;
 #[cfg(test)]
+mod physics_tests;
+#[cfg(test)]
 mod place_tests;
 #[cfg(test)]
 mod scale_tests;

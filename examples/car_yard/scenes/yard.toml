@@ -1,0 +1,70 @@
+# A walled yard of 25 by 16 metres (cells of a metre): a car (body: a box of
+# 4.4 by 1.8 m, `drive`) that the arrow keys drive, and two people (bodies:
+# circles of 0.3 m) who pace from one end of their path to the other. Walls and
+# bollards stand on cells and are solid: they stop every body. The ground's
+# edge stops them too.
+
+[scene]
+name = "Car yard"
+doc = "A car driven by keys in a walled yard, with bollards and two people pacing: bodies on the ground plane, stopped by what they hit."
+systems = ["drive", "pace"]
+
+[camera]
+center = [12, 7.5]
+zoom = 0.68
+
+[ground]
+size = [25, 16]
+color = "#4a4d52"
+alt_color = "#474a4f"
+
+# ---- the walls and bollards, on cells
+
+[[entity]]
+name = "north_wall"
+prefab = "wall"
+pos = [0, 0]
+footprint = [24, 1]
+
+[[entity]]
+name = "east_wall"
+prefab = "wall"
+pos = [24, 0]
+footprint = [1, 16]
+
+[[entity]]
+name = "south_wall"
+prefab = "wall"
+pos = [0, 15]
+footprint = [24, 1]
+
+[[entity]]
+name = "west_wall"
+prefab = "wall"
+pos = [0, 1]
+footprint = [1, 14]
+
+[[entity]]
+prefab = "bollard"
+cells = [[9, 5], [9, 11], [15, 4], [15, 11], [19, 12]]
+
+# ---- the bodies, free
+
+[[entity]]
+name = "car"
+prefab = "car"
+at = [4, 8]
+heading = 0
+
+[[entity]]
+name = "ann"
+prefab = "person"
+at = [13, 3]
+props = { from = 4.0, to = 21.0, speed = 1.4, going = 1 }
+
+[[entity]]
+name = "bo"
+prefab = "person"
+at = [18, 12.5]
+heading = 180
+props = { from = 3.0, to = 22.0, speed = 1.1, going = -1 }

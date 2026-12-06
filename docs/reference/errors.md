@@ -48,6 +48,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0305](#e0305) | `tap-limit` | Too many taps in one frame |
 | [E0306](#e0306) | `road-limit` | The road searches of one frame went too far |
 | [E0307](#e0307) | `near-limit` | The questions about what is near looked at too many cells |
+| [E0308](#e0308) | `contact-limit` | The bodies tested too many contacts in one frame |
 | [W0301](#w0301) | `offscreen` | Entity is drawn entirely off-screen |
 | [W0302](#w0302) | `occluded` | Sprite is mostly hidden |
 | [W0303](#w0303) | `clipped` | Entity is partly off-screen |
@@ -601,6 +602,19 @@ the next frame asks again. An `error` event says where it stopped.
 
 Fix: ask for a shorter distance, ask less often, or give the scene larger cells
 (`[scene] cell`, metres a cell). `rwgpu explain limits` lists every limit.
+
+## E0308
+
+**The bodies tested too many contacts in one frame** (`contact-limit`, error)
+
+The physics (ADR 0038) tests every body against what stands on the cells around
+it, and in one frame it tested more than 500000 pairs. Bodies stood too close
+together: many in one cell, or large bodies on small cells. The rest of that
+frame's collisions were not looked at, so bodies may overlap until the next
+frame. An `error` event says where it stopped.
+
+Fix: fewer bodies in one place, smaller bodies, or larger cells (`[scene]
+cell`, metres a cell). `rwgpu explain limits` lists every limit.
 
 ## W0301
 

@@ -139,7 +139,7 @@ pub const CONNECT_ACTIONS: &[&str] = &["enable", "disable", "toggle", "add", "se
 /// Kinds of entries in the event log.
 pub const EVENT_KINDS: &[&str] = &[
     "input", "tap", "tap_miss", "moved", "blocked", "trigger", "signal", "action", "skipped", "spawned", "counted",
-    "error", "custom", "omitted",
+    "error", "custom", "omitted", "hit",
 ];
 pub const SPRITE_SHAPES: &[&str] = &["circle", "rect", "diamond"];
 /// The solids a `[[shape]]` can be.
@@ -441,6 +441,8 @@ pub static ENTITY: Spec = Spec {
         ),
         F_HEADING,
         F_RADIUS,
+        F_BODY,
+        F_DRIVE,
     ],
 };
 
@@ -451,6 +453,23 @@ const F_HEADING: Field = opt(
     Some("0"),
     "A free thing's heading in degrees, any angle, from +x toward +y (90 looks along +y): its shapes turn about \
      the middle of its footprint. Only with `at`; a thing on cells turns with `turn`.",
+);
+
+/// A free thing the physics moves (ADR 0038).
+const F_BODY: Field = opt(
+    "body",
+    Ty::Table(&BODY),
+    None,
+    "Moved by the physics on the ground plane (ADR 0038): a velocity, collisions with solid things on cells, with \
+     the ground's edge and with other bodies. Only with `at`.",
+);
+/// A body that drives like a car (ADR 0038).
+const F_DRIVE: Field = opt(
+    "drive",
+    Ty::Table(&DRIVE),
+    None,
+    "Drives like a car: game code gives a throttle and a steering (`Step::drive`), and this says how it answers. \
+     Only with `body`.",
 );
 
 /// A free thing's body (ADR 0035).
@@ -494,6 +513,8 @@ pub static PREFAB_FILE: Spec = Spec {
         F_TURN,
         F_HEADING,
         F_RADIUS,
+        F_BODY,
+        F_DRIVE,
         opt(
             "place",
             Ty::OneOrUpTo(&PLACE, &limits::PLACE_RULES),
@@ -871,6 +892,85 @@ pub static WANDER: Spec = Spec {
             Ty::Cells,
             None,
             "Two corner cells [[x0, y0], [x1, y1]] to stay inside. Default: the whole ground.",
+        ),
+    ],
+};
+
+pub static BODY: Spec = Spec {
+    id: "body",
+    title: "body",
+    doc: cli_text(
+        "A free thing the physics moves on the ground plane (ADR 0038). Every step it goes its velocity, then is \
+          pushed out of what it overlaps: solid, pushable and actor things on cells (their cells as boxes), the \
+          ground's edge, and other bodies. A hit faster than 0.5 m/s writes a `hit` event that names what it hit. A \
+          circle of the entity's `radius`, or a box of `length` by `width` turned with its `heading`. Game code \
+          gives it a velocity to reach (`Step::walk`), or a throttle and a steering if it has `drive`.",
+    ),
+    fields: &[
+        opt(
+            "length",
+            Ty::Num { min: 0.01, max: 1_000.0 },
+            None,
+            "A box this long along its heading, in metres, with `width`. Without the two, the body is the circle of \
+             `radius`. A box reaches as far as half its diagonal: the cell index and `near` take that as its radius.",
+        ),
+        opt("width", Ty::Num { min: 0.01, max: 1_000.0 }, None, "The box's width across its heading, in metres."),
+        opt(
+            "mass",
+            Ty::Num { min: 0.001, max: 1_000_000_000.0 },
+            Some("1"),
+            "In a collision of two bodies each gives way, and changes speed, in proportion to the other's mass: a car \
+             of 1200 moves a person of 80 and hardly notices.",
+        ),
+        opt(
+            "bounce",
+            Ty::Num { min: 0.0, max: 1.0 },
+            Some("0.2"),
+            "The share of its speed into what it hits that it keeps as speed away from it: 0 stops dead.",
+        ),
+    ],
+};
+
+pub static DRIVE: Spec = Spec {
+    id: "drive",
+    title: "drive",
+    doc: cli_text(
+        "How a body drives like a car (ADR 0038). Game code sets a throttle and a steering, each -1 to 1 \
+          (`Step::drive`); the throttle pushes it along its heading, or brakes it when it opposes the way it rolls, \
+          and the steering turns it as it rolls. It slides sideways only as much as its `grip` allows.",
+    ),
+    fields: &[
+        opt(
+            "power",
+            Ty::Num { min: 0.0, max: 1_000.0 },
+            Some("6"),
+            "Speeding up at full throttle, metres a second each second.",
+        ),
+        opt(
+            "brake",
+            Ty::Num { min: 0.0, max: 1_000.0 },
+            Some("12"),
+            "Slowing down at full brake, metres a second each second.",
+        ),
+        opt("top", Ty::Num { min: 0.0, max: 1_000.0 }, Some("28"), "The fastest it goes forward, metres a second."),
+        opt("reverse", Ty::Num { min: 0.0, max: 1_000.0 }, Some("6"), "The fastest it goes backward, metres a second."),
+        opt(
+            "steer",
+            Ty::Num { min: 0.0, max: 3_600.0 },
+            Some("32"),
+            "Degrees it turns for each metre it rolls at full lock, slowly; at speed it turns less, as a car does.",
+        ),
+        opt(
+            "grip",
+            Ty::Num { min: 0.0, max: 1.0 },
+            Some("0.2"),
+            "The share of its sideways slide it loses each step: 1 never slides, 0 slides like ice.",
+        ),
+        opt(
+            "drag",
+            Ty::Num { min: 0.0, max: 100.0 },
+            Some("0.15"),
+            "The share of its speed it loses each second as it rolls.",
         ),
     ],
 };
@@ -1359,6 +1459,8 @@ pub static ALL_SPECS: &[&Spec] = &[
     &WANDER,
     &TRIGGER,
     &LABEL,
+    &BODY,
+    &DRIVE,
     &PLAYTEST_FILE,
     &TEST,
     &INPUT,
@@ -1373,7 +1475,8 @@ pub static ALL_SPECS: &[&Spec] = &[
 pub static FILE_SPECS: &[&Spec] = &[&PROJECT_FILE, &SCENE_FILE, &PREFAB_FILE, &PLAYTEST_FILE];
 
 /// Component specs (tables an entity can carry; `shape` is a list of them).
-pub static COMPONENT_SPECS: &[&Spec] = &[&TILE, &BLOCK, &SHAPE, &SPRITE, &MOVER, &PATROL, &WANDER, &TRIGGER, &LABEL];
+pub static COMPONENT_SPECS: &[&Spec] =
+    &[&TILE, &BLOCK, &SHAPE, &SPRITE, &MOVER, &PATROL, &WANDER, &TRIGGER, &LABEL, &BODY, &DRIVE];
 
 /// Find a spec by id or title (`sprite`, `entity`, `[ground]`, `ground`).
 pub fn find_spec(name: &str) -> Option<&'static Spec> {

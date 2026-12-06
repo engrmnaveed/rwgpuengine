@@ -9,7 +9,7 @@
 
 [workspace]
 resolver = "3"
-members = ["rwgpuengine_gpu", "rwgpuengine_player", "gpu_check", "river_town_player", "tiny_town_stroll_player"]
+members = ["rwgpuengine_gpu", "rwgpuengine_player", "gpu_check", "river_town_player", "tiny_town_stroll_player", "car_yard_player"]
 
 [workspace.package]
 version = "0.1.0"
@@ -35,6 +35,7 @@ rwgpuengine_player = { path = "rwgpuengine_player" }
 # The games with code (ADR 0034), whose players are built here.
 river_town = { path = "../examples/river_town" }
 tiny_town_stroll = { path = "../examples/tiny_town_stroll" }
+car_yard = { path = "../examples/car_yard" }
 
 # Rented. The exact version is pinned: wgpu's API changes between versions.
 # No GL backend: Vulkan, Metal and Direct3D 12 natively, WebGPU in a browser
