@@ -89,7 +89,7 @@ pub fn templates_cmd() -> Outcome {
                 continue;
             }
         };
-        let files: Vec<String> = t.files("game").into_iter().map(|(f, _)| f).collect();
+        let files: Vec<String> = t.file_names().into_iter().map(String::from).collect();
         let default = t.name == templates::DEFAULT;
         o.line(format!("\n{}  {}{}", t.name, def.kind, if default { "  (the default)" } else { "" }));
         if let Some(about) = &def.about {
