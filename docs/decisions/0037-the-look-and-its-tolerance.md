@@ -138,16 +138,37 @@ Measured on an Apple M5 Pro, 2026-12-07:
 | open world: `players.look_gpu_memory_bytes` (Q30: 400 MB) | 400,000,000 | 116,047,312 |
 | both: `players.web_download_bytes` (open world, Q30: 2,000,000) | 1,500,000 / 2,000,000 | 973,626 |
 | open world: the tolerance, on Metal | 64 / 1,000 / 499 | 2 / 4 / 1 |
+| engine: `cli.binary_bytes` (`rwgpu`, macOS arm64 / x86_64) | 3,000,000 | 2,079,120 / 2,259,672 (`lto = true`, CLI `opt-level = "z"`) |
 | engine: `repo.file_bytes` | 150,000 → 400,000 | the street's pictures, 273,739 to 381,969 |
 
 The street stands in for the district (E7.5), whose frames the owner's numbers are for. Not measured yet:
 the GPU's frame in a browser (6 ms; the browser check plays the pictures and does not time them) and the
 wet night (5 ms, with E10's part). No crate was added to the agent's half.
 
+**The release build (`rwgpu` under 3,000,000 bytes on all three systems).** With the look's reference code,
+`rwgpu` reached 3,015,680 bytes on Windows (2,487,104 on arm64 macOS, 2,665,792 on x86_64 macOS) with one
+codegen unit and no LTO. Measured on an Apple M5 Pro (2026-12-09):
+
+| release profile | arm64 macOS | x86_64 macOS | clean release build | timed rows |
+|---|---|---|---|---|
+| baseline (`codegen-units = 1`) | 2,487,104 | 2,665,792 | 5.55 s | baseline |
+| `lto = "thin"` | 2,477,520 | 2,680,928 | 6.79 s | equal or faster |
+| `lto = true` | 2,226,464 | 2,435,520 | 12.93 s | equal or faster |
+| `rwgpuengine_cli` `opt-level = "s"` (`strip = true`) | 2,532,048 | 2,689,784 | 5.57 s | equal |
+| `rwgpuengine_cli` `opt-level = "z"` (`strip = true`) | 2,491,648 | 2,677,496 | 5.57 s | equal |
+| `cli`, `data`, `runtime` `opt-level = "z"` | 2,383,904 | 2,585,384 | 5.02 s | `load_check_ms` 80 → 128, `river_town_check_us` 2,402 → 3,227 |
+| `lto = "thin"` + `rwgpuengine_cli` `opt-level = "z"` | 2,367,856 | 2,546,472 | 6.23 s | equal or faster |
+| **`lto = true` + `rwgpuengine_cli` `opt-level = "z"` (`strip = true`)** | **2,079,120** | **2,259,672** | **11.42 s** | **every row equal or faster** |
+
+`Cargo.toml` takes the last row: fat LTO in `[profile.release]` and `opt-level = "z"` (with `strip = true`
+repeated, since a package override on the binary's own package otherwise reverts `strip` to `debuginfo`) on
+`rwgpuengine_cli` alone. It trims 408 KB on arm64 and 406 KB on x86_64, leaves `web.wasm_bytes` unchanged
+(779,224 and 815,342), and keeps every hot crate at `opt-level = 3`.
+
 **The repository's file limit** goes from 150,000 to 400,000 bytes: the look's textures are fine noise
 that does not compress, and the street's pictures at 960 × 540 are 273,739 to 381,969 bytes (RGB and the
 best compression would save 12 %; at 640 × 360 they are still 254,026). Build output still does not fit:
-the web module is about 770,000 bytes and `rwgpu` about 2,400,000.
+the web module is about 770,000 bytes and `rwgpu` about 2,080,000.
 
 ### 8. The macOS runner's fault
 
