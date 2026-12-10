@@ -838,3 +838,85 @@ piece runs on Opus (decision models-opus) and starts without waiting for a yes; 
 fault the study could not explain, GitHub's macOS runner drawing the spike's frame wrongly.
 """
 record = "proposals/open-world.md"
+
+[[decision]]
+id = "builder-neon"
+date = "2026-12-09"
+by = "owner"
+decision = """
+**The remaining pieces are built by Neon, the lead agent of Antigravity; the supervisor reviews and merges**
+(owner: "make a file a neon-agent, hand-off work to it (a lead neon agent will execute it) you make
+reporting structure as well ... once it finishes I will tell you and you check the work and then guide for
+next thing"; "it should keep committing code as well, and create PR as well, taking it into main is always
+your responsibility"). Neon works from a brief and a batch of pieces the supervisor writes, opens a pull
+request per piece, and reports what it measured and what it could not do; the supervisor checks each
+piece again, merges it and writes its record here and in the plan. Decision models-opus still holds for
+any Claude session.
+"""
+record = "roadmap.md"
+
+[[decision]]
+id = "Q37"
+date = "2026-12-10"
+by = "owner"
+decision = """
+**The largest file git tracks may be 400,000 bytes** (`[engine.repo] file_bytes`, from 150,000), for the
+reference pictures of the open world (owner, answering "Allow 400,000?" with "Yes, 400,000"; the other
+answer offered was to keep 150,000 and shrink every picture to about 480 x 270). Textures made by rule
+have fine noise that does not compress: the open world's 19 pictures are 223,823 to 381,969 bytes, about
+5 MB in all. New playtests take their pictures at 640 x 360. Build output still cannot fit under the limit.
+"""
+record = "decisions/0037-the-look-and-its-tolerance.md"
+
+[[decision]]
+id = "Q38"
+date = "2026-12-10"
+by = "owner"
+decision = """
+**The desktop player plays the sound list through `cpal`** (owner, answering "Which crate may the
+players' half add?" with "cpal"; the others offered were `rodio` and no sound on the desktop yet), with a
+small mixer of the engine's own that sounds like the browser's Web Audio. Measured: 4 crates more on the
+players' half at most (110 of its 130), no proc macro (6 of 6), 208,912 bytes more in the player on macOS;
+`rodio` added 8 crates and 394,176 bytes, and with Ogg a seventh proc macro, over the limit. Nothing is
+added to the agent's half.
+"""
+record = "decisions/0043-skinned-people-and-the-sound-list.md"
+
+[[decision]]
+id = "Q39"
+date = "2026-12-10"
+by = "owner"
+decision = """
+**Lantern Quarter goes on the Pages site beside Tiny Town once the cold-agent run (E7.9) passes**
+(owner, answering Lantern Quarter's choice L6 with "Yes, after E7.9"; the others offered were now and not
+yet). Its exported folder is 1,302,647 bytes (508,981 gzipped) and a frame takes 2.5 to 2.9 ms in Chrome
+at 1920 x 1080.
+"""
+record = "games/lantern-quarter.md"
+
+[[decision]]
+id = "Q30-wet"
+answers = "Q30"
+part = true
+date = "2026-12-10"
+by = "supervisor"
+decision = """
+**The wet night's reflections are drawn at full size**, settled by Q30's own rule on the measurements:
+the wet night takes 3.32 ms at 1920 x 1080 with them, inside the 4 ms of a dry night, so the 5 ms row
+was not needed; at half size it took 3.34 ms and 4 MB more. Half size stays built, as a fallback.
+"""
+record = "decisions/0042-the-look-part-3-reflections-wet-night-light.md"
+
+[[decision]]
+id = "Q33-leaves"
+answers = "Q33"
+part = true
+date = "2026-12-10"
+by = "supervisor"
+decision = """
+**Leaves cut out of cards stay out of the reference game**, by Q33's rule that they come back when they
+cost less: cards near and crowns far, measured in the study's spikes, cost 0.77 to 0.89 ms more a frame,
+no less than leaves everywhere, because a shader that discards pixels on every draw loses the early depth
+test. A pass of its own for the leaves is the next thing to try, when a game needs them.
+"""
+record = "decisions/0042-the-look-part-3-reflections-wet-night-light.md"
