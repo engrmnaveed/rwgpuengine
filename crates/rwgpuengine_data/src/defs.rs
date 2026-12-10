@@ -1527,6 +1527,7 @@ pub enum InputKind {
     Press(Action),
     Hold(Action, u64),
     Tap(f32, f32),
+    HoldTap(f32, f32, u64),
     Camera(CameraMove),
 }
 
@@ -1984,7 +1985,7 @@ pub(crate) fn decode_input(t: &Table) -> Option<InputDef> {
         })
     } else {
         let [x, y] = i.opt_vec2("tap")?;
-        InputKind::Tap(x, y)
+        if t.has("for") { InputKind::HoldTap(x, y, i.int("for") as u64) } else { InputKind::Tap(x, y) }
     };
     Some(InputDef { frame, kind })
 }

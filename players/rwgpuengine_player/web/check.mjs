@@ -276,9 +276,19 @@ async function touchCheck(b, url) {
   await gesture([[240, 200], [320, 200], [400, 200]], [[240, 200], [320, 200], [400, 200]], 0);
   await after('three-finger tap');
   await tapCell(6, 2);
-  const end = await after('tap');
   const page = await ev('window.rwgpu.geometry()');
   if (g.top + g.height > PHONE[1]) throw new Error(`the frame does not fit on the phone's screen: ${JSON.stringify(g)}`);
+  // Hold a touch button on the pad across 6 steps, sliding past its edge:
+  // pointer capture keeps the hold active without scrolling the page (ADR 0030).
+  const padUp = await ev(`(() => { const b = document.querySelector('.pad button[data-action="up"]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, scrollY]; })()`);
+  await tab.touch('touchStart', [{ x: padUp[0], y: padUp[1], id: 7 }]);
+  for (let k = 0; k < 3; k++) await ev('window.rwgpu.touchStep()');
+  await tab.touch('touchMove', [{ x: padUp[0] + 45, y: padUp[1], id: 7 }]);
+  for (let k = 0; k < 3; k++) await ev('window.rwgpu.touchStep()');
+  await tab.touch('touchEnd', []);
+  const padScrollAfter = await ev('scrollY');
+  const end = await after('held pad');
+  await ev('window.scrollTo(0, 0)');
   // The same drag on the line under the canvas does scroll the page: the check would see a scroll.
   const below = await ev(`(() => { const r = document.getElementById('renderer').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await tab.touch('touchStart', [{ x: below[0], y: below[1], id: 9 }]);
@@ -303,6 +313,8 @@ async function touchCheck(b, url) {
   check('a tap of three fingers goes back to the scene\'s camera', home.view === start.camera.view && home.turn === start.camera.turn
     && near(home.zoom, start.camera.zoom, 1e-5) && home.center.every((v, i) => near(v, start.camera.center[i], 1e-4)), home);
   check('every tap built', end.spawned === 4, steps.map((x) => `${x.name}: ${x.spawned}`));
+  const heldUp = end.recorded.find((r) => r.hold === 'up');
+  check('a held touch button stays held across steps', heldUp && heldUp.for === 6 && padScrollAfter === padUp[2], { heldUp, padUp, padScrollAfter });
   check('the page neither scrolled nor zoomed', page.scrollY === 0 && page.scale === 1 && page.touchAction === 'none', page);
   check('a drag outside the canvas scrolls the page (so a scroll would be seen)', control.scrollY > 0, control);
   return { phone: PHONE, frame: end.frame, state: end.state, camera: end.camera, camera_text: end.camera_text, recorded: end.recorded,

@@ -55,7 +55,7 @@ fn world(scene: &str, seed: u64) -> World {
 fn press(a: Action) -> InputFrame {
     let mut s = ActionSet::EMPTY;
     s.insert(a);
-    InputFrame { pressed: s, down: s, taps: vec![] }
+    InputFrame { pressed: s, down: s, ..InputFrame::default() }
 }
 
 fn step(w: &mut World, input: InputFrame) {

@@ -328,11 +328,12 @@ fn assert_eye_outside_buildings(s: &Session, label: &str) {
 
 #[test]
 fn camera_never_enters_a_building_across_lantern_quarter_playtests_and_orbits() {
-    // 1. Check every single frame of walk, drive, deliver and night playtests.
-    let cases: [(&str, &str, &str); 4] = [
+    // 1. Check every single frame of walk, drive, deliver, touch_drive and night playtests.
+    let cases: [(&str, &str, &str); 5] = [
         ("tests/walk.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/walk.toml")),
         ("tests/drive.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/drive.toml")),
         ("tests/deliver.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/deliver.toml")),
+        ("tests/touch_drive.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/touch_drive.toml")),
         ("tests/night.toml", include_str!("../scenes/night_shots.toml"), include_str!("../tests/night.toml")),
     ];
     for (label, scene_toml, playtest_toml) in cases {

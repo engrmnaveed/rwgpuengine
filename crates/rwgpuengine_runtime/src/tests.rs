@@ -22,14 +22,27 @@ fn script_press_and_hold() {
         InputDef { frame: 2, kind: InputKind::Press(Action::Up) },
         InputDef { frame: 5, kind: InputKind::Hold(Action::Left, 3) },
         InputDef { frame: 6, kind: InputKind::Tap(1.0, 2.0) },
+        InputDef { frame: 10, kind: InputKind::HoldTap(56.0, 307.0, 4) },
     ]);
-    let (p, d, t) = s.at(2);
-    assert!(p.contains(Action::Up) && d.contains(Action::Up) && t.is_empty());
-    let (p, d, _) = s.at(5);
-    assert!(p.contains(Action::Left) && d.contains(Action::Left));
-    let (p, d, t) = s.at(6);
-    assert!(!p.contains(Action::Left) && d.contains(Action::Left) && t == vec![(1.0, 2.0)]);
-    assert!(s.at(8).1.is_empty());
+    let f2 = s.at(2);
+    assert!(
+        f2.pressed.contains(Action::Up)
+            && f2.down.contains(Action::Up)
+            && f2.taps.is_empty()
+            && f2.held_taps.is_empty()
+    );
+    let f5 = s.at(5);
+    assert!(f5.pressed.contains(Action::Left) && f5.down.contains(Action::Left));
+    let f6 = s.at(6);
+    assert!(!f6.pressed.contains(Action::Left) && f6.down.contains(Action::Left) && f6.taps == vec![(1.0, 2.0)]);
+    assert!(s.at(8).down.is_empty());
+    // Held tap fires edge `taps` on start frame 10 and `held_taps` across frames 10..14.
+    let f10 = s.at(10);
+    assert_eq!(f10.taps, vec![(56.0, 307.0)]);
+    assert_eq!(f10.held_taps, vec![(56.0, 307.0)]);
+    let f11 = s.at(11);
+    assert!(f11.taps.is_empty() && f11.held_taps == vec![(56.0, 307.0)]);
+    assert!(s.at(14).held_taps.is_empty());
 }
 
 #[test]

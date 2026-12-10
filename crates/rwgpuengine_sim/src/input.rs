@@ -66,11 +66,14 @@ pub struct InputFrame {
     pub pressed: ActionSet,
     /// Actions that are down this step (pressed now or held).
     pub down: ActionSet,
+    /// Screen taps that fired this step (press/release edge).
     pub taps: Vec<Tap>,
+    /// Screen points held down this step (held touch on an on-screen control, or `tap` + `for`).
+    pub held_taps: Vec<Tap>,
 }
 
 impl InputFrame {
     pub fn is_empty(&self) -> bool {
-        self.pressed.is_empty() && self.down.is_empty() && self.taps.is_empty()
+        self.pressed.is_empty() && self.down.is_empty() && self.taps.is_empty() && self.held_taps.is_empty()
     }
 }

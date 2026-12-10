@@ -29,12 +29,14 @@ pub struct SessionConfig {
     pub seed: Option<u64>,
 }
 
-/// Input from a live player (web, future windowed player), merged with the script.
+/// Input from a live player (web, windowed player), merged with the script.
 #[derive(Clone, Debug, Default)]
 pub struct LiveInput {
     pub pressed: ActionSet,
     pub down: ActionSet,
     pub taps: Vec<(f32, f32)>,
+    /// Screen points held down this step (touch or mouse held still on an on-screen control).
+    pub held_taps: Vec<(f32, f32)>,
 }
 
 /// Scripted input, indexed by frame.
@@ -56,26 +58,32 @@ impl Script {
         })
     }
 
-    /// (pressed, down, taps) for the step taken at `frame`.
-    pub fn at(&self, frame: u64) -> (ActionSet, ActionSet, Vec<(f32, f32)>) {
-        let (mut pressed, mut down, mut taps) = (ActionSet::EMPTY, ActionSet::EMPTY, Vec::new());
+    /// Scripted input for the step taken at `frame`.
+    pub fn at(&self, frame: u64) -> LiveInput {
+        let mut out = LiveInput::default();
         for i in &self.inputs {
             match i.kind {
                 InputKind::Press(a) if i.frame == frame => {
-                    pressed.insert(a);
-                    down.insert(a);
+                    out.pressed.insert(a);
+                    out.down.insert(a);
                 }
                 InputKind::Hold(a, n) if frame >= i.frame && frame < i.frame + n => {
                     if frame == i.frame {
-                        pressed.insert(a);
+                        out.pressed.insert(a);
                     }
-                    down.insert(a);
+                    out.down.insert(a);
                 }
-                InputKind::Tap(x, y) if i.frame == frame => taps.push((x, y)),
+                InputKind::Tap(x, y) if i.frame == frame => out.taps.push((x, y)),
+                InputKind::HoldTap(x, y, n) if frame >= i.frame && frame < i.frame + n => {
+                    if frame == i.frame {
+                        out.taps.push((x, y));
+                    }
+                    out.held_taps.push((x, y));
+                }
                 _ => {}
             }
         }
-        (pressed, down, taps)
+        out
     }
 }
 
@@ -240,24 +248,29 @@ impl Session {
         for m in &moves {
             self.move_camera(m);
         }
-        let (pressed, down, mut taps) = self.script.at(frame);
-        taps.extend(live.taps.iter().copied());
-        let resolved = if taps.is_empty() {
-            Vec::new()
+        let mut scripted = self.script.at(frame);
+        scripted.taps.extend(live.taps.iter().copied());
+        scripted.held_taps.extend(live.held_taps.iter().copied());
+        let (resolved, resolved_held) = if scripted.taps.is_empty() && scripted.held_taps.is_empty() {
+            (Vec::new(), Vec::new())
         } else {
             // The world applies the first taps up to its limit and says how
             // many more came (E0305); those are not picked.
             let seen = self.projected(true);
             let most = TAPS_PER_STEP.get();
-            taps.iter()
-                .enumerate()
-                .map(|(i, &(x, y))| if i < most { pick::pick(&seen, x, y) } else { Tap { x, y, ..Tap::default() } })
-                .collect()
+            let pick_all = |pts: &[(f32, f32)]| -> Vec<Tap> {
+                pts.iter()
+                    .enumerate()
+                    .map(|(i, &(x, y))| if i < most { pick::pick(&seen, x, y) } else { Tap { x, y, ..Tap::default() } })
+                    .collect()
+            };
+            (pick_all(&scripted.taps), pick_all(&scripted.held_taps))
         };
         let input = InputFrame {
-            pressed: pressed.union(live.pressed),
-            down: down.union(live.down).union(live.pressed),
+            pressed: scripted.pressed.union(live.pressed),
+            down: scripted.down.union(live.down).union(live.pressed),
             taps: resolved,
+            held_taps: resolved_held,
         };
         self.world.tick(&input, &mut self.game);
         if let Some(follow) = self.world.camera_follow() {

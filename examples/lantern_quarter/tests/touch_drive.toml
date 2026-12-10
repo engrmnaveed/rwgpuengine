@@ -1,0 +1,61 @@
+# Lantern Quarter playtest 8: board and drive the car strictly by touch alone
+# (tap btn_car to get in, hold on-screen touch pedals to accelerate, steer and brake, tap btn_car to exit).
+
+[test]
+doc = "Board the car by tap, drive east and turn north using held touches (`tap` + `for`), brake to a stop, and exit by tap."
+scene = "scenes/quarter.toml"
+frames = 360
+
+# Tap the on-screen Drive button (`btn_car` at [544..630, 322..350]) to board.
+[[input]]
+frame = 0
+tap = [585, 336]
+
+# Hold the on-screen forward touch button (`btn_up` at [42..70, 294..320]) for 230 frames to drive east along Harbour Walk.
+[[input]]
+frame = 5
+tap = [56, 307]
+for = 230
+
+# Hold right steer (`btn_right` at [74..102, 324..350]) alongside forward (`btn_up`) to turn north onto the avenue.
+[[input]]
+frame = 235
+tap = [56, 307]
+for = 34
+
+[[input]]
+frame = 235
+tap = [88, 337]
+for = 34
+
+# Hold brake (`btn_down` at [42..70, 324..350]) for 60 frames to come to a stop.
+[[input]]
+frame = 270
+tap = [56, 337]
+for = 60
+
+# Tap `btn_car` again once stopped to step out on foot.
+[[input]]
+frame = 345
+tap = [585, 336]
+
+[[expect]]
+frame = 5
+entity = "courier"
+props = { in_car = true }
+
+[[expect]]
+frame = 230
+entity = "courier_car"
+speed_min = 15.0
+speed_max = 20.0
+
+[[expect]]
+frame = 340
+entity = "courier_car"
+speed_max = 0.5
+
+[[expect]]
+frame = 355
+entity = "courier"
+props = { in_car = false }

@@ -167,3 +167,28 @@ screen_pos = [544, 322]
 sprite = { shape = "rect", color = "#c97b2cee", size = [86, 28] }
 label = { text = "{act}", scale = 1, offset = [12, 10], color = "#fff8eb" }
 props = { act = "Drive" }
+
+# On-screen held touch controls (bottom-left): hold to drive/walk and steer by touch alone.
+[[entity]]
+name = "btn_up"
+screen_pos = [42, 294]
+sprite = { shape = "rect", color = "#101620bb", size = [28, 26] }
+label = { text = "^", scale = 1, offset = [11, 9], color = "#f8f0d8" }
+
+[[entity]]
+name = "btn_left"
+screen_pos = [10, 324]
+sprite = { shape = "rect", color = "#101620bb", size = [28, 26] }
+label = { text = "<", scale = 1, offset = [11, 9], color = "#f8f0d8" }
+
+[[entity]]
+name = "btn_down"
+screen_pos = [42, 324]
+sprite = { shape = "rect", color = "#101620bb", size = [28, 26] }
+label = { text = "v", scale = 1, offset = [11, 9], color = "#f8f0d8" }
+
+[[entity]]
+name = "btn_right"
+screen_pos = [74, 324]
+sprite = { shape = "rect", color = "#101620bb", size = [28, 26] }
+label = { text = ">", scale = 1, offset = [11, 9], color = "#f8f0d8" }
