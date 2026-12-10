@@ -43,12 +43,19 @@
 
 pub use rwgpuengine_core::math;
 pub use rwgpuengine_core::rng::Rng;
+#[cfg(feature = "open-world")]
+pub use rwgpuengine_data::ZoneKind;
 pub use rwgpuengine_data::{Action, PropValue};
 pub use rwgpuengine_runtime::Session;
 pub use rwgpuengine_sim::code::{Game, Phase, Roads, Step, System};
 pub use rwgpuengine_sim::world::{Body, Free};
 pub use rwgpuengine_sim::{
-    ActionSet, Entity, EntityId, EventKind, InputFrame, Refusal, SoundItem, SoundList, Tap, Way, World,
+    ActionSet, Entity, EntityId, EventKind, Hit, InputFrame, Refusal, SoundItem, SoundList, Tap, Way, World,
+};
+#[cfg(feature = "open-world")]
+pub use rwgpuengine_sim::{
+    Crossing, DistrictWorld, Lane, LotCollider, PostCollider, TrafficAudit, TrafficCar, TrafficPerson, TrafficStats,
+    TrafficWorld,
 };
 
 /// The game's own command: the engine's whole command line (`rwgpu`) with

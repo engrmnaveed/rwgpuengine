@@ -124,19 +124,18 @@ impl Player {
         Some(m)
     }
 
-    /// Without a window: step to the end as fast as the steps go, drawing
-    /// each frame whose list changed, as a window would.
+    /// Without a window: draw frame 0, step to the end as fast as the steps
+    /// go, and draw the final frame if its list changed.
     pub fn run_headless(&mut self, gpu: &Gpu, watch: &Watch) -> Result<(), Diagnostic> {
         let idle = LiveInput::default();
         self.update(watch);
         self.draw(gpu, watch);
         while !self.finished() {
             self.step(&idle);
-            if self.update(watch) {
-                self.draw(gpu, watch);
-                // Keep the GPU's queue short; nothing waits here.
-                let _ = gpu.device.poll(wgpu::PollType::Poll);
-            }
+        }
+        if self.update(watch) {
+            self.draw(gpu, watch);
+            let _ = gpu.device.poll(wgpu::PollType::Poll);
         }
         gpu.check()
     }

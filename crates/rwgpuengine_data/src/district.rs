@@ -458,6 +458,7 @@ pub fn arch_segments() -> [[[f64; 2]; 4]; 6] {
     })
 }
 
+#[inline(never)]
 fn push_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat) {
     if size[0] > 1e-4 && size[1] > 1e-4 && size[2] > 1e-4 {
         out.push(BuildingSolid { kind: SolidKind::Box { tilt_x: 0.0 }, at, size, mat });
@@ -467,6 +468,7 @@ fn push_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat
 /// Recessed front wall with actual openings, window panes (reflective glass by
 /// day, warm/cool glow at night), sills, lintels, arches, shutters, bays and
 /// office fins. Every piece stays strictly within `x in [x_lo, x_hi]`.
+#[inline(never)]
 #[allow(clippy::too_many_arguments)]
 fn push_near_facade(
     out: &mut Vec<BuildingSolid>,

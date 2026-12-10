@@ -251,6 +251,95 @@ impl<'a> Builder<'a> {
         self.poly(&pts, mat, rank);
     }
 
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn rect_z(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, mat: Mat, rank: u8) {
+        self.poly(&[[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], mat, rank);
+    }
+
+    #[inline(never)]
+    fn box_xf(
+        &mut self,
+        at: [f64; 3],
+        size: [f64; 3],
+        tilt_x: f64,
+        mat: Mat,
+        to_world: &dyn Fn([f64; 3]) -> [f64; 3],
+        rank: u8,
+    ) {
+        let [ax, ay, az] = at;
+        let [sx, sy, sz] = size;
+        let (sn, cs) = if tilt_x != 0.0 { sin_cos_deg64(tilt_x) } else { (0.0, 1.0) };
+        let my = ay + sy * 0.5;
+        let mz = az + sz * 0.5;
+        let mut c = [[0.0f64; 3]; 8];
+        for (i, slot) in c.iter_mut().enumerate() {
+            let x = ax + if i & 1 != 0 { sx } else { 0.0 };
+            let y0 = ay + if i & 2 != 0 { sy } else { 0.0 } - my;
+            let z0 = az + if i & 4 != 0 { sz } else { 0.0 } - mz;
+            *slot = to_world([x, my + y0 * cs - z0 * sn, mz + y0 * sn + z0 * cs]);
+        }
+        const QUADS: [[usize; 4]; 6] =
+            [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]];
+        for q in QUADS {
+            self.poly(&[c[q[0]], c[q[1]], c[q[2]], c[q[3]]], mat, rank);
+        }
+    }
+
+    #[inline(never)]
+    fn cyl_xf(
+        &mut self,
+        sides: u8,
+        at: [f64; 3],
+        size: [f64; 3],
+        mat: Mat,
+        to_world: &dyn Fn([f64; 3]) -> [f64; 3],
+        rank: u8,
+    ) {
+        let n = sides.max(3) as usize;
+        let [ax, ay, az] = at;
+        let [sx, sy, sz] = size;
+        let (rx, ry) = (sx * 0.5, sy * 0.5);
+        let (cx, cy) = (ax + rx, ay + ry);
+        let mut bot = Vec::with_capacity(n);
+        let mut top = Vec::with_capacity(n);
+        for i in 0..n {
+            let (sn, cs) = sin_cos_deg64(360.0 * i as f64 / n as f64);
+            bot.push(to_world([cx + rx * cs, cy + ry * sn, az]));
+            top.push(to_world([cx + rx * cs, cy + ry * sn, az + sz]));
+        }
+        self.push_extruded(&bot, &mut top, true, mat, rank);
+    }
+
+    #[inline(never)]
+    fn cone_xf(
+        &mut self,
+        sides: u8,
+        at: [f64; 3],
+        size: [f64; 3],
+        mat: Mat,
+        to_world: &dyn Fn([f64; 3]) -> [f64; 3],
+        rank: u8,
+    ) {
+        let n = sides.max(3) as usize;
+        let [ax, ay, az] = at;
+        let [sx, sy, sz] = size;
+        let (rx, ry) = (sx * 0.5, sy * 0.5);
+        let (cx, cy) = (ax + rx, ay + ry);
+        let apex = to_world([cx, cy, az + sz]);
+        let mut bot = Vec::with_capacity(n);
+        for i in 0..n {
+            let (sn, cs) = sin_cos_deg64(360.0 * i as f64 / n as f64);
+            bot.push(to_world([cx + rx * cs, cy + ry * sn, az]));
+        }
+        for i in 0..n {
+            let j = (i + 1) % n;
+            self.poly(&[bot[i], bot[j], apex], mat, rank);
+        }
+        bot.reverse();
+        self.poly(&bot, mat, rank);
+    }
+
     /// Emit a [`BuildingSolid`] transformed by `to_world`.
     #[inline(never)]
     fn push_extruded(&mut self, front: &[[f64; 3]], back: &mut [[f64; 3]], flip_sides: bool, mat: Mat, rank: u8) {
@@ -281,23 +370,7 @@ impl<'a> Builder<'a> {
         let [ax, ay, az] = s.at;
         let [sx, sy, sz] = s.size;
         match &s.kind {
-            SolidKind::Box { tilt_x } => {
-                let (sn, cs) = if *tilt_x != 0.0 { sin_cos_deg64(*tilt_x) } else { (0.0, 1.0) };
-                let my = ay + sy * 0.5;
-                let mz = az + sz * 0.5;
-                let mut c = [[0.0f64; 3]; 8];
-                for (i, slot) in c.iter_mut().enumerate() {
-                    let x = ax + if i & 1 != 0 { sx } else { 0.0 };
-                    let y0 = ay + if i & 2 != 0 { sy } else { 0.0 } - my;
-                    let z0 = az + if i & 4 != 0 { sz } else { 0.0 } - mz;
-                    *slot = to_world([x, my + y0 * cs - z0 * sn, mz + y0 * sn + z0 * cs]);
-                }
-                const QUADS: [[usize; 4]; 6] =
-                    [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]];
-                for q in QUADS {
-                    self.poly(&[c[q[0]], c[q[1]], c[q[2]], c[q[3]]], s.mat, rank);
-                }
-            }
+            SolidKind::Box { tilt_x } => self.box_xf(s.at, s.size, *tilt_x, s.mat, to_world, rank),
             SolidKind::Roof { ridge_y } => {
                 let p = |x, y, z| to_world([ax + x * sx, ay + y * sy, az + z * sz]);
                 let (b0, b1, b2, b3) = (p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(1.0, 1.0, 0.0), p(0.0, 1.0, 0.0));
@@ -316,36 +389,8 @@ impl<'a> Builder<'a> {
                 }
                 self.poly(&[b0, b3, b2, b1], s.mat, rank);
             }
-            SolidKind::Cylinder { sides } => {
-                let n = (*sides).max(3) as usize;
-                let (rx, ry) = (sx * 0.5, sy * 0.5);
-                let (cx, cy) = (ax + rx, ay + ry);
-                let mut bot = Vec::with_capacity(n);
-                let mut top = Vec::with_capacity(n);
-                for i in 0..n {
-                    let (sn, cs) = sin_cos_deg64(360.0 * i as f64 / n as f64);
-                    bot.push(to_world([cx + rx * cs, cy + ry * sn, az]));
-                    top.push(to_world([cx + rx * cs, cy + ry * sn, az + sz]));
-                }
-                self.push_extruded(&bot, &mut top, true, s.mat, rank);
-            }
-            SolidKind::Cone { sides } => {
-                let n = (*sides).max(3) as usize;
-                let (rx, ry) = (sx * 0.5, sy * 0.5);
-                let (cx, cy) = (ax + rx, ay + ry);
-                let apex = to_world([cx, cy, az + sz]);
-                let mut bot = Vec::with_capacity(n);
-                for i in 0..n {
-                    let (sn, cs) = sin_cos_deg64(360.0 * i as f64 / n as f64);
-                    bot.push(to_world([cx + rx * cs, cy + ry * sn, az]));
-                }
-                for i in 0..n {
-                    let j = (i + 1) % n;
-                    self.poly(&[bot[i], bot[j], apex], s.mat, rank);
-                }
-                bot.reverse();
-                self.poly(&bot, s.mat, rank);
-            }
+            SolidKind::Cylinder { sides } => self.cyl_xf(*sides, s.at, s.size, s.mat, to_world, rank),
+            SolidKind::Cone { sides } => self.cone_xf(*sides, s.at, s.size, s.mat, to_world, rank),
             SolidKind::Prism { outline } => {
                 if outline.len() < 3 {
                     return;
@@ -427,37 +472,20 @@ pub fn build_block_chunk(
     let pad_r = if bx + 1 == def.blocks[0] { def.street * 0.5 } else { 0.0 };
     let pad_b = if by == 0 { def.street * 0.5 } else { 0.0 };
     let pad_t = if by + 1 == def.blocks[1] { def.street * 0.5 } else { 0.0 };
-    b.flat_quad(
-        [
-            [tx0 - pad_l, ty0 - pad_b, 0.0],
-            [tx0 + px + pad_r, ty0 - pad_b, 0.0],
-            [tx0 + px + pad_r, ty0 + py + pad_t, 0.0],
-            [tx0 - pad_l, ty0 + py + pad_t, 0.0],
-        ],
-        asphalt,
-        1,
-    );
+    b.rect_z(tx0 - pad_l, ty0 - pad_b, tx0 + px + pad_r, ty0 + py + pad_t, 0.0, asphalt, 1);
 
     if full {
         // Dashed centre lines along the south (`ty0`) and west (`tx0`) streets of this block.
         let mut s = 4.0;
         while s + 3.0 < bw {
             let x = lo[0] + s;
-            b.flat_quad(
-                [[x, ty0 - 0.07, 0.0], [x + 3.0, ty0 - 0.07, 0.0], [x + 3.0, ty0 + 0.07, 0.0], [x, ty0 + 0.07, 0.0]],
-                line,
-                2,
-            );
+            b.rect_z(x, ty0 - 0.07, x + 3.0, ty0 + 0.07, 0.0, line, 2);
             s += 9.0;
         }
         let mut s = 4.0;
         while s + 3.0 < bh {
             let y = lo[1] + s;
-            b.flat_quad(
-                [[tx0 - 0.07, y, 0.0], [tx0 + 0.07, y, 0.0], [tx0 + 0.07, y + 3.0, 0.0], [tx0 - 0.07, y + 3.0, 0.0]],
-                line,
-                2,
-            );
+            b.rect_z(tx0 - 0.07, y, tx0 + 0.07, y + 3.0, 0.0, line, 2);
             s += 9.0;
         }
         // Crosswalk stripes at the ends of this block's west and south streets.
@@ -465,32 +493,14 @@ pub fn build_block_chunk(
         for end in [lo[0] + 0.6, lo[0] + bw - 3.0] {
             let mut k = -road_w * 0.5 + 0.4;
             while k + 0.5 < road_w * 0.5 {
-                b.flat_quad(
-                    [
-                        [end, ty0 + k, 0.0],
-                        [end + 2.4, ty0 + k, 0.0],
-                        [end + 2.4, ty0 + k + 0.5, 0.0],
-                        [end, ty0 + k + 0.5, 0.0],
-                    ],
-                    line,
-                    2,
-                );
+                b.rect_z(end, ty0 + k, end + 2.4, ty0 + k + 0.5, 0.0, line, 2);
                 k += 1.0;
             }
         }
         for end in [lo[1] + 0.6, lo[1] + bh - 3.0] {
             let mut k = -road_w * 0.5 + 0.4;
             while k + 0.5 < road_w * 0.5 {
-                b.flat_quad(
-                    [
-                        [tx0 + k, end, 0.0],
-                        [tx0 + k + 0.5, end, 0.0],
-                        [tx0 + k + 0.5, end + 2.4, 0.0],
-                        [tx0 + k, end + 2.4, 0.0],
-                    ],
-                    line,
-                    2,
-                );
+                b.rect_z(tx0 + k, end, tx0 + k + 0.5, end + 2.4, 0.0, line, 2);
                 k += 1.0;
             }
         }
@@ -598,27 +608,9 @@ pub fn build_block_chunk(
                         color: lamp_bulb.color,
                         glow: lamp_bulb.glow,
                     });
-                    let pole = BuildingSolid {
-                        kind: SolidKind::Cylinder { sides: 6 },
-                        at: [-0.07, -0.07, 0.0],
-                        size: [0.14, 0.14, 5.5],
-                        mat: lamp_metal,
-                    };
-                    let arm = BuildingSolid {
-                        kind: SolidKind::Box { tilt_x: 0.0 },
-                        at: [-0.05, -0.05, 5.35],
-                        size: [1.15, 0.10, 0.10],
-                        mat: lamp_metal,
-                    };
-                    let head = BuildingSolid {
-                        kind: SolidKind::Box { tilt_x: 0.0 },
-                        at: [0.75, -0.14, 5.18],
-                        size: [0.42, 0.28, 0.17],
-                        mat: lamp_bulb,
-                    };
-                    b.solid(&pole, &xf, 1);
-                    b.solid(&arm, &xf, 1);
-                    b.solid(&head, &xf, 1);
+                    b.cyl_xf(6, [-0.07, -0.07, 0.0], [0.14, 0.14, 5.5], lamp_metal, &xf, 1);
+                    b.box_xf([-0.05, -0.05, 5.35], [1.15, 0.10, 0.10], 0.0, lamp_metal, &xf, 1);
+                    b.box_xf([0.75, -0.14, 5.18], [0.42, 0.28, 0.17], 0.0, lamp_bulb, &xf, 1);
                 }
             }
             PostKind::Tree => {
@@ -626,44 +618,14 @@ pub fn build_block_chunk(
                     continue;
                 }
                 let xf = yaw_transform([post.at[0], post.at[1], KERB], post.yaw, post.scale);
-                let trunk = BuildingSolid {
-                    kind: SolidKind::Cylinder { sides: if near { 8 } else { 6 } },
-                    at: [-0.22, -0.22, 0.0],
-                    size: [0.44, 0.44, 2.8],
-                    mat: bark,
-                };
-                b.solid(&trunk, &xf, 1);
+                b.cyl_xf(if near { 8 } else { 6 }, [-0.22, -0.22, 0.0], [0.44, 0.44, 2.8], bark, &xf, 1);
                 if near {
                     // Multi-lobe canopy.
-                    let main = BuildingSolid {
-                        kind: SolidKind::Cylinder { sides: 8 },
-                        at: [-1.85, -1.85, 2.5],
-                        size: [3.7, 3.7, 2.5],
-                        mat: leaves_a,
-                    };
-                    let top = BuildingSolid {
-                        kind: SolidKind::Cone { sides: 8 },
-                        at: [-1.65, -1.65, 5.0],
-                        size: [3.3, 3.3, 1.5],
-                        mat: leaves_b,
-                    };
-                    let side = BuildingSolid {
-                        kind: SolidKind::Cylinder { sides: 6 },
-                        at: [-0.6, 0.3, 3.1],
-                        size: [2.2, 2.2, 1.8],
-                        mat: leaves_b,
-                    };
-                    b.solid(&main, &xf, 1);
-                    b.solid(&top, &xf, 1);
-                    b.solid(&side, &xf, 1);
+                    b.cyl_xf(8, [-1.85, -1.85, 2.5], [3.7, 3.7, 2.5], leaves_a, &xf, 1);
+                    b.cone_xf(8, [-1.65, -1.65, 5.0], [3.3, 3.3, 1.5], leaves_b, &xf, 1);
+                    b.cyl_xf(6, [-0.6, 0.3, 3.1], [2.2, 2.2, 1.8], leaves_b, &xf, 1);
                 } else {
-                    let crown = BuildingSolid {
-                        kind: SolidKind::Cylinder { sides: 6 },
-                        at: [-1.75, -1.75, 2.6],
-                        size: [3.5, 3.5, 2.8],
-                        mat: leaves_a,
-                    };
-                    b.solid(&crown, &xf, 1);
+                    b.cyl_xf(6, [-1.75, -1.75, 2.6], [3.5, 3.5, 2.8], leaves_a, &xf, 1);
                 }
             }
         }
@@ -682,13 +644,7 @@ pub fn build_block_chunk(
             }
             let (s, c) = sin_cos_deg64(yaw + 90.0);
             let p = [at[0] + c * 1.2, at[1] + s * 1.2];
-            let body = BuildingSolid {
-                kind: SolidKind::Cylinder { sides: 8 },
-                at: [p[0] - 0.28, p[1] - 0.28, KERB],
-                size: [0.56, 0.56, 0.90],
-                mat: bin,
-            };
-            b.solid(&body, &|q| q, 1);
+            b.cyl_xf(8, [p[0] - 0.28, p[1] - 0.28, KERB], [0.56, 0.56, 0.90], bin, &|q| q, 1);
         }
         if zone == ZoneKind::Shops {
             for (at, yaw) in kerbside_points(def, bx, by, 25.6, 12.8, 1.6) {
@@ -696,28 +652,10 @@ pub fn build_block_chunk(
                     continue;
                 }
                 let xf = yaw_transform([at[0], at[1], KERB], yaw, 1.0);
-                let seat = BuildingSolid {
-                    kind: SolidKind::Box { tilt_x: 0.0 },
-                    at: [-0.25, -0.85, 0.42],
-                    size: [0.45, 1.7, 0.06],
-                    mat: wood,
-                };
-                let back = BuildingSolid {
-                    kind: SolidKind::Box { tilt_x: 0.0 },
-                    at: [-0.30, -0.85, 0.50],
-                    size: [0.06, 1.7, 0.42],
-                    mat: wood,
-                };
-                b.solid(&seat, &xf, 1);
-                b.solid(&back, &xf, 1);
+                b.box_xf([-0.25, -0.85, 0.42], [0.45, 1.7, 0.06], 0.0, wood, &xf, 1);
+                b.box_xf([-0.30, -0.85, 0.50], [0.06, 1.7, 0.42], 0.0, wood, &xf, 1);
                 for ly in [-0.8, 0.72] {
-                    let leg = BuildingSolid {
-                        kind: SolidKind::Box { tilt_x: 0.0 },
-                        at: [-0.30, ly, 0.0],
-                        size: [0.50, 0.08, 0.42],
-                        mat: iron,
-                    };
-                    b.solid(&leg, &xf, 1);
+                    b.box_xf([-0.30, ly, 0.0], [0.50, 0.08, 0.42], 0.0, iron, &xf, 1);
                 }
             }
         }
@@ -733,35 +671,11 @@ pub fn build_block_chunk(
                 Mat::of(if red_on { "#ff2a1a" } else { "#3a1210" }, "plain", false, if red_on { 5.0 } else { 0.0 });
             let green =
                 Mat::of(if red_on { "#0c3a1c" } else { "#20ff6a" }, "plain", false, if red_on { 0.0 } else { 5.0 });
-            let pole = BuildingSolid {
-                kind: SolidKind::Cylinder { sides: 6 },
-                at: [0.48, 0.48, 0.0],
-                size: [0.13, 0.13, 3.3],
-                mat: iron,
-            };
-            let head = BuildingSolid {
-                kind: SolidKind::Box { tilt_x: 0.0 },
-                at: [0.42, 0.42, 3.3],
-                size: [0.30, 0.30, 0.90],
-                mat: iron,
-            };
-            let r_box = BuildingSolid {
-                kind: SolidKind::Box { tilt_x: 0.0 },
-                at: [0.38, 0.49, 3.92],
-                size: [0.04, 0.16, 0.16],
-                mat: red,
-            };
-            let g_box = BuildingSolid {
-                kind: SolidKind::Box { tilt_x: 0.0 },
-                at: [0.38, 0.49, 3.42],
-                size: [0.04, 0.16, 0.16],
-                mat: green,
-            };
-            b.solid(&pole, &xf, 1);
-            b.solid(&head, &xf, 1);
+            b.cyl_xf(6, [0.48, 0.48, 0.0], [0.13, 0.13, 3.3], iron, &xf, 1);
+            b.box_xf([0.42, 0.42, 3.3], [0.30, 0.30, 0.90], 0.0, iron, &xf, 1);
             if !has_traffic {
-                b.solid(&r_box, &xf, 1);
-                b.solid(&g_box, &xf, 1);
+                b.box_xf([0.38, 0.49, 3.92], [0.04, 0.16, 0.16], 0.0, red, &xf, 1);
+                b.box_xf([0.38, 0.49, 3.42], [0.04, 0.16, 0.16], 0.0, green, &xf, 1);
             }
         }
     }
