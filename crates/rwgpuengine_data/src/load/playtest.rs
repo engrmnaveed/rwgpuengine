@@ -27,6 +27,8 @@ pub fn load_playtest(vfs: &Vfs, path: &str) -> (Option<PlaytestDef>, Vec<Diagnos
 /// Like [`load_playtest`], but returns whatever could be decoded even when
 /// there are errors, so `check` can report cross-file problems in one pass.
 /// Parsed (stage 1), then each table decoded with its own rules.
+#[cold]
+#[inline(never)]
 pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDef>, Vec<Diagnostic>) {
     let mut diags = Vec::new();
     let Some(Parsed { src, root, .. }) = parse_checked(vfs, path, &schema::PLAYTEST_FILE, &mut diags) else {

@@ -2597,6 +2597,8 @@ fn table_schema(spec: &Spec) -> Json {
     j.with("additionalProperties", false)
 }
 
+#[cold]
+#[inline(never)]
 fn ty_schema(ty: &Ty) -> Json {
     let num_array = |item: &str, min: usize, max: usize| {
         Json::object()

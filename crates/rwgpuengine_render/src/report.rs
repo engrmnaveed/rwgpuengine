@@ -78,19 +78,25 @@ pub struct FrameReport {
     pub issues: Vec<Diagnostic>,
 }
 
+/// Per-entity accumulation state inside [`build_report`], held in a single
+/// `BTreeMap` instead of six separate maps.
+struct EntityAccum {
+    report: EntityReport,
+    covered: Vec<(EntityId, u32)>,
+    sprite_px: Option<(u32, u32)>,
+    trigger_tile_px: Option<(u32, u32)>,
+    label_px: Option<LabelPx>,
+    body: Option<Rect>,
+}
+
 /// Describe a frame. `frame` must be the rendering of `list`.
 pub fn build_report(world: &World, list: &Projected, frame: &Frame) -> FrameReport {
     let cov = coverage(list, frame);
     let stats = &cov.items;
     let screen = Rect { x0: 0, y0: 0, x1: frame.width as i32, y1: frame.height as i32 };
     let mut order: Vec<EntityId> = Vec::new();
-    let mut by_entity: BTreeMap<EntityId, EntityReport> = BTreeMap::new();
-    let mut covered: BTreeMap<EntityId, BTreeMap<EntityId, u32>> = BTreeMap::new();
+    let mut by_entity: BTreeMap<EntityId, EntityAccum> = BTreeMap::new();
     let mut ground_cells = 0;
-    let mut sprite_px: BTreeMap<EntityId, (u32, u32)> = BTreeMap::new();
-    let mut trigger_tile_px: BTreeMap<EntityId, (u32, u32)> = BTreeMap::new();
-    let mut label_px: BTreeMap<EntityId, LabelPx> = BTreeMap::new();
-    let mut body: BTreeMap<EntityId, Rect> = BTreeMap::new();
 
     for (idx, item) in list.items.iter().enumerate() {
         if !item.enabled {
@@ -100,24 +106,32 @@ pub fn build_report(world: &World, list: &Projected, frame: &Frame) -> FrameRepo
             ground_cells += 1;
             continue;
         };
-        let entry = by_entity.entry(id).or_insert_with(|| {
+        let acc = by_entity.entry(id).or_insert_with(|| {
             order.push(id);
-            EntityReport {
-                id,
-                label: world.get(id).map_or_else(|| format!("#{id}"), |e| e.label()),
-                parts: Vec::new(),
-                cell: item.cell,
-                on_screen: world.get(id).is_some_and(|e| e.screen_pos.is_some()),
-                bounds: Rect::EMPTY,
-                drawn_px: cov.entity_px.get(&id).copied().unwrap_or(0),
-                visible_px: 0,
-                offscreen: false,
-                clipped: false,
-                covered_by: Vec::new(),
-                text: world.get(id).and_then(|e| e.label_text()),
-                shapes: Vec::new(),
+            EntityAccum {
+                report: EntityReport {
+                    id,
+                    label: world.get(id).map_or_else(|| format!("#{id}"), |e| e.label()),
+                    parts: Vec::new(),
+                    cell: item.cell,
+                    on_screen: world.get(id).is_some_and(|e| e.screen_pos.is_some()),
+                    bounds: Rect::EMPTY,
+                    drawn_px: cov.entity_px.get(&id).copied().unwrap_or(0),
+                    visible_px: 0,
+                    offscreen: false,
+                    clipped: false,
+                    covered_by: Vec::new(),
+                    text: world.get(id).and_then(|e| e.label_text()),
+                    shapes: Vec::new(),
+                },
+                covered: Vec::new(),
+                sprite_px: None,
+                trigger_tile_px: None,
+                label_px: None,
+                body: None,
             }
         });
+        let entry = &mut acc.report;
         if !entry.parts.contains(&item.part.name()) {
             entry.parts.push(item.part.name());
         }
@@ -132,147 +146,72 @@ pub fn build_report(world: &World, list: &Projected, frame: &Frame) -> FrameRepo
             // What stands on any cell of the trigger does not hide it.
             let on_it = |o: usize| o < list.world_len() && world.get(id).is_some_and(|t| t.covers(list.items[o].cell));
             let hidden: u32 = s.covered_by.iter().filter(|(o, _)| !on_it(**o)).map(|(_, n)| *n).sum();
-            let p = trigger_tile_px.entry(id).or_insert((0, 0));
+            let p = acc.trigger_tile_px.get_or_insert((0, 0));
             p.0 += s.drawn;
             p.1 += s.drawn.saturating_sub(hidden);
         }
         if item.part == Part::Sprite {
-            let p = sprite_px.entry(id).or_insert((0, 0));
+            let p = acc.sprite_px.get_or_insert((0, 0));
             p.0 += s.drawn;
             p.1 += s.visible;
         }
         if item.part == Part::Label {
-            let l = label_px.entry(id).or_default();
+            let l = acc.label_px.get_or_insert_with(LabelPx::default);
             l.bounds = l.bounds.union(&item.bounds);
             l.drawn += s.drawn;
             l.covered +=
                 s.covered_by.iter().filter(|(o, _)| list.items[**o].entity != Some(id)).map(|(_, n)| *n).sum::<u32>();
         } else {
-            let b = body.entry(id).or_insert(Rect::EMPTY);
+            let b = acc.body.get_or_insert(Rect::EMPTY);
             *b = b.union(&item.bounds);
         }
         for (&other_idx, &n) in &s.covered_by {
             if let Some(other) = list.items[other_idx].entity
                 && other != id
             {
-                *covered.entry(id).or_default().entry(other).or_insert(0) += n;
+                if let Some(slot) = acc.covered.iter_mut().find(|(o, _)| *o == other) {
+                    slot.1 += n;
+                } else {
+                    acc.covered.push((other, n));
+                }
             }
         }
     }
 
     let mut issues = Vec::new();
-    let mut entities = Vec::new();
+    let mut entities = Vec::with_capacity(order.len());
     for id in order {
-        let mut r = by_entity.remove(&id).expect("entity report");
+        let mut acc = by_entity.remove(&id).expect("entity report");
+        let r = &mut acc.report;
         let inside = r.bounds.intersect(&screen).area();
         r.offscreen = (r.offscreen && r.bounds.is_empty()) || (!r.bounds.is_empty() && inside == 0);
         r.clipped = !r.offscreen && inside < r.bounds.area();
-        let mut cov: Vec<(EntityId, u32)> = covered.remove(&id).unwrap_or_default().into_iter().collect();
-        cov.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        r.covered_by = cov;
-        let mut own: Vec<Diagnostic> = Vec::new();
-        let [x, y, w, h] = r.bounds.xywh();
-        if r.offscreen {
-            let message = if r.bounds.is_empty() {
-                format!("{} is out of the camera's sight (behind it, or too far away)", r.label)
-            } else {
-                format!("{} is drawn entirely off-screen at [{x}, {y}, {w}, {h}]", r.label)
-            };
-            own.push(
-                Diagnostic::new(&codes::OFFSCREEN, message)
-                    .hint("move it or the camera ([camera] center in the scene)"),
-            );
-        } else if body.get(&id).is_some_and(|b| !b.is_empty() && b.intersect(&screen).area() < b.area()) {
-            own.push(Diagnostic::new(
-                &codes::CLIPPED,
-                format!(
-                    "{} is partly off-screen at [{x}, {y}, {w}, {h}] (frame {}x{})",
-                    r.label, frame.width, frame.height
-                ),
-            ));
-        }
-        if let Some(&(drawn, visible)) = trigger_tile_px.get(&id)
-            && drawn > 0
-            && (visible as f64) < TRIGGER_HIDDEN_BELOW * drawn as f64
-        {
-            let by: Vec<String> = r
-                .covered_by
-                .iter()
-                .filter(|(o, _)| {
-                    world
-                        .get(*o)
-                        .is_some_and(|e| e.screen_pos.is_some() || world.get(id).is_none_or(|t| !t.covers(e.cell())))
-                })
-                .take(3)
-                .map(|(o, n)| format!("{} ({n} px)", world.get(*o).map_or_else(|| format!("#{o}"), |e| e.label())))
-                .collect();
-            own.push(
-                Diagnostic::new(
-                    &codes::HIDDEN_TRIGGER,
-                    format!(
-                        "trigger tile of {} at cell ({}, {}) is {}% visible (not counting what stands on it); covered by {}",
-                        r.label,
-                        r.cell[0],
-                        r.cell[1],
-                        visible * 100 / drawn,
-                        if by.is_empty() { "nothing on screen".to_string() } else { by.join(", ") }
-                    ),
-                )
-                .hint("players cannot see where to step: move or lower what covers it, or move the trigger"),
-            );
-        }
-        if let Some(&(drawn, visible)) = sprite_px.get(&id)
-            && drawn > 0
-            && (visible as f64) < OCCLUDED_BELOW * drawn as f64
-        {
-            let by: Vec<String> = r
-                .covered_by
-                .iter()
-                .take(3)
-                .map(|(o, n)| format!("{} ({n} px)", world.get(*o).map_or_else(|| format!("#{o}"), |e| e.label())))
-                .collect();
-            own.push(Diagnostic::new(
-                &codes::OCCLUDED,
-                format!(
-                    "sprite of {} is {}% visible; covered by {}",
-                    r.label,
-                    visible * 100 / drawn,
-                    if by.is_empty() { "nothing on screen".to_string() } else { by.join(", ") }
-                ),
-            ));
-        }
-        if let Some(l) = label_px.get(&id)
-            && !r.offscreen
-        {
-            let text = r.text.clone().unwrap_or_default();
-            let [lx, ly, lw, lh] = l.bounds.xywh();
-            let mut why = Vec::new();
-            if l.bounds.intersect(&screen).area() < l.bounds.area() {
-                why.push(format!(
-                    "its text box [{lx}, {ly}, {lw}, {lh}] runs past the edge of the {}x{} frame",
-                    frame.width, frame.height
-                ));
-            }
-            if l.covered > 0 {
-                let by: Vec<String> = r
-                    .covered_by
-                    .iter()
-                    .take(3)
-                    .map(|(o, _)| world.get(*o).map_or_else(|| format!("#{o}"), |e| e.label()))
-                    .collect();
-                why.push(format!("{} of its {} text pixels are covered by {}", l.covered, l.drawn, by.join(", ")));
-            }
-            if !why.is_empty() {
-                own.push(
-                    Diagnostic::new(&codes::LABEL_CUT, format!("label of {} ({text:?}): {}", r.label, why.join("; ")))
-                        .hint("move it (`screen_pos` or label `offset`), shorten the text, or lower `scale`"),
-                );
+        // Insertion sort: each entity is covered by at most a handful of others.
+        for i in 1..acc.covered.len() {
+            let mut j = i;
+            while j > 0 {
+                let (a, b) = (acc.covered[j - 1], acc.covered[j]);
+                if b.1.cmp(&a.1).then(a.0.cmp(&b.0)) != std::cmp::Ordering::Greater {
+                    break;
+                }
+                acc.covered.swap(j - 1, j);
+                j -= 1;
             }
         }
-        // Warnings the entity declares as intended (`allow = [...]`) are not reported.
-        let entity = world.get(id);
-        issues.extend(own.into_iter().filter(|d| !entity.is_some_and(|e| e.allows(d.code))));
-        entities.push(r);
+        r.covered_by = acc.covered;
+        collect_issues(
+            world,
+            frame,
+            screen,
+            id,
+            &acc.report,
+            acc.body,
+            acc.trigger_tile_px,
+            acc.sprite_px,
+            acc.label_px.as_ref(),
+            &mut issues,
+        );
+        entities.push(acc.report);
     }
 
     FrameReport {
@@ -284,6 +223,124 @@ pub fn build_report(world: &World, list: &Projected, frame: &Frame) -> FrameRepo
         entities,
         issues,
     }
+}
+
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn collect_issues(
+    world: &World,
+    frame: &Frame,
+    screen: Rect,
+    id: EntityId,
+    r: &EntityReport,
+    body: Option<Rect>,
+    trigger_tile_px: Option<(u32, u32)>,
+    sprite_px: Option<(u32, u32)>,
+    label_px: Option<&LabelPx>,
+    issues: &mut Vec<Diagnostic>,
+) {
+    let mut own: Vec<Diagnostic> = Vec::new();
+    let [x, y, w, h] = r.bounds.xywh();
+    if r.offscreen {
+        let message = if r.bounds.is_empty() {
+            format!("{} is out of the camera's sight (behind it, or too far away)", r.label)
+        } else {
+            format!("{} is drawn entirely off-screen at [{x}, {y}, {w}, {h}]", r.label)
+        };
+        own.push(
+            Diagnostic::new(&codes::OFFSCREEN, message).hint("move it or the camera ([camera] center in the scene)"),
+        );
+    } else if body.is_some_and(|b| !b.is_empty() && b.intersect(&screen).area() < b.area()) {
+        own.push(Diagnostic::new(
+            &codes::CLIPPED,
+            format!(
+                "{} is partly off-screen at [{x}, {y}, {w}, {h}] (frame {}x{})",
+                r.label, frame.width, frame.height
+            ),
+        ));
+    }
+    if let Some((drawn, visible)) = trigger_tile_px
+        && drawn > 0
+        && (visible as f64) < TRIGGER_HIDDEN_BELOW * drawn as f64
+    {
+        let by: Vec<String> = r
+            .covered_by
+            .iter()
+            .filter(|(o, _)| {
+                world
+                    .get(*o)
+                    .is_some_and(|e| e.screen_pos.is_some() || world.get(id).is_none_or(|t| !t.covers(e.cell())))
+            })
+            .take(3)
+            .map(|(o, n)| format!("{} ({n} px)", world.get(*o).map_or_else(|| format!("#{o}"), |e| e.label())))
+            .collect();
+        own.push(
+            Diagnostic::new(
+                &codes::HIDDEN_TRIGGER,
+                format!(
+                    "trigger tile of {} at cell ({}, {}) is {}% visible (not counting what stands on it); covered by {}",
+                    r.label,
+                    r.cell[0],
+                    r.cell[1],
+                    visible * 100 / drawn,
+                    if by.is_empty() { "nothing on screen".to_string() } else { by.join(", ") }
+                ),
+            )
+            .hint("players cannot see where to step: move or lower what covers it, or move the trigger"),
+        );
+    }
+    if let Some((drawn, visible)) = sprite_px
+        && drawn > 0
+        && (visible as f64) < OCCLUDED_BELOW * drawn as f64
+    {
+        let by: Vec<String> = r
+            .covered_by
+            .iter()
+            .take(3)
+            .map(|(o, n)| format!("{} ({n} px)", world.get(*o).map_or_else(|| format!("#{o}"), |e| e.label())))
+            .collect();
+        own.push(Diagnostic::new(
+            &codes::OCCLUDED,
+            format!(
+                "sprite of {} is {}% visible; covered by {}",
+                r.label,
+                visible * 100 / drawn,
+                if by.is_empty() { "nothing on screen".to_string() } else { by.join(", ") }
+            ),
+        ));
+    }
+    if let Some(l) = label_px
+        && !r.offscreen
+    {
+        let text = r.text.clone().unwrap_or_default();
+        let [lx, ly, lw, lh] = l.bounds.xywh();
+        let mut why = Vec::new();
+        if l.bounds.intersect(&screen).area() < l.bounds.area() {
+            why.push(format!(
+                "its text box [{lx}, {ly}, {lw}, {lh}] runs past the edge of the {}x{} frame",
+                frame.width, frame.height
+            ));
+        }
+        if l.covered > 0 {
+            let by: Vec<String> = r
+                .covered_by
+                .iter()
+                .take(3)
+                .map(|(o, _)| world.get(*o).map_or_else(|| format!("#{o}"), |e| e.label()))
+                .collect();
+            why.push(format!("{} of its {} text pixels are covered by {}", l.covered, l.drawn, by.join(", ")));
+        }
+        if !why.is_empty() {
+            own.push(
+                Diagnostic::new(&codes::LABEL_CUT, format!("label of {} ({text:?}): {}", r.label, why.join("; ")))
+                    .hint("move it (`screen_pos` or label `offset`), shorten the text, or lower `scale`"),
+            );
+        }
+    }
+    // Warnings the entity declares as intended (`allow = [...]`) are not reported.
+    let entity = world.get(id);
+    issues.extend(own.into_iter().filter(|d| !entity.is_some_and(|e| e.allows(d.code))));
 }
 
 impl FrameReport {

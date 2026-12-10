@@ -35,10 +35,17 @@ pub fn edit_distance(a: &str, b: &str) -> usize {
 /// with the lowest score at or under `limit` is the answer. Each candidate
 /// is compared only as far as it could still be the answer, so a scene with
 /// many names can afford a hint for every unknown one (ADR 0028).
+#[cold]
 pub fn closest<'a, I>(word: &str, candidates: I) -> Option<&'a str>
 where
     I: IntoIterator<Item = &'a str>,
 {
+    closest_dyn(word, &mut candidates.into_iter())
+}
+
+#[cold]
+#[inline(never)]
+fn closest_dyn<'a>(word: &str, candidates: &mut dyn Iterator<Item = &'a str>) -> Option<&'a str> {
     let limit = (word.chars().count() / 3).max(1) + usize::from(word.len() > 5);
     let w: Vec<char> = word.to_lowercase().chars().collect();
     let mut chars: Vec<char> = Vec::new();
@@ -122,12 +129,19 @@ fn distance_within(a: &[char], b: &[char], cap: usize, rows: &mut [Vec<usize>; 3
 /// [`limits::HINTS_PER_FILE`] of a file are worked out as by
 /// `did_you_mean`; past them the hint says where the names are instead
 /// (ADR 0028).
+#[cold]
 pub fn did_you_mean_in<'a, I>(src: &SourceFile, word: &str, candidates: I) -> Option<String>
 where
     I: IntoIterator<Item = &'a str>,
 {
+    did_you_mean_in_dyn(src, word, &mut candidates.into_iter())
+}
+
+#[cold]
+#[inline(never)]
+fn did_you_mean_in_dyn(src: &SourceFile, word: &str, candidates: &mut dyn Iterator<Item = &str>) -> Option<String> {
     if src.take_hint() {
-        return did_you_mean(word, candidates);
+        return did_you_mean_dyn(word, candidates);
     }
     Some(format!(
         "no \"did you mean\" past the first {} unknown names of a file: look it up in the scene's `name` and \
@@ -137,11 +151,18 @@ where
 }
 
 /// A ready-made hint: "did you mean `x`?".
+#[cold]
 pub fn did_you_mean<'a, I>(word: &str, candidates: I) -> Option<String>
 where
     I: IntoIterator<Item = &'a str>,
 {
-    closest(word, candidates).map(|c| format!("did you mean `{c}`?"))
+    did_you_mean_dyn(word, &mut candidates.into_iter())
+}
+
+#[cold]
+#[inline(never)]
+fn did_you_mean_dyn(word: &str, candidates: &mut dyn Iterator<Item = &str>) -> Option<String> {
+    closest_dyn(word, candidates).map(|c| format!("did you mean `{c}`?"))
 }
 
 #[cfg(test)]

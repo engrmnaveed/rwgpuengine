@@ -19,6 +19,7 @@ use crate::schema::{self, Fields};
 
 /// The ground. Problems are reported; the ground is still returned when it
 /// has a usable size.
+#[inline(never)]
 pub(crate) fn ground(root: &Table, src: &SourceFile, out: &mut Sink) -> Option<GroundDef> {
     let g = root.table("ground")?;
     let gspan = root.value_span("ground", Span::default());

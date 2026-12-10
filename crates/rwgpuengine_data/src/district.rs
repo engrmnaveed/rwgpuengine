@@ -465,14 +465,7 @@ fn push_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat
     }
 }
 
-/// Recessed front wall with actual openings, window panes (reflective glass by
-/// day, warm/cool glow at night), sills, lintels, arches, shutters, bays and
-/// office fins. Every piece stays strictly within `x in [x_lo, x_hi]`.
-#[inline(never)]
-#[allow(clippy::too_many_arguments)]
-fn push_near_facade(
-    out: &mut Vec<BuildingSolid>,
-    lot: &Lot,
+struct NearFacade {
     x_lo: f64,
     x_hi: f64,
     y_front: f64,
@@ -485,10 +478,17 @@ fn push_near_facade(
     shutter: Mat,
     roof: Mat,
     door_bay: Option<u32>,
-    is_office: bool,
-    is_shop: bool,
-    rng: &mut Rng,
-) {
+    kind: ZoneKind,
+}
+
+/// Recessed front wall with actual openings, window panes (reflective glass by
+/// day, warm/cool glow at night), sills, lintels, arches, shutters, bays and
+/// office fins. Every piece stays strictly within `x in [x_lo, x_hi]`.
+#[inline(never)]
+fn push_near_facade(out: &mut Vec<BuildingSolid>, lot: &Lot, cfg: &NearFacade, rng: &mut Rng) {
+    let &NearFacade { x_lo, x_hi, y_front, z0, floors, style, wall, trim, dark, shutter, roof, door_bay, kind } = cfg;
+    let is_office = kind == ZoneKind::Offices;
+    let is_shop = kind == ZoneKind::Shops;
     let bays = (lot.width / BAY + 0.5).floor() as u32;
     let glass_dark = Mat::of("#22303c", "plain", true, 0.0);
     // Lit pane: dark reflective glass by day, warm golden (or cool office) glow at night.
@@ -721,20 +721,21 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                     push_near_facade(
                         &mut out,
                         lot,
-                        x0,
-                        x1,
-                        0.0,
-                        0.0,
-                        u32::from(lot.floors),
-                        style,
-                        wall_solid,
-                        sill,
-                        door,
-                        shutter,
-                        roof,
-                        Some(door_bay),
-                        false,
-                        false,
+                        &NearFacade {
+                            x_lo: x0,
+                            x_hi: x1,
+                            y_front: 0.0,
+                            z0: 0.0,
+                            floors: u32::from(lot.floors),
+                            style,
+                            wall: wall_solid,
+                            trim: sill,
+                            dark: door,
+                            shutter,
+                            roof,
+                            door_bay: Some(door_bay),
+                            kind: ZoneKind::Rowhouses,
+                        },
                         &mut extra,
                     );
                     // String course and eaves cornice.
@@ -809,20 +810,21 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                     push_near_facade(
                         &mut out,
                         lot,
-                        x0,
-                        x1,
-                        0.0,
-                        BAY,
-                        u32::from(lot.floors).saturating_sub(1),
-                        [0, 3, 2, 0][style as usize],
-                        wall_solid,
-                        stone,
-                        dark,
-                        shutter,
-                        slate,
-                        None,
-                        false,
-                        true,
+                        &NearFacade {
+                            x_lo: x0,
+                            x_hi: x1,
+                            y_front: 0.0,
+                            z0: BAY,
+                            floors: u32::from(lot.floors).saturating_sub(1),
+                            style: [0, 3, 2, 0][style as usize],
+                            wall: wall_solid,
+                            trim: stone,
+                            dark,
+                            shutter,
+                            roof: slate,
+                            door_bay: None,
+                            kind: ZoneKind::Shops,
+                        },
                         &mut extra,
                     );
                     push_box(&mut out, [x0, -0.30, h - 0.45], [w, 0.30, 0.45], stone);
@@ -920,25 +922,42 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         push_near_facade(
                             &mut out,
                             lot,
-                            x0,
-                            x1,
-                            0.0,
-                            BAY,
-                            u32::from(lot.floors) - 3,
-                            style,
-                            wall_solid,
-                            fin,
-                            dark,
-                            dark,
-                            cap,
-                            None,
-                            true,
-                            false,
+                            &NearFacade {
+                                x_lo: x0,
+                                x_hi: x1,
+                                y_front: 0.0,
+                                z0: BAY,
+                                floors: u32::from(lot.floors) - 3,
+                                style,
+                                wall: wall_solid,
+                                trim: fin,
+                                dark,
+                                shutter: dark,
+                                roof: cap,
+                                door_bay: None,
+                                kind: ZoneKind::Offices,
+                            },
                             &mut extra,
                         );
                         push_near_facade(
-                            &mut out, lot, x0, x1, back, low, 2, style, wall_solid, fin, dark, dark, cap, None, true,
-                            false, &mut extra,
+                            &mut out,
+                            lot,
+                            &NearFacade {
+                                x_lo: x0,
+                                x_hi: x1,
+                                y_front: back,
+                                z0: low,
+                                floors: 2,
+                                style,
+                                wall: wall_solid,
+                                trim: fin,
+                                dark,
+                                shutter: dark,
+                                roof: cap,
+                                door_bay: None,
+                                kind: ZoneKind::Offices,
+                            },
+                            &mut extra,
                         );
                         // Terrace slab and rail.
                         push_box(&mut out, [x0, -0.35, low], [w, 0.35, 0.25], cap);
@@ -952,20 +971,21 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         push_near_facade(
                             &mut out,
                             lot,
-                            x0,
-                            x1,
-                            0.0,
-                            BAY,
-                            u32::from(lot.floors) - 1,
-                            style,
-                            wall_solid,
-                            fin,
-                            dark,
-                            dark,
-                            cap,
-                            None,
-                            true,
-                            false,
+                            &NearFacade {
+                                x_lo: x0,
+                                x_hi: x1,
+                                y_front: 0.0,
+                                z0: BAY,
+                                floors: u32::from(lot.floors) - 1,
+                                style,
+                                wall: wall_solid,
+                                trim: fin,
+                                dark,
+                                shutter: dark,
+                                roof: cap,
+                                door_bay: None,
+                                kind: ZoneKind::Offices,
+                            },
                             &mut extra,
                         );
                     }
@@ -1293,27 +1313,60 @@ mod coplanar {
         area.abs() * 0.5
     }
 
+    type BucketEntry = (i16, i16, i16, i64, u32);
+
     /// Find the first pair of overlapping coplanar faces belonging to two different
     /// buildings (`W0210`). Buckets faces by quantized normal and plane offset so
     /// checking a block runs in near-linear time.
+    #[inline(never)]
     pub fn find_coplanar_faces(faces: &[PlaneFace]) -> Option<(u32, u32, [f64; 3], f64)> {
         const EPS_D: f64 = 0.005;
         const EPS_AREA: f64 = 1.0e-4;
-        // Bucket by quantized normal direction (1/100) and plane offset (1 cm).
-        let mut buckets: std::collections::BTreeMap<(i32, i32, i32, i64), Vec<usize>> =
-            std::collections::BTreeMap::new();
+        // Bucket by quantized normal direction (1/100) and plane offset (1 cm) via an in-place heapsort
+        // (avoids `BTreeMap` and `slice::sort_unstable` code bloat while keeping O(n log n) speed).
+        let mut keys: Vec<BucketEntry> = Vec::with_capacity(faces.len() * 2);
         for (idx, f) in faces.iter().enumerate() {
-            let qn = (
-                (f.normal[0] * 100.0).round() as i32,
-                (f.normal[1] * 100.0).round() as i32,
-                (f.normal[2] * 100.0).round() as i32,
-            );
+            let qn0 = (f.normal[0] * 100.0).round() as i16;
+            let qn1 = (f.normal[1] * 100.0).round() as i16;
+            let qn2 = (f.normal[2] * 100.0).round() as i16;
             let qd = (f.d / 0.01).floor() as i64;
+            let i = idx as u32;
             // Enter in qd and qd+1 so pairs straddling a 1 cm bucket boundary are still compared.
-            buckets.entry((qn.0, qn.1, qn.2, qd)).or_default().push(idx);
-            buckets.entry((qn.0, qn.1, qn.2, qd + 1)).or_default().push(idx);
+            keys.push((qn0, qn1, qn2, qd, i));
+            keys.push((qn0, qn1, qn2, qd + 1, i));
         }
-        for group in buckets.values_mut() {
+        let n = keys.len();
+        let sift_keys = |s: &mut [BucketEntry], mut root: usize, end: usize| {
+            loop {
+                let left = root * 2 + 1;
+                if left >= end {
+                    break;
+                }
+                let right = left + 1;
+                let best = if right < end && s[right] > s[left] { right } else { left };
+                if s[best] <= s[root] {
+                    break;
+                }
+                s.swap(root, best);
+                root = best;
+            }
+        };
+        for start in (0..n / 2).rev() {
+            sift_keys(&mut keys, start, n);
+        }
+        for end in (1..n).rev() {
+            keys.swap(0, end);
+            sift_keys(&mut keys, 0, end);
+        }
+        let mut group: Vec<usize> = Vec::new();
+        let mut pos = 0usize;
+        while pos < keys.len() {
+            let (k0, k1, k2, k3, _) = keys[pos];
+            group.clear();
+            while pos < keys.len() && keys[pos].0 == k0 && keys[pos].1 == k1 && keys[pos].2 == k2 && keys[pos].3 == k3 {
+                group.push(keys[pos].4 as usize);
+                pos += 1;
+            }
             if group.len() < 2 {
                 continue;
             }
@@ -1323,7 +1376,32 @@ mod coplanar {
             }
             // Sweep-and-prune along the axis with the widest spread (x, unless plane is normal to x).
             let axis = if faces[group[0]].normal[0].abs() > 0.9 { 1 } else { 0 };
-            group.sort_by(|&a, &b| faces[a].aabb[axis].total_cmp(&faces[b].aabb[axis]));
+            let gn = group.len();
+            let gt = |a: usize, b: usize| {
+                faces[a].aabb[axis].total_cmp(&faces[b].aabb[axis]).then(a.cmp(&b)) == std::cmp::Ordering::Greater
+            };
+            let sift_group = |s: &mut [usize], mut root: usize, end: usize| {
+                loop {
+                    let left = root * 2 + 1;
+                    if left >= end {
+                        break;
+                    }
+                    let right = left + 1;
+                    let best = if right < end && gt(s[right], s[left]) { right } else { left };
+                    if !gt(s[best], s[root]) {
+                        break;
+                    }
+                    s.swap(root, best);
+                    root = best;
+                }
+            };
+            for start in (0..gn / 2).rev() {
+                sift_group(&mut group, start, gn);
+            }
+            for end in (1..gn).rev() {
+                group.swap(0, end);
+                sift_group(&mut group, 0, end);
+            }
             for i in 0..group.len() {
                 let fa = &faces[group[i]];
                 let max_a = fa.aabb[axis + 3] - 1e-4;
@@ -1380,54 +1458,46 @@ mod coplanar {
     /// Check every unique block of `def` (its `repeat` tile, plus any block touched
     /// by a bent road) across all three bands for coplanar faces between different
     /// buildings (`W0210`).
+    #[inline(never)]
     pub fn check_coplanar_district(def: &DistrictDef) -> Vec<CoplanarHit> {
         let bent = bent_road_segments(def);
         let rx = def.repeat[0].min(def.blocks[0]);
         let ry = def.repeat[1].min(def.blocks[1]);
-        let mut blocks_to_check: std::collections::BTreeSet<(u32, u32)> = std::collections::BTreeSet::new();
-        for by in 0..ry {
-            for bx in 0..rx {
-                blocks_to_check.insert((bx, by));
-            }
-        }
-        // Also check any block beyond `repeat` that a bent road crosses.
-        if !bent.is_empty() && (rx < def.blocks[0] || ry < def.blocks[1]) {
-            let [bw, bh] = def.block;
-            for by in 0..def.blocks[1] {
-                for bx in 0..def.blocks[0] {
-                    if bx < rx && by < ry {
-                        continue;
-                    }
+        let [bw, bh] = def.block;
+        let check_beyond = !bent.is_empty() && (rx < def.blocks[0] || ry < def.blocks[1]);
+        let nx = if check_beyond { def.blocks[0] } else { rx };
+        let ny = if check_beyond { def.blocks[1] } else { ry };
+        let mut hits = Vec::new();
+        for bx in 0..nx {
+            for by in 0..ny {
+                if !(bx < rx && by < ry) {
                     let lo = def.block_lo(bx, by);
                     let hi = [lo[0] + bw, lo[1] + bh];
-                    if bent.iter().any(|s| s.hits_rect(lo, hi, 1.0)) {
-                        blocks_to_check.insert((bx, by));
+                    if !bent.iter().any(|s| s.hits_rect(lo, hi, 1.0)) {
+                        continue;
                     }
                 }
-            }
-        }
-        let mut hits = Vec::new();
-        for (bx, by) in blocks_to_check {
-            let lots = lots_of_block(def, bx, by, &bent);
-            if lots.len() < 2 {
-                continue;
-            }
-            for band in [Band::Near, Band::Full, Band::Bare] {
-                let mut faces = Vec::new();
-                for lot in &lots {
-                    let solids = building_solids(lot, band);
-                    for s in &solids {
-                        solid_world_faces(lot.index, s, &|p| lot.world_point(p), &mut faces);
-                    }
+                let lots = lots_of_block(def, bx, by, &bent);
+                if lots.len() < 2 {
+                    continue;
                 }
-                if band == Band::Near {
-                    for (lot_idx, s) in corner_turrets(def, bx, by, &lots) {
-                        solid_world_faces(lot_idx, &s, &|p| p, &mut faces);
+                for band in [Band::Near, Band::Full, Band::Bare] {
+                    let mut faces = Vec::new();
+                    for lot in &lots {
+                        let solids = building_solids(lot, band);
+                        for s in &solids {
+                            solid_world_faces(lot.index, s, &|p| lot.world_point(p), &mut faces);
+                        }
                     }
-                }
-                if let Some((a, b, normal, d)) = find_coplanar_faces(&faces) {
-                    hits.push(CoplanarHit { block: [bx, by], band, a, b, normal, d });
-                    break;
+                    if band == Band::Near {
+                        for (lot_idx, s) in corner_turrets(def, bx, by, &lots) {
+                            solid_world_faces(lot_idx, &s, &|p| p, &mut faces);
+                        }
+                    }
+                    if let Some((a, b, normal, d)) = find_coplanar_faces(&faces) {
+                        hits.push(CoplanarHit { block: [bx, by], band, a, b, normal, d });
+                        break;
+                    }
                 }
             }
         }
@@ -1562,7 +1632,7 @@ mod coplanar {
         // 2. Entity vs overlapping district blocks.
         let bent = bent_road_segments(def);
         let [px, py] = def.pitch();
-        let mut block_cache: std::collections::BTreeMap<(u32, u32), Vec<PlaneFace>> = std::collections::BTreeMap::new();
+        let mut block_cache: Vec<((u32, u32), Vec<PlaneFace>)> = Vec::new();
         for (ie, bb, fe) in &entity_faces {
             if hits.iter().any(|h| matches!(h, EntityCoplanarHit::WithEntity { entity_idx, .. } if entity_idx == ie)) {
                 continue;
@@ -1575,18 +1645,23 @@ mod coplanar {
                 (((bb[3] - def.street * 0.5 + 0.05) / py).floor().max(0.0) as u32).min(def.blocks[1].saturating_sub(1));
             'blocks: for by in by0..=by1 {
                 for bx in bx0..=bx1 {
-                    let block_faces = block_cache.entry((bx, by)).or_insert_with(|| {
-                        let lots = lots_of_block(def, bx, by, &bent);
-                        let mut out = Vec::new();
-                        for lot in &lots {
-                            // Offset district building IDs away from entity IDs.
-                            let id = 0x8000_0000u32 | lot.index;
-                            for s in building_solids(lot, Band::Near) {
-                                solid_world_faces(id, &s, &|p| lot.world_point(p), &mut out);
+                    let slot = match block_cache.binary_search_by_key(&(bx, by), |e| e.0) {
+                        Ok(i) => i,
+                        Err(i) => {
+                            let lots = lots_of_block(def, bx, by, &bent);
+                            let mut out = Vec::new();
+                            for lot in &lots {
+                                // Offset district building IDs away from entity IDs.
+                                let id = 0x8000_0000u32 | lot.index;
+                                for s in building_solids(lot, Band::Near) {
+                                    solid_world_faces(id, &s, &|p| lot.world_point(p), &mut out);
+                                }
                             }
+                            block_cache.insert(i, ((bx, by), out));
+                            i
                         }
-                        out
-                    });
+                    };
+                    let block_faces = &block_cache[slot].1;
                     let mut combined = Vec::with_capacity(block_faces.len() + fe.len());
                     combined.extend_from_slice(block_faces);
                     combined.extend_from_slice(fe);

@@ -291,6 +291,8 @@ impl Session {
     /// ...) or `all`. An entity of that name wins over a kind. Set it before
     /// stepping: what was not written is not written later. `Err` is an E0202
     /// for a name that is none of these.
+    #[cold]
+    #[inline(never)]
     pub fn watch(&mut self, names: &[&str]) -> Result<(), Diagnostic> {
         let mut watch = self.world.events.watch().clone();
         for &name in names {
@@ -446,6 +448,8 @@ impl Session {
 
     /// The world as JSON: summary, entities (with screen rectangles) and,
     /// optionally, events.
+    #[cold]
+    #[inline(never)]
     pub fn inspect(&self, opts: &InspectOptions) -> Json {
         let seen = self.projected(false);
         let frame = render(&seen);
