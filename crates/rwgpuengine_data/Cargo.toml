@@ -12,5 +12,13 @@ publish.workspace = true
 rwgpuengine_core.workspace = true
 toml_edit.workspace = true
 
+[features]
+# A district from text (ADR 0039): block layout, bent roads and the
+# coplanar-buildings check. On in `rwgpu`, the players and the open world's
+# web module; off in the grid builder's web module (workspace dependency sets
+# `default-features = false`).
+default = ["district"]
+district = []
+
 [lints]
 workspace = true

@@ -406,6 +406,32 @@ pub const PLACE_RULES: Limit = Limit {
     ),
 };
 
+/// Blocks in one district (`[district] blocks`, x by y): the simulation
+/// holds every block's colliders and lanes whole.
+pub const DISTRICT_BLOCKS: Limit = Limit {
+    name: "blocks in a district",
+    value: 16_384,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Blocks of one `[district]` (`blocks` x by y, up to 128 x 128): the simulation holds every block's \
+          colliders and lanes whole. A larger district is not built.",
+    ),
+};
+
+/// `[[zone]]`, `[[point]]` and `[[road]]` tables in a district, points along
+/// one road, and names in `[district] streets`.
+pub const DISTRICT_TABLES: Limit = Limit {
+    name: "zones, points and roads in a district",
+    value: 256,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "`[[zone]]`, `[[point]]` and `[[road]]` tables in one scene, points in one road, and names in `[district] \
+          streets`, each counted apart. A file with more is not read past its schema check.",
+    ),
+};
+
 /// "Did you mean" hints for unknown names in one file; past them, a hint
 /// says where the names are (decided by the owner on 2026-11-28, ADR 0028).
 pub const HINTS_PER_FILE: Limit = Limit {
@@ -439,6 +465,8 @@ pub const ALL: &[&Limit] = &[
     &GROUP_DEPTH,
     &SCENE_SYSTEMS,
     &PLACE_RULES,
+    &DISTRICT_BLOCKS,
+    &DISTRICT_TABLES,
     &HINTS_PER_FILE,
     &SIGNALS_PER_STEP,
     &ACTIONS_PER_STEP,

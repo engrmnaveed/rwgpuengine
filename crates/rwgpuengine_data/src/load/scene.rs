@@ -218,6 +218,7 @@ fn build(path: &str, parsed: &Parsed, r: Resolved) -> SceneDef {
         systems: meta.strs("systems"),
         cell: meta.num("cell"),
         look: parsed.root.get("look").and_then(|n| Some(defs::decode_look(n.as_table()?, n.span))),
+        district: r.district,
         systems_span: parsed
             .root
             .table("scene")

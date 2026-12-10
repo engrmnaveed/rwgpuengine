@@ -46,6 +46,7 @@ use crate::tests as t;
 
 mod base;
 mod bodies;
+mod district;
 mod files;
 mod free;
 mod generated;
@@ -59,6 +60,7 @@ mod shapes;
 
 use base::*;
 use bodies::*;
+use district::*;
 use files::*;
 use free::*;
 use generated::*;
@@ -173,13 +175,23 @@ fn record_hash(record: &str) -> String {
 
 fn examples() -> Vec<Case> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "car_yard", "street"]
-        .iter()
-        .map(|name| {
-            let vfs = Vfs::from_dir(&root.join(name)).unwrap_or_else(|e| panic!("examples/{name}: {e}"));
-            case(format!("examples/{name}"), vfs)
-        })
-        .collect()
+    [
+        "coin_vault",
+        "iso_garden",
+        "tiny_town",
+        "river_town",
+        "tiny_town_stroll",
+        "model_catalog",
+        "car_yard",
+        "street",
+        "district",
+    ]
+    .iter()
+    .map(|name| {
+        let vfs = Vfs::from_dir(&root.join(name)).unwrap_or_else(|e| panic!("examples/{name}: {e}"));
+        case(format!("examples/{name}"), vfs)
+    })
+    .collect()
 }
 
 /// Every case, in a fixed order.
@@ -232,6 +244,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(free_cases());
     v.extend(look_cases());
     v.extend(body_cases());
+    v.extend(district_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());
@@ -243,8 +256,8 @@ pub(crate) fn cases() -> Vec<Case> {
 /// Every code the loader can report.
 const LOADER_CODES: &[&str] = &[
     "E0001", "E0002", "E0101", "E0102", "E0103", "E0104", "E0105", "E0201", "E0202", "E0203", "E0204", "E0205",
-    "E0206", "E0207", "E0208", "E0209", "W0201", "W0202", "W0203", "W0204", "W0205", "W0206", "W0207", "W0208",
-    "W0209",
+    "E0206", "E0207", "E0208", "E0209", "E0213", "W0201", "W0202", "W0203", "W0204", "W0205", "W0206", "W0207",
+    "W0208", "W0209", "W0210",
 ];
 
 /// A case's record, and the codes of its check and of each playtest loaded

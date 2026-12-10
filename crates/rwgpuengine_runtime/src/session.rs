@@ -102,6 +102,9 @@ pub struct Session {
     script: Script,
     /// The game's code: its systems, of which the scene names those that run.
     game: Game,
+    /// Persistent streaming chunk cache for a scene's `[district]` (ADR 0039).
+    #[cfg(feature = "district")]
+    stream: std::cell::RefCell<rwgpuengine_render::DistrictStream>,
 }
 
 impl std::fmt::Debug for Session {
@@ -167,7 +170,7 @@ impl Session {
         // A program built without the open world's parts (the grid builder's
         // web module) does not play an open world: it would draw it without
         // the look and leave its bodies still.
-        #[cfg(not(all(feature = "look", feature = "physics")))]
+        #[cfg(not(all(feature = "look", feature = "physics", feature = "district")))]
         if project.open_world() {
             diags.push(
                 Diagnostic::new(
@@ -207,6 +210,8 @@ impl Session {
             pose: None,
             script,
             game,
+            #[cfg(feature = "district")]
+            stream: std::cell::RefCell::new(rwgpuengine_render::DistrictStream::default()),
         })
     }
 
@@ -354,11 +359,26 @@ impl Session {
 
     /// What the current frame draws: the list every renderer reads.
     pub fn render_list(&self, include_disabled: bool) -> RenderList {
+        #[cfg(feature = "district")]
+        let mut list = list::build_with_stream(
+            &self.world,
+            &self.view,
+            &self.camera,
+            include_disabled,
+            Some(&mut self.stream.borrow_mut()),
+        );
+        #[cfg(not(feature = "district"))]
         let mut list = list::build(&self.world, &self.view, &self.camera, include_disabled);
         if let Some(pose) = &self.pose {
             list.pose(pose);
         }
         list
+    }
+
+    /// Streaming statistics for a scene's `[district]` chunk cache.
+    #[cfg(feature = "district")]
+    pub fn stream_stats(&self) -> rwgpuengine_render::StreamStats {
+        self.stream.borrow().stats
     }
 
     /// The parts of `pose` that no model of the current frame has.

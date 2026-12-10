@@ -18,6 +18,8 @@ pub mod world;
 pub use code::{Game, Phase, Roads, Step, System};
 pub use events::{EVENT_DOCS, Event, EventDoc, EventKind, EventLog, Watch, events_markdown};
 pub use input::{ActionSet, InputFrame, Tap};
+#[cfg(feature = "district")]
+pub use world::district::{Crossing, DistrictWorld, Lane, LotCollider, PostCollider};
 pub use world::{Condition, Connection, Entity, EntityId, LimitHit, NoSystems, Refusal, Systems, Way, World};
 
 /// Rebuild probe for `cargo xtask budgets`: changing this env var makes
@@ -26,6 +28,8 @@ pub use world::{Condition, Connection, Entity, EntityId, LimitHit, NoSystems, Re
 #[doc(hidden)]
 pub const REBUILD_PROBE: Option<&str> = option_env!("RWGPU_REBUILD_PROBE");
 
+#[cfg(test)]
+mod district_tests;
 #[cfg(test)]
 mod equivalence;
 #[cfg(test)]

@@ -41,6 +41,8 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [W0209](#w0209) | `shapes-in-one-plane` | Two shapes have a side in the same plane |
 | [E0211](#e0211) | `unknown-group` | A shape places a group its model does not have |
 | [E0212](#e0212) | `unknown-part` | A shape or a pose names a part its model does not have |
+| [E0213](#e0213) | `unknown-point` | A road names a point the scene does not define |
+| [W0210](#w0210) | `buildings-in-one-plane` | Two buildings have a face in the same plane |
 | [E0301](#e0301) | `signal-limit` | Too many signals in one frame |
 | [E0302](#e0302) | `action-limit` | Too many actions in one frame |
 | [E0303](#e0303) | `count-limit` | Too many count changes in one frame |
@@ -362,7 +364,10 @@ The message says which limit and by how much:
   another more than 4 deep (a group that places itself);
 - a scene's `systems` of more than 32 names;
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
-  in one of them.
+  in one of them;
+- a district of more than 16384 blocks (`blocks` x by y), or of more than 256
+  `[[zone]]`, `[[point]]` or `[[road]]` tables, points in a road, or street
+  names.
 
 The limits keep `rwgpu check`, loading and the first step of a game short
 whatever a file says. A project over one is refused where it goes over,
@@ -505,6 +510,29 @@ name.
 
 Fix: add the `[[part]]` with that `name` (and its `pivot`), or correct the
 name; the message lists the parts there are.
+
+## E0213
+
+**A road names a point the scene does not define** (`unknown-point`, error)
+
+A `[[road]]` table's `points` list names a point that no `[[point]]` table in
+the scene defines. Roads bend by running through named points declared in the
+same scene file.
+
+Fix: add a `[[point]]` with that `name` and `at = [x, y]`, or correct the
+name; the message suggests close names.
+
+## W0210
+
+**Two buildings have a face in the same plane** (`buildings-in-one-plane`, warning)
+
+Two buildings of a district each have a face in the same plane, facing the
+same way, and the two faces overlap. Neither depth nor a rule says which face
+shows there, so the CPU reference and the GPU renderer agree only by luck
+(ADR 0039).
+
+Fix: leave a small gap between neighbouring lots or move the overhanging roof,
+cap or parapet back inside its own lot so the two faces do not share a plane.
 
 ## E0301
 

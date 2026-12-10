@@ -22,7 +22,8 @@ use rwgpuengine_core::color::Rgba;
 use rwgpuengine_data::SpriteDef;
 use rwgpuengine_sim::{EntityId, World};
 
-use crate::camera::Camera;
+use crate::camera::{Camera, Projector};
+use crate::chunk::ChunkRef;
 use crate::draw::{self, DrawItem, Part};
 use crate::model::Model;
 use crate::view::View;
@@ -151,6 +152,9 @@ pub struct RenderList {
     /// The models the instances are of: each shape list in each footprint
     /// and turn it is drawn in, once, in the order first drawn.
     pub models: Vec<Model>,
+    /// Streamed chunks of a `[district]` (blocks and bent roads, in deterministic
+    /// [`ChunkId`](crate::ChunkId) order; ADR 0039). Empty without a district.
+    pub chunks: Vec<ChunkRef>,
     /// The look, or `None`: drawn as the grid builder always has.
     pub look: Option<Look>,
 }
@@ -188,6 +192,50 @@ pub const LIFT_LABEL: u8 = 1;
 /// disabled entities are in the list too, marked: picking uses that to say
 /// "the button under your finger is disabled".
 pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool) -> RenderList {
+    #[cfg(feature = "district")]
+    {
+        build_with_stream(world, view, camera, include_disabled, None)
+    }
+    #[cfg(not(feature = "district"))]
+    {
+        build_inner(world, view, camera, include_disabled, Vec::new())
+    }
+}
+
+/// Build the list using a persistent [`DistrictStream`](crate::DistrictStream)
+/// so district block chunks stay cached across frames and drop when out of reach.
+#[cfg(feature = "district")]
+pub fn build_with_stream(
+    world: &World,
+    view: &View,
+    camera: &Camera,
+    include_disabled: bool,
+    stream: Option<&mut crate::district::DistrictStream>,
+) -> RenderList {
+    let chunks = if world.district.is_some() {
+        let proj = Projector::new(view, camera);
+        let eye = proj.eye().unwrap_or([f64::from(camera.center[0]), f64::from(camera.center[1]), 0.0]);
+        match stream {
+            Some(s) => s.stream(world, eye, &Light::DEFAULT),
+            None => crate::district::DistrictStream::default().stream(world, eye, &Light::DEFAULT),
+        }
+    } else {
+        if let Some(s) = stream {
+            s.stream(world, [0.0; 3], &Light::DEFAULT);
+        }
+        Vec::new()
+    };
+    build_inner(world, view, camera, include_disabled, chunks)
+}
+
+fn build_inner(
+    world: &World,
+    view: &View,
+    camera: &Camera,
+    include_disabled: bool,
+    chunks: Vec<ChunkRef>,
+) -> RenderList {
+    let _ = Projector::new; // used when feature = "district" is enabled
     let mut instances = Vec::new();
     let mut cards = Vec::new();
     if let Some(g) = &world.ground {
@@ -298,6 +346,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
         cards,
         overlay: draw::overlay(world, include_disabled),
         models,
+        chunks,
         look: view.look.map(|l| Look { hour: l.hour_at(world.frame), cell: l.cell }),
     }
 }

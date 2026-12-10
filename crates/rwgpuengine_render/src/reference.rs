@@ -43,6 +43,8 @@ use rwgpuengine_core::hash::fnv1a64;
 use rwgpuengine_sim::EntityId;
 
 use crate::camera::{CardPlace, FacePlanes, Hom, Projector, dot4, to_fixed};
+#[cfg(feature = "district")]
+use crate::chunk::ChunkMesh;
 use crate::draw::{self, Part, Rect, Shape};
 use crate::list::{Card, CardBody, Instance, Light, Mesh, RenderList};
 use crate::model::{Baked, bake};
@@ -241,11 +243,21 @@ pub fn project(list: &RenderList) -> Projected {
             c += 1;
         }
     }
+    #[cfg(feature = "district")]
+    for chunk in &list.chunks {
+        let [lo, hi] = chunk.0.bounds;
+        if !proj.visible_aabb(lo.map(f64::from), hi.map(f64::from)) {
+            continue;
+        }
+        out.push_chunk(&proj, &planes, &chunk.0, &mut scratch);
+    }
     out.world = out.items.len();
     // What casts a shadow and what lights the night: the GPU asks the same functions.
     #[cfg(feature = "look")]
     if let Some(frame) = out.look.as_deref_mut() {
         (frame.corners, frame.polygons) = crate::look::casters(list, &models);
+        frame.shadow_chunks = crate::look::shadow_chunks(list);
+        frame.shadow_rows = crate::look::shadow_rows(list, &models, frame.env.sun_dir);
         frame.lamps = crate::look::lamps(list, &models);
     }
     for d in &list.overlay {
@@ -392,6 +404,55 @@ impl Projected {
                 sort: 0.0,
                 kind: Kind::Solid { tris: (start as u32, self.tris.len() as u32) },
             });
+        }
+    }
+
+    /// Add one streamed district chunk: one item per contiguous `group` (ground,
+    /// road, or building) so adjacent buildings have distinct pixel owners.
+    #[cfg(feature = "district")]
+    #[inline(never)]
+    fn push_chunk(&mut self, proj: &Projector, planes: &FacePlanes, chunk: &ChunkMesh, scratch: &mut Scratch) {
+        if chunk.faces.is_empty() {
+            return;
+        }
+        scratch.corners.clear();
+        scratch.corners.extend(chunk.points.iter().map(|p| proj.hom(p.map(f64::from), 0)));
+        let cell = [chunk.id.bx as i32, chunk.id.by as i32];
+        let mut idx = 0;
+        while idx < chunk.faces.len() {
+            let group = chunk.faces[idx].group;
+            let start = self.tris.len();
+            while idx < chunk.faces.len() && chunk.faces[idx].group == group {
+                let face = &chunk.faces[idx];
+                idx += 1;
+                let n = face.len();
+                let p0 = chunk.points[face.corners[0] as usize].map(f64::from);
+                let normal = face.normal.map(f64::from);
+                if !proj.faces_camera(p0, normal) {
+                    continue;
+                }
+                scratch.face.clear();
+                for &c in &face.corners[..n] {
+                    scratch.face.push(scratch.corners[c as usize]);
+                }
+                let plane = face.level.and_then(|h| planes.over_pixels(h));
+                let ranked = if face.level.is_some() { face.rank } else { 0 };
+                let look = self.look_face(normal, p0, face.color, (face.texture, face.glow, face.glass));
+                self.push_face(proj, &scratch.face, (face.shaded, ranked, plane, look), &mut scratch.clip);
+            }
+            if self.tris.len() > start {
+                self.items.push(Item {
+                    entity: None,
+                    part: Part::Ground,
+                    cell,
+                    enabled: true,
+                    bounds: tri_bounds(&self.tris[start..]),
+                    out_of_range: false,
+                    translucent: false,
+                    sort: 0.0,
+                    kind: Kind::Solid { tris: (start as u32, self.tris.len() as u32) },
+                });
+            }
         }
     }
 

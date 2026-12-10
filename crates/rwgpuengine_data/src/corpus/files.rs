@@ -123,7 +123,7 @@ pub(super) const ENTITY_SNIPS: &[(&str, &str)] = &[
     ("props-nested", "[[entity]]\nname = \"e\"\nprops = { a = [1], b = { c = 1 }, d = 1, e = nan }\n"),
     ("props-wrong-type", "[[entity]]\nname = \"e\"\nprops = 3\ncounts = [\"x\"]\n"),
     ("counts-not-names", "[[entity]]\nname = \"e\"\ncounts = { a = 3, b = \"x y\" }\n"),
-    ("allow-invalid", "[[entity]]\nname = \"e\"\nallow = [\"E0101\", 3, \"W0210\", \"nonsense\", \"W0201\"]\n"),
+    ("allow-invalid", "[[entity]]\nname = \"e\"\nallow = [\"E0101\", 3, \"W0291\", \"nonsense\", \"W0201\"]\n"),
     ("allow-wrong-type", "[[entity]]\nname = \"e\"\nallow = \"W0201\"\n"),
     ("missing-required", "[[entity]]\nname = \"e\"\nlabel = {}\npatrol = {}\n"),
     ("bool-wrong-type", "[[entity]]\nname = \"e\"\nsolid = \"yes\"\nenabled = 1\npushable = 0\n"),

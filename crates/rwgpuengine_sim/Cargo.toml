@@ -17,6 +17,8 @@ rwgpuengine_data.workspace = true
 # `rwgpu`, the players and the open world's web module (ADR 0037); off in
 # the grid builder's web module, which plays no body.
 physics = []
+# A district from text held whole in the simulation (colliders, lanes; ADR 0039).
+district = ["rwgpuengine_data/district"]
 
 [lints]
 workspace = true

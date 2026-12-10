@@ -19,6 +19,8 @@ rwgpuengine_render.workspace = true
 look = ["rwgpuengine_render/look"]
 # Bodies on the ground plane (ADR 0038), the open world's too.
 physics = ["rwgpuengine_sim/physics"]
+# A district from text that streams (ADR 0039), the open world's too.
+district = ["rwgpuengine_data/district", "rwgpuengine_sim/district", "rwgpuengine_render/district"]
 
 [lints]
 workspace = true

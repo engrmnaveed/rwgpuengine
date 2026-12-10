@@ -122,8 +122,8 @@ Every command is a **pure function of (files, input script, seed, frame)**. `sho
 ## The file model
 
 - `rwgpu.toml` marks the project root (found by walking up, like Cargo.toml).
-- `scenes/*.toml`: `[scene]`, `[camera]`, `[ground]` (a size or a terrain `map`), `[[terrain]]`, `[[entity]]`,
-  `[[connect]]`.
+- `scenes/*.toml`: `[scene]`, `[camera]`, `[ground]` (a size or a terrain `map`), `[[terrain]]`, `[look]` and
+  `[district]` (`[[zone]]`, `[[point]]`, `[[road]]`, open-world only), `[[entity]]`, `[[connect]]`.
 - `prefabs/<name>.toml`: an entity template; entity keys override it, component tables merge key by key.
   A `[[shape]]` list (what a building is drawn with) is taken whole: an entity's own list replaces its
   prefab's, and every copy of a prefab shares the prefab's one list (one for each of its palettes). The
@@ -216,6 +216,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
 | `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, `hit` (ADR 0038) |
+| `district.rs` | whole-district colliders (building lots, kerb posts) and road lane/crossing network (ADR 0039) |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -473,6 +474,12 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
   depth pass draws the sun's map from the same boxes and models by the reference's rows; one pass over
   the frame (`look.wgsl`) lights each pixel with the reference's formulas, sampling the reference's own
   texture bytes by hand; the see-through things and the 2D layer follow. Every draw is without indices.
+- **District streaming chunks** ([ADR 0039](decisions/0039-districts-from-text-and-streaming.md)): `Session`
+  keeps a `DistrictStream` (`rwgpuengine_render::district`) that builds block and bent-road `ChunkMesh`es in
+  three bands (`bands = [90, 260, 900]` m from `template.toml`) and drops chunks that leave reach. Both
+  renderers draw `RenderList::chunks`: `reference.rs` projects their faces and lamps, while `rwgpuengine_gpu`
+  uploads each unseen `ChunkId` once into unindexed vertex buffers, frustum-culls chunks, casts sun shadows
+  from chunks within 220 m, and drops GPU buffers whose `ChunkId` leaves the list.
 
 `cargo xtask gpu` draws a fixed set of scenes with both renderers (every frame the example playtests shoot, River
 Town's catalog of buildings among them; a town of 5,000 boxes under five cameras; a scene per rule under iso

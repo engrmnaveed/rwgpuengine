@@ -104,6 +104,141 @@ pub struct LookDef {
     pub span: Span,
 }
 
+/// Kind of block in a `[district]` (ADR 0039).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ZoneKind {
+    Rowhouses = 0,
+    Shops = 1,
+    Offices = 2,
+    Park = 3,
+}
+
+impl ZoneKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            ZoneKind::Rowhouses => "rowhouses",
+            ZoneKind::Shops => "shops",
+            ZoneKind::Offices => "offices",
+            ZoneKind::Park => "park",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<ZoneKind> {
+        match s {
+            "rowhouses" => Some(ZoneKind::Rowhouses),
+            "shops" => Some(ZoneKind::Shops),
+            "offices" => Some(ZoneKind::Offices),
+            "park" => Some(ZoneKind::Park),
+            _ => None,
+        }
+    }
+}
+
+/// One `[[zone]]` rectangle of blocks (`from..=to`, inclusive).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ZoneDef {
+    pub kind: ZoneKind,
+    pub from: [u32; 2],
+    pub to: [u32; 2],
+}
+
+/// A named ground point in metres (`[[point]]`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PointDef {
+    pub name: String,
+    pub at: [f64; 2],
+}
+
+/// A road as a polyline through named `[[point]]`s (`[[road]]`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoadDef {
+    pub name: String,
+    /// Indices into `DistrictDef::points` (at least 2).
+    pub points: Vec<usize>,
+    /// Carriageway width in metres.
+    pub width: f64,
+    /// Pavement width on each side in metres.
+    pub pavement: f64,
+}
+
+/// A district plan (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`; ADR 0039).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DistrictDef {
+    pub name: String,
+    pub seed: u64,
+    pub blocks: [u32; 2],
+    pub block: [f64; 2],
+    pub street: f64,
+    pub pavement: f64,
+    /// Zone coordinates wrap modulo `repeat` (defaults to `blocks`).
+    pub repeat: [u32; 2],
+    pub streets: Vec<String>,
+    pub zones: Vec<ZoneDef>,
+    pub points: Vec<PointDef>,
+    pub roads: Vec<RoadDef>,
+    pub span: Span,
+}
+
+impl DistrictDef {
+    /// Distance between consecutive block origins [x, y], in metres.
+    pub fn pitch(&self) -> [f64; 2] {
+        [self.block[0] + self.street, self.block[1] + self.street]
+    }
+
+    /// Total district size [x, y], in metres.
+    pub fn size(&self) -> [f64; 2] {
+        let p = self.pitch();
+        [f64::from(self.blocks[0]) * p[0], f64::from(self.blocks[1]) * p[1]]
+    }
+
+    /// Low corner [x, y] of block `(bx, by)`'s lots, in metres.
+    pub fn block_lo(&self, bx: u32, by: u32) -> [f64; 2] {
+        let p = self.pitch();
+        [f64::from(bx) * p[0] + self.street * 0.5, f64::from(by) * p[1] + self.street * 0.5]
+    }
+
+    /// Zone of block `(bx, by)`.
+    pub fn zone(&self, bx: u32, by: u32) -> ZoneKind {
+        let x = bx % self.repeat[0].max(1);
+        let y = by % self.repeat[1].max(1);
+        self.zones
+            .iter()
+            .rev()
+            .find(|z| x >= z.from[0] && x <= z.to[0] && y >= z.from[1] && y <= z.to[1])
+            .map_or(ZoneKind::Rowhouses, |z| z.kind)
+    }
+
+    /// Deterministic hash of the plan's geometry and rules.
+    pub fn hash(&self) -> u64 {
+        let mut h = rwgpuengine_core::hash::Hasher64::new();
+        h.u64(self.seed)
+            .u32(self.blocks[0])
+            .u32(self.blocks[1])
+            .f64(self.block[0])
+            .f64(self.block[1])
+            .f64(self.street)
+            .f64(self.pavement)
+            .u32(self.repeat[0])
+            .u32(self.repeat[1]);
+        h.u64(self.zones.len() as u64);
+        for z in &self.zones {
+            h.u8(z.kind as u8).u32(z.from[0]).u32(z.from[1]).u32(z.to[0]).u32(z.to[1]);
+        }
+        h.u64(self.points.len() as u64);
+        for p in &self.points {
+            h.str(&p.name).f64(p.at[0]).f64(p.at[1]);
+        }
+        h.u64(self.roads.len() as u64);
+        for r in &self.roads {
+            h.str(&r.name).f64(r.width).f64(r.pavement).u64(r.points.len() as u64);
+            for &i in &r.points {
+                h.u64(i as u64);
+            }
+        }
+        h.finish()
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct DisplayDef {
     pub width: u32,
@@ -144,6 +279,8 @@ pub struct SceneDef {
     pub cell: f64,
     /// The open world's look (`[look]`, ADR 0037).
     pub look: Option<LookDef>,
+    /// The open world's district plan (`[district]`, ADR 0039).
+    pub district: Option<Arc<DistrictDef>>,
 }
 
 /// As derived, with `systems` only where there are some: the loader's oracle
@@ -169,6 +306,9 @@ impl std::fmt::Debug for SceneDef {
         }
         if let Some(look) = &self.look {
             d.field("look", look);
+        }
+        if let Some(district) = &self.district {
+            d.field("district", district);
         }
         d.finish()
     }

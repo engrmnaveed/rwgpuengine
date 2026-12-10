@@ -71,7 +71,7 @@ pub(super) fn test_inputs() -> Vec<Case> {
             ),
         ]),
     ));
-    for (i, allow) in ["", "allow = [\"W0201\"]", "allow = [\"E0101\"]", "allow = [\"W0210\"]"].iter().enumerate() {
+    for (i, allow) in ["", "allow = [\"W0201\"]", "allow = [\"E0101\"]", "allow = [\"W0291\"]"].iter().enumerate() {
         let scene = format!(
             "[[entity]]\nname = \"a\"\nprefab = \"wall\"\n\n[[entity]]\nname = \"b\"\nprefab = \"wall\"\n{allow}\n"
         );

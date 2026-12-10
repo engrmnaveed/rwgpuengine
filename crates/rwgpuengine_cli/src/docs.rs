@@ -72,15 +72,21 @@ pub fn formats_body(h: &str) -> String {
         &mut out,
         h,
         "Scenes: scenes/*.toml",
-        "A scene has optional `[scene]`, `[camera]` and `[ground]` tables (with `[[terrain]]` tables for a ground \
-         `map`), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file \
+        "A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), \
+         `[look]` and `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables, in an `open-world` \
+         project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file \
          order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.",
         &[
             &schema::SCENE_FILE,
             &schema::SCENE,
+            &schema::LOOK,
             &schema::CAMERA,
             &schema::GROUND,
             &schema::TERRAIN,
+            &schema::DISTRICT,
+            &schema::ZONE,
+            &schema::POINT,
+            &schema::ROAD,
             &schema::ENTITY,
             &schema::CONNECT,
             &schema::ACTION,
@@ -231,6 +237,18 @@ and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixt
 a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow; `glass = true` shows
 the sky. The look is only the picture: the world, its state and its playtests do not depend on it, and a
 `[[shot]]` pins the picture the look gives at that frame's hour.
+
+**Districts (an open world).** A scene in an `open-world` project can describe a district of city blocks with
+`[district]` (`blocks = [cols, rows]`, `block = [w, h]`, `street`, `pavement`, `seed`, optional `repeat` for
+repeating a multi-block tile across a larger city), `[[zone]]` (`rowhouses`, `shops`, `offices`, `park` over
+block ranges `from..to`), `[[point]]` (named coordinates in metres) and `[[road]]` (a bent road connecting two
+or more named points; unknown points are `E0213`). The simulation builds the entire district's building
+colliders, kerb posts and road lanes at load time so physics and playtests work in any corner with no camera
+there. Rendering streams block and road chunks by distance in three bands from `template.toml` (`bands = [90,
+260, 900]` m: near with recessed windows, mansards, dormers, bays, shutters, arches, corner turrets and street
+lamps; full with roofs, awnings and benches; bare with simplified massing) and drops chunks behind the camera.
+`rwgpu check` warns (`W0210`) if two buildings share a face plane. `examples/district` shows a 6 x 5 district
+from a roof.
 
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of

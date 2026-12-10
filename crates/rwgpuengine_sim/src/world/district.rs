@@ -1,0 +1,288 @@
+//! Whole-district simulation state (ADR 0039): building lot colliders,
+//! kerbside post colliders (lamps and trees), and the road network (lanes and
+//! crossings).
+//!
+//! Held whole in [`World`](super::World) whatever blocks are currently drawn,
+//! so a playtest or a vehicle in any corner of the city gets identical physics
+//! and traffic without needing a camera there. Colliders are indexed by block
+//! in O(1); in checking builds (`World::checking()`), physics compares the
+//! block query against a scan of every lot and post (ADR 0026).
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use rwgpuengine_data::district::{PostKind, RoadSegment, bent_road_segments, lots_of_block, posts_of_block};
+use rwgpuengine_data::{DistrictDef, ZoneKind};
+
+/// One building lot collider in world metres.
+#[derive(Clone, Copy, Debug)]
+pub struct LotCollider {
+    pub lo: [f64; 2],
+    pub hi: [f64; 2],
+    pub mid: [f64; 2],
+    pub half: [f64; 2],
+    pub door: [f64; 2],
+    pub block: [u32; 2],
+    pub index: u32,
+    pub zone: ZoneKind,
+    pub facing: u8,
+    pub floors: u8,
+}
+
+/// One street lamp or tree trunk collider in world metres.
+#[derive(Clone, Copy, Debug)]
+pub struct PostCollider {
+    pub at: [f64; 2],
+    pub radius: f64,
+    pub kind: PostKind,
+    pub block: [u32; 2],
+    pub index: u32,
+}
+
+/// One directed traffic lane between two crossings or road vertices.
+#[derive(Clone, Copy, Debug)]
+pub struct Lane {
+    pub id: u32,
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+    pub dir: [f64; 2],
+    pub length: f64,
+    /// Crossing index at the end of this lane (`u32::MAX` at an open end).
+    pub end_crossing: u32,
+    /// Whether this lane runs along the E-W axis (0) or N-S axis (1) at its crossing (for signal phase).
+    pub phase: u8,
+    /// True for lanes generated from a bent `[[road]]`.
+    pub bent: bool,
+}
+
+/// One road crossing (junction) where lanes meet and signals alternate.
+#[derive(Clone, Debug)]
+pub struct Crossing {
+    pub id: u32,
+    pub at: [f64; 2],
+    /// Outgoing lane indices from this crossing (in deterministic order).
+    pub out: Vec<u32>,
+}
+
+/// The whole district held by the simulation.
+#[derive(Clone, Debug)]
+pub struct DistrictWorld {
+    pub def: Arc<DistrictDef>,
+    pub bent_roads: Vec<RoadSegment>,
+    pub lots: Vec<LotCollider>,
+    pub posts: Vec<PostCollider>,
+    /// Per block `by * blocks[0] + bx`: slice in `lots`.
+    block_lots: Vec<Range<u32>>,
+    /// Per block `by * blocks[0] + bx`: slice in `posts`.
+    block_posts: Vec<Range<u32>>,
+    pub lanes: Vec<Lane>,
+    pub crossings: Vec<Crossing>,
+    pub hash: u64,
+}
+
+impl DistrictWorld {
+    /// Build colliders and road lanes for every block of `def`.
+    pub fn build(def: Arc<DistrictDef>) -> DistrictWorld {
+        let bent_roads = bent_road_segments(&def);
+        let [nx, ny] = def.blocks;
+        let total_blocks = (nx as usize) * (ny as usize);
+        let mut lots = Vec::with_capacity(total_blocks * 24);
+        let mut posts = Vec::with_capacity(total_blocks * 16);
+        let mut block_lots = Vec::with_capacity(total_blocks);
+        let mut block_posts = Vec::with_capacity(total_blocks);
+
+        for by in 0..ny {
+            for bx in 0..nx {
+                let l_start = lots.len() as u32;
+                for lot in lots_of_block(&def, bx, by, &bent_roads) {
+                    let (lo, hi) = lot.footprint_rect();
+                    lots.push(LotCollider {
+                        lo,
+                        hi,
+                        mid: [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5],
+                        half: [(hi[0] - lo[0]) * 0.5, (hi[1] - lo[1]) * 0.5],
+                        door: lot.door_point(),
+                        block: lot.block,
+                        index: lot.index,
+                        zone: lot.zone,
+                        facing: lot.facing,
+                        floors: lot.floors,
+                    });
+                }
+                block_lots.push(l_start..lots.len() as u32);
+
+                let p_start = posts.len() as u32;
+                for post in posts_of_block(&def, bx, by, &bent_roads) {
+                    posts.push(PostCollider {
+                        at: post.at,
+                        radius: post.radius,
+                        kind: post.kind,
+                        block: post.block,
+                        index: post.index,
+                    });
+                }
+                block_posts.push(p_start..posts.len() as u32);
+            }
+        }
+
+        let (lanes, crossings) = build_network(&def, &bent_roads);
+        let hash = def.hash();
+        DistrictWorld { def, bent_roads, lots, posts, block_lots, block_posts, lanes, crossings, hash }
+    }
+
+    /// World size `[width, height]` in metres.
+    pub fn size(&self) -> [f64; 2] {
+        self.def.size()
+    }
+
+    /// Block coordinate range `(bx0..=bx1, by0..=by1)` whose footprint or
+    /// pavement can overlap `[lo, hi]`. Every lot and kerbside post of block
+    /// `(bx, by)` lies inside `[bx * px, (bx + 1) * px] x [by * py, (by + 1) * py]`.
+    pub fn blocks_overlapping(&self, lo: [f64; 2], hi: [f64; 2]) -> (Range<u32>, Range<u32>) {
+        let [px, py] = self.def.pitch();
+        let [nx, ny] = self.def.blocks;
+        let size = self.def.size();
+        if hi[0] < 0.0 || lo[0] > size[0] || hi[1] < 0.0 || lo[1] > size[1] {
+            return (0..0, 0..0);
+        }
+        let bx0 = ((lo[0] / px).floor() as i64).clamp(0, i64::from(nx) - 1) as u32;
+        let bx1 = ((hi[0] / px).floor() as i64).clamp(0, i64::from(nx) - 1) as u32;
+        let by0 = ((lo[1] / py).floor() as i64).clamp(0, i64::from(ny) - 1) as u32;
+        let by1 = ((hi[1] / py).floor() as i64).clamp(0, i64::from(ny) - 1) as u32;
+        (bx0..bx1 + 1, by0..by1 + 1)
+    }
+
+    /// Lot collider slice for block `(bx, by)`, with starting index in `self.lots`.
+    pub fn block_lots(&self, bx: u32, by: u32) -> (u32, &[LotCollider]) {
+        let idx = (by as usize) * (self.def.blocks[0] as usize) + (bx as usize);
+        let r = self.block_lots[idx].clone();
+        (r.start, &self.lots[r.start as usize..r.end as usize])
+    }
+
+    /// Post collider slice for block `(bx, by)`, with starting index in `self.posts`.
+    pub fn block_posts(&self, bx: u32, by: u32) -> (u32, &[PostCollider]) {
+        let idx = (by as usize) * (self.def.blocks[0] as usize) + (bx as usize);
+        let r = self.block_posts[idx].clone();
+        (r.start, &self.posts[r.start as usize..r.end as usize])
+    }
+
+    /// Approximate heap memory held by the simulation's whole district, in bytes.
+    pub fn memory_bytes(&self) -> usize {
+        self.lots.len() * std::mem::size_of::<LotCollider>()
+            + self.posts.len() * std::mem::size_of::<PostCollider>()
+            + self.block_lots.len() * std::mem::size_of::<Range<u32>>()
+            + self.block_posts.len() * std::mem::size_of::<Range<u32>>()
+            + self.lanes.len() * std::mem::size_of::<Lane>()
+            + self.crossings.len() * std::mem::size_of::<Crossing>()
+            + self.crossings.iter().map(|c| c.out.len() * std::mem::size_of::<u32>()).sum::<usize>()
+    }
+}
+
+fn push_lane(lanes: &mut Vec<Lane>, from: [f64; 2], to: [f64; 2], end_crossing: u32, phase: u8, bent: bool) -> u32 {
+    let dx = to[0] - from[0];
+    let dy = to[1] - from[1];
+    let length = (dx * dx + dy * dy).sqrt();
+    let dir = if length > 1e-9 { [dx / length, dy / length] } else { [1.0, 0.0] };
+    let id = lanes.len() as u32;
+    lanes.push(Lane { id, from, to, dir, length, end_crossing, phase, bent });
+    id
+}
+
+/// Build the grid road network (two-way lanes between every crossing) plus
+/// two-way lanes along every bent `[[road]]`.
+fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, Vec<Crossing>) {
+    let [nx, ny] = def.blocks;
+    let [px, py] = def.pitch();
+    let road_w = (def.street - 2.0 * def.pavement).max(2.0);
+    let lane_off = road_w * 0.25;
+    let stop = def.street * 0.5;
+
+    let cx_count = nx + 1;
+    let cy_count = ny + 1;
+    let cid = |ix: u32, iy: u32| iy * cx_count + ix;
+    let mut crossings = Vec::with_capacity((cx_count * cy_count) as usize);
+    for iy in 0..cy_count {
+        for ix in 0..cx_count {
+            crossings.push(Crossing { id: cid(ix, iy), at: [f64::from(ix) * px, f64::from(iy) * py], out: Vec::new() });
+        }
+    }
+    let mut lanes = Vec::with_capacity(((nx * cy_count + cx_count * ny) * 2) as usize + bent_roads.len() * 2);
+
+    // East-west streets (phase 0).
+    for iy in 0..cy_count {
+        let y = f64::from(iy) * py;
+        for ix in 0..nx {
+            let x0 = f64::from(ix) * px + stop;
+            let x1 = f64::from(ix + 1) * px - stop;
+            if x1 <= x0 + 0.5 {
+                continue;
+            }
+            // Right-hand driving: eastbound (+x) offset -lane_off in y; westbound (-x) offset +lane_off.
+            let e = push_lane(&mut lanes, [x0, y - lane_off], [x1, y - lane_off], cid(ix + 1, iy), 0, false);
+            crossings[cid(ix, iy) as usize].out.push(e);
+            let w = push_lane(&mut lanes, [x1, y + lane_off], [x0, y + lane_off], cid(ix, iy), 0, false);
+            crossings[cid(ix + 1, iy) as usize].out.push(w);
+        }
+    }
+
+    // North-south streets (phase 1).
+    for ix in 0..cx_count {
+        let x = f64::from(ix) * px;
+        for iy in 0..ny {
+            let y0 = f64::from(iy) * py + stop;
+            let y1 = f64::from(iy + 1) * py - stop;
+            if y1 <= y0 + 0.5 {
+                continue;
+            }
+            // Northbound (+y) offset +lane_off in x; southbound (-y) offset -lane_off.
+            let n = push_lane(&mut lanes, [x + lane_off, y0], [x + lane_off, y1], cid(ix, iy + 1), 1, false);
+            crossings[cid(ix, iy) as usize].out.push(n);
+            let s = push_lane(&mut lanes, [x - lane_off, y1], [x - lane_off, y0], cid(ix, iy), 1, false);
+            crossings[cid(ix, iy + 1) as usize].out.push(s);
+        }
+    }
+
+    // Bent `[[road]]` lanes (two opposing lanes per polyline segment, linked across vertices).
+    for road in &def.roads {
+        let off = road.width * 0.25;
+        let base_c = crossings.len() as u32;
+        for &pi in &road.points {
+            let id = crossings.len() as u32;
+            crossings.push(Crossing { id, at: def.points[pi].at, out: Vec::new() });
+        }
+        for (seg_i, pair) in road.points.windows(2).enumerate() {
+            let a = def.points[pair[0]].at;
+            let b = def.points[pair[1]].at;
+            let dx = b[0] - a[0];
+            let dy = b[1] - a[1];
+            let len = (dx * dx + dy * dy).sqrt();
+            if len <= 1e-6 {
+                continue;
+            }
+            // Right-hand normal of direction (dx, dy) is (dy/len, -dx/len).
+            let rn = [dy / len, -dx / len];
+            let c0 = base_c + seg_i as u32;
+            let c1 = base_c + seg_i as u32 + 1;
+            let fwd = push_lane(
+                &mut lanes,
+                [a[0] + rn[0] * off, a[1] + rn[1] * off],
+                [b[0] + rn[0] * off, b[1] + rn[1] * off],
+                c1,
+                0,
+                true,
+            );
+            crossings[c0 as usize].out.push(fwd);
+            let rev = push_lane(
+                &mut lanes,
+                [b[0] - rn[0] * off, b[1] - rn[1] * off],
+                [a[0] - rn[0] * off, a[1] - rn[1] * off],
+                c0,
+                0,
+                true,
+            );
+            crossings[c1 as usize].out.push(rev);
+        }
+    }
+
+    (lanes, crossings)
+}

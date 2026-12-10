@@ -102,6 +102,172 @@
       },
       "additionalProperties": false
     },
+    "district": {
+      "type": "object",
+      "description": "A town plan made by rule (ADR 0039): blocks, streets, zones and bent roads. The simulation holds every building's collider and every lane whole; pictures stream by distance. Only in an `open-world` project.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "District name. Default: the scene's name."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9223372036854775807,
+          "description": "Seed for lots, styles, buildings, lamps and trees. Default: 1."
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Number of blocks [along_x, along_y], each at least 1, product at most 16384."
+        },
+        "block": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "One block's lot rectangle [width, height] in metres (typically multiples of the 3.2 m bay). Default: [76.8, 57.6]."
+        },
+        "street": {
+          "type": "number",
+          "minimum": 6.0,
+          "maximum": 100.0,
+          "description": "Width of the street between two blocks in metres: road plus pavement on each side. Default: 14."
+        },
+        "pavement": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 20.0,
+          "description": "Width of each pavement beside a block in metres; twice this must be less than `street`. Default: 3."
+        },
+        "repeat": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Tile `[[zone]]` coordinates every [rx, ry] blocks for multi-district cities. Default: `blocks`."
+        },
+        "streets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Optional street names for the district's grid streets (at most 256)."
+        }
+      },
+      "required": ["blocks"],
+      "additionalProperties": false
+    },
+    "zone": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "What kind of buildings stand on a rectangle of blocks (`from` to `to`, inclusive) in a `[district]`. A later `[[zone]]` wins where two overlap; blocks covered by none default to `rowhouses`.",
+        "properties": {
+          "kind": {
+            "enum": ["rowhouses", "shops", "offices", "park"],
+            "description": "Kind of block: `rowhouses`, `shops`, `offices` or `park`."
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Lowest block [bx, by] of the zone (0-based, inclusive)."
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Highest block [bx, by] of the zone (0-based, inclusive)."
+          }
+        },
+        "required": ["kind", "from", "to"],
+        "additionalProperties": false
+      },
+      "maxItems": 256,
+      "description": "Which blocks carry which kind of building (`rowhouses`, `shops`, `offices`, `park`), in a scene with `[district]`. A later zone wins where two overlap."
+    },
+    "point": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A named ground point in metres that `[[road]]` lines can pass through in a `[district]`.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_/-]+$",
+            "description": "Unique point name referenced by `[[road]]` `points`."
+          },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Position [x, y] in metres."
+          }
+        },
+        "required": ["name", "at"],
+        "additionalProperties": false
+      },
+      "maxItems": 256,
+      "description": "Named ground points in metres (`at = [x, y]`) that `[[road]]` lines pass through, in a scene with `[district]`."
+    },
+    "road": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A road drawn and laid out as a polyline through named `[[point]]`s, so a street can bend across a `[district]`. Lots overlapping its corridor are cleared.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Road name."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_/-]+$"
+            },
+            "minItems": 1,
+            "maxItems": 256,
+            "description": "Two or more `[[point]]` names in order along the road."
+          },
+          "width": {
+            "type": "number",
+            "minimum": 2.0,
+            "maximum": 60.0,
+            "description": "Carriageway width in metres. Default: `street - 2 * pavement`."
+          },
+          "pavement": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 20.0,
+            "description": "Pavement width along each side in metres. Default: `[district] pavement`."
+          }
+        },
+        "required": ["points"],
+        "additionalProperties": false
+      },
+      "maxItems": 256,
+      "description": "Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`."
+    },
     "ground": {
       "type": "object",
       "description": "A rectangle of floor cells; also the bounds movers stay inside.",
