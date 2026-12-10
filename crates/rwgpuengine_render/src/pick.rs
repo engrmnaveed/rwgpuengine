@@ -66,7 +66,19 @@ pub fn pick(p: &Projected, x: f32, y: f32) -> Tap {
         .filter(|i| !p.items[*i].enabled)
         .filter_map(|i| covers(i).filter(|(d, _)| *d < limit).map(|(d, _)| (d, i)))
         .collect();
-    hidden.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    // Insertion sort: a single tapped pixel rarely has more than a couple of disabled items over it,
+    // and avoids instantiating `slice::sort_by` at `opt-level = 3`.
+    for i in 1..hidden.len() {
+        let mut j = i;
+        while j > 0 {
+            let ord = hidden[j - 1].0.total_cmp(&hidden[j].0).then(hidden[j - 1].1.cmp(&hidden[j].1));
+            if ord != std::cmp::Ordering::Greater {
+                break;
+            }
+            hidden.swap(j - 1, j);
+            j -= 1;
+        }
+    }
     for (_, idx) in hidden {
         note_disabled(&mut tap, p.items[idx].entity);
     }

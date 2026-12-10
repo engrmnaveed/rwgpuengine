@@ -7,7 +7,6 @@
 //! whose block moved out of reach or changed band. Both renderers read the
 //! resulting [`RenderList::chunks`](crate::RenderList::chunks).
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use rwgpuengine_core::math::sin_cos_deg64;
@@ -36,11 +35,11 @@ pub struct StreamStats {
     pub peak_bytes: usize,
 }
 
-/// Per-session cache of streamed district chunks.
+/// Per-session cache of streamed district chunks (sorted by [`ChunkId`]).
 #[derive(Clone, Debug)]
 pub struct DistrictStream {
     pub bands: [f64; 3],
-    cache: BTreeMap<ChunkId, Arc<ChunkMesh>>,
+    cache: Vec<(ChunkId, Arc<ChunkMesh>)>,
     pub stats: StreamStats,
 }
 
@@ -52,11 +51,12 @@ impl Default for DistrictStream {
 
 impl DistrictStream {
     pub fn new(bands: [f64; 3]) -> DistrictStream {
-        DistrictStream { bands, cache: BTreeMap::new(), stats: StreamStats::default() }
+        DistrictStream { bands, cache: Vec::new(), stats: StreamStats::default() }
     }
 
     /// Update the cache for `eye` (world metres) and return the active chunks
     /// in deterministic [`ChunkId`] order.
+    #[inline(never)]
     pub fn stream(&mut self, world: &World, eye: [f64; 3], light: &Light) -> Vec<ChunkRef> {
         let Some(dw) = &world.district else {
             self.cache.clear();
@@ -79,21 +79,36 @@ impl DistrictStream {
         let by0 = (((eye[1] - far) / py).floor() as i64).clamp(0, i64::from(ny)) as u32;
         let by1 = (((eye[1] + far) / py).floor() as i64 + 1).clamp(0, i64::from(ny)) as u32;
 
-        let mut wanted: BTreeSet<ChunkId> = BTreeSet::new();
+        // Visit `kind = 0` in `(bx, by)` order and then `kind = 1` in `seg_i` order, which is
+        // already strictly ascending in `ChunkId` so we merge against `self.cache` in linear time.
+        let mut next: Vec<(ChunkId, Arc<ChunkMesh>)> = Vec::with_capacity(self.cache.len());
+        let mut old_i = 0usize;
+        let mut kept = 0usize;
         let mut built_now = 0usize;
 
-        for by in by0..by1 {
-            for bx in bx0..bx1 {
+        let mut reuse_or_build = |id: ChunkId, build: &mut dyn FnMut() -> ChunkMesh| {
+            while old_i < self.cache.len() && self.cache[old_i].0 < id {
+                old_i += 1;
+            }
+            let mesh = if old_i < self.cache.len() && self.cache[old_i].0 == id {
+                kept += 1;
+                let m = self.cache[old_i].1.clone();
+                old_i += 1;
+                m
+            } else {
+                built_now += 1;
+                Arc::new(build())
+            };
+            next.push((id, mesh));
+        };
+
+        for bx in bx0..bx1 {
+            for by in by0..by1 {
                 let lo = [f64::from(bx) * px, f64::from(by) * py];
                 let hi = [lo[0] + px, lo[1] + py];
                 let Some(band) = band_for(eye, lo, hi, self.bands) else { continue };
                 let id = ChunkId { district: hash, kind: 0, bx, by, band: band as u8 };
-                wanted.insert(id);
-                if let std::collections::btree_map::Entry::Vacant(e) = self.cache.entry(id) {
-                    let mesh = Arc::new(build_block_chunk(def, bent, id, bx, by, band, has_traffic, light));
-                    e.insert(mesh);
-                    built_now += 1;
-                }
+                reuse_or_build(id, &mut || build_block_chunk(def, bent, id, bx, by, band, has_traffic, light));
             }
         }
 
@@ -106,19 +121,14 @@ impl DistrictStream {
             // Bent roads use two visual tiers: detailed (Near/Full) and bare (Bare).
             let rband = if band == Band::Bare { Band::Bare } else { Band::Full };
             let id = ChunkId { district: hash, kind: 1, bx: seg_i as u32, by: 0, band: rband as u8 };
-            wanted.insert(id);
-            if let std::collections::btree_map::Entry::Vacant(e) = self.cache.entry(id) {
-                let mesh = Arc::new(build_bent_road_chunk(seg, id, rband, light));
-                e.insert(mesh);
-                built_now += 1;
-            }
+            reuse_or_build(id, &mut || build_bent_road_chunk(seg, id, rband, light));
         }
 
-        let before = self.cache.len();
-        self.cache.retain(|id, _| wanted.contains(id));
-        let dropped_now = before - self.cache.len();
+        debug_assert!(next.windows(2).all(|w| w[0].0 < w[1].0));
+        let dropped_now = self.cache.len() - kept;
+        self.cache = next;
 
-        let active_bytes: usize = self.cache.values().map(|c| c.memory_bytes()).sum();
+        let active_bytes: usize = self.cache.iter().map(|(_, c)| c.memory_bytes()).sum();
         self.stats.active_chunks = self.cache.len();
         self.stats.active_bytes = active_bytes;
         self.stats.built_last = built_now;
@@ -128,7 +138,7 @@ impl DistrictStream {
         self.stats.peak_chunks = self.stats.peak_chunks.max(self.stats.active_chunks);
         self.stats.peak_bytes = self.stats.peak_bytes.max(active_bytes);
 
-        self.cache.values().cloned().map(ChunkRef).collect()
+        self.cache.iter().map(|(_, c)| ChunkRef(c.clone())).collect()
     }
 }
 

@@ -15,7 +15,6 @@
 //!   point: a world entity's `sprite` or `label`.
 //! - The overlay is the 2D layer of screen entities, drawn last.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rwgpuengine_core::color::Rgba;
@@ -272,6 +271,7 @@ pub fn build_with_stream(
     build_inner(world, view, camera, include_disabled, chunks, eye)
 }
 
+#[inline(never)]
 fn build_inner(
     world: &World,
     view: &View,
@@ -451,7 +451,31 @@ fn build_inner(
 /// in the square about its point that holds them at every heading, and its
 /// sprite and label standing on its point.
 /// A free model's slot by its shape list, its footprint and its heading's bits.
-type FreeModels = BTreeMap<(u32, [i32; 2], u64), usize>;
+/// Kept as a small sorted Vec (frames have tens of distinct free models) to
+/// avoid monomorphizing `BTreeMap` at `opt-level = 3` in the web module.
+type FreeKey = (u32, [i32; 2], u64);
+
+#[derive(Default)]
+struct FreeModels(Vec<(FreeKey, usize)>);
+
+impl FreeModels {
+    fn new() -> FreeModels {
+        FreeModels(Vec::new())
+    }
+
+    #[inline(never)]
+    fn get_or_insert(&mut self, key: FreeKey, models: &mut Vec<Model>, make: &mut dyn FnMut() -> Model) -> usize {
+        match self.0.binary_search_by_key(&key, |e| e.0) {
+            Ok(i) => self.0[i].1,
+            Err(i) => {
+                let slot = models.len();
+                models.push(make());
+                self.0.insert(i, (key, slot));
+                slot
+            }
+        }
+    }
+}
 
 #[cfg(feature = "look")]
 fn cached_skeleton<'a>(
@@ -485,16 +509,13 @@ fn free_thing(
         let half = crate::model::free_half(e.footprint) as f32;
         #[cfg(feature = "look")]
         if let Some(skel) = cached_skeleton(skel_cache, n, shapes, e.footprint) {
-            let slot = *free_models.entry((n, e.footprint, u64::MAX)).or_insert_with(|| {
-                models.push(Model {
-                    shapes: shapes.clone(),
-                    footprint: e.footprint,
-                    turn: 0,
-                    heading: None,
-                    pose: None,
-                    skin_cell: world.cell as f32,
-                });
-                models.len() - 1
+            let slot = free_models.get_or_insert((n, e.footprint, u64::MAX), models, &mut || Model {
+                shapes: shapes.clone(),
+                footprint: e.footprint,
+                turn: 0,
+                heading: None,
+                pose: None,
+                skin_cell: world.cell as f32,
             });
             let walk_prop = e.props.get("walk_phase").and_then(|v| match *v {
                 rwgpuengine_data::PropValue::Float(p) => Some(p),
@@ -533,16 +554,13 @@ fn free_thing(
         }
         let heading = Some(f.heading);
         // In the order first met, as the models of things on cells are.
-        let slot = *free_models.entry((n, e.footprint, f.heading.to_bits())).or_insert_with(|| {
-            models.push(Model {
-                shapes: shapes.clone(),
-                footprint: e.footprint,
-                turn: 0,
-                heading,
-                pose: None,
-                skin_cell: 0.0,
-            });
-            models.len() - 1
+        let slot = free_models.get_or_insert((n, e.footprint, f.heading.to_bits()), models, &mut || Model {
+            shapes: shapes.clone(),
+            footprint: e.footprint,
+            turn: 0,
+            heading,
+            pose: None,
+            skin_cell: 0.0,
         });
         let height = models[slot].height();
         instances.push(Instance {
@@ -582,16 +600,13 @@ fn push_traffic_model(
     models: &mut Vec<Model>,
     free_models: &mut FreeModels,
 ) {
-    let slot = *free_models.entry(key).or_insert_with(|| {
-        models.push(Model {
-            shapes: shapes.clone(),
-            footprint,
-            turn: 0,
-            heading: Some(heading),
-            pose: None,
-            skin_cell: 0.0,
-        });
-        models.len() - 1
+    let slot = free_models.get_or_insert(key, models, &mut || Model {
+        shapes: shapes.clone(),
+        footprint,
+        turn: 0,
+        heading: Some(heading),
+        pose: None,
+        skin_cell: 0.0,
     });
     let height = models[slot].height();
     *seq += 1;
@@ -685,16 +700,13 @@ fn traffic_things(
         let py = (p[1] / cell) as f32;
         #[cfg(feature = "look")]
         if let Some(skel) = cached_skeleton(skel_cache, n, shapes, person_fp) {
-            let slot = *free_models.entry((n, person_fp, u64::MAX)).or_insert_with(|| {
-                models.push(Model {
-                    shapes: shapes.clone(),
-                    footprint: person_fp,
-                    turn: 0,
-                    heading: None,
-                    pose: None,
-                    skin_cell: cell as f32,
-                });
-                models.len() - 1
+            let slot = free_models.get_or_insert((n, person_fp, u64::MAX), models, &mut || Model {
+                shapes: shapes.clone(),
+                footprint: person_fp,
+                turn: 0,
+                heading: None,
+                pose: None,
+                skin_cell: cell as f32,
             });
             let skin_base = if person.v > 0.05 {
                 crate::skin::pose_walk_into(
