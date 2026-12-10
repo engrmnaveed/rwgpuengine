@@ -153,6 +153,8 @@ enum Pipe {
     /// The faces of models (`[[shape]]` lists): the same two rules.
     ModelSide,
     ModelLevel,
+    /// Skinned models (ADR 0043): deformed through `bones` in `vs_model_skinned`.
+    ModelSkinned,
     Card,
     Overlay,
     SideGlass,
@@ -164,6 +166,7 @@ enum Pipe {
     GLevel,
     GModelSide,
     GModelLevel,
+    GModelSkinned,
     GCard,
 }
 
@@ -174,7 +177,10 @@ impl Pipe {
 
     /// Does it write the look's first pass (three targets)?
     fn g(self) -> bool {
-        matches!(self, Pipe::GSide | Pipe::GLevel | Pipe::GModelSide | Pipe::GModelLevel | Pipe::GCard)
+        matches!(
+            self,
+            Pipe::GSide | Pipe::GLevel | Pipe::GModelSide | Pipe::GModelLevel | Pipe::GModelSkinned | Pipe::GCard
+        )
     }
 
     /// The same rule in the look's first pass.
@@ -184,6 +190,7 @@ impl Pipe {
             Pipe::Level => Pipe::GLevel,
             Pipe::ModelSide => Pipe::GModelSide,
             Pipe::ModelLevel => Pipe::GModelLevel,
+            Pipe::ModelSkinned => Pipe::GModelSkinned,
             Pipe::Card => Pipe::GCard,
             other => other,
         }
@@ -225,12 +232,13 @@ impl Growing {
     }
 }
 
-/// The bindings every pipeline has: the globals, and the models' corner columns.
+/// The bindings every pipeline has: the globals, the models' corner columns, and skin bones.
 fn bind_globals(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     globals: &wgpu::Buffer,
     columns: &wgpu::Buffer,
+    skin_bones: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
@@ -238,6 +246,7 @@ fn bind_globals(
         entries: &[
             wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 1, resource: columns.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: skin_bones.as_entire_binding() },
         ],
     })
 }
@@ -419,6 +428,12 @@ pub struct Renderer {
     /// The iso view: every corner column of every instance of a model (a
     /// storage buffer: how many an instance has depends on its model).
     model_columns: Growing,
+    /// Per-instance skin bone transforms (ADR 0043).
+    skin_bones: Growing,
+    /// Incremented whenever `skin_bones` reallocates, so `look::Gpu::bind0` rebinds even across non-looked draws.
+    skin_bones_gen: u64,
+    /// The skin bones last uploaded to the GPU.
+    skin_bones_held: Option<Vec<rwgpuengine_render::skin::BoneMat>>,
     /// Identity model-instance buffer `[0, 0, 0, u32::MAX]` shared by all streamed chunks.
     chunk_origin: wgpu::Buffer,
     /// Streamed district chunks currently resident on the GPU, keyed by [`ChunkId`].
@@ -465,6 +480,8 @@ impl Renderer {
                 buffer_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, wgpu::BufferBindingType::Uniform),
                 // The models' corner columns, read by their vertex shader.
                 buffer_entry(1, wgpu::ShaderStages::VERTEX, wgpu::BufferBindingType::Storage { read_only: true }),
+                // Per-instance skin bone transforms (ADR 0043).
+                buffer_entry(2, wgpu::ShaderStages::VERTEX, wgpu::BufferBindingType::Storage { read_only: true }),
             ],
         });
         let prev_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -583,7 +600,12 @@ impl Renderer {
             let glass = pipe.glass();
             let fs = if glass && exact { fs_x } else { fs };
             let buffers: &[Option<wgpu::VertexBufferLayout>] = match pipe {
-                Pipe::ModelSide | Pipe::ModelLevel | Pipe::GModelSide | Pipe::GModelLevel => &model_buffers,
+                Pipe::ModelSide
+                | Pipe::ModelLevel
+                | Pipe::ModelSkinned
+                | Pipe::GModelSide
+                | Pipe::GModelLevel
+                | Pipe::GModelSkinned => &model_buffers,
                 _ if mesh => &mesh_buffers,
                 _ => &shape_buffers,
             };
@@ -656,10 +678,22 @@ impl Renderer {
             let (side, side_x) = if iso { ("fs_side_iso", "fs_side_iso_x") } else { ("fs_side", "fs_side_x") };
             pipes.push((Pipe::Side, Some(iso), make(Pipe::Side, "vs_mesh", side, side_x, true, true)));
             pipes.push((Pipe::ModelSide, Some(iso), make(Pipe::ModelSide, "vs_model", side, side_x, true, true)));
+            let skin_fs = if iso { "fs_skinned_iso" } else { "fs_skinned" };
+            pipes.push((
+                Pipe::ModelSkinned,
+                Some(iso),
+                make(Pipe::ModelSkinned, "vs_model_skinned", skin_fs, skin_fs, true, true),
+            ));
             pipes.push((Pipe::SideGlass, Some(iso), make(Pipe::SideGlass, "vs_mesh", side, side_x, true, true)));
             let g = if iso { "fs_side_iso_g" } else { "fs_side_g" };
             pipes.push((Pipe::GSide, Some(iso), make(Pipe::GSide, "vs_mesh", g, g, true, true)));
             pipes.push((Pipe::GModelSide, Some(iso), make(Pipe::GModelSide, "vs_model", g, g, true, true)));
+            let skin_g = if iso { "fs_skinned_iso_g" } else { "fs_skinned_g" };
+            pipes.push((
+                Pipe::GModelSkinned,
+                Some(iso),
+                make(Pipe::GModelSkinned, "vs_model_skinned", skin_g, skin_g, true, true),
+            ));
         }
         pipes.push((Pipe::GLevel, None, make(Pipe::GLevel, "vs_mesh", "fs_level_g", "fs_level_g", true, true)));
         pipes.push((
@@ -671,7 +705,8 @@ impl Renderer {
 
         let globals = buffer(device, GLOBALS_BYTES as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let model_columns = Growing::new(device, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
-        let globals_bind = bind_globals(device, &globals_layout, &globals, &model_columns.buffer);
+        let skin_bones = Growing::new(device, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
+        let globals_bind = bind_globals(device, &globals_layout, &globals, &model_columns.buffer, &skin_bones.buffer);
         let vertex = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
         let mesh = |faces: std::ops::Range<usize>| {
             let bytes = pack::mesh(faces);
@@ -752,6 +787,9 @@ impl Renderer {
             model_vertices: Growing::new(device, vertex),
             model_instances: Growing::new(device, vertex),
             model_columns,
+            skin_bones,
+            skin_bones_gen: 0,
+            skin_bones_held: None,
             chunk_origin,
             chunks: BTreeMap::new(),
             blit: Blit {
@@ -788,11 +826,18 @@ impl Renderer {
     /// The bytes of GPU memory this renderer holds: its buffers and textures
     /// as made (what a driver adds around them is not known here).
     pub fn memory_bytes(&self) -> u64 {
-        let buffers = [&self.instances, &self.columns, &self.shapes, &self.model_vertices, &self.model_instances]
-            .iter()
-            .chain([&self.model_columns].iter())
-            .map(|g| g.buffer.size())
-            .sum::<u64>()
+        let buffers = [
+            &self.instances,
+            &self.columns,
+            &self.shapes,
+            &self.model_vertices,
+            &self.model_instances,
+            &self.model_columns,
+            &self.skin_bones,
+        ]
+        .iter()
+        .map(|g| g.buffer.size())
+        .sum::<u64>()
             + self.globals.size()
             + self.sides.size()
             + self.levels.size()
@@ -895,10 +940,26 @@ impl Renderer {
         // The corner columns of the iso view depend on the camera: sent when
         // it or the instances changed. In perspective they are not read.
         let fresh = self.columns.reserve(device, (solid.order.len() * COLUMNS_BYTES) as u64);
-        // The models' columns are bound with the globals: a new buffer needs a new binding.
+        // The models' columns and skin bones are bound with the globals: a new buffer needs a new binding.
         let fresh_for_models = self.model_columns.reserve(device, of_models.columns as u64 * 4);
-        if fresh_for_models {
-            self.globals_bind = bind_globals(device, &self.globals_layout, &self.globals, &self.model_columns.buffer);
+        let mut fresh_skin_bones = false;
+        if self.skin_bones_held.as_ref().is_none_or(|b| *b != list.skin_bones) {
+            let bytes = pack::skin_bones(&list.skin_bones);
+            fresh_skin_bones = self.skin_bones.reserve(device, bytes.len() as u64);
+            if fresh_skin_bones {
+                self.skin_bones_gen += 1;
+            }
+            queue.write_buffer(&self.skin_bones.buffer, 0, &bytes);
+            self.skin_bones_held = Some(list.skin_bones.clone());
+        }
+        if fresh_for_models || fresh_skin_bones {
+            self.globals_bind = bind_globals(
+                device,
+                &self.globals_layout,
+                &self.globals,
+                &self.model_columns.buffer,
+                &self.skin_bones.buffer,
+            );
         }
         let seen = Some((list.view, list.camera));
         if iso && self.options.columns == Columns::Reference {
@@ -923,7 +984,9 @@ impl Renderer {
         };
         let looked = pack::look(list, &view, origin, &meshes.baked);
         if let Some(pack) = &looked {
-            self.look.get_or_insert_with(|| look::Gpu::new(device, queue)).write(device, queue, pack);
+            self.look
+                .get_or_insert_with(|| look::Gpu::new(device, queue, &self.skin_bones.buffer, self.skin_bones_gen))
+                .write(device, queue, pack, &self.skin_bones.buffer, self.skin_bones_gen);
             self.target.as_mut().expect("made above").look(
                 device,
                 pack.ao,
@@ -982,6 +1045,13 @@ impl Renderer {
                 if !vertices.is_empty() {
                     first.push(cmd(pipe, vertices.clone(), instances.clone()));
                 }
+            }
+        }
+        // Skinned models: drawn through `vs_model_skinned` with per-instance bones.
+        for (model, instances) in &of_models.skinned_runs {
+            let mesh = &meshes.meshes[*model as usize];
+            if !mesh.sides.is_empty() {
+                first.push(cmd(Pipe::ModelSkinned, mesh.sides.clone(), instances.clone()));
             }
         }
         if !shapes.cards.is_empty() {
@@ -1071,6 +1141,18 @@ impl Renderer {
                     }
                 }
             }
+            if !of_models.skinned_runs.is_empty() {
+                pass.set_pipeline(&gpu.sun_model_skinned);
+                pass.set_vertex_buffer(0, self.model_vertices.buffer.slice(..));
+                pass.set_vertex_buffer(1, self.model_instances.buffer.slice(..));
+                for (model, instances) in &of_models.skinned_runs {
+                    let mesh = &meshes.meshes[*model as usize];
+                    if !mesh.sides.is_empty() {
+                        pass.draw(mesh.sides.clone(), instances.clone());
+                        stats.draws += 1;
+                    }
+                }
+            }
             if !list.chunks.is_empty() {
                 pass.set_pipeline(&gpu.sun_model);
                 pass.set_vertex_buffer(1, self.chunk_origin.slice(..));
@@ -1153,7 +1235,7 @@ impl Renderer {
                             pass.set_vertex_buffer(1, self.instances.buffer.slice(..));
                             pass.set_vertex_buffer(2, self.columns.buffer.slice(..));
                         }
-                        Pipe::ModelSide | Pipe::ModelLevel => {
+                        Pipe::ModelSide | Pipe::ModelLevel | Pipe::ModelSkinned => {
                             pass.set_vertex_buffer(0, self.model_vertices.buffer.slice(..));
                             pass.set_vertex_buffer(1, self.model_instances.buffer.slice(..));
                         }

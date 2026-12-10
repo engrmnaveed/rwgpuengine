@@ -618,6 +618,7 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
         events: p.has("--events"),
         since,
         place,
+        sounds: p.has("--sounds"),
     };
     let data = session.inspect(&opts);
     let mut o = Outcome::new(true).with_root(&loc.root);
@@ -729,6 +730,19 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
                 };
                 o.line(format!("place: {msg}{tap}"));
             }
+        }
+    }
+    if let Some(sounds_obj) = data.get("sounds") {
+        let items = sounds_obj.get("sounds").and_then(Json::as_array).unwrap_or(&[]);
+        let music = sounds_obj.get("music").and_then(Json::as_str);
+        o.line(format!("sounds ({}, music: {}):", items.len(), music.unwrap_or("none")));
+        for s in items {
+            let name = s.get("name").and_then(Json::as_str).unwrap_or("");
+            let vol = s.get("volume").and_then(Json::as_f64).unwrap_or(0.0);
+            let pitch = s.get("pitch").and_then(Json::as_f64).unwrap_or(1.0);
+            let who = s.get("entity").and_then(Json::as_str).unwrap_or("-");
+            let kind = if s.get("looping").and_then(Json::as_bool).unwrap_or(false) { "loop" } else { "once" };
+            o.line(format!("  {name:<12} {kind:<4} vol={vol:.2} pitch={pitch:.3} entity={who}"));
         }
     }
     if let Some(events) = data.get("events").and_then(Json::as_array) {

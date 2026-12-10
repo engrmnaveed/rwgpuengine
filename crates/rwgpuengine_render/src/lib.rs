@@ -29,6 +29,8 @@ pub mod paint;
 pub mod pick;
 pub mod reference;
 pub mod report;
+#[cfg(feature = "look")]
+pub mod skin;
 pub mod view;
 
 pub use camera::{Camera, CardPlace, FacePlanes, Projector};

@@ -595,6 +595,28 @@ impl<'w> Step<'w> {
             (format!("{who} {word}{detail} ({system})"), data)
         });
     }
+
+    /// Queue a one-shot sound for this step's [`SoundList`](crate::SoundList).
+    /// When `entity` is `Some`, the sound carries that entity's id, name and
+    /// world position so players can place it spatially.
+    pub fn play_sound(&mut self, name: &str, volume: f32, pitch: f32, entity: Option<EntityId>) {
+        self.world.push_sound(name, volume, pitch, entity, false);
+    }
+
+    /// Queue a continuous looping sound for this step's [`SoundList`](crate::SoundList).
+    pub fn loop_sound(&mut self, name: &str, volume: f32, pitch: f32, entity: Option<EntityId>) {
+        self.world.push_sound(name, volume, pitch, entity, true);
+    }
+
+    /// Set or clear the active background music track in the sound list.
+    pub fn set_music(&mut self, track: Option<&str>) {
+        self.world.set_music(track);
+    }
+
+    /// The active background music track, if any.
+    pub fn music(&self) -> Option<&str> {
+        self.world.music()
+    }
 }
 
 /// The road network, asked from a [`Step`] ([`Step::roads`]).

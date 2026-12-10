@@ -269,6 +269,7 @@ impl World {
         let mut def = self.templates[i].clone();
         def.pos = [at[0] as f32, at[1] as f32, def.pos[2]];
         self.entities.0.push(make_entity(id, &def, self.template_shapes[i], self.cell));
+        self.register_driver(id);
         self.index.enter(&self.entities[id as usize]);
         let msg = format!("{} was added at {} (game code: {system})", self.describe(id), fmt_cell(at));
         let data = Json::object().with("prefab", prefab).with("cell", at).with("system", system);

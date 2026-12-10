@@ -13,6 +13,7 @@ pub mod session;
 pub use playtest::{PlaytestRun, ShotCapture, run_playtest};
 pub use present::Presenter;
 pub use rwgpuengine_sim::code::{Game, Phase, Step, System};
+pub use rwgpuengine_sim::{SoundItem, SoundList};
 pub use session::{InspectOptions, LiveInput, PlaceQuery, Script, Session, SessionConfig};
 
 #[cfg(test)]

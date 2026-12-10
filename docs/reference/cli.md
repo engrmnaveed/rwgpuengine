@@ -161,6 +161,7 @@ Flags:
   --entity NAME      Only this entity, by name or `#ID` (a spawned copy has no name), and, with --events, its events (every one of them written for a name, or an id there at the start).
   --component NAME   Only entities with this component (sprite, trigger, ...).
   --events           Include the event log: what happened and what was refused, and why.
+  --sounds           Include the sound list at this frame: active loops, one-shots and music (ADR 0043).
   --since N          With --events: only events from frame N on.
   --watch NAMES      Write every event of these, however many happen: entity names or #ID, event kinds (moved, blocked, trigger, hit), or `all`; comma-separated. Past 256 events of one of those kinds in a step, the others are counted, not written.
   --place PREFAB[@X,Y[,TURN]] Can I build here? With a cell: whether a `spawn` of PREFAB fits there at this frame, and why not. Without: every cell where it fits. TURN (0, 90, 180, 270; also `PREFAB@90`) asks about a copy turned that far. Prints only that answer (add --entity for the table).

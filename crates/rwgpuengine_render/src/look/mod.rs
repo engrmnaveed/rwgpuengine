@@ -207,6 +207,7 @@ impl Frame {
 /// every model, seen or not, as polygons over corners (start and length).
 /// Flat things lie on what is under them and cast none. Both renderers ask
 /// this, so the sun's map covers the same ground in both.
+#[inline(never)]
 pub fn casters(list: &RenderList, baked: &[Baked]) -> (Vec<[f32; 3]>, Vec<[u32; 2]>) {
     let (mut corners, mut polygons) = (Vec::new(), Vec::new());
     let mut polygon = |corners: &mut Vec<[f32; 3]>, points: &mut dyn Iterator<Item = [f32; 3]>| {
@@ -232,19 +233,41 @@ pub fn casters(list: &RenderList, baked: &[Baked]) -> (Vec<[f32; 3]>, Vec<[u32; 
             Mesh::Model(n) => {
                 let Some(model) = baked.get(n as usize) else { continue };
                 let at = inst.pos.map(f64::from);
-                let world = |i: &u32| {
-                    let q = model.points[*i as usize];
-                    [
-                        (at[0] + f64::from(q[0])) as f32,
-                        (at[1] + f64::from(q[1])) as f32,
-                        (at[2] + f64::from(q[2])) as f32,
-                    ]
-                };
-                for face in &model.faces {
-                    polygon(
-                        &mut corners,
-                        &mut model.corners[face.corners.start as usize..face.corners.end as usize].iter().map(world),
-                    );
+                if inst.skin_base != u32::MAX {
+                    let bones = &list.skin_bones[inst.skin_base as usize..];
+                    let world = |i: &u32| {
+                        let q = crate::skin::skin_point(bones, model.skin[*i as usize], model.points[*i as usize]);
+                        [
+                            (at[0] + f64::from(q[0])) as f32,
+                            (at[1] + f64::from(q[1])) as f32,
+                            (at[2] + f64::from(q[2])) as f32,
+                        ]
+                    };
+                    for face in &model.faces {
+                        polygon(
+                            &mut corners,
+                            &mut model.corners[face.corners.start as usize..face.corners.end as usize]
+                                .iter()
+                                .map(world),
+                        );
+                    }
+                } else {
+                    let world = |i: &u32| {
+                        let q = model.points[*i as usize];
+                        [
+                            (at[0] + f64::from(q[0])) as f32,
+                            (at[1] + f64::from(q[1])) as f32,
+                            (at[2] + f64::from(q[2])) as f32,
+                        ]
+                    };
+                    for face in &model.faces {
+                        polygon(
+                            &mut corners,
+                            &mut model.corners[face.corners.start as usize..face.corners.end as usize]
+                                .iter()
+                                .map(world),
+                        );
+                    }
                 }
             }
             _ => {}
@@ -297,6 +320,7 @@ pub fn shadow_rows(list: &RenderList, baked: &[Baked], sun: [f32; 3]) -> Option<
 /// The lamps of a list: every shape that glows, of every model, lit at the
 /// middle of its box, in the order of the list, followed by every streamed
 /// chunk's street lamps.
+#[inline(never)]
 pub fn lamps(list: &RenderList, baked: &[Baked]) -> Vec<Lamp> {
     let cell = list.look.map_or(1.0, |l| l.cell);
     let mut out = Vec::new();
@@ -420,6 +444,7 @@ impl ShadowMap {
     }
 
     /// Draw the map: for every texel, the depth of what is nearest the sun.
+    #[inline(never)]
     pub fn build(frame: &Frame) -> Option<ShadowMap> {
         let (rows, texel, per_cell) =
             frame.shadow_rows.or_else(|| ShadowMap::rows(frame.env.sun_dir, &frame.corners))?;
@@ -506,6 +531,7 @@ pub struct LampGrid {
 }
 
 impl LampGrid {
+    #[inline(never)]
     pub fn build(lamps: &[Lamp], cell: f32) -> LampGrid {
         let square = LAMP_SQUARE / cell;
         let (mut lo, mut hi) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
@@ -733,6 +759,7 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, a
 
 /// Like [`shade`], also returning the reflectivity factor `kr` when `l.reflect`
 /// defers reflection mixing to the screen-space reflection pass.
+#[inline(never)]
 pub fn shade_kr(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, ao: f32) -> ([f32; 3], f32) {
     let env = l.env;
     let n = face.normal.map(|v| v as f32);

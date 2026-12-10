@@ -448,16 +448,88 @@ impl World {
 /// Built-in 5-palette sedan models for traffic cars when `car_prefab` is omitted.
 /// Coordinates are in cells (1 cell = 1 m) inside a 5x5 footprint (`free_half = 2.5`),
 /// nose pointing along +x.
+#[inline(never)]
 pub fn default_car_shapes() -> Vec<Arc<[ShapeDef]>> {
-    let palettes: [&str; 5] = ["#c44234", "#3e5c78", "#dfd6c2", "#2f5a42", "#d8a428"];
+    const PALETTES: [[u8; 3]; 5] =
+        [[0xc4, 0x42, 0x34], [0x3e, 0x5c, 0x78], [0xdf, 0xd6, 0xc2], [0x2f, 0x5a, 0x42], [0xd8, 0xa4, 0x28]];
+    // (at, size, color_slot: 0=body 1=glass 2=dark 3=head 4=tail, is_metal, glass, glow)
+    type CarPart = ([f32; 3], [f32; 3], u8, bool, bool, f32);
+    const PARTS: &[CarPart] = &[
+        ([0.4, 1.6, 0.30], [4.2, 1.8, 0.62], 0, true, false, 0.0),
+        ([1.25, 1.72, 0.90], [2.2, 1.56, 0.58], 1, false, true, 0.0),
+        ([1.32, 1.75, 1.47], [2.06, 1.50, 0.09], 0, true, false, 0.0),
+        ([0.85, 1.52, 0.0], [0.68, 0.18, 0.54], 2, false, false, 0.0),
+        ([3.45, 1.52, 0.0], [0.68, 0.18, 0.54], 2, false, false, 0.0),
+        ([0.85, 3.30, 0.0], [0.68, 0.18, 0.54], 2, false, false, 0.0),
+        ([3.45, 3.30, 0.0], [0.68, 0.18, 0.54], 2, false, false, 0.0),
+        ([4.58, 1.74, 0.48], [0.08, 0.30, 0.18], 3, false, false, 4.0),
+        ([4.58, 2.96, 0.48], [0.08, 0.30, 0.18], 3, false, false, 4.0),
+        ([0.34, 1.74, 0.52], [0.08, 0.28, 0.16], 4, false, false, 2.5),
+        ([0.34, 2.98, 0.52], [0.08, 0.28, 0.16], 4, false, false, 2.5),
+    ];
     let metal = tex_idx("metal");
     let plain = tex_idx("plain");
-    let dark = Rgba::parse_hex("#222528").unwrap();
-    let cabin_glass = Rgba::parse_hex("#384c5e").unwrap();
-    let head = Rgba::parse_hex("#fff2c8").unwrap();
-    let tail = Rgba::parse_hex("#e03028").unwrap();
+    let fixed = [
+        Rgba::rgb(0x38, 0x4c, 0x5e),
+        Rgba::rgb(0x22, 0x25, 0x28),
+        Rgba::rgb(0xff, 0xf2, 0xc8),
+        Rgba::rgb(0xe0, 0x30, 0x28),
+    ];
+    PALETTES
+        .iter()
+        .map(|&[r, g, b]| {
+            let body = Rgba::rgb(r, g, b);
+            let shapes: Vec<ShapeDef> = PARTS
+                .iter()
+                .map(|&(at, size, slot, is_metal, glass, glow)| {
+                    let color = if slot == 0 { body } else { fixed[(slot - 1) as usize] };
+                    box_shape(at, size, color, if is_metal { metal } else { plain }, glass, glow)
+                })
+                .collect();
+            Arc::from(shapes)
+        })
+        .collect()
+}
 
-    let mk = |at: [f32; 3], size: [f32; 3], color: Rgba, texture: u8, glass: bool, glow: f32| ShapeDef {
+/// Built-in 5-palette pedestrian models when `person_prefab` is omitted.
+/// Centered inside a 1x1 cell (`free_half = 0.5`), height 1.70 m.
+#[inline(never)]
+pub fn default_person_shapes() -> Vec<Arc<[ShapeDef]>> {
+    const PALETTES: [([u8; 3], [u8; 3]); 5] = [
+        ([0x2c, 0x3e, 0x58], [0x28, 0x2c, 0x34]),
+        ([0x6e, 0x32, 0x36], [0x36, 0x38, 0x3e]),
+        ([0xb8, 0x8a, 0x38], [0x2e, 0x3c, 0x4c]),
+        ([0x3a, 0x56, 0x40], [0x42, 0x3c, 0x34]),
+        ([0x46, 0x48, 0x4e], [0x24, 0x26, 0x2b]),
+    ];
+    // (at, size, color_slot: 0=leg 1=coat 2=skin)
+    const PARTS: &[([f32; 3], [f32; 3], u8)] = &[
+        ([0.41, 0.34, 0.0], [0.18, 0.14, 0.78], 0),
+        ([0.41, 0.52, 0.0], [0.18, 0.14, 0.78], 0),
+        ([0.36, 0.29, 0.76], [0.28, 0.42, 0.64], 1),
+        ([0.42, 0.17, 0.84], [0.16, 0.11, 0.50], 1),
+        ([0.42, 0.72, 0.84], [0.16, 0.11, 0.50], 1),
+        ([0.44, 0.44, 1.38], [0.12, 0.12, 0.07], 2),
+        ([0.39, 0.39, 1.43], [0.22, 0.22, 0.26], 2),
+    ];
+    let plain = tex_idx("plain");
+    let skin = Rgba::rgb(0xd8, 0xb0, 0x90);
+    PALETTES
+        .iter()
+        .map(|&(c, l)| {
+            let colors = [Rgba::rgb(l[0], l[1], l[2]), Rgba::rgb(c[0], c[1], c[2]), skin];
+            let shapes: Vec<ShapeDef> = PARTS
+                .iter()
+                .map(|&(at, size, slot)| box_shape(at, size, colors[slot as usize], plain, false, 0.0))
+                .collect();
+            Arc::from(shapes)
+        })
+        .collect()
+}
+
+#[inline(never)]
+fn box_shape(at: [f32; 3], size: [f32; 3], color: Rgba, texture: u8, glass: bool, glow: f32) -> ShapeDef {
+    ShapeDef {
         kind: ShapeKind::Box,
         at,
         size,
@@ -476,89 +548,7 @@ pub fn default_car_shapes() -> Vec<Arc<[ShapeDef]>> {
             texture,
             glow,
         })),
-    };
-
-    palettes
-        .iter()
-        .map(|hex| {
-            let body = Rgba::parse_hex(hex).unwrap();
-            // Centered in [0..5, 0..5] (middle at [2.5, 2.5]): length 4.2 (+x), width 1.8 (+y).
-            // Overlapping margins (1-2 cm) guarantee zero coplanar interior faces.
-            let shapes = vec![
-                // Lower body.
-                mk([0.4, 1.6, 0.30], [4.2, 1.8, 0.62], body, metal, false, 0.0),
-                // Cabin upper greenhouse (reflective glass; tucked 2 cm into lower body).
-                mk([1.25, 1.72, 0.90], [2.2, 1.56, 0.58], cabin_glass, plain, true, 0.0),
-                // Cabin roof cap (tucked 1 cm into greenhouse).
-                mk([1.32, 1.75, 1.47], [2.06, 1.50, 0.09], body, metal, false, 0.0),
-                // Four wheels (insets keep them non-coplanar with body sides).
-                mk([0.85, 1.52, 0.0], [0.68, 0.18, 0.54], dark, plain, false, 0.0),
-                mk([3.45, 1.52, 0.0], [0.68, 0.18, 0.54], dark, plain, false, 0.0),
-                mk([0.85, 3.30, 0.0], [0.68, 0.18, 0.54], dark, plain, false, 0.0),
-                mk([3.45, 3.30, 0.0], [0.68, 0.18, 0.54], dark, plain, false, 0.0),
-                // Headlights (+x nose, glow at night; tucked 2 cm into nose).
-                mk([4.58, 1.74, 0.48], [0.08, 0.30, 0.18], head, plain, false, 4.0),
-                mk([4.58, 2.96, 0.48], [0.08, 0.30, 0.18], head, plain, false, 4.0),
-                // Tail lights (-x rear, subtle red glow; tucked 2 cm into tail).
-                mk([0.34, 1.74, 0.52], [0.08, 0.28, 0.16], tail, plain, false, 2.5),
-                mk([0.34, 2.98, 0.52], [0.08, 0.28, 0.16], tail, plain, false, 2.5),
-            ];
-            Arc::from(shapes)
-        })
-        .collect()
-}
-
-/// Built-in 5-palette pedestrian models when `person_prefab` is omitted.
-/// Centered inside a 1x1 cell (`free_half = 0.5`), height 1.70 m.
-pub fn default_person_shapes() -> Vec<Arc<[ShapeDef]>> {
-    let coats: [&str; 5] = ["#2c3e58", "#6e3236", "#b88a38", "#3a5640", "#46484e"];
-    let pants: [&str; 5] = ["#282c34", "#36383e", "#2e3c4c", "#423c34", "#24262b"];
-    let skin = Rgba::parse_hex("#d8b090").unwrap();
-    let plain = tex_idx("plain");
-
-    let mk = |at: [f32; 3], size: [f32; 3], color: Rgba| ShapeDef {
-        kind: ShapeKind::Box,
-        at,
-        size,
-        color,
-        turn: 0,
-        source: 0,
-        more: Some(Arc::new(ShapeMore {
-            angle: 0.0,
-            axis: Axis::Z,
-            top: 0.0,
-            outline: Vec::new(),
-            sections: Vec::new(),
-            mirror: 0,
-            glass: false,
-            parts: Vec::new(),
-            texture: plain,
-            glow: 0.0,
-        })),
-    };
-
-    coats
-        .iter()
-        .zip(pants.iter())
-        .map(|(coat_hex, pant_hex)| {
-            let coat = Rgba::parse_hex(coat_hex).unwrap();
-            let leg = Rgba::parse_hex(pant_hex).unwrap();
-            let shapes = vec![
-                // Left and right legs.
-                mk([0.41, 0.34, 0.0], [0.18, 0.14, 0.78], leg),
-                mk([0.41, 0.52, 0.0], [0.18, 0.14, 0.78], leg),
-                // Torso / coat (tucked 2 cm over leg tops).
-                mk([0.36, 0.29, 0.76], [0.28, 0.42, 0.64], coat),
-                // Left and right arms.
-                mk([0.42, 0.17, 0.84], [0.16, 0.11, 0.50], coat),
-                mk([0.42, 0.72, 0.84], [0.16, 0.11, 0.50], coat),
-                // Neck + head (tucked 2 cm).
-                mk([0.44, 0.44, 1.38], [0.12, 0.12, 0.07], skin),
-                mk([0.39, 0.39, 1.43], [0.22, 0.22, 0.26], skin),
-            ];
-            Arc::from(shapes)
-        })
-        .collect()
+    }
 }
 
 fn tex_idx(name: &str) -> u8 {

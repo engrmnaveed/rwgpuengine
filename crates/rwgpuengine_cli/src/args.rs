@@ -291,6 +291,11 @@ pub static COMMANDS: &[Command] = &[
             ),
             flag("--component", Some("NAME"), "Only entities with this component (sprite, trigger, ...)."),
             flag("--events", None, "Include the event log: what happened and what was refused, and why."),
+            flag(
+                "--sounds",
+                None,
+                "Include the sound list at this frame: active loops, one-shots and music (ADR 0043).",
+            ),
             flag("--since", Some("N"), "With --events: only events from frame N on."),
             WATCH,
             flag(

@@ -128,6 +128,12 @@
 /// `LookDef` omits default part-3 values in `Debug` so every earlier pin holds.
 /// `examples/district` adds `scenes/wet_night.toml` and `tests/wet_night.toml`.
 /// `look/part3-all` and `look/part3-wrong` came with it.
+///
+/// Skinned people and the sound list (piece N6, ADR 0043): `ExpectDef` omits
+/// unset sound/music fields in `Debug` so every earlier pin holds.
+/// `examples/car_yard` adds `tests/sound.toml`, and `examples/district` adds
+/// `prefabs/walker.toml`, `scenes/walk.toml` and `tests/walk.toml`. The cases
+/// under `sound/` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -135,9 +141,9 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/river_town", "164e1efeaecc40a3"),
     ("examples/tiny_town_stroll", "02a3220af82a6766"),
     ("examples/model_catalog", "871deb9ce8ceb98a"),
-    ("examples/car_yard", "a89d09f4fb743b24"),
+    ("examples/car_yard", "46a324d2f627f957"),
     ("examples/street", "538b03b9b3f593b3"),
-    ("examples/district", "80006ac14eb4dfb5"),
+    ("examples/district", "316e7915b72c928c"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -835,4 +841,9 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("traffic/over-cars", "dabea4b31bc66f59"),
     ("traffic/over-people", "68d69ffba0d0375b"),
     ("traffic/bad-params", "2df992ef0e54372e"),
+    // Sound and music expectations (ADR 0043):
+    ("sound/valid", "a9b9f76d8c2e31a6"),
+    ("sound/bounds-without-sound", "f42eb8a5b3f7b6d7"),
+    ("sound/inverted-bounds", "4799f23c60ac80ac"),
+    ("sound/conflict", "9a227e1dbc55d6d5"),
 ];

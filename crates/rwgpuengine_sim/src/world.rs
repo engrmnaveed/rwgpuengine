@@ -210,6 +210,12 @@ pub struct World {
     code_runs: bool,
     /// Compare every answer of the index with a scan ([`World::check_against_scans`]).
     check: bool,
+    /// Driven bodies (`drive`) for O(cars) engine sound building (derived; not hashed).
+    drivers: Vec<EntityId>,
+    /// One-shot and game-code sounds queued during the latest step (not hashed).
+    step_sounds: Vec<crate::sound::SoundItem>,
+    /// Active background music track name, if any (hashed only when `Some`).
+    music: Option<String>,
 }
 
 impl World {
@@ -306,7 +312,15 @@ impl World {
             roads: roads::RoadNet::default(),
             code_runs: false,
             check: false,
+            drivers: Vec::new(),
+            step_sounds: Vec::new(),
+            music: None,
         };
+        for e in &world.entities {
+            if e.body.as_ref().is_some_and(|b| b.drive.is_some()) {
+                world.drivers.push(e.id);
+            }
+        }
         for id in scan::ids_with(&world.entities, |e| !e.counts.is_empty()) {
             world.add_counter(id);
         }
@@ -343,6 +357,62 @@ impl World {
 
     pub fn get(&self, id: EntityId) -> Option<&Entity> {
         self.entities.get(id as usize)
+    }
+
+    /// Build the deterministic [`SoundList`](crate::SoundList) for this frame.
+    pub fn sound_list(&self) -> crate::sound::SoundList {
+        crate::sound::build(self)
+    }
+
+    pub(crate) fn drivers(&self) -> &[EntityId] {
+        &self.drivers
+    }
+
+    pub(crate) fn step_sounds(&self) -> &[crate::sound::SoundItem] {
+        &self.step_sounds
+    }
+
+    pub fn music(&self) -> Option<&str> {
+        self.music.as_deref()
+    }
+
+    pub(crate) fn set_music(&mut self, track: Option<&str>) {
+        self.music = track.filter(|s| !s.is_empty()).map(str::to_string);
+    }
+
+    pub(super) fn register_driver(&mut self, id: EntityId) {
+        if self.entities.get(id as usize).is_some_and(|e| e.body.as_ref().is_some_and(|b| b.drive.is_some())) {
+            self.drivers.push(id);
+        }
+    }
+
+    pub(crate) fn push_sound(&mut self, name: &str, volume: f32, pitch: f32, entity: Option<EntityId>, looping: bool) {
+        if self.step_sounds.len() >= crate::sound::MAX_SOUNDS {
+            return;
+        }
+        let (at, entity_name) = match entity.and_then(|id| self.get(id)) {
+            Some(e) => {
+                let p = match &e.free {
+                    Some(f) => f.at,
+                    None => [
+                        f64::from(e.pos[0]) * self.cell,
+                        f64::from(e.pos[1]) * self.cell,
+                        f64::from(e.pos[2]) * self.cell,
+                    ],
+                };
+                (Some(p), e.name.clone())
+            }
+            None => (None, None),
+        };
+        self.step_sounds.push(crate::sound::SoundItem {
+            name: name.to_string(),
+            volume: volume.clamp(0.0, 1.0),
+            pitch: pitch.clamp(0.05, 16.0),
+            at,
+            entity,
+            entity_name,
+            looping,
+        });
     }
 
     /// An entity to change, for Rust game code and tests: use the result
@@ -568,6 +638,7 @@ impl World {
     /// determinism contract (docs/architecture.md#the-step).
     pub fn tick(&mut self, input: &InputFrame, systems: &mut dyn Systems) {
         self.work = Work::default();
+        self.step_sounds.clear();
         self.apply_input(input);
         systems.run(Phase::AfterInput, self, input);
         self.run_movers(input);

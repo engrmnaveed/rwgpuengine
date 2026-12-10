@@ -47,6 +47,10 @@ pub struct Model {
     /// middle, which holds it at every heading.
     pub heading: Option<f64>,
     pub pose: Option<Arc<Pose>>,
+    /// When `> 0.0`, the model is baked once at rest centered at `[0, 0, 0]`
+    /// with per-vertex two-bone skin codes for a cell size of `skin_cell` metres
+    /// (ADR 0043). `0.0` for all unskinned models.
+    pub skin_cell: f32,
 }
 
 /// Degrees each named part is turned about its pivot, from its rest.
@@ -119,7 +123,8 @@ pub struct Solid {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Baked {
     /// Corner positions, from the instance's `pos` (the corner of the
-    /// footprint with the lowest x and y, at the entity's height).
+    /// footprint with the lowest x and y, at the entity's height; or centered
+    /// at `[0, 0, 0]` for a skinned model).
     pub points: Vec<[f32; 3]>,
     /// The corners of every face, one face after the other, as places in
     /// `points`.
@@ -127,6 +132,10 @@ pub struct Baked {
     pub faces: Vec<Face>,
     /// One per shape, in the order of the list.
     pub solids: Vec<Solid>,
+    /// Per-vertex two-bone skin codes (`b0 | (b1 << 8) | (w1_u16 << 16)`) for
+    /// skinned models (`Model::skin_cell > 0.0`); empty for unskinned models.
+    #[cfg(feature = "look")]
+    pub skin: Vec<u32>,
 }
 
 /// The corners of the shapes with flat sides, each in its own box (every
@@ -209,11 +218,26 @@ pub fn bake(model: &Model, light: &Light) -> Baked {
     let (w, h) = if model.turn.is_multiple_of(2) { (fw, fh) } else { (fh, fw) };
     const N: u32 = ROUND_SIDES as u32;
     // A free thing's turn: the owned sine and cosine of its heading, exact
-    // operations after them (ADR 0035).
-    let heading = model.heading.map(|h| {
-        let (sin, cos) = sin_cos_deg64(h);
-        (sin, cos, free_half(model.footprint))
-    });
+    // operations after them (ADR 0035). Skinned models bake once at rest
+    // centered at [0, 0, 0]; heading and pose live in their per-instance bones.
+    #[cfg(feature = "look")]
+    let skel =
+        (model.skin_cell > 0.0).then(|| crate::skin::Skeleton::from_shapes(&model.shapes, model.footprint)).flatten();
+    #[cfg(feature = "look")]
+    let mut vertex_bones: Vec<u8> = Vec::new();
+    #[cfg(feature = "look")]
+    let is_skinned = skel.is_some();
+    #[cfg(not(feature = "look"))]
+    let is_skinned = false;
+
+    let heading = if is_skinned {
+        None
+    } else {
+        model.heading.map(|h| {
+            let (sin, cos) = sin_cos_deg64(h);
+            (sin, cos, free_half(model.footprint))
+        })
+    };
     // The corners of one shape in its own box (every coordinate from 0 to 1).
     let mut unit: Vec<[f32; 3]> = Vec::new();
     // The faces of a shape of ADR 0036, as places in `unit`.
@@ -257,12 +281,15 @@ pub fn bake(model: &Model, light: &Light) -> Baked {
         // a free thing's then turned its heading about the footprint's
         // middle, from the square's corner.
         let symmetric = round || matches!(s.kind, ShapeKind::Sphere | ShapeKind::Capsule) || flat_top;
-        let moved = Moved::of(s, model.pose.as_deref(), [w, h]);
+        let moved = Moved::of(s, if is_skinned { None } else { model.pose.as_deref() }, [w, h]);
         out.points.extend(unit.iter().map(|u| {
             let [u0, u1] = turned([u[0], u[1]], if symmetric { 0 } else { s.turn }, 1.0, 1.0);
             let mut p = [s.at[0] + s.size[0] * u0, s.at[1] + s.size[1] * u1, s.at[2] + s.size[2] * u[2]];
             if let Some(m) = &moved {
                 p = m.apply(p);
+            }
+            if is_skinned {
+                return [p[0] - fw * 0.5, p[1] - fh * 0.5, p[2]];
             }
             let [x, y] = turned([p[0], p[1]], model.turn, w, h);
             let [x, y] = match heading {
@@ -274,6 +301,11 @@ pub fn bake(model: &Model, light: &Light) -> Baked {
             };
             [x, y, p[2]]
         }));
+        #[cfg(feature = "look")]
+        if let Some(skel) = &skel {
+            let bone = skel.shape_bone(s);
+            vertex_bones.resize(out.points.len(), bone);
+        }
         // A reflection turns every face's corners the other way round.
         let flip = moved.as_ref().is_some_and(|m| m.mirror.count_ones() % 2 == 1);
         let emit = |out: &mut Baked, corners: &mut [u32]| {
@@ -316,6 +348,10 @@ pub fn bake(model: &Model, light: &Light) -> Baked {
             points: first..out.points.len() as u32,
             faces: first_face..out.faces.len() as u32,
         });
+    }
+    #[cfg(feature = "look")]
+    if let Some(skel) = &skel {
+        out.skin = crate::skin::skin_weights(&out.points, &vertex_bones, skel, model.skin_cell);
     }
     out
 }
@@ -377,6 +413,7 @@ impl Moved {
 /// The corners and faces of a shape ADR 0036 added, in its own box: a
 /// sphere, a capsule, a cone with a flat top, a prism or a loft. Every face is
 /// flat and convex, its corners counter-clockwise seen from outside.
+#[inline(never)]
 fn solid(s: &ShapeDef, unit: &mut Vec<[f32; 3]>, faces: &mut Vec<Vec<u32>>) {
     const N: u32 = ROUND_SIDES as u32;
     let more = s.more();
@@ -495,6 +532,7 @@ fn solid(s: &ShapeDef, unit: &mut Vec<[f32; 3]>, faces: &mut Vec<Vec<u32>>) {
 /// An outline cut into convex faces: itself when it is convex, else
 /// triangles cut off one corner at a time (each counter-clockwise, as the
 /// outline is).
+#[inline(never)]
 fn caps(outline: &[[f32; 2]]) -> Vec<Vec<u32>> {
     let n = outline.len();
     let turn = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
@@ -693,7 +731,7 @@ mod tests {
     }
 
     fn model(shapes: Vec<ShapeDef>, footprint: [i32; 2], turn: u8) -> Model {
-        Model { shapes: shapes.into(), footprint, turn, heading: None, pose: None }
+        Model { shapes: shapes.into(), footprint, turn, heading: None, pose: None, skin_cell: 0.0 }
     }
 
     fn corners<'a>(b: &'a Baked, f: &Face) -> impl Iterator<Item = [f32; 3]> + 'a {

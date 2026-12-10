@@ -13,11 +13,13 @@ pub mod code;
 pub mod dump;
 pub mod events;
 pub mod input;
+pub mod sound;
 pub mod world;
 
 pub use code::{Game, Phase, Roads, Step, System};
 pub use events::{EVENT_DOCS, Event, EventDoc, EventKind, EventLog, Watch, events_markdown};
 pub use input::{ActionSet, InputFrame, Tap};
+pub use sound::{SoundItem, SoundList};
 #[cfg(feature = "district")]
 pub use world::district::{Crossing, DistrictWorld, Lane, LotCollider, PostCollider};
 #[cfg(feature = "district")]

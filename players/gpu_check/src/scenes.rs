@@ -1173,6 +1173,26 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
         }
         out.push(Scene { name: format!("look3: district {tag}"), list, source: None });
     }
+    // Skinned 13-bone walking pedestrians (ADR 0043): day, night, wet night, iso, and explicit --pose.
+    let mut ws = session(&vfs, Some("tests/walk.toml")).map_err(|e| format!("district/walk: {e}"))?;
+    ws.run_to(20);
+    let walk_base = ws.render_list(false);
+    for (tag, hour, wet, reflect) in
+        [("day", 15.0f32, 0.0f32, false), ("night", 22.0, 0.0, false), ("wet night", 22.0, 1.0, true)]
+    {
+        let mut list = walk_base.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+            l.wet = wet;
+            l.reflect = reflect;
+        }
+        out.push(Scene { name: format!("skin: district walk {tag}"), list, source: None });
+    }
+    let mut posed = walk_base.clone();
+    posed.pose(&Pose(vec![("thigh_l".into(), -35.0), ("shin_l".into(), 40.0), ("arm_r".into(), 30.0)]));
+    out.push(Scene { name: "skin: district walk posed".into(), list: posed, source: None });
+    ws.move_camera(&CameraMove { view: Some(ISO), turn: 0.0, zoom: 0.0, pan: [0.0, 0.0] });
+    out.push(Scene { name: "skin: district walk iso".into(), list: ws.render_list(false), source: None });
     Ok(())
 }
 

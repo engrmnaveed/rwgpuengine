@@ -33,6 +33,7 @@ pub(crate) struct Gpu {
     pub final_pass: wgpu::RenderPipeline,
     pub sun_mesh: wgpu::RenderPipeline,
     pub sun_model: wgpu::RenderPipeline,
+    pub sun_model_skinned: wgpu::RenderPipeline,
     layout1: wgpu::BindGroupLayout,
     layout0: wgpu::BindGroupLayout,
     post_layout: wgpu::BindGroupLayout,
@@ -55,17 +56,19 @@ pub(crate) struct Gpu {
     pub reflect: bool,
     /// Trace SSR at half size (measurement / comparison mode)?
     pub reflect_half: bool,
+    /// Generation of the `skin_bones` buffer currently bound in `bind0`.
+    skin_bones_gen: u64,
 }
 
 impl Gpu {
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Gpu {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, skin_bones: &wgpu::Buffer, skin_bones_gen: u64) -> Gpu {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("rwgpuengine_gpu look"),
             source: wgpu::ShaderSource::Wgsl(include_str!("look.wgsl").into()),
         });
-        let storage = |binding: u32| wgpu::BindGroupLayoutEntry {
+        let storage = |binding: u32, visibility: wgpu::ShaderStages| wgpu::BindGroupLayoutEntry {
             binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
+            visibility,
             ty: wgpu::BindingType::Buffer {
                 ty: wgpu::BufferBindingType::Storage { read_only: true },
                 has_dynamic_offset: false,
@@ -86,9 +89,10 @@ impl Gpu {
                     },
                     count: None,
                 },
-                storage(1),
-                storage(2),
-                storage(3),
+                storage(1, wgpu::ShaderStages::FRAGMENT),
+                storage(2, wgpu::ShaderStages::FRAGMENT),
+                storage(3, wgpu::ShaderStages::FRAGMENT),
+                storage(4, wgpu::ShaderStages::VERTEX),
             ],
         });
         let texture = |binding: u32, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
@@ -196,6 +200,14 @@ impl Gpu {
             [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 }];
         let model_instance =
             [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 3 }];
+        let skin_corner = [
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint8x4, offset: 16, shader_location: 2 },
+        ];
+        let skin_instance = [
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 3 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 12, shader_location: 4 },
+        ];
         let layout = |stride: usize, step: wgpu::VertexStepMode, attributes| {
             Some(wgpu::VertexBufferLayout { array_stride: stride as u64, step_mode: step, attributes })
         };
@@ -204,6 +216,10 @@ impl Gpu {
         let model_buffers = [
             layout(MODEL_VERTEX_BYTES, Vertex, &model_corner[..]),
             layout(MODEL_INSTANCE_BYTES, Instance, &model_instance[..]),
+        ];
+        let skin_buffers = [
+            layout(MODEL_VERTEX_BYTES, Vertex, &skin_corner[..]),
+            layout(MODEL_INSTANCE_BYTES, Instance, &skin_instance[..]),
         ];
         let sun = |vs: &str, buffers: &[Option<wgpu::VertexBufferLayout>]| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -233,6 +249,7 @@ impl Gpu {
         };
         let sun_mesh = sun("vs_mesh_sun", &mesh_buffers);
         let sun_model = sun("vs_model_sun", &model_buffers);
+        let sun_model_skinned = sun("vs_model_sun_skinned", &skin_buffers);
 
         // Every surface texture plus the procedural cloud layer, with every mip level,
         // the reference's bytes.
@@ -307,7 +324,7 @@ impl Gpu {
         let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
         let (lamps, squares, index) =
             (Growing::new(device, usage), Growing::new(device, usage), Growing::new(device, usage));
-        let bind0 = bind0(device, &layout0, &uniform, &lamps, &squares, &index);
+        let bind0 = bind0(device, &layout0, &uniform, &lamps, &squares, &index, skin_bones);
         Gpu {
             pass,
             pass_hdr,
@@ -325,6 +342,7 @@ impl Gpu {
             final_pass,
             sun_mesh,
             sun_model,
+            sun_model_skinned,
             layout1,
             layout0,
             post_layout,
@@ -342,6 +360,7 @@ impl Gpu {
             bloom: false,
             reflect: false,
             reflect_half: false,
+            skin_bones_gen,
         }
     }
 
@@ -360,9 +379,16 @@ impl Gpu {
     }
 
     /// Send this frame's look: its uniform block, its lamps and their grid.
-    pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, pack: &LookPack) {
+    pub fn write(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pack: &LookPack,
+        skin_bones: &wgpu::Buffer,
+        skin_bones_gen: u64,
+    ) {
         queue.write_buffer(&self.uniform, 0, &pack.uniform);
-        let mut fresh = false;
+        let mut fresh = self.skin_bones_gen != skin_bones_gen;
         for (growing, bytes) in
             [(&mut self.lamps, &pack.lamps), (&mut self.squares, &pack.squares), (&mut self.index, &pack.index)]
         {
@@ -372,7 +398,9 @@ impl Gpu {
             }
         }
         if fresh {
-            self.bind0 = bind0(device, &self.layout0, &self.uniform, &self.lamps, &self.squares, &self.index);
+            self.bind0 =
+                bind0(device, &self.layout0, &self.uniform, &self.lamps, &self.squares, &self.index, skin_bones);
+            self.skin_bones_gen = skin_bones_gen;
         }
         self.shadow = pack.shadow.is_some();
         self.ao = pack.ao;
@@ -435,6 +463,7 @@ fn bind0(
     lamps: &Growing,
     squares: &Growing,
     index: &Growing,
+    skin_bones: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("look 0"),
@@ -444,6 +473,7 @@ fn bind0(
             wgpu::BindGroupEntry { binding: 1, resource: lamps.buffer.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 2, resource: squares.buffer.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 3, resource: index.buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: skin_bones.as_entire_binding() },
         ],
     })
 }

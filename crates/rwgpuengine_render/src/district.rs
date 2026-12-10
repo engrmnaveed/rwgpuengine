@@ -156,6 +156,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    #[inline(never)]
     fn point(&mut self, p: [f64; 3]) -> u32 {
         let q = [p[0] as f32, p[1] as f32, p[2] as f32];
         for k in 0..3 {
@@ -252,6 +253,30 @@ impl<'a> Builder<'a> {
 
     /// Emit a [`BuildingSolid`] transformed by `to_world`.
     #[inline(never)]
+    fn push_extruded(&mut self, front: &[[f64; 3]], back: &mut [[f64; 3]], flip_sides: bool, mat: Mat, rank: u8) {
+        let n = front.len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let quad = if flip_sides {
+                [front[i], front[j], back[j], back[i]]
+            } else {
+                [front[i], back[i], back[j], front[j]]
+            };
+            self.poly(&quad, mat, rank);
+        }
+        if flip_sides {
+            self.poly(back, mat, rank);
+            let mut rev = front.to_vec();
+            rev.reverse();
+            self.poly(&rev, mat, rank);
+        } else {
+            self.poly(front, mat, rank);
+            back.reverse();
+            self.poly(back, mat, rank);
+        }
+    }
+
+    #[inline(never)]
     fn solid(&mut self, s: &BuildingSolid, to_world: &dyn Fn([f64; 3]) -> [f64; 3], rank: u8) {
         let [ax, ay, az] = s.at;
         let [sx, sy, sz] = s.size;
@@ -260,14 +285,17 @@ impl<'a> Builder<'a> {
                 let (sn, cs) = if *tilt_x != 0.0 { sin_cos_deg64(*tilt_x) } else { (0.0, 1.0) };
                 let my = ay + sy * 0.5;
                 let mz = az + sz * 0.5;
-                let c: [[f64; 3]; 8] = std::array::from_fn(|i| {
+                let mut c = [[0.0f64; 3]; 8];
+                for (i, slot) in c.iter_mut().enumerate() {
                     let x = ax + if i & 1 != 0 { sx } else { 0.0 };
                     let y0 = ay + if i & 2 != 0 { sy } else { 0.0 } - my;
                     let z0 = az + if i & 4 != 0 { sz } else { 0.0 } - mz;
-                    to_world([x, my + y0 * cs - z0 * sn, mz + y0 * sn + z0 * cs])
-                });
-                for quad in [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]] {
-                    self.poly(&[c[quad[0]], c[quad[1]], c[quad[2]], c[quad[3]]], s.mat, rank);
+                    *slot = to_world([x, my + y0 * cs - z0 * sn, mz + y0 * sn + z0 * cs]);
+                }
+                const QUADS: [[usize; 4]; 6] =
+                    [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]];
+                for q in QUADS {
+                    self.poly(&[c[q[0]], c[q[1]], c[q[2]], c[q[3]]], s.mat, rank);
                 }
             }
             SolidKind::Roof { ridge_y } => {
@@ -299,13 +327,7 @@ impl<'a> Builder<'a> {
                     bot.push(to_world([cx + rx * cs, cy + ry * sn, az]));
                     top.push(to_world([cx + rx * cs, cy + ry * sn, az + sz]));
                 }
-                for i in 0..n {
-                    let j = (i + 1) % n;
-                    self.poly(&[bot[i], bot[j], top[j], top[i]], s.mat, rank);
-                }
-                self.poly(&top, s.mat, rank);
-                bot.reverse();
-                self.poly(&bot, s.mat, rank);
+                self.push_extruded(&bot, &mut top, true, s.mat, rank);
             }
             SolidKind::Cone { sides } => {
                 let n = (*sides).max(3) as usize;
@@ -325,22 +347,14 @@ impl<'a> Builder<'a> {
                 self.poly(&bot, s.mat, rank);
             }
             SolidKind::Prism { outline } => {
-                let n = outline.len();
-                if n < 3 {
+                if outline.len() < 3 {
                     return;
                 }
                 let front: Vec<[f64; 3]> =
                     outline.iter().map(|c| to_world([ax + c[0] * sx, ay, az + c[1] * sz])).collect();
-                let back: Vec<[f64; 3]> =
+                let mut back: Vec<[f64; 3]> =
                     outline.iter().map(|c| to_world([ax + c[0] * sx, ay + sy, az + c[1] * sz])).collect();
-                for i in 0..n {
-                    let j = (i + 1) % n;
-                    self.poly(&[front[i], back[i], back[j], front[j]], s.mat, rank);
-                }
-                self.poly(&front, s.mat, rank);
-                let mut back_rev = back;
-                back_rev.reverse();
-                self.poly(&back_rev, s.mat, rank);
+                self.push_extruded(&front, &mut back, false, s.mat, rank);
             }
             SolidKind::Arch => {
                 for seg in arch_segments() {
@@ -354,20 +368,12 @@ impl<'a> Builder<'a> {
                 }
             }
             SolidKind::Mansard { ring } => {
-                let n = ring.len();
-                if n < 3 {
+                if ring.len() < 3 {
                     return;
                 }
                 let left: Vec<[f64; 3]> = ring.iter().map(|c| to_world([ax, c[0], c[1]])).collect();
-                let right: Vec<[f64; 3]> = ring.iter().map(|c| to_world([ax + sx, c[0], c[1]])).collect();
-                for i in 0..n {
-                    let j = (i + 1) % n;
-                    self.poly(&[left[i], right[i], right[j], left[j]], s.mat, rank);
-                }
-                self.poly(&left, s.mat, rank);
-                let mut right_rev = right;
-                right_rev.reverse();
-                self.poly(&right_rev, s.mat, rank);
+                let mut right: Vec<[f64; 3]> = ring.iter().map(|c| to_world([ax + sx, c[0], c[1]])).collect();
+                self.push_extruded(&left, &mut right, false, s.mat, rank);
             }
         }
     }
@@ -391,6 +397,7 @@ fn yaw_transform(origin: [f64; 3], yaw: f64, scale: f64) -> impl Fn([f64; 3]) ->
 /// Build one block's chunk mesh (its asphalt skirt, road markings, pavement,
 /// buildings, turrets, lamps, trees and street furniture) at `band`.
 #[allow(clippy::too_many_arguments)]
+#[inline(never)]
 pub fn build_block_chunk(
     def: &DistrictDef,
     bent_roads: &[RoadSegment],
@@ -764,6 +771,7 @@ pub fn build_block_chunk(
 
 /// Build a chunk for one bent `[[road]]` segment (asphalt ribbon + dashed
 /// centre line + flanking kerb strips).
+#[inline(never)]
 pub fn build_bent_road_chunk(seg: &RoadSegment, id: ChunkId, band: Band, light: &Light) -> ChunkMesh {
     let mut b = Builder::new(light);
     let dx = seg.to[0] - seg.from[0];

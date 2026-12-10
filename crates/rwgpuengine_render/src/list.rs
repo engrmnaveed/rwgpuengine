@@ -91,6 +91,9 @@ pub struct Instance {
     /// `schema::TEXTURES`; 0 is plain): a ground cell's terrain's. A model's
     /// shapes have their own.
     pub texture: u8,
+    /// Starting index in [`RenderList::skin_bones`] for a skinned model
+    /// instance, or `u32::MAX` for unskinned instances (ADR 0043).
+    pub skin_base: u32,
 }
 
 /// The look a frame is drawn with (ADR 0037, ADR 0041, ADR 0042): only in an
@@ -173,16 +176,23 @@ pub struct RenderList {
     pub chunks: Vec<ChunkRef>,
     /// The look, or `None`: drawn as the grid builder always has.
     pub look: Option<Look>,
+    /// Flat per-instance bone transforms for every skinned instance
+    /// (`Instance::skin_base != u32::MAX`; ADR 0043). Empty when no skinned
+    /// models are drawn.
+    #[cfg(feature = "look")]
+    pub skin_bones: Vec<crate::skin::BoneMat>,
 }
 
 impl RenderList {
     /// Turn the parts of every model that has them (ADR 0036): each part
     /// `pose` names, by its degrees about its pivot. The names no model has
     /// are returned, so a command can say so.
+    #[inline(never)]
     pub fn pose(&mut self, pose: &crate::model::Pose) -> Vec<String> {
         let pose = std::sync::Arc::new(pose.clone());
         let mut seen = vec![false; pose.0.len()];
-        for m in &mut self.models {
+        for m_idx in 0..self.models.len() {
+            let m = &mut self.models[m_idx];
             let has = |name: &str| m.shapes.iter().any(|s| s.more().parts.iter().any(|p| &*p.name == name));
             let mut any = false;
             for (k, (name, _)) in pose.0.iter().enumerate() {
@@ -192,6 +202,23 @@ impl RenderList {
                 }
             }
             if any {
+                #[cfg(feature = "look")]
+                if m.skin_cell > 0.0 {
+                    if let Some(skel) = crate::skin::Skeleton::from_shapes(&m.shapes, m.footprint) {
+                        let mut tmp = Vec::with_capacity(skel.len());
+                        for inst in &self.instances {
+                            if inst.mesh == Mesh::Model(m_idx as u32) && inst.skin_base != u32::MAX {
+                                let base = inst.skin_base as usize;
+                                let r = self.skin_bones[base].rows;
+                                let heading = rwgpuengine_core::math::atan2_deg(f64::from(r[1][0]), f64::from(r[0][0]));
+                                tmp.clear();
+                                crate::skin::pose_explicit_into(&skel, &pose, heading, &mut tmp);
+                                self.skin_bones[base..base + tmp.len()].copy_from_slice(&tmp);
+                            }
+                        }
+                    }
+                    continue;
+                }
                 m.pose = Some(pose.clone());
             }
         }
@@ -275,6 +302,7 @@ fn build_inner(
                     layer: 0,
                     seq: 0,
                     texture: t.texture,
+                    skin_base: u32::MAX,
                 });
             }
         }
@@ -285,6 +313,10 @@ fn build_inner(
     // The model of each shape list in each footprint at each heading, for
     // free things: as many as there are headings, so looked up, not searched.
     let mut free_models = FreeModels::new();
+    #[cfg(feature = "look")]
+    let mut skin_bones: Vec<crate::skin::BoneMat> = Vec::new();
+    #[cfg(feature = "look")]
+    let mut skel_cache: Vec<Option<Option<crate::skin::Skeleton>>> = vec![None; world.shapes.len()];
     let mut seq = 0;
     for e in &world.entities {
         if !draw::in_world(e) || !(e.enabled || include_disabled) {
@@ -292,7 +324,19 @@ fn build_inner(
         }
         seq += 1;
         if e.free.is_some() {
-            free_thing(world, e, seq, &mut instances, &mut cards, &mut models, &mut free_models);
+            free_thing(
+                world,
+                e,
+                seq,
+                &mut instances,
+                &mut cards,
+                &mut models,
+                &mut free_models,
+                #[cfg(feature = "look")]
+                &mut skin_bones,
+                #[cfg(feature = "look")]
+                &mut skel_cache,
+            );
             continue;
         }
         let [x, y, z] = e.pos;
@@ -314,6 +358,7 @@ fn build_inner(
                 layer,
                 seq,
                 texture: 0,
+                skin_base: u32::MAX,
             });
         };
         if let Some(t) = &e.tile {
@@ -333,7 +378,11 @@ fn build_inner(
             let slot = &mut model_of[e.shapes.unwrap_or(0) as usize][turn as usize];
             // The same list in another footprint is another model (rare: one more is looked for).
             let fits = |m: &Model| {
-                Arc::ptr_eq(&m.shapes, shapes) && m.footprint == e.footprint && m.turn == turn && m.heading.is_none()
+                Arc::ptr_eq(&m.shapes, shapes)
+                    && m.footprint == e.footprint
+                    && m.turn == turn
+                    && m.heading.is_none()
+                    && m.skin_cell == 0.0
             };
             if !models.get(*slot as usize).is_some_and(fits) {
                 *slot = models.iter().position(fits).unwrap_or_else(|| {
@@ -343,6 +392,7 @@ fn build_inner(
                         turn,
                         heading: None,
                         pose: None,
+                        skin_cell: 0.0,
                     });
                     models.len() - 1
                 }) as u32;
@@ -358,7 +408,18 @@ fn build_inner(
     }
     #[cfg(feature = "district")]
     if world.traffic.is_some() {
-        traffic_things(world, eye, &mut seq, &mut instances, &mut models, &mut free_models);
+        traffic_things(
+            world,
+            eye,
+            &mut seq,
+            &mut instances,
+            &mut models,
+            &mut free_models,
+            #[cfg(feature = "look")]
+            &mut skin_bones,
+            #[cfg(feature = "look")]
+            &mut skel_cache,
+        );
     }
     RenderList {
         view: *view,
@@ -381,6 +442,8 @@ fn build_inner(
             reflect_half: false,
             light: l.light,
         }),
+        #[cfg(feature = "look")]
+        skin_bones,
     }
 }
 
@@ -390,6 +453,19 @@ fn build_inner(
 /// A free model's slot by its shape list, its footprint and its heading's bits.
 type FreeModels = BTreeMap<(u32, [i32; 2], u64), usize>;
 
+#[cfg(feature = "look")]
+fn cached_skeleton<'a>(
+    cache: &'a mut [Option<Option<crate::skin::Skeleton>>],
+    idx: u32,
+    shapes: &[rwgpuengine_data::ShapeDef],
+    footprint: [i32; 2],
+) -> Option<&'a crate::skin::Skeleton> {
+    let slot = cache.get_mut(idx as usize)?;
+    slot.get_or_insert_with(|| crate::skin::Skeleton::from_shapes(shapes, footprint)).as_ref()
+}
+
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
 fn free_thing(
     world: &World,
     e: &rwgpuengine_sim::Entity,
@@ -398,19 +474,76 @@ fn free_thing(
     cards: &mut Vec<Card>,
     models: &mut Vec<Model>,
     free_models: &mut FreeModels,
+    #[cfg(feature = "look")] skin_bones: &mut Vec<crate::skin::BoneMat>,
+    #[cfg(feature = "look")] skel_cache: &mut [Option<Option<crate::skin::Skeleton>>],
 ) {
     let Some(f) = &e.free else { return };
     let [x, y, z] = e.pos;
     let cell = e.cell();
     let mut top = z;
     if let Some((n, shapes)) = e.shapes.and_then(|n| Some((n, world.shapes.get(n as usize)?))) {
+        let half = crate::model::free_half(e.footprint) as f32;
+        #[cfg(feature = "look")]
+        if let Some(skel) = cached_skeleton(skel_cache, n, shapes, e.footprint) {
+            let slot = *free_models.entry((n, e.footprint, u64::MAX)).or_insert_with(|| {
+                models.push(Model {
+                    shapes: shapes.clone(),
+                    footprint: e.footprint,
+                    turn: 0,
+                    heading: None,
+                    pose: None,
+                    skin_cell: world.cell as f32,
+                });
+                models.len() - 1
+            });
+            let walk_prop = e.props.get("walk_phase").and_then(|v| match *v {
+                rwgpuengine_data::PropValue::Float(p) => Some(p),
+                rwgpuengine_data::PropValue::Int(p) => Some(p as f64),
+                _ => None,
+            });
+            let skin_base = if let Some(phase) = walk_prop {
+                crate::skin::pose_walk_into(skel, phase, f.heading, skin_bones)
+            } else if let Some(b) = e.body.as_deref().filter(|b| {
+                b.drive.is_none() && (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]) >= 0.01
+            }) {
+                crate::skin::pose_walk_into(skel, b.stride / crate::skin::STRIDE_METRES, f.heading, skin_bones)
+            } else {
+                let t = world.frame as f64 * world.step_seconds + f64::from(e.id) * 0.7;
+                crate::skin::pose_idle_into(skel, t, f.heading, skin_bones)
+            };
+            let height = models[slot].height();
+            instances.push(Instance {
+                entity: Some(e.id),
+                part: Part::Shape(shapes[0].kind),
+                cell,
+                enabled: e.enabled,
+                mesh: Mesh::Model(slot as u32),
+                pos: [x, y, z],
+                size: [2.0 * half, 2.0 * half, height],
+                color: Rgba::WHITE,
+                top: Rgba::WHITE,
+                layer: 0,
+                seq,
+                texture: 0,
+                skin_base,
+            });
+            top = z + height;
+            cards_of(e, cell, [x, y, top], seq, cards);
+            return;
+        }
         let heading = Some(f.heading);
         // In the order first met, as the models of things on cells are.
         let slot = *free_models.entry((n, e.footprint, f.heading.to_bits())).or_insert_with(|| {
-            models.push(Model { shapes: shapes.clone(), footprint: e.footprint, turn: 0, heading, pose: None });
+            models.push(Model {
+                shapes: shapes.clone(),
+                footprint: e.footprint,
+                turn: 0,
+                heading,
+                pose: None,
+                skin_cell: 0.0,
+            });
             models.len() - 1
         });
-        let half = crate::model::free_half(e.footprint) as f32;
         let height = models[slot].height();
         instances.push(Instance {
             entity: Some(e.id),
@@ -425,6 +558,7 @@ fn free_thing(
             layer: 0,
             seq,
             texture: 0,
+            skin_base: u32::MAX,
         });
         top = z + height;
     }
@@ -449,7 +583,14 @@ fn push_traffic_model(
     free_models: &mut FreeModels,
 ) {
     let slot = *free_models.entry(key).or_insert_with(|| {
-        models.push(Model { shapes: shapes.clone(), footprint, turn: 0, heading: Some(heading), pose: None });
+        models.push(Model {
+            shapes: shapes.clone(),
+            footprint,
+            turn: 0,
+            heading: Some(heading),
+            pose: None,
+            skin_cell: 0.0,
+        });
         models.len() - 1
     });
     let height = models[slot].height();
@@ -467,6 +608,7 @@ fn push_traffic_model(
         layer: 0,
         seq: *seq,
         texture: 0,
+        skin_base: u32::MAX,
     });
 }
 
@@ -475,6 +617,7 @@ fn push_traffic_model(
 /// and instanced via `free_models` so grid traffic shares ~20 baked models.
 #[cfg(feature = "district")]
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 fn traffic_things(
     world: &World,
     eye: [f64; 3],
@@ -482,6 +625,8 @@ fn traffic_things(
     instances: &mut Vec<Instance>,
     models: &mut Vec<Model>,
     free_models: &mut FreeModels,
+    #[cfg(feature = "look")] skin_bones: &mut Vec<crate::skin::BoneMat>,
+    #[cfg(feature = "look")] skel_cache: &mut [Option<Option<crate::skin::Skeleton>>],
 ) {
     let (Some(dw), Some(traffic)) = (world.district.as_deref(), world.traffic.as_ref()) else { return };
     let cell = world.cell.max(1e-6);
@@ -523,6 +668,7 @@ fn traffic_things(
     let person_fp = traffic.person_footprint;
     let person_half = crate::model::free_half(person_fp) as f32;
     let kerb_z = (rwgpuengine_data::district::KERB / cell) as f32;
+    let time_s = world.frame as f64 * world.step_seconds;
     for person in &traffic.people {
         if person.handed_over.is_some() {
             continue;
@@ -535,13 +681,58 @@ fn traffic_things(
         }
         let n = traffic.person_shapes[usize::from(person.palette) % traffic.person_shapes.len()];
         let Some(shapes) = world.shapes.get(n as usize) else { continue };
+        let px = (p[0] / cell) as f32;
+        let py = (p[1] / cell) as f32;
+        #[cfg(feature = "look")]
+        if let Some(skel) = cached_skeleton(skel_cache, n, shapes, person_fp) {
+            let slot = *free_models.entry((n, person_fp, u64::MAX)).or_insert_with(|| {
+                models.push(Model {
+                    shapes: shapes.clone(),
+                    footprint: person_fp,
+                    turn: 0,
+                    heading: None,
+                    pose: None,
+                    skin_cell: cell as f32,
+                });
+                models.len() - 1
+            });
+            let skin_base = if person.v > 0.05 {
+                crate::skin::pose_walk_into(
+                    skel,
+                    person.walk_phase / crate::skin::STRIDE_METRES,
+                    lane.heading,
+                    skin_bones,
+                )
+            } else {
+                crate::skin::pose_idle_into(skel, time_s + f64::from(person.id) * 0.7, lane.heading, skin_bones)
+            };
+            let height = models[slot].height();
+            *seq += 1;
+            instances.push(Instance {
+                entity: None,
+                part: Part::Shape(shapes[0].kind),
+                cell: [px.round() as i32, py.round() as i32],
+                enabled: true,
+                mesh: Mesh::Model(slot as u32),
+                pos: [px, py, kerb_z],
+                size: [2.0 * person_half, 2.0 * person_half, height],
+                color: Rgba::WHITE,
+                top: Rgba::WHITE,
+                layer: 0,
+                seq: *seq,
+                texture: 0,
+                skin_base,
+            });
+            continue;
+        }
+        let _ = time_s;
         push_traffic_model(
             (n, person_fp, lane.heading.to_bits()),
             shapes,
             person_fp,
             lane.heading,
-            (p[0] / cell) as f32,
-            (p[1] / cell) as f32,
+            px,
+            py,
             kerb_z,
             person_half,
             seq,
@@ -644,6 +835,7 @@ fn signal_lens_shapes(green: bool) -> Arc<[rwgpuengine_data::ShapeDef]> {
 }
 
 /// An entity's sprite and label, standing at `anchor`.
+#[inline(never)]
 fn cards_of(e: &rwgpuengine_sim::Entity, cell: [i32; 2], anchor: [f32; 3], seq: u32, cards: &mut Vec<Card>) {
     {
         if let Some(s) = &e.sprite {

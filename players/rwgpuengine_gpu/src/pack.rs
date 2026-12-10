@@ -166,6 +166,8 @@ pub(crate) struct ModelMesh {
     /// The x and y of each upright line a corner of the model is on, from
     /// the instance's place: a corner's column is its place here.
     pub columns: Vec<[f32; 2]>,
+    /// True when baked with per-vertex skin codes (drawn by `vs_model_skinned`).
+    pub skinned: bool,
 }
 
 /// The models of a list as meshes, ready to upload. They do not depend on
@@ -191,22 +193,27 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
         for (k, solid) in baked.solids.iter().enumerate() {
             shape_of[solid.faces.start as usize..solid.faces.end as usize].fill(k);
         }
-        let mut mesh = ModelMesh::default();
-        let column: Vec<u16> = baked
-            .points
-            .iter()
-            .map(|p| {
-                let at = [p[0], p[1]];
-                let found = mesh.columns.iter().position(|c| c.map(f32::to_bits) == at.map(f32::to_bits));
-                found.unwrap_or_else(|| {
-                    mesh.columns.push(at);
-                    mesh.columns.len() - 1
-                }) as u16
-            })
-            .collect();
-        for level in [true, false] {
+        let skinned = model.skin_cell > 0.0 && !baked.skin.is_empty();
+        let mut mesh = ModelMesh { skinned, ..ModelMesh::default() };
+        let column: Vec<u16> = if skinned {
+            Vec::new()
+        } else {
+            baked
+                .points
+                .iter()
+                .map(|p| {
+                    let at = [p[0], p[1]];
+                    let found = mesh.columns.iter().position(|c| c.map(f32::to_bits) == at.map(f32::to_bits));
+                    found.unwrap_or_else(|| {
+                        mesh.columns.push(at);
+                        mesh.columns.len() - 1
+                    }) as u16
+                })
+                .collect()
+        };
+        if skinned {
             let start = (out.vertices.len() / MODEL_VERTEX_BYTES) as u32;
-            for (f, face) in baked.faces.iter().enumerate().filter(|(_, f)| f.level.is_some() == level) {
+            for (f, face) in baked.faces.iter().enumerate() {
                 let corners = &baked.corners[face.corners.start as usize..face.corners.end as usize];
                 let shape = &model.shapes[shape_of[f].min(model.shapes.len() - 1)];
                 let more = shape.more();
@@ -214,9 +221,8 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
                     for corner in [corners[0], corners[k], corners[k + 1]] {
                         f32s(&mut out.vertices, &baked.points[corner as usize]);
                         rgba(&mut out.vertices, face.color);
-                        let [low, high] = column[corner as usize].to_le_bytes();
-                        // A model's level faces have the rank of a box's top.
-                        out.vertices.extend_from_slice(&[u8::from(level), low, high, 0]);
+                        // Skinned vertices carry `(b0, b1, w1_lo, w1_hi)` in `extra`.
+                        out.vertices.extend_from_slice(&baked.skin[corner as usize].to_le_bytes());
                         f32s(&mut out.vertices, &face.normal.map(|v| v as f32));
                         rgba(&mut out.vertices, shape.color);
                         let [low, high] = glow_milli(more.glow).to_le_bytes();
@@ -224,11 +230,34 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
                     }
                 }
             }
-            let range = start..(out.vertices.len() / MODEL_VERTEX_BYTES) as u32;
-            if level {
-                mesh.levels = range;
-            } else {
-                mesh.sides = range;
+            mesh.sides = start..(out.vertices.len() / MODEL_VERTEX_BYTES) as u32;
+        } else {
+            for level in [true, false] {
+                let start = (out.vertices.len() / MODEL_VERTEX_BYTES) as u32;
+                for (f, face) in baked.faces.iter().enumerate().filter(|(_, f)| f.level.is_some() == level) {
+                    let corners = &baked.corners[face.corners.start as usize..face.corners.end as usize];
+                    let shape = &model.shapes[shape_of[f].min(model.shapes.len() - 1)];
+                    let more = shape.more();
+                    for k in 1..corners.len() - 1 {
+                        for corner in [corners[0], corners[k], corners[k + 1]] {
+                            f32s(&mut out.vertices, &baked.points[corner as usize]);
+                            rgba(&mut out.vertices, face.color);
+                            let [low, high] = column[corner as usize].to_le_bytes();
+                            // A model's level faces have the rank of a box's top.
+                            out.vertices.extend_from_slice(&[u8::from(level), low, high, 0]);
+                            f32s(&mut out.vertices, &face.normal.map(|v| v as f32));
+                            rgba(&mut out.vertices, shape.color);
+                            let [low, high] = glow_milli(more.glow).to_le_bytes();
+                            out.vertices.extend_from_slice(&[more.texture, u8::from(more.glass), low, high]);
+                        }
+                    }
+                }
+                let range = start..(out.vertices.len() / MODEL_VERTEX_BYTES) as u32;
+                if level {
+                    mesh.levels = range;
+                } else {
+                    mesh.sides = range;
+                }
             }
         }
         out.meshes.push(mesh);
@@ -287,34 +316,64 @@ pub(crate) fn chunk(mesh: &rwgpuengine_render::ChunkMesh) -> PackedChunk {
 #[derive(Debug, Default)]
 pub(crate) struct ModelInstances {
     pub bytes: Vec<u8>,
-    /// Each model that has instances, with their places in `bytes`.
+    /// Each unskinned model that has instances, with their places in `bytes`.
     pub runs: Vec<(u32, Range<u32>)>,
+    /// Each skinned model that has instances, with their places in `bytes`.
+    pub skinned_runs: Vec<(u32, Range<u32>)>,
     /// The index in the list of each instance in `bytes`, in that order.
     pub order: Vec<u32>,
-    /// Corner columns of all of them together.
+    /// Corner columns of all unskinned instances together.
     pub columns: u32,
 }
 
 pub(crate) fn model_instances(list: &[Instance], models: &Models) -> ModelInstances {
     let mut out = ModelInstances::default();
-    let mut found: Vec<(u32, u32)> = list
+    let mut found: Vec<(bool, u32, u32)> = list
         .iter()
         .enumerate()
         .filter_map(|(k, i)| match i.mesh {
-            Mesh::Model(m) if i.enabled => Some((m, k as u32)),
+            Mesh::Model(m) if i.enabled => {
+                let skinned = i.skin_base != u32::MAX && models.meshes[m as usize].skinned;
+                Some((skinned, m, k as u32))
+            }
             _ => None,
         })
         .collect();
-    // By model; the index keeps each model's in list order.
+    // Unskinned first, then skinned; within each, grouped by model in list order.
     found.sort_unstable();
-    for (n, (model, k)) in found.into_iter().enumerate() {
-        f32s(&mut out.bytes, &list[k as usize].pos);
-        out.bytes.extend_from_slice(&out.columns.to_le_bytes());
-        out.columns += models.meshes[model as usize].columns.len() as u32;
+    for (n, (skinned, model, k)) in found.into_iter().enumerate() {
+        let inst = &list[k as usize];
+        f32s(&mut out.bytes, &inst.pos);
+        if skinned {
+            out.bytes.extend_from_slice(&inst.skin_base.to_le_bytes());
+        } else {
+            out.bytes.extend_from_slice(&out.columns.to_le_bytes());
+            out.columns += models.meshes[model as usize].columns.len() as u32;
+        }
         out.order.push(k);
-        match out.runs.last_mut() {
+        let target = if skinned { &mut out.skinned_runs } else { &mut out.runs };
+        match target.last_mut() {
             Some((last, run)) if *last == model => run.end += 1,
-            _ => out.runs.push((model, n as u32..n as u32 + 1)),
+            _ => target.push((model, n as u32..n as u32 + 1)),
+        }
+    }
+    out
+}
+
+/// Pack flat per-instance skin bone transforms (3 `vec4<f32>` = 48 bytes per bone)
+/// for GPU storage buffers. Writes one identity bone when empty.
+pub(crate) fn skin_bones(bones: &[rwgpuengine_render::skin::BoneMat]) -> Vec<u8> {
+    if bones.is_empty() {
+        let mut out = Vec::with_capacity(48);
+        for row in &rwgpuengine_render::skin::BoneMat::IDENTITY.rows {
+            f32s(&mut out, row);
+        }
+        return out;
+    }
+    let mut out = Vec::with_capacity(bones.len() * 48);
+    for b in bones {
+        for row in &b.rows {
+            f32s(&mut out, row);
         }
     }
     out
@@ -800,6 +859,7 @@ mod tests {
             layer,
             seq: 1,
             texture: 0,
+            skin_base: u32::MAX,
         };
         let list = [
             inst(Mesh::Box, 255, true, 0),
@@ -841,6 +901,7 @@ mod tests {
             turn: 0,
             heading: None,
             pose: None,
+            skin_cell: 0.0,
         }
     }
 
@@ -855,7 +916,7 @@ mod tests {
             more: None,
             source: 0,
         };
-        Model { shapes: vec![shape].into(), footprint: [1, 1], turn: 0, heading: None, pose: None }
+        Model { shapes: vec![shape].into(), footprint: [1, 1], turn: 0, heading: None, pose: None, skin_cell: 0.0 }
     }
 
     #[test]
@@ -915,6 +976,7 @@ mod tests {
             layer: 0,
             seq: 1,
             texture: 0,
+            skin_base: u32::MAX,
         };
         let mut a_box = inst(0, [9.0, 9.0, 0.0], true);
         a_box.mesh = Mesh::Box;

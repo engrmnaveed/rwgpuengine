@@ -96,6 +96,62 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
     for node in root.array("expect").unwrap_or(&[]) {
         let Some(t) = node.as_table() else { continue };
         let line = src.locate(node.span.start).0;
+        if t.has("sound") || t.has("music") {
+            let sound_bounds = ["volume_min", "volume_max", "pitch_min", "pitch_max"];
+            if !t.has("sound") {
+                for key in sound_bounds {
+                    if t.has(key) {
+                        diags.push(
+                            Diagnostic::new(&codes::INVALID_VALUE, format!("`{key}` only applies with `sound`"))
+                                .at(&src, t.key_span(key, node.span)),
+                        );
+                    }
+                }
+            }
+            if let (Some(lo), Some(hi)) = (t.num("volume_min"), t.num("volume_max"))
+                && lo > hi
+            {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("`volume_min = {lo}` is more than `volume_max = {hi}`"),
+                    )
+                    .at(&src, t.value_span("volume_min", node.span)),
+                );
+            }
+            if let (Some(lo), Some(hi)) = (t.num("pitch_min"), t.num("pitch_max"))
+                && lo > hi
+            {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("`pitch_min = {lo}` is more than `pitch_max = {hi}`"),
+                    )
+                    .at(&src, t.value_span("pitch_min", node.span)),
+                );
+            }
+            if let Some(f) = t.int("frame")
+                && f as u64 > frames
+            {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("expect at frame {f} is after the last frame ({frames})"),
+                    )
+                    .at(&src, t.value_span("frame", node.span)),
+                );
+            }
+            expects.push(defs::decode_expect(t, node.span, line));
+            continue;
+        }
+        for key in ["volume_min", "volume_max", "pitch_min", "pitch_max"] {
+            if t.has(key) {
+                diags.push(
+                    Diagnostic::new(&codes::INVALID_VALUE, format!("`{key}` only applies with `sound`"))
+                        .at(&src, t.key_span(key, node.span)),
+                );
+            }
+        }
         if t.has("count") && !t.has("prefab") {
             diags.push(
                 Diagnostic::new(&codes::INVALID_VALUE, "`count` only applies with `prefab`")

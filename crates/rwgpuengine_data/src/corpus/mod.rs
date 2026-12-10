@@ -57,6 +57,7 @@ mod models;
 mod pins;
 mod place;
 mod shapes;
+mod sound;
 mod traffic;
 
 use base::*;
@@ -72,6 +73,7 @@ use models::*;
 use pins::*;
 use place::*;
 use shapes::*;
+use sound::*;
 use traffic::*;
 
 /// One file set of the corpus.
@@ -248,6 +250,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(body_cases());
     v.extend(district_cases());
     v.extend(traffic_cases());
+    v.extend(sound_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());

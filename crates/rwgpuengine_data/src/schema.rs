@@ -1700,6 +1700,23 @@ pub static EXPECT: Spec = Spec {
             None,
             "With `event`: maximum number of matching events. `at_most = 0` asserts it never happened.",
         ),
+        opt(
+            "sound",
+            Ty::Str,
+            None,
+            "Check the sound list at `frame` for a sound with this `name` (optionally filtered by `entity`, checked \
+             with `volume_min`/`volume_max`, `pitch_min`/`pitch_max` and `count`; ADR 0043).",
+        ),
+        opt("volume_min", Ty::Num { min: 0.0, max: 1.0 }, None, "With `sound`: minimum loudness (0..=1)."),
+        opt("volume_max", Ty::Num { min: 0.0, max: 1.0 }, None, "With `sound`: maximum loudness (0..=1)."),
+        opt("pitch_min", Ty::Num { min: 0.0, max: 16.0 }, None, "With `sound`: minimum pitch multiplier."),
+        opt("pitch_max", Ty::Num { min: 0.0, max: 16.0 }, None, "With `sound`: maximum pitch multiplier."),
+        opt(
+            "music",
+            Ty::Str,
+            None,
+            "Check the active background music track in the sound list at `frame` (empty string `\"\"` asserts none).",
+        ),
     ],
 };
 

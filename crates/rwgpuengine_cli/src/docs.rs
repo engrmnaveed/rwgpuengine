@@ -223,11 +223,23 @@ shape again reflected across the middle of the footprint, `repeat = 4` with `ste
 four times, and a `[[group]]` of shapes is placed by `group = "window"` on a `[[shape]]`, with its own `at`,
 `repeat` and `mirror`. Colors that change from copy to copy: `palettes = [["#c03030", "#202020"], ...]` beside
 the list, `paint = 0` on a shape (its place in the palette), and copies take the palettes in turn (or say
-`palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs
-from, a shape says `part = "leg_l"`, and `rwgpu shot --pose leg_l=30,leg_r=-30` shows them turned (the world
-does not change; nothing animates them yet). `glass = true` marks a material as glass; it is drawn as its
-color. `examples/model_catalog` in the engine's repository has a car, a house, a tree, a lamp and a person
-written this way.
+`palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs from, and a shape says
+`part = "leg_l"`. In an `open-world` project (`look`), a model with a multi-part `parent` hierarchy is skinned
+automatically: baked once per palette with smooth 2-bone joint weights (12 cm blend radius), animated smoothly as a
+walking pedestrian swings its limbs (driven by `[traffic]`, `Body::stride`, or a numeric `walk_phase` prop), and
+posed explicitly with `rwgpu shot --pose leg_l=30,leg_r=-30` (both renderers evaluate the same skinning and animated
+shadows). Models without a parent chain keep rigid `[[part]]` posing for `--pose`. `glass = true` marks a material
+as glass; it is drawn as its color. `examples/model_catalog` and `examples/district/prefabs/walker.toml` show
+models and skinned people written this way.
+
+**Sound list (an open world and game code).** Beside the render list, every step produces a deterministic
+`SoundList` (`sounds`, each with `name`, `volume`, `pitch`, optional world `at`, `entity` and `looping`, plus
+optional `music`). Driving cars (`body` + `drive`) emit a looping `"engine"` sound whose pitch rises with speed,
+new collisions (`>= 0.5 m/s`) emit a one-step `"hit"` sound, and game code can add sounds or music via
+`world.play_sound`, `world.loop_sound` and `world.set_music`. Inspect the list at any frame with
+`rwgpu inspect --sounds`, assert it in playtests with `[[expect]] sound = "engine"` (`volume_min`/`volume_max`,
+`pitch_min`/`pitch_max`, `count`/`count_min`/`count_max`) or `[[expect]] music = "night"`, and hear it live in
+browsers through the web players' built-in Web Audio synthesizer.
 
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
 "open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early
@@ -744,7 +756,9 @@ each at a named place of the step. The project is then also a Rust crate, in the
   keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
   quarter_turns)`, `spawn(prefab, cell)` (placement rules, as a `spawn` action), `spawn_unchecked(prefab,
   cell)` (no rules: a walker on a road), `emit(id, signal)` (for `[[connect]]`), `say(id, word)` and
-  `say_with(id, other, word, detail)` (a `custom` event: `[[expect]] event = "custom", signal = "WORD"`).
+  `say_with(id, other, word, detail)` (a `custom` event: `[[expect]] event = "custom", signal = "WORD"`),
+  `play_sound(id, name, volume, pitch)` (one-step sound in the sound list), `loop_sound(id, name, volume, pitch)`
+  (looping sound for this step), and `set_music(Option<&str>)` / `music()` (background music track name).
   Prefabs the code spawns are named on the game: `Game::new(..).spawns(&["person"])`.
 - **The road network** is the cells of the prefabs `Game::roads` names, from the cell index: `toward(from,
   goal)` is the next cell of a shortest way (`Way::Next`), `Way::Here` on a goal cell, `Way::NoWay`, or
@@ -936,7 +950,7 @@ game code moves (`at`, `heading`). See the Recipes.
 | **Several independently controlled characters** (two players, co-op, switching characters, two people standing on plates at once) | Every enabled `mover` responds to the same input, so they move together. Use one mover; other characters are patrols or wanderers. Holding several plates at once is supported without characters: push crates onto them (`pushable`). |
 | **Pulling, lifting, or pushing several crates in a row** | A mover pushes one `pushable` one cell; a crate with another crate behind it does not move (reason `push`). |
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
-| **Image sprites, meshes, audio, animation** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `loft`, at any `angle`), grouped, mirrored and repeated, painted per copy from `palettes`, with `[[part]]`s that `rwgpu shot --pose` turns (shown, not animated); flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
+| **Image sprites, meshes from files, recorded audio files** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `loft`, at any `angle`), grouped, mirrored and repeated, painted per copy from `palettes`, with `[[part]]` + `parent` skeletal skinning for walking people (`rwgpu shot --pose` for explicit poses); procedural sounds and music via the `SoundList` (`inspect --sounds`, `[[expect]] sound`/`music`, Web Audio in browsers); flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
 | **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. Game code does the same: `enable(id, false)`, then `spawn` the other look's prefab on its cell (a new entity, without the old one's name). |
 | **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"); with a `body`, game code says where its driver wants to go and the physics moves it (see "Bodies"). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
 | **Jumps, slopes, things that tumble, stack or hang from joints** (a ramp to jump, a crate that topples, a car on a hill) | Bodies move on level ground (`body`, see "Bodies"): they drive, walk, collide and slide, and nothing leaves the ground or turns over. Fake a jump in game code with `put_at` and a shape's height, or keep the ground level and say so in the game. |

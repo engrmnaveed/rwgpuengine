@@ -1,0 +1,90 @@
+# Skinned walking pedestrians in Lantern Quarter (ADR 0043, piece N6):
+# 13-bone skinned traffic pedestrians on the pavements, plus foreground walkers
+# at distinct stride phases showing swinging legs, bent knees, arms and shadows.
+
+[scene]
+name = "walk"
+doc = "Skinned 13-bone people walking with swinging limbs along Lantern Quarter's pavements."
+
+[look]
+hour = 15
+minutes_per_second = 0
+ao = true
+clouds = 0.45
+bloom = 0.22
+
+[camera]
+view = "perspective"
+center = [180.5, 146.5]
+turn = 115
+zoom = 1.45
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Quay Road",
+  "Lantern Street",
+  "Harbour Walk",
+  "Mill Lane",
+  "Clock Row",
+  "Bell Avenue",
+]
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 2]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [3, 2]
+to = [3, 2]
+
+[traffic]
+cars = 120
+people = 300
+person_prefab = "walker"
+green_seconds = 10.0
+speed = 9.0
+walk_speed = 1.4
+seed = 19
+
+# Three foreground walkers at distinct stride phases along the pavement.
+[[entity]]
+name = "walker_a"
+prefab = "walker"
+at = [178.5, 146.5, 0.14]
+heading = 0
+palette = 0
+props = { walk_phase = 0.25 }
+
+[[entity]]
+name = "walker_b"
+prefab = "walker"
+at = [180.5, 146.5, 0.14]
+heading = 0
+palette = 1
+props = { walk_phase = 0.5 }
+
+[[entity]]
+name = "walker_c"
+prefab = "walker"
+at = [182.5, 146.5, 0.14]
+heading = 180
+palette = 3
+props = { walk_phase = 0.75 }

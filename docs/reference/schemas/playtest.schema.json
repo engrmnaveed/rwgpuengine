@@ -207,6 +207,38 @@
             "minimum": 0,
             "maximum": 1000000,
             "description": "With `event`: maximum number of matching events. `at_most = 0` asserts it never happened."
+          },
+          "sound": {
+            "type": "string",
+            "description": "Check the sound list at `frame` for a sound with this `name` (optionally filtered by `entity`, checked with `volume_min`/`volume_max`, `pitch_min`/`pitch_max` and `count`; ADR 0043)."
+          },
+          "volume_min": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "With `sound`: minimum loudness (0..=1)."
+          },
+          "volume_max": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "With `sound`: maximum loudness (0..=1)."
+          },
+          "pitch_min": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 16.0,
+            "description": "With `sound`: minimum pitch multiplier."
+          },
+          "pitch_max": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 16.0,
+            "description": "With `sound`: maximum pitch multiplier."
+          },
+          "music": {
+            "type": "string",
+            "description": "Check the active background music track in the sound list at `frame` (empty string `\"\"` asserts none)."
           }
         },
         "additionalProperties": false

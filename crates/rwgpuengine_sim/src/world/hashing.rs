@@ -25,6 +25,10 @@ impl World {
         if self.cell != 1.0 {
             h.u8(0xA2).f64(self.cell);
         }
+        // Active background music track (only when set; older scenes keep their hashes).
+        if let Some(m) = &self.music {
+            h.u8(0xA7).str(m);
+        }
         // The district plan and derived counts (only in scenes with `[district]`).
         #[cfg(feature = "district")]
         if let Some(d) = &self.district {

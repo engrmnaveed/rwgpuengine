@@ -100,6 +100,7 @@ struct Args {
     random: u64,
     district_bench: bool,
     look_parts_bench: bool,
+    skin_bench: bool,
     out: PathBuf,
     web_frames: Option<PathBuf>,
 }
@@ -125,6 +126,7 @@ fn args() -> Result<Args, String> {
         random: 0,
         district_bench: false,
         look_parts_bench: false,
+        skin_bench: false,
         out: root().join("target/gpu-check"),
         web_frames: None,
     };
@@ -147,6 +149,7 @@ fn args() -> Result<Args, String> {
             "--random" => a.random = value("--random")?.parse().map_err(|e| format!("--random: {e}"))?,
             "--district-bench" => a.district_bench = true,
             "--look-parts-bench" => a.look_parts_bench = true,
+            "--skin-bench" => a.skin_bench = true,
             "--web-frames" => a.web_frames = Some(PathBuf::from(value("--web-frames")?)),
             "--look-limits" => {
                 let v = value("--look-limits")?;
@@ -595,6 +598,9 @@ fn run() -> Result<bool, String> {
     }
     if a.look_parts_bench {
         return look_parts_bench(&gpu);
+    }
+    if a.skin_bench {
+        return skin_bench(&gpu);
     }
     // The macOS runner's fault (ADR 0037): which kinds of draw this adapter draws right.
     println!("{}", probe::draws(&gpu.device, &gpu.queue));
@@ -1316,4 +1322,79 @@ fn look_parts_bench(gpu: &Gpu) -> Result<bool, String> {
         if n5_ok { "PASS" } else { "CHECK" }
     );
     Ok(ok && n5_ok)
+}
+
+/// N6 benchmark (ADR 0043): posing 100 and 1,000 skinned 13-bone people on CPU
+/// (study order of cost: 0.19 ms for 1,000) and drawing them at 1920 x 1080 on GPU.
+fn skin_bench(gpu: &Gpu) -> Result<bool, String> {
+    use rwgpuengine_data::Vfs;
+    use rwgpuengine_render::skin::{Skeleton, pose_walk_into};
+    use rwgpuengine_runtime::{Session, SessionConfig};
+    let dir = root().join("examples/district");
+    let vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let cfg = SessionConfig { script: Some("tests/walk.toml".into()), ..Default::default() };
+    let mut s = Session::load(&vfs, &cfg, rwgpuengine_runtime::Game::data_only()).map_err(|d| format!("{d:?}"))?;
+    s.run_to(20);
+    let mut base = s.render_list(false);
+    base.view.width = 1920;
+    base.view.height = 1080;
+    let walker_slot = base.models.iter().position(|m| m.skin_cell > 0.0).ok_or("no skinned model in walk.toml")?;
+    let skel = Skeleton::from_shapes(&base.models[walker_slot].shapes, base.models[walker_slot].footprint)
+        .ok_or("no skeleton in walker model")?;
+    println!("\n=== N6 Skinned People Benchmark (13-bone skeleton, 1920 x 1080) ===");
+    println!(
+        "{:<10} {:>12} {:>14} {:>16} {:>16}",
+        "people", "pose CPU ms", "bones bytes", "GPU static ms", "GPU upload ms"
+    );
+    let mut pose_1000_ms = 0.0f64;
+    for count in [100usize, 1_000usize] {
+        let mut bones = Vec::with_capacity(count * skel.len());
+        let (pose_ms, _) = timed(200, 2_000.0, || {
+            bones.clear();
+            for k in 0..count {
+                let phase = (k as f64 * 0.037) % 1.0;
+                let heading = (k as f64 * 29.0) % 360.0;
+                pose_walk_into(&skel, phase, heading, &mut bones);
+            }
+        });
+        if count == 1_000 {
+            pose_1000_ms = pose_ms;
+        }
+        let mut list = base.clone();
+        // Replace skinned instances with `count` people around the camera center in a tight grid.
+        let template_inst = *list.instances.iter().find(|i| i.skin_base != u32::MAX).ok_or("no skinned instance")?;
+        list.instances.retain(|i| i.skin_base == u32::MAX);
+        list.skin_bones.clear();
+        let cols = (count as f64).sqrt().ceil() as usize;
+        for k in 0..count {
+            let gx = (k % cols) as f32 - cols as f32 * 0.5;
+            let gy = (k / cols) as f32 - cols as f32 * 0.5;
+            let sb = pose_walk_into(&skel, (k as f64 * 0.037) % 1.0, (k as f64 * 29.0) % 360.0, &mut list.skin_bones);
+            let mut inst = template_inst;
+            inst.pos = [base.camera.center[0] + gx * 1.4, base.camera.center[1] + gy * 1.4, 0.14];
+            inst.skin_base = sb;
+            inst.seq += k as u32 + 1;
+            list.instances.push(inst);
+        }
+        let bones_bytes = list.skin_bones.len() * 48;
+        let mut r = Renderer::new(&gpu.device, Options::default());
+        timed(5, 1_000.0, || draw_and_wait(gpu, &mut r, &list));
+        let (static_ms, _) = timed(40, 2_000.0, || draw_and_wait(gpu, &mut r, &list));
+        let mut step = 0u64;
+        let (upload_ms, _) = timed(40, 2_000.0, || {
+            step += 1;
+            list.skin_bones.clear();
+            let off = step as f64 * 0.02;
+            for k in 0..count {
+                pose_walk_into(&skel, (k as f64 * 0.037 + off) % 1.0, (k as f64 * 29.0) % 360.0, &mut list.skin_bones);
+            }
+            draw_and_wait(gpu, &mut r, &list);
+        });
+        println!("{count:<10} {:>12.4} {:>14} {:>16.3} {:>16.3}", pose_ms, bones_bytes, static_ms, upload_ms);
+    }
+    println!(
+        "\nN6 1,000 skinned people posed in {pose_1000_ms:.4} ms (study order: 0.19 ms) -> {}",
+        if pose_1000_ms <= 0.5 { "PASS" } else { "CHECK" }
+    );
+    Ok(pose_1000_ms <= 0.5)
 }

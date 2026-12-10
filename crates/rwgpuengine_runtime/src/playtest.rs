@@ -132,6 +132,66 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
         format!("see what happened: `{cmd}`")
     };
 
+    if exp.sound.is_some() || exp.music.is_some() {
+        let sl = session.sound_list();
+        if let Some(want_music) = &exp.music {
+            let got = sl.music.as_deref().unwrap_or("");
+            if got != want_music.as_str() {
+                return Some(
+                    Diagnostic::new(
+                        &codes::EXPECT_FAILED,
+                        format!("expected music '{want_music}' at frame {frame}, found '{got}'"),
+                    )
+                    .at(&def.src, exp.span)
+                    .hint(format!("see sounds: `rwgpu inspect --input {} --frame {frame} --sounds`", def.path)),
+                );
+            }
+        }
+        if let Some(sound_name) = &exp.sound {
+            let entity_id = exp.entity.as_ref().and_then(|n| world.find(n));
+            let matching: Vec<_> = sl
+                .sounds
+                .iter()
+                .filter(|s| s.name == *sound_name)
+                .filter(|s| {
+                    exp.entity.as_ref().is_none_or(|en| {
+                        entity_id.is_some_and(|id| s.entity == Some(id))
+                            || s.entity_name.as_deref() == Some(en.as_str())
+                    })
+                })
+                .filter(|s| exp.volume_min.is_none_or(|lo| f64::from(s.volume) >= lo))
+                .filter(|s| exp.volume_max.is_none_or(|hi| f64::from(s.volume) <= hi))
+                .filter(|s| exp.pitch_min.is_none_or(|lo| f64::from(s.pitch) >= lo))
+                .filter(|s| exp.pitch_max.is_none_or(|hi| f64::from(s.pitch) <= hi))
+                .collect();
+            let n = matching.len() as u64;
+            let held = match exp.count {
+                Some(want) => n == want,
+                None => n >= 1,
+            };
+            if !held {
+                let want = match exp.count {
+                    Some(c) => format!("{c}"),
+                    None => "at least 1".to_string(),
+                };
+                let mut d = Diagnostic::new(
+                    &codes::EXPECT_FAILED,
+                    format!("expected {want} sound `{sound_name}` matching filters at frame {frame}, found {n}"),
+                )
+                .at(&def.src, exp.span)
+                .hint(format!("see sounds: `rwgpu inspect --input {} --frame {frame} --sounds`", def.path));
+                for s in sl.sounds.iter().take(4) {
+                    d = d.note(format!(
+                        "sound `{}` entity={:?} vol={:.3} pitch={:.3}",
+                        s.name, s.entity_name, s.volume, s.pitch
+                    ));
+                }
+                return Some(d);
+            }
+        }
+        return None;
+    }
+
     if let Some(kind) = &exp.event {
         let kind = EventKind::parse(kind)?;
         let id = exp.entity.as_ref().and_then(|n| world.find(n));

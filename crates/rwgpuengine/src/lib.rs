@@ -47,7 +47,9 @@ pub use rwgpuengine_data::{Action, PropValue};
 pub use rwgpuengine_runtime::Session;
 pub use rwgpuengine_sim::code::{Game, Phase, Roads, Step, System};
 pub use rwgpuengine_sim::world::{Body, Free};
-pub use rwgpuengine_sim::{ActionSet, Entity, EntityId, EventKind, InputFrame, Refusal, Tap, Way, World};
+pub use rwgpuengine_sim::{
+    ActionSet, Entity, EntityId, EventKind, InputFrame, Refusal, SoundItem, SoundList, Tap, Way, World,
+};
 
 /// The game's own command: the engine's whole command line (`rwgpu`) with
 /// the game's systems in every session. Call it from `main`.
