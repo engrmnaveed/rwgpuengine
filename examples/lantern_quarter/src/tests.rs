@@ -29,26 +29,11 @@ fn quarter_loads_with_expected_district_and_job0() {
     let marker = s.world.find("marker").unwrap();
     let c_at = s.world.get(courier).unwrap().free.unwrap().at;
     let m_at = s.world.get(marker).unwrap().free.unwrap().at;
-    eprintln!(
-        "quarter: {lot_count} buildings, courier=({:.2},{:.2}), job0_pickup=({:.2},{:.2}), job_text={:?}",
-        c_at[0],
-        c_at[1],
-        m_at[0],
-        m_at[1],
-        s.world.get(courier).unwrap().props.get("job_text")
-    );
-    // Also print job 0 dropoff door coordinates.
+    assert!(c_at[1] < m_at[1], "job 0 pickup door should lie north of depot: courier={c_at:?}, marker={m_at:?}");
     let d = s.world.district.as_ref().unwrap();
     let south_depot: Vec<_> = d.lots.iter().filter(|l| l.block == [2, 0] && l.facing == 0).collect();
-    let pick_lot = south_depot[south_depot.len() / 2];
-    let drop_lot = south_depot[(south_depot.len() / 2 + 2).min(south_depot.len() - 1)];
-    eprintln!(
-        "job0 pick_door=({:.2},{:.2}), drop_door=({:.2},{:.2})",
-        pick_lot.door[0],
-        pick_lot.door[1] - 0.8,
-        drop_lot.door[0],
-        drop_lot.door[1] - 0.8
-    );
+    assert!(south_depot.len() >= 4, "block (2,0) must have south-facing street doors");
+    assert_eq!(lot_count, d.lots.len());
     assert_eq!(s.world.music(), Some("night_harbour"));
 }
 

@@ -85,9 +85,6 @@ pub fn river_town_list(root: &Path) -> Result<RenderList, String> {
     Ok(s.render_list(false))
 }
 
-/// The open world's reference game (the street, until the district of piece
-/// E7.5) at 1920 x 1080, at noon and at night: its frames are the template's
-/// GPU budget (Q30).
 /// Lantern Quarter (the open world's reference game, ADR 0044) at 1920 x 1080,
 /// by day (14:00) and at night (02:00), with all 6x5 district blocks, 120 cars
 /// and 300 skinned pedestrians active: what `look_gpu_frame_us` and
@@ -107,21 +104,6 @@ pub fn lantern_quarter_lists(root: &Path) -> Result<Vec<(&'static str, RenderLis
     }
     s.run_to(192);
     Ok(vec![("day", day), ("night", s.render_list(false))])
-}
-
-/// The open world's street (`examples/street`) at 1920 x 1080, at noon and at
-/// night (ADR 0037).
-#[allow(dead_code)]
-pub fn street_lists(root: &Path) -> Result<Vec<(&'static str, RenderList)>, String> {
-    let dir = root.join("examples/street");
-    let mut vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let project = vfs.get("rwgpu.toml").ok_or("examples/street: no rwgpu.toml")?;
-    let big = project.replace("width = 960", "width = 1920").replace("height = 540", "height = 1080");
-    vfs.insert("rwgpu.toml", big);
-    let mut s = session(&vfs, None)?;
-    let noon = s.render_list(false);
-    s.run_to(600);
-    Ok(vec![("noon", noon), ("night", s.render_list(false))])
 }
 
 /// The generated town of shapes (`xtask/src/town.rs`): `buildings` copies of

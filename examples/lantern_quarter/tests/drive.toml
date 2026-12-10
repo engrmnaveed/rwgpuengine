@@ -34,7 +34,7 @@ frame = 270
 hold = "down"
 for = 60
 
-# Drive north toward depot_lamp (at [277, 36]) and angle gently east (~80 deg) into it on purpose.
+# Drive north toward depot_lamp (at [277, 32]) and angle gently east (~80 deg) into it on purpose.
 [[input]]
 frame = 345
 hold = "up"

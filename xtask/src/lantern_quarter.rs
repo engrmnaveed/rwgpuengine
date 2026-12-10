@@ -1,8 +1,8 @@
 //! The finished Lantern Quarter, measured as its spec asks
 //! (docs/games/lantern-quarter.md, "Done when", ADR 0044):
-//! - loading from files to the first frame (`open_world_load_ms`, <= 1,000 ms),
+//! - loading from files to the first frame (`lantern_quarter_load_ms`, <= 1,000 ms),
 //! - one simulation step of the whole 6x5 district with 120 cars, 300 skinned
-//!   people and Lantern Quarter's five Rust systems (`open_world_step_us`, <= 500 us),
+//!   people and Lantern Quarter's five Rust systems (`lantern_quarter_step_us`, <= 500 us),
 //! - a CPU reference frame at 1920 x 1080, slower of day (14:00) and night (02:00)
 //!   (`look_frame_ms`, <= 1,000 ms).
 //!

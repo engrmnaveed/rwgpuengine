@@ -66,7 +66,7 @@ six playtests (`walk`, `drive`, `deliver`, `night`, `streets`, `shift`) and the 
 
 | budget / check | measured on Lantern Quarter | limit |
 |---|---:|---:|
-| Files -> first frame (`lantern_quarter_load_ms`) | 62 ms (219–248 ms in Chrome) | 1,000 ms |
+| Files -> first frame (`lantern_quarter_load_ms`) | 54 ms (219–248 ms in Chrome) | 1,000 ms |
 | Simulation step (`lantern_quarter_step_us`) | 6 µs (0.006 ms) | 500 µs |
 | CPU reference frame 1920 × 1080 (`look_frame_ms`) | 262 ms day / 304 ms night | 1,000 ms |
 | Native GPU frame 1920 × 1080 (`look_gpu_frame_us`) | 3.189 ms day / 3.468 ms night | 4.000 ms |

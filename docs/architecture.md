@@ -65,9 +65,9 @@ its own gate, `cargo xtask gpu` ([ADR 0021](decisions/0021-wgpu-renderer-held-to
  │                  wasm32, the web player on a │────► rwgpuengine_runtime (Session::step, render_list,
  │                  canvas. The clock, keys and │                           move_camera, Presenter)
  │                  taps; steps the Session     │
- │ river_town_player River Town's native player │────► rwgpuengine_player  (main_with_game, web::use_game)
- │                  and web player: the engine's │────► river_town          (its game code, examples/river_town)
- │                  players with its game code   │
+ │ river_town_player,   Reference games' native  │────► rwgpuengine_player  (main_with_game, web::use_game)
+ │ lantern_quarter_     and web players: engine  │────► river_town /        (game code in examples/)
+ │ player               players with game code   │      lantern_quarter
  │ gpu_check        draws every reference scene │────► rwgpuengine_runtime (sessions of the example games)
  │                  with both renderers and     │────► rwgpuengine_render  (the reference picture, owners)
  │                  compares the pictures;      │
@@ -122,8 +122,8 @@ Every command is a **pure function of (files, input script, seed, frame)**. `sho
 ## The file model
 
 - `rwgpu.toml` marks the project root (found by walking up, like Cargo.toml).
-- `scenes/*.toml`: `[scene]`, `[camera]`, `[ground]` (a size or a terrain `map`), `[[terrain]]`, `[look]` and
-  `[district]` (`[[zone]]`, `[[point]]`, `[[road]]`, open-world only), `[[entity]]`, `[[connect]]`.
+- `scenes/*.toml`: `[scene]`, `[camera]`, `[ground]` (a size or a terrain `map`), `[[terrain]]`, `[look]`,
+  `[district]` (`[[zone]]`, `[[point]]`, `[[road]]`), and `[traffic]` (open-world only), `[[entity]]`, `[[connect]]`.
 - `prefabs/<name>.toml`: an entity template; entity keys override it, component tables merge key by key.
   A `[[shape]]` list (what a building is drawn with) is taken whole: an entity's own list replaces its
   prefab's, and every copy of a prefab shares the prefab's one list (one for each of its palettes). The
