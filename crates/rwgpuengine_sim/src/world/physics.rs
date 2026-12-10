@@ -627,51 +627,42 @@ impl World {
         true
     }
 
-    /// Hand traffic car `car_id` over from its lane to ADR 0038 physics on contact with `striker`.
+    /// Reuse an existing handed-over traffic entity or create a new one,
+    /// keeping `self.index` and `self.drivers` in sync.
     #[cfg(feature = "district")]
-    #[inline(never)]
-    fn handover_traffic_car(
+    #[allow(clippy::too_many_arguments)]
+    fn upsert_traffic_entity(
         &mut self,
-        striker: EntityId,
-        car_id: u32,
-        district: &super::district::DistrictWorld,
-        n: [f64; 2],
-        depth: f64,
-    ) {
-        if self.entities.len() >= self.max_entities {
-            return;
-        }
-        let (old_lane, s, v, shape_idx, car_fp) = {
-            let t = self.traffic.as_ref().unwrap();
-            let c = t.cars[car_id as usize];
-            if c.handed_over.is_some() {
-                return;
-            }
-            let si = t.car_shapes[usize::from(c.palette) % t.car_shapes.len()];
-            (c.lane, c.s, c.v, si, t.car_footprint)
-        };
-        let lane = &district.lanes[old_lane as usize];
-        let pos = lane.point_at(s);
-        let new_id = self.entities.len() as EntityId;
-        let name = format!("traffic_car_{car_id}");
-        let body_def = rwgpuengine_data::BodyDef { length: Some(4.4), width: Some(1.8), mass: 1200.0, bounce: 0.2 };
-        let drive_def = rwgpuengine_data::DriveDef {
-            power: 0.0,
-            brake: 14.0,
-            top: 20.0,
-            reverse: 6.0,
-            steer: 0.0,
-            grip: 0.85,
-            drag: 1.5,
-        };
+        name: &str,
+        prefab: Option<String>,
+        footprint: [i32; 2],
+        shape_idx: u32,
+        free: super::Free,
+        body: super::Body,
+    ) -> Option<EntityId> {
         let cell = self.cell;
+        let pos = [(free.at[0] / cell) as f32, (free.at[1] / cell) as f32, (free.at[2] / cell) as f32];
+        if let Some(&eid) = self.names.get(name) {
+            if let Some(e) = self.entities.0.get_mut(eid as usize) {
+                e.enabled = true;
+                e.pos = pos;
+                e.free = Some(free);
+                e.body = Some(Box::new(body));
+            }
+            self.resync(eid);
+            return Some(eid);
+        }
+        if self.entities.len() >= self.max_entities {
+            return None;
+        }
+        let new_id = self.entities.len() as EntityId;
         let entity = super::Entity {
             id: new_id,
-            name: Some(name.clone()),
-            prefab: self.traffic.as_ref().and_then(|t| t.def.car_prefab.clone()),
+            name: Some(name.to_string()),
+            prefab,
             enabled: true,
-            pos: [(pos[0] / cell) as f32, (pos[1] / cell) as f32, 0.0],
-            footprint: car_fp,
+            pos,
+            footprint,
             turn: 0,
             solid: false,
             pushable: false,
@@ -688,20 +679,66 @@ impl World {
             counts: Vec::new(),
             allow: vec!["W0301".into(), "W0303".into()],
             shapes: Some(shape_idx),
-            free: Some(super::Free { at: [pos[0], pos[1], 0.0], heading: lane.heading, radius: 0.25 }),
-            body: Some(Box::new(super::Body {
+            free: Some(free),
+            body: Some(Box::new(body)),
+        };
+        self.entities.0.push(entity);
+        self.names.insert(name.to_string(), new_id);
+        self.register_driver(new_id);
+        let entered = self.entities.0[new_id as usize].clone();
+        self.index.enter(&entered);
+        Some(new_id)
+    }
+
+    /// Hand traffic car `car_id` over from its lane to ADR 0038 physics on contact with `striker`.
+    #[cfg(feature = "district")]
+    #[inline(never)]
+    fn handover_traffic_car(
+        &mut self,
+        striker: EntityId,
+        car_id: u32,
+        district: &super::district::DistrictWorld,
+        n: [f64; 2],
+        depth: f64,
+    ) {
+        let (old_lane, s, v, shape_idx, car_fp, prefab) = {
+            let t = self.traffic.as_ref().unwrap();
+            let c = t.cars[car_id as usize];
+            if c.handed_over.is_some() {
+                return;
+            }
+            let si = t.car_shapes[usize::from(c.palette) % t.car_shapes.len()];
+            (c.lane, c.s, c.v, si, t.car_footprint, t.def.car_prefab.clone())
+        };
+        let lane = &district.lanes[old_lane as usize];
+        let pos = lane.point_at(s);
+        let name = format!("traffic_car_{car_id}");
+        let body_def = rwgpuengine_data::BodyDef { length: Some(4.4), width: Some(1.8), mass: 1200.0, bounce: 0.2 };
+        let drive_def = rwgpuengine_data::DriveDef {
+            power: 0.0,
+            brake: 14.0,
+            top: 20.0,
+            reverse: 6.0,
+            steer: 0.0,
+            grip: 0.85,
+            drag: 1.5,
+        };
+        let Some(new_id) = self.upsert_traffic_entity(
+            &name,
+            prefab,
+            car_fp,
+            shape_idx,
+            super::Free { at: [pos[0], pos[1], 0.0], heading: lane.heading, radius: 0.25 },
+            super::Body {
                 def: body_def,
                 drive: Some(drive_def),
                 velocity: [lane.dir[0] * v, lane.dir[1] * v],
                 wish: [0.0, 0.0],
                 stride: 0.0,
-            })),
+            },
+        ) else {
+            return;
         };
-        self.entities.0.push(entity);
-        self.names.insert(name.clone(), new_id);
-        self.register_driver(new_id);
-        let entered = self.entities.0[new_id as usize].clone();
-        self.index.enter(&entered);
         self.traffic.as_mut().unwrap().detach_car(car_id, new_id);
         // Apply ADR 0038 impulse and push both apart.
         self.push_pair(striker, new_id, n, depth);
@@ -727,66 +764,36 @@ impl World {
         n: [f64; 2],
         depth: f64,
     ) {
-        if self.entities.len() >= self.max_entities {
-            return;
-        }
-        let (old_lane, s, v, walk_phase, shape_idx, person_fp) = {
+        let (old_lane, s, v, walk_phase, shape_idx, person_fp, prefab) = {
             let t = self.traffic.as_ref().unwrap();
             let p = t.people[person_id as usize];
             if p.handed_over.is_some() {
                 return;
             }
             let si = t.person_shapes[usize::from(p.palette) % t.person_shapes.len()];
-            (p.lane, p.s, p.v, p.walk_phase, si, t.person_footprint)
+            (p.lane, p.s, p.v, p.walk_phase, si, t.person_footprint, t.def.person_prefab.clone())
         };
         let lane = &district.lanes[old_lane as usize];
         let pos = lane.pavement_point_at(s);
         let z = rwgpuengine_data::district::KERB;
-        let new_id = self.entities.len() as EntityId;
         let name = format!("traffic_person_{person_id}");
         let body_def = rwgpuengine_data::BodyDef { length: None, width: None, mass: 75.0, bounce: 0.1 };
-        let cell = self.cell;
-        let entity = super::Entity {
-            id: new_id,
-            name: Some(name.clone()),
-            prefab: self.traffic.as_ref().and_then(|t| t.def.person_prefab.clone()),
-            enabled: true,
-            pos: [(pos[0] / cell) as f32, (pos[1] / cell) as f32, (z / cell) as f32],
-            footprint: person_fp,
-            turn: 0,
-            solid: false,
-            pushable: false,
-            tile: None,
-            block: None,
-            sprite: None,
-            mover: None,
-            patrol: None,
-            wander: None,
-            trigger: None,
-            label: None,
-            screen_pos: None,
-            props: std::collections::BTreeMap::new(),
-            counts: Vec::new(),
-            allow: vec!["W0301".into(), "W0303".into()],
-            shapes: Some(shape_idx),
-            free: Some(super::Free {
-                at: [pos[0], pos[1], z],
-                heading: lane.heading,
-                radius: super::traffic::PERSON_RADIUS,
-            }),
-            body: Some(Box::new(super::Body {
+        let Some(new_id) = self.upsert_traffic_entity(
+            &name,
+            prefab,
+            person_fp,
+            shape_idx,
+            super::Free { at: [pos[0], pos[1], z], heading: lane.heading, radius: super::traffic::PERSON_RADIUS },
+            super::Body {
                 def: body_def,
                 drive: None,
                 velocity: [lane.dir[0] * v, lane.dir[1] * v],
                 wish: [0.0, 0.0],
                 stride: walk_phase,
-            })),
+            },
+        ) else {
+            return;
         };
-        self.entities.0.push(entity);
-        self.names.insert(name.clone(), new_id);
-        self.register_driver(new_id);
-        let entered = self.entities.0[new_id as usize].clone();
-        self.index.enter(&entered);
         self.traffic.as_mut().unwrap().detach_person(person_id, new_id);
         self.push_pair(striker, new_id, n, depth);
         // Cap striker's speed to walking pace (<= 2 m/s) while nudging a person (L2).

@@ -386,3 +386,110 @@ heading = {h:.3}
     assert_eq!(audit.overlapping, 0);
     assert_eq!(audit.red_light_entries, 0);
 }
+
+#[test]
+fn handed_over_car_and_person_return_to_clear_lanes() {
+    // 1. Hand over a traffic car via head-on collision, then stop the player car and wait:
+    //    the traffic car settles and rejoins a clear lane automatically, disabling its body.
+    let probe = load_world(&traffic_scene([6, 5], 120, 120, ""), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let target = probe.traffic.as_ref().unwrap().cars[0];
+    let lane = &dw.lanes[target.lane as usize];
+    let ahead_s = (target.s + 10.0).min(lane.length - 4.0);
+    let p = lane.point_at(ahead_s);
+    let player_toml = format!(
+        "[[entity]]\nname = \"player_car\"\nprefab = \"player_car\"\nat = [{:.3}, {:.3}]\nheading = {:.3}\n",
+        p[0],
+        p[1],
+        (lane.heading + 180.0) % 360.0,
+    );
+    let mut world = load_world(&traffic_scene([6, 5], 120, 120, &player_toml), 7);
+    world.check_against_scans(true);
+    let mut driver = StraightDrive { throttle: 1.0 };
+    let empty = InputFrame::default();
+    let mut car_eid = None;
+    for _ in 0..180 {
+        world.tick(&empty, &mut driver);
+        if let Some(eid) = world.traffic.as_ref().unwrap().cars[0].handed_over {
+            car_eid = Some(eid);
+            break;
+        }
+    }
+    let car_eid = car_eid.expect("head-on player car should hand over traffic_car_0");
+    // Coast to a stop and wait for traffic_car_0 to settle and return to a clear lane.
+    driver.throttle = 0.0;
+    for _ in 0..420 {
+        world.tick(&empty, &mut driver);
+    }
+    let t = world.traffic.as_ref().unwrap();
+    assert!(t.cars[0].handed_over.is_none(), "handed-over traffic_car_0 should return to its lane");
+    assert!(!world.get(car_eid).unwrap().enabled, "temporary physics body must be disabled after returning");
+    let audit = t.audit(world.district.as_ref().unwrap());
+    assert_eq!(audit.out_of_lane, 0);
+    assert_eq!(audit.overlapping, 0);
+    assert_eq!(audit.red_light_entries, 0);
+
+    // 2. Hand over a pedestrian via kerb nudge, then move away: the pedestrian returns to the pavement.
+    let probe2 = load_world(&traffic_scene([6, 5], 10, 120, ""), 7);
+    let dw2 = probe2.district.as_ref().unwrap();
+    let person = probe2
+        .traffic
+        .as_ref()
+        .unwrap()
+        .people
+        .iter()
+        .copied()
+        .find(|p| {
+            let l = &dw2.lanes[p.lane as usize];
+            if p.s < 12.0 || p.s + 12.0 > l.length {
+                return false;
+            }
+            let start = l.pavement_point_at(p.s + 6.0);
+            let mid = l.pavement_point_at(p.s + 3.0);
+            dw2.posts.iter().all(|post| {
+                (post.at[0] - start[0]).hypot(post.at[1] - start[1]) > 2.5
+                    && (post.at[0] - mid[0]).hypot(post.at[1] - mid[1]) > 2.5
+            }) && dw2.lots.iter().all(|lot| {
+                !(start[0] >= lot.lo[0] - 1.5
+                    && start[0] <= lot.hi[0] + 1.5
+                    && start[1] >= lot.lo[1] - 1.5
+                    && start[1] <= lot.hi[1] + 1.5)
+            })
+        })
+        .expect("pedestrian with clear run-up");
+    let plane = &dw2.lanes[person.lane as usize];
+    let pt = plane.pavement_point_at(person.s + 6.0);
+    let p_toml = format!(
+        "[[entity]]\nname = \"player_car\"\nprefab = \"player_car\"\nat = [{:.3}, {:.3}]\nheading = {:.3}\n",
+        pt[0],
+        pt[1],
+        (plane.heading + 180.0) % 360.0,
+    );
+    let mut w2 = load_world(&traffic_scene([6, 5], 10, 120, &p_toml), 7);
+    w2.check_against_scans(true);
+    let mut driver2 = StraightDrive { throttle: 1.0 };
+    let mut person_eid = None;
+    for _ in 0..180 {
+        w2.tick(&empty, &mut driver2);
+        if let Some(eid) = w2.traffic.as_ref().unwrap().people[person.id as usize].handed_over {
+            person_eid = Some(eid);
+            break;
+        }
+    }
+    let person_eid = person_eid.expect("car should nudge pedestrian into handover");
+    // Reverse away briefly so the pavement is clear, then wait for automatic return.
+    driver2.throttle = -1.0;
+    for _ in 0..60 {
+        w2.tick(&empty, &mut driver2);
+    }
+    driver2.throttle = 0.0;
+    for _ in 0..360 {
+        w2.tick(&empty, &mut driver2);
+    }
+    let t2 = w2.traffic.as_ref().unwrap();
+    assert!(t2.people[person.id as usize].handed_over.is_none(), "handed-over pedestrian should return to pavement");
+    assert!(!w2.get(person_eid).unwrap().enabled, "temporary pedestrian body must be disabled after returning");
+    let audit2 = t2.audit(w2.district.as_ref().unwrap());
+    assert_eq!(audit2.out_of_lane, 0);
+    assert_eq!(audit2.overlapping, 0);
+}

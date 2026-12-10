@@ -39,6 +39,14 @@ const CAR_ACCEL: f64 = 2.2;
 const CAR_BRAKE: f64 = 6.0;
 /// Pedestrian collision circle radius (m).
 pub const PERSON_RADIUS: f64 = 0.35;
+/// Speed threshold (m/s) below which a handed-over traffic actor counts as standing still.
+const RETURN_STILL_SPEED: f64 = 0.25;
+/// Consecutive still steps (2.0 s at 60 Hz) before a handed-over actor returns to a clear lane.
+const RETURN_STILL_STEPS: u16 = 120;
+/// Minimum clear spacing along a lane when reinserting a returned car.
+const RETURN_CAR_CLEAR: f64 = CAR_LEN + KEEP_GAP;
+/// Minimum clear radial distance from other bodies when reinserting a returned pedestrian.
+const RETURN_PERSON_CLEAR: f64 = 1.5;
 
 /// One traffic car moving along a lane, or handed over to ADR 0038 physics.
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +59,8 @@ pub struct TrafficCar {
     pub palette: u8,
     /// `None` while on its lane; `Some(entity_id)` once struck and handed over to physics.
     pub handed_over: Option<EntityId>,
+    /// Consecutive steps standing still while handed over to physics.
+    pub still_steps: u16,
 }
 
 /// One pedestrian walking along a lane's right-hand pavement, or handed over to physics.
@@ -66,6 +76,8 @@ pub struct TrafficPerson {
     pub walk_phase: f64,
     /// `None` while walking on the pavement; `Some(entity_id)` once nudged/handed over.
     pub handed_over: Option<EntityId>,
+    /// Consecutive steps standing still while handed over to physics.
+    pub still_steps: u16,
 }
 
 /// Runtime counters for verification and tests.
@@ -113,6 +125,10 @@ pub struct TrafficWorld {
     /// Reused scratch list of `(lane_id, s_back, s_front)` intervals where enabled
     /// physics bodies obstruct a lane on the current step, sorted by `(lane_id, s_back)`.
     body_blocks: Vec<(u32, f64, f64)>,
+    /// IDs of traffic cars currently handed over to physics (usually empty).
+    handed_cars: Vec<u32>,
+    /// IDs of pedestrians currently handed over to physics (usually empty).
+    handed_people: Vec<u32>,
 }
 
 impl TrafficWorld {
@@ -173,6 +189,7 @@ impl TrafficWorld {
                     next: NO_NEXT,
                     palette,
                     handed_over: None,
+                    still_steps: 0,
                 });
             }
 
@@ -195,6 +212,7 @@ impl TrafficWorld {
                     palette,
                     walk_phase: frac * 10.0,
                     handed_over: None,
+                    still_steps: 0,
                 });
             }
         }
@@ -214,6 +232,8 @@ impl TrafficWorld {
             person_footprint,
             moves_buf: Vec::with_capacity(64),
             body_blocks: Vec::with_capacity(16),
+            handed_cars: Vec::new(),
+            handed_people: Vec::new(),
         }
     }
 
@@ -268,9 +288,13 @@ impl TrafficWorld {
         }
         let lane = c.lane as usize;
         c.handed_over = Some(entity);
+        c.still_steps = 0;
         c.v = 0.0;
         if let Some(pos) = self.lane_cars[lane].iter().position(|&id| id == car_id) {
             self.lane_cars[lane].remove(pos);
+        }
+        if !self.handed_cars.contains(&car_id) {
+            self.handed_cars.push(car_id);
         }
         self.stats.handovers += 1;
     }
@@ -283,11 +307,22 @@ impl TrafficWorld {
         }
         let lane = p.lane as usize;
         p.handed_over = Some(entity);
+        p.still_steps = 0;
         p.v = 0.0;
         if let Some(pos) = self.lane_people[lane].iter().position(|&id| id == person_id) {
             self.lane_people[lane].swap_remove(pos);
         }
+        if !self.handed_people.contains(&person_id) {
+            self.handed_people.push(person_id);
+        }
         self.stats.handovers += 1;
+    }
+
+    /// Insert `car_id` into `lane_cars[li]` keeping strictly decreasing `s` order.
+    fn insert_car_sorted(&mut self, li: u32, car_id: u32, s: f64) {
+        let q = &mut self.lane_cars[li as usize];
+        let pos = q.iter().position(|&other| self.cars[other as usize].s < s).unwrap_or(q.len());
+        q.insert(pos, car_id);
     }
 
     /// Audit every active car against lane bounds, spacing and signal rules.
@@ -351,11 +386,84 @@ fn body_on_lane(e: &Entity, lane: &Lane) -> Option<(f64, f64)> {
     Some((s_back, s_front))
 }
 
+/// Gather unique candidate lane IDs from district blocks within `radius` of `at`,
+/// optionally appending a `fallback` lane.
+fn nearby_lanes(district: &DistrictWorld, at: [f64; 2], radius: f64, fallback: Option<u32>, out: &mut Vec<u32>) {
+    out.clear();
+    let (bx_r, by_r) = district.blocks_overlapping([at[0] - radius, at[1] - radius], [at[0] + radius, at[1] + radius]);
+    for by in by_r {
+        for bx in bx_r.clone() {
+            for &li in district.block_lanes(bx, by) {
+                if !out.contains(&li) {
+                    out.push(li);
+                }
+            }
+        }
+    }
+    if let Some(fb) = fallback
+        && !out.contains(&fb)
+    {
+        out.push(fb);
+    }
+    out.sort_unstable();
+}
+
+/// Score eligible nearby lanes closest to `at` (`heading = Some(deg)` for cars
+/// on the roadway, `None` for pedestrians on the right-hand pavement).
+fn score_return_lanes(
+    district: &DistrictWorld,
+    at: [f64; 2],
+    fallback: u32,
+    heading: Option<f64>,
+    cand: &mut Vec<u32>,
+    out: &mut Vec<(f64, u32, f64)>,
+) {
+    nearby_lanes(district, at, 16.0, Some(fallback), cand);
+    let align_dir = heading.map(sin_cos_deg64);
+    let pad = if heading.is_some() { 1.0 } else { 0.5 };
+    out.clear();
+    for &li in cand.iter() {
+        let lane = &district.lanes[li as usize];
+        if lane.length < 8.0 || lane.end_crossing == u32::MAX {
+            continue;
+        }
+        let s =
+            ((at[0] - lane.from[0]) * lane.dir[0] + (at[1] - lane.from[1]) * lane.dir[1]).clamp(pad, lane.length - pad);
+        let p = if heading.is_some() { lane.point_at(s) } else { lane.pavement_point_at(s) };
+        let dist = ((at[0] - p[0]) * (at[0] - p[0]) + (at[1] - p[1]) * (at[1] - p[1])).sqrt();
+        let penalty = match align_dir {
+            Some((sn, cs)) if cs * lane.dir[0] + sn * lane.dir[1] < 0.0 => 4.0,
+            _ => 0.0,
+        };
+        out.push((dist + penalty, li, s));
+    }
+    // Insertion sort: `out` holds at most ~16 nearby lanes (avoids drift::sort codegen in wasm).
+    for i in 1..out.len() {
+        let mut j = i;
+        while j > 0 && (out[j].0 < out[j - 1].0 || (out[j].0 == out[j - 1].0 && out[j].1 < out[j - 1].1)) {
+            out.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+}
+
 impl World {
+    fn disable_handed_entity(&mut self, eid: EntityId) {
+        if let Some(e) = self.entities.0.get_mut(eid as usize) {
+            e.enabled = false;
+            if let Some(b) = e.body.as_mut() {
+                b.velocity = [0.0, 0.0];
+                b.wish = [0.0, 0.0];
+            }
+        }
+        self.resync(eid);
+    }
+
     /// Collect `(lane_id, s_back, s_front)` for every enabled physics body
     /// obstructing a lane of `district`, using the O(1) block-lane index
     /// (verified against a full lane scan in checking builds; ADR 0026).
     #[cfg(feature = "district")]
+    #[inline(never)]
     fn collect_lane_body_blocks(&self, district: &DistrictWorld, out: &mut Vec<(u32, f64, f64)>) {
         out.clear();
         let body_ids = self.enabled_with(Kind::Body);
@@ -366,21 +474,7 @@ impl World {
         for &id in &body_ids {
             let e = &self.entities[id as usize];
             let Some(f) = &e.free else { continue };
-            let reach = f.radius + 3.5;
-            let lo = [f.at[0] - reach, f.at[1] - reach];
-            let hi = [f.at[0] + reach, f.at[1] + reach];
-            let (bx_range, by_range) = district.blocks_overlapping(lo, hi);
-            cand.clear();
-            for by in by_range {
-                for bx in bx_range.clone() {
-                    for &li in district.block_lanes(bx, by) {
-                        if !cand.contains(&li) {
-                            cand.push(li);
-                        }
-                    }
-                }
-            }
-            cand.sort_unstable();
+            nearby_lanes(district, [f.at[0], f.at[1]], f.radius + 3.5, None, &mut cand);
             #[cfg(not(target_arch = "wasm32"))]
             let mut found_for_body = Vec::new();
             for &li in &cand {
@@ -403,7 +497,159 @@ impl World {
                 assert_eq!(found_for_body, scanned, "traffic body-block index and lane scan disagree on body #{id}");
             }
         }
-        out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+        // Insertion sort: `out` holds only the few lanes currently obstructed by bodies.
+        for i in 1..out.len() {
+            let mut j = i;
+            while j > 0 && (out[j].0 < out[j - 1].0 || (out[j].0 == out[j - 1].0 && out[j].1 < out[j - 1].1)) {
+                out.swap(j, j - 1);
+                j -= 1;
+            }
+        }
+    }
+
+    /// Return handed-over traffic cars and pedestrians back to a clear lane/pavement
+    /// once their physics body has stood still for `RETURN_STILL_STEPS` and a clear
+    /// slot is open (no pile-ups, nothing disabled by game code).
+    #[cfg(feature = "district")]
+    #[inline(never)]
+    fn return_handed_over(&mut self, district: &DistrictWorld, traffic: &mut TrafficWorld) {
+        if traffic.handed_cars.is_empty() && traffic.handed_people.is_empty() {
+            return;
+        }
+        let bodies = self.enabled_with(Kind::Body);
+        let mut cand_lanes: Vec<u32> = Vec::new();
+        let mut scored: Vec<(f64, u32, f64)> = Vec::new();
+
+        // 1. Handed-over cars.
+        let mut keep_cars = Vec::with_capacity(traffic.handed_cars.len());
+        for car_id in std::mem::take(&mut traffic.handed_cars) {
+            let c = traffic.cars[car_id as usize];
+            let Some(eid) = c.handed_over else { continue };
+            let Some((at, heading, spd)) = self.entities.get(eid as usize).and_then(|e| {
+                let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
+                Some((
+                    [f.at[0], f.at[1]],
+                    f.heading,
+                    (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt(),
+                ))
+            }) else {
+                continue;
+            };
+            let still = if spd < RETURN_STILL_SPEED { c.still_steps.saturating_add(1) } else { 0 };
+            traffic.cars[car_id as usize].still_steps = still;
+            if still < RETURN_STILL_STEPS {
+                keep_cars.push(car_id);
+                continue;
+            }
+            score_return_lanes(district, at, c.lane, Some(heading), &mut cand_lanes, &mut scored);
+            let mut rejoined = None;
+            'find_car: for &(_, li, base_s) in &scored {
+                let lane = &district.lanes[li as usize];
+                let max_s = (lane.length - 1.0).max(1.0);
+                for off in [0.0, 7.5, -7.5] {
+                    let s = (base_s + off).clamp(1.0, max_s);
+                    let cars_clear = traffic.lane_cars[li as usize]
+                        .iter()
+                        .all(|&other| (traffic.cars[other as usize].s - s).abs() >= RETURN_CAR_CLEAR);
+                    if !cars_clear {
+                        continue;
+                    }
+                    let bodies_clear = bodies.iter().all(|&oid| {
+                        oid == eid
+                            || !self.entities[oid as usize].enabled
+                            || body_on_lane(&self.entities[oid as usize], lane).is_none_or(|(sb, sf)| {
+                                sf <= s - CAR_LEN * 0.5 - KEEP_GAP || sb >= s + CAR_LEN * 0.5 + KEEP_GAP
+                            })
+                    });
+                    if bodies_clear {
+                        rejoined = Some((li, s));
+                        break 'find_car;
+                    }
+                }
+            }
+            if let Some((li, s)) = rejoined {
+                self.disable_handed_entity(eid);
+                traffic.cars[car_id as usize] = TrafficCar {
+                    id: car_id,
+                    lane: li,
+                    s,
+                    v: 0.0,
+                    next: NO_NEXT,
+                    palette: c.palette,
+                    handed_over: None,
+                    still_steps: 0,
+                };
+                traffic.insert_car_sorted(li, car_id, s);
+            } else {
+                keep_cars.push(car_id);
+            }
+        }
+        traffic.handed_cars = keep_cars;
+
+        // 2. Handed-over pedestrians.
+        let mut keep_people = Vec::with_capacity(traffic.handed_people.len());
+        for person_id in std::mem::take(&mut traffic.handed_people) {
+            let p = traffic.people[person_id as usize];
+            let Some(eid) = p.handed_over else { continue };
+            let Some((at, spd, stride)) = self.entities.get(eid as usize).and_then(|e| {
+                let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
+                Some((
+                    [f.at[0], f.at[1]],
+                    (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt(),
+                    b.stride,
+                ))
+            }) else {
+                continue;
+            };
+            let still = if spd < RETURN_STILL_SPEED { p.still_steps.saturating_add(1) } else { 0 };
+            traffic.people[person_id as usize].still_steps = still;
+            if still < RETURN_STILL_STEPS {
+                keep_people.push(person_id);
+                continue;
+            }
+            score_return_lanes(district, at, p.lane, None, &mut cand_lanes, &mut scored);
+            let mut rejoined = None;
+            'find_person: for &(_, li, base_s) in &scored {
+                let lane = &district.lanes[li as usize];
+                let max_s = (lane.length - 0.5).max(0.5);
+                for off in [0.0, 3.0, -3.0] {
+                    let s = (base_s + off).clamp(0.5, max_s);
+                    let pt = lane.pavement_point_at(s);
+                    let bodies_clear = bodies.iter().all(|&oid| {
+                        if oid == eid || !self.entities[oid as usize].enabled {
+                            return true;
+                        }
+                        let Some(of) = self.entities[oid as usize].free else { return true };
+                        let min_d = of.radius + PERSON_RADIUS + RETURN_PERSON_CLEAR;
+                        let dx = of.at[0] - pt[0];
+                        let dy = of.at[1] - pt[1];
+                        dx * dx + dy * dy >= min_d * min_d
+                    });
+                    if bodies_clear {
+                        rejoined = Some((li, s));
+                        break 'find_person;
+                    }
+                }
+            }
+            if let Some((li, s)) = rejoined {
+                self.disable_handed_entity(eid);
+                traffic.people[person_id as usize] = TrafficPerson {
+                    id: person_id,
+                    lane: li,
+                    s,
+                    v: traffic.def.walk_speed.max(0.5),
+                    next: NO_NEXT,
+                    palette: p.palette,
+                    walk_phase: stride,
+                    handed_over: None,
+                    still_steps: 0,
+                };
+                traffic.lane_people[li as usize].push(person_id);
+            } else {
+                keep_people.push(person_id);
+            }
+        }
+        traffic.handed_people = keep_people;
     }
 
     /// Advance all traffic cars and pedestrians by one fixed step. Returns early
@@ -422,6 +668,7 @@ impl World {
         let mut cut = false;
 
         traffic.moves_buf.clear();
+        self.return_handed_over(&district, &mut traffic);
         self.collect_lane_body_blocks(&district, &mut traffic.body_blocks);
 
         // 1. Advance cars lane by lane (front-to-back within each lane).
@@ -512,8 +759,16 @@ impl World {
             if green && room && traffic.lane_cars[c.lane as usize].front() == Some(&id) {
                 traffic.lane_cars[c.lane as usize].pop_front();
                 traffic.lane_cars[next as usize].push_back(id);
-                traffic.cars[id as usize] =
-                    TrafficCar { id, lane: next, s: 0.0, v: c.v, next: NO_NEXT, palette: c.palette, handed_over: None };
+                traffic.cars[id as usize] = TrafficCar {
+                    id,
+                    lane: next,
+                    s: 0.0,
+                    v: c.v,
+                    next: NO_NEXT,
+                    palette: c.palette,
+                    handed_over: None,
+                    still_steps: 0,
+                };
                 traffic.stats.crossed += 1;
             } else {
                 traffic.cars[id as usize].v = 0.0;
