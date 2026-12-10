@@ -46,6 +46,9 @@ pub struct LookClock {
     pub clouds: f32,
     pub bloom: f32,
     pub curve: rwgpuengine_data::LookCurve,
+    pub wet: f32,
+    pub reflect: bool,
+    pub light: bool,
 }
 
 impl LookClock {
@@ -82,6 +85,9 @@ impl View {
                 clouds: l.clouds,
                 bloom: l.bloom,
                 curve: l.curve,
+                wet: l.wet,
+                reflect: l.reflect,
+                light: l.light,
             }),
         }
     }

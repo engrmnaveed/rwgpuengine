@@ -57,5 +57,16 @@ pub(super) fn look_cases() -> Vec<Case> {
                 base_scene()
             )),
         ),
+        case(
+            "look/part3-all",
+            open(&format!(
+                "{}\n[look]\nhour = 22\nminutes_per_second = 0\nao = true\nclouds = 0.55\nbloom = 0.28\nwet = 1\nreflect = true\nlight = false\n",
+                base_scene()
+            )),
+        ),
+        case(
+            "look/part3-wrong",
+            open(&format!("{}\n[look]\nhour = 22\nwet = 1.5\nreflect = \"yes\"\nlight = 2\n", base_scene())),
+        ),
     ]
 }

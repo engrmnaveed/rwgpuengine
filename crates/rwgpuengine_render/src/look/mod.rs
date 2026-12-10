@@ -663,11 +663,36 @@ pub fn reflected(env: &Env, r: [f32; 3], clouds: f32, eye_m: [f32; 2], px: f32) 
     lerp3(street, s, up)
 }
 
-/// The fog's color: the horizon's, and a share of the sun's toward the sun.
+/// The fog's color: the horizon's, and with `light` a share of the sun's toward the sun.
 pub fn haze(env: &Env, v: [f32; 3]) -> [f32; 3] {
+    haze_with_light(env, v, true)
+}
+
+pub fn haze_with_light(env: &Env, v: [f32; 3], light: bool) -> [f32; 3] {
+    if !light {
+        return env.horizon;
+    }
     let toward = (-dot32(v, env.sun_dir)).max(0.0);
     let t2 = toward * toward;
     add(env.horizon, sc(env.sun, 0.06 * t2 * t2 * (1.0 - env.night)))
+}
+
+/// Smooth value noise in `0..=1` from whole-number hashes at unit grid corners (E10 `look2::noise2`).
+#[inline(never)]
+pub fn noise2(fx: f32, fy: f32, seed: u32) -> f32 {
+    let (ix, iy) = (fx.floor(), fy.floor());
+    let (tx, ty) = (fx - ix, fy - iy);
+    let h = |a: f32, b: f32| (tex::hash(a as i32 as u32, b as i32 as u32, seed) & 1023) as f32 / 1023.0;
+    let (sx, sy) = (tx * tx * (3.0 - 2.0 * tx), ty * ty * (3.0 - 2.0 * ty));
+    let top = h(ix, iy) + (h(ix + 1.0, iy) - h(ix, iy)) * sx;
+    let bot = h(ix, iy + 1.0) + (h(ix + 1.0, iy + 1.0) - h(ix, iy + 1.0)) * sx;
+    top + (bot - top) * sy
+}
+
+/// Procedural puddles in `0..=1` over 2.5 m cells (`look2::puddles`).
+#[inline(never)]
+pub fn puddles(x_m: f32, y_m: f32) -> f32 {
+    noise2(x_m / 2.5, y_m / 2.5, 733)
 }
 
 /// What lights one point of a face, besides the face itself.
@@ -687,6 +712,12 @@ pub struct Light<'a> {
     pub eye_m: [f32; 2],
     /// Angular size of one vertical pixel (for cloud mip LOD).
     pub px_angle: f32,
+    /// Wet ground after rain (`0` = dry, `0..=1`).
+    pub wet: f32,
+    /// Defer reflections to the screen-space reflection pass (returning `kr`).
+    pub reflect: bool,
+    /// Shadow-filling light (ground bounce, shadow sky boost, sun-ward haze).
+    pub light: bool,
 }
 
 /// A rough surface's roughness, and glass's (shapes have no key for it).
@@ -697,6 +728,12 @@ const GLASS_ROUGH: f32 = 0.1;
 /// texture as sampled, `lit` how much of the sun reaches it, `ao` the corner
 /// shadow factor (`1.0` open).
 pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, ao: f32) -> [f32; 3] {
+    shade_kr(l, face, texel, pos, lit, ao).0
+}
+
+/// Like [`shade`], also returning the reflectivity factor `kr` when `l.reflect`
+/// defers reflection mixing to the screen-space reflection pass.
+pub fn shade_kr(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, ao: f32) -> ([f32; 3], f32) {
     let env = l.env;
     let n = face.normal.map(|v| v as f32);
     let tint = [face.color.r as f32 / 255.0, face.color.g as f32 / 255.0, face.color.b as f32 / 255.0];
@@ -706,10 +743,17 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, a
     let glassy = if face.glass { 1.0 } else { own };
     // A window that is lit at night is dark glass by day.
     let dim = 1.0 - shine * (1.0 - env.night) * 0.8;
-    let albedo: [f32; 3] = std::array::from_fn(|k| {
+    let mut albedo: [f32; 3] = std::array::from_fn(|k| {
         let base = texel[k] * (tint[k] + (1.0 - tint[k]) * own) * dim;
         base * base
     });
+    // E10 wet ground: darkens and turns glossy, more in procedural puddles.
+    let pos_m = [pos[0] as f32 * l.cell, pos[1] as f32 * l.cell, pos[2] as f32 * l.cell];
+    let wet = if l.wet > 0.0 && n[2] > 0.9 && pos_m[2] < 0.4 { l.wet } else { 0.0 };
+    let pud = if wet > 0.0 { smooth(0.5, 0.7, puddles(pos_m[0], pos_m[1])) } else { 0.0 };
+    if wet > 0.0 {
+        albedo = sc(albedo, 1.0 - 0.5 * wet);
+    }
     let (v, dist) = match l.eye {
         Some(eye) => {
             let to = [eye[0] - pos[0], eye[1] - pos[1], eye[2] - pos[2]];
@@ -719,14 +763,19 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, a
         None => (l.toward, 0.0),
     };
     let ndl = dot32(n, env.sun_dir).max(0.0);
-    // Light from the sky and the ground, from the sunlit ground onto faces
-    // that look down or sideways, and more of the sky where the sun does not reach.
+    // Light from the sky and the ground; with `l.light`, bounce from the sunlit
+    // ground onto faces that look down or sideways and extra sky in shadow.
     let mut amb = sc(lerp3(env.ground, env.sky, n[2] * 0.5 + 0.5), ao);
-    let bounce = 0.28 * env.sun_dir[2].max(0.0) * (0.5 - 0.5 * n[2]) * (1.0 - env.night);
-    amb = add(amb, sc(env.sun, bounce * ao));
-    amb = sc(amb, 1.0 + 0.25 * (1.0 - lit) * (1.0 - env.night));
+    if l.light {
+        let bounce = 0.28 * env.sun_dir[2].max(0.0) * (0.5 - 0.5 * n[2]) * (1.0 - env.night);
+        amb = add(amb, sc(env.sun, bounce * ao));
+        amb = sc(amb, 1.0 + 0.25 * (1.0 - lit) * (1.0 - env.night));
+    }
     // The sun's shine: a power that follows the roughness, with Schlick's Fresnel.
-    let rough = if face.glass { GLASS_ROUGH } else { ROUGH };
+    let mut rough = if face.glass { GLASS_ROUGH } else { ROUGH };
+    if wet > 0.0 {
+        rough = (rough * (1.0 - wet * (0.6 + 0.4 * pud))).max(0.04);
+    }
     let half = norm(add(env.sun_dir, v));
     let s = dot32(n, half).max(0.0);
     let gloss = 1.0 - rough;
@@ -746,15 +795,22 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, a
     let fres = 0.04 + 0.96 * vh2 * vh2 * vh;
     let spec = (e + 2.0) / 8.0 * sp * fres * ndl * lit;
     let mut c: [f32; 3] = std::array::from_fn(|k| albedo[k] * (env.sun[k] * ndl * lit + amb[k]) + env.sun[k] * spec);
-    if glassy > 0.0 {
-        // The sky in the glass; below the horizon, the street.
+    let mut kr = 0.0f32;
+    if glassy > 0.0 || wet > 0.0 {
+        // The sky in the glass or wet ground; below the horizon, the street.
         let nv = dot32(n, v);
         let r = add(sc(n, 2.0 * nv), sc(v, -1.0));
         let cv = (1.0 - nv.max(0.0)).max(0.0);
         let cv2 = cv * cv;
         let fr = 0.04 + 0.96 * cv2 * cv2 * cv;
-        let k = glassy * (0.14 + 0.86 * fr) * (1.0 - 0.7 * shine * env.night);
-        c = lerp3(c, reflected(env, r, l.clouds, l.eye_m, l.px_angle), k);
+        let k_glass = glassy * (0.14 + 0.86 * fr) * (1.0 - 0.7 * shine * env.night);
+        let k_wet = wet * (0.06 + 0.46 * pud) * (0.25 + 0.75 * fr);
+        let k = k_glass.max(k_wet);
+        if l.reflect {
+            kr = k;
+        } else {
+            c = lerp3(c, reflected(env, r, l.clouds, l.eye_m, l.px_angle), k);
+        }
     }
     if env.night > 0.0 {
         // Pools of light: the light falls off as the square of the distance,
@@ -778,6 +834,27 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, a
                 for ch in 0..3 {
                     c[ch] += albedo[ch] * lamp.color[ch] * k * env.night;
                 }
+                if wet > 0.0 {
+                    // Sharp lamp specular in wet streets and puddles (cone-weighted so lamps
+                    // and low headlights gleam crisply in puddles without blowing out bloom).
+                    let hl = norm(add(sc(d, 1.0 / dl), v));
+                    let mut sp2 = dot32(n, hl).max(0.0);
+                    for _ in 0..7 {
+                        sp2 *= sp2;
+                    }
+                    let wet_shine = sp2
+                        * (1.5 + 4.5 * pud)
+                        * wet
+                        * w
+                        * (0.12 + 0.88 * cone * cone)
+                        * env.night
+                        * env.lamp_gain
+                        * 0.35
+                        / (d2 + 6.0);
+                    for ch in 0..3 {
+                        c[ch] += lamp.color[ch] * wet_shine;
+                    }
+                }
             }
         }
     }
@@ -788,12 +865,12 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, a
     if l.eye.is_some() {
         let fo = dist * env.fog;
         let keep = 1.0 / (1.0 + fo * fo * 3.0);
-        let hz = haze(env, v);
+        let hz = haze_with_light(env, v, l.light);
         for k in 0..3 {
             c[k] = hz[k] + (c[k] - hz[k]) * keep;
         }
     }
-    c
+    (c, kr)
 }
 
 /// Display sRGB transfer from linear 0..1 using three square roots (within 0.003 of exact).
@@ -864,18 +941,16 @@ fn along_of(pos: [f64; 3], ref_pt: [f64; 3], fwd: [f32; 3], cell: f32, is_persp:
     raw.max(0.01)
 }
 
-/// Half-size corner shadow (12-sample SSAO + 4 x 4 depth-aware bilateral blur,
-/// quantized to 8 bits to match GPU `R8Unorm` targets; E9 `look2.rs`).
+/// Full-res distance along the view axis in metres (`0.0` for sky and flat cards),
+/// shared between corner shadow (AO) and screen-space reflections (SSR).
 #[inline(never)]
-fn ssao_half(frame: &Frame, width: usize, height: usize, faces: &[u32]) -> (usize, Vec<f32>) {
+fn compute_along(frame: &Frame, width: usize, height: usize, faces: &[u32]) -> Vec<f32> {
     let m = &frame.rows;
     let toward = unit32(frame.toward);
     let fwd = [-toward[0], -toward[1], -toward[2]];
     let is_persp = frame.eye.is_some();
     let ref_pt = frame.eye.unwrap_or(frame.ref_origin);
     let cell = frame.look.cell;
-
-    // Full-res distance along view axis (0.0 for sky and flat cards).
     let mut along = vec![0.0f32; width * height];
     for y in 0..height {
         let sy = y as f64 + 0.5;
@@ -891,6 +966,19 @@ fn ssao_half(frame: &Frame, width: usize, height: usize, faces: &[u32]) -> (usiz
             }
         }
     }
+    along
+}
+
+/// Half-size corner shadow (12-sample SSAO + 4 x 4 depth-aware bilateral blur,
+/// quantized to 8 bits to match GPU `R8Unorm` targets; E9 `look2.rs`).
+#[inline(never)]
+fn ssao_half(frame: &Frame, width: usize, height: usize, faces: &[u32], along: &[f32]) -> (usize, Vec<f32>) {
+    let m = &frame.rows;
+    let toward = unit32(frame.toward);
+    let fwd = [-toward[0], -toward[1], -toward[2]];
+    let is_persp = frame.eye.is_some();
+    let ref_pt = frame.eye.unwrap_or(frame.ref_origin);
+    let cell = frame.look.cell;
 
     let hw = width.div_ceil(2);
     let hh = height.div_ceil(2);
@@ -971,6 +1059,175 @@ fn ssao_half(frame: &Frame, width: usize, height: usize, faces: &[u32]) -> (usiz
         }
     }
     (hw, blurred)
+}
+
+/// Trace one screen-space reflection ray from pixel `(x, y)` through `along`
+/// (40 growing steps + 4 halvings, sky+clouds fallback, then distance fog).
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn trace_ssr(
+    frame: &Frame,
+    light: &Light,
+    faces: &[u32],
+    along: &[f32],
+    hdr: &[[f32; 3]],
+    width: usize,
+    height: usize,
+    x: usize,
+    y: usize,
+    exposure: f32,
+) -> [f32; 3] {
+    let i = y * width + x;
+    let id = faces[i];
+    if id == SKY || id == FLAT {
+        return hdr[i];
+    }
+    let m = &frame.rows;
+    let face = &frame.faces[id as usize];
+    let Some(pos) = on_plane(m, x as f64 + 0.5, y as f64 + 0.5, face.normal, face.d) else {
+        return hdr[i];
+    };
+    let n = face.normal.map(|v| v as f32);
+    let cell = frame.look.cell;
+    let inv_cell = 1.0 / cell.max(1e-6);
+    let toward = light.toward;
+    let fwd = [-toward[0], -toward[1], -toward[2]];
+    let is_persp = frame.eye.is_some();
+    let ref_pt = frame.eye.unwrap_or(frame.ref_origin);
+    let (v, dist) = match frame.eye {
+        Some(eye) => {
+            let to = [eye[0] - pos[0], eye[1] - pos[1], eye[2] - pos[2]];
+            let l = dot(to, to).sqrt();
+            ([(to[0] / l) as f32, (to[1] / l) as f32, (to[2] / l) as f32], l as f32 * cell)
+        }
+        None => (toward, 0.0),
+    };
+    let nv = dot32(n, v);
+    let r = add(sc(n, 2.0 * nv), sc(v, -1.0));
+    let mut refl = sc(reflected(&frame.env, r, light.clouds, light.eye_m, light.px_angle), exposure);
+
+    let probe = |t: f32| -> Option<(usize, f32, f32, f32)> {
+        let step_c = f64::from(t * inv_cell);
+        let s =
+            [pos[0] + f64::from(r[0]) * step_c, pos[1] + f64::from(r[1]) * step_c, pos[2] + f64::from(r[2]) * step_c];
+        let sw = m[3][0] * s[0] + m[3][1] * s[1] + m[3][2] * s[2] + m[3][3];
+        if sw <= 1.0e-4 {
+            return None;
+        }
+        let qx = ((m[0][0] * s[0] + m[0][1] * s[1] + m[0][2] * s[2] + m[0][3]) / sw).floor();
+        let qy = ((m[1][0] * s[0] + m[1][1] * s[1] + m[1][2] * s[2] + m[1][3]) / sw).floor();
+        if qx < 0.0 || qy < 0.0 || qx >= width as f64 || qy >= height as f64 {
+            return None;
+        }
+        let (ix, iy) = (qx as usize, qy as usize);
+        let ex = (((ix as f32 + 0.5) / width as f32) * 2.0 - 1.0).abs();
+        let ey = (((iy as f32 + 0.5) / height as f32) * 2.0 - 1.0).abs();
+        let sa = along_of(s, ref_pt, fwd, cell, is_persp);
+        Some((iy * width + ix, sa, ex.max(ey), along[iy * width + ix]))
+    };
+    let behind = |sa: f32, scene: f32, t: f32| scene > 0.0 && sa > scene + 0.02 && sa - scene < (t * 0.08).max(0.4);
+    let (mut prev, mut t) = (0.0f32, 0.25f32);
+    for _ in 0..40 {
+        let Some((_, sa, _, scene)) = probe(t) else { break };
+        if behind(sa, scene, t) {
+            let (mut lo, mut hi) = (prev, t);
+            for _ in 0..4 {
+                let mid = (lo + hi) * 0.5;
+                match probe(mid) {
+                    Some((_, sa, _, scene)) if behind(sa, scene, mid) => hi = mid,
+                    _ => lo = mid,
+                }
+            }
+            if let Some((hit_i, _, edge, _)) = probe(hi)
+                && faces[hit_i] != FLAT
+            {
+                let hit = hdr[hit_i];
+                let w = 1.0 - smooth(0.85, 1.0, edge);
+                refl = lerp3(refl, hit, w);
+            }
+            break;
+        }
+        prev = t;
+        t = t * 1.15 + 0.05;
+    }
+
+    if is_persp {
+        let fo = dist * frame.env.fog;
+        let keep = 1.0 / (1.0 + fo * fo * 3.0);
+        let hz = sc(haze_with_light(&frame.env, v, frame.look.light), exposure);
+        for ch in 0..3 {
+            refl[ch] = hz[ch] + (refl[ch] - hz[ch]) * keep;
+        }
+    }
+    refl
+}
+
+/// Apply screen-space reflections (full-res or half-res) over the exposed HDR frame.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn apply_ssr(
+    frame: &Frame,
+    light: &Light,
+    faces: &[u32],
+    along: &[f32],
+    hdr: &[[f32; 3]],
+    kr: &[f32],
+    width: usize,
+    height: usize,
+    exposure: f32,
+) -> Vec<[f32; 3]> {
+    let mut out = hdr.to_vec();
+    if frame.look.reflect_half {
+        let (hw, hh) = (width.div_ceil(2), height.div_ceil(2));
+        let mut half = vec![[0.0f32; 3]; hw * hh];
+        for hy in 0..hh {
+            for hx in 0..hw {
+                let (mut found, mut bx, mut by) = (false, hx * 2, hy * 2);
+                for dy in 0..2 {
+                    let fy = hy * 2 + dy;
+                    if found || fy >= height {
+                        continue;
+                    }
+                    for dx in 0..2 {
+                        let fx = hx * 2 + dx;
+                        if found || fx >= width {
+                            continue;
+                        }
+                        if kr[fy * width + fx] > 0.0 {
+                            found = true;
+                            bx = fx;
+                            by = fy;
+                        }
+                    }
+                }
+                if found {
+                    half[hy * hw + hx] = trace_ssr(frame, light, faces, along, hdr, width, height, bx, by, exposure);
+                }
+            }
+        }
+        for y in 0..height {
+            for x in 0..width {
+                let i = y * width + x;
+                let k = kr[i];
+                if k > 0.0 {
+                    let refl = half[(y / 2) * hw + (x / 2)];
+                    out[i] = lerp3(hdr[i], refl, k);
+                }
+            }
+        }
+    } else {
+        for y in 0..height {
+            for x in 0..width {
+                let i = y * width + x;
+                let k = kr[i];
+                if k > 0.0 {
+                    let refl = trace_ssr(frame, light, faces, along, hdr, width, height, x, y, exposure);
+                    out[i] = lerp3(hdr[i], refl, k);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// 5-level bloom glow pyramid over exposed linear HDR pixels (E9 `look2.rs`).
@@ -1071,44 +1328,54 @@ pub fn paint(frame: &Frame, width: usize, height: usize, faces: &[u32], rgba: &m
         clouds,
         eye_m,
         px_angle: px,
+        wet: frame.look.wet,
+        reflect: frame.look.reflect,
+        light: frame.look.light,
     };
     let m = &frame.rows;
     let exposure = match frame.look.curve {
         LookCurve::Aces => frame.env.exposure,
         LookCurve::Reinhard => 1.0,
     };
-    let ao_buf = frame.look.ao.then(|| ssao_half(frame, width, height, faces));
+    let along = (frame.look.ao || frame.look.reflect).then(|| compute_along(frame, width, height, faces));
+    let ao_buf = frame.look.ao.then(|| ssao_half(frame, width, height, faces, along.as_deref().expect("along built")));
     let iso_dir = toward.map(|v| -v);
     let iso_sky =
         if clouds > 0.0 { sky_with_clouds(&frame.env, iso_dir, clouds, eye_m, px) } else { sky(&frame.env, iso_dir) };
     let use_bloom = frame.look.bloom > 0.0;
-    let mut hdr = if use_bloom { vec![[0.0f32; 3]; width * height] } else { Vec::new() };
+    let use_reflect = frame.look.reflect;
+    let need_hdr = use_bloom || use_reflect;
+    let mut hdr = if need_hdr { vec![[0.0f32; 3]; width * height] } else { Vec::new() };
+    let mut kr_buf = if use_reflect { vec![0.0f32; width * height] } else { Vec::new() };
 
     for y in 0..height {
         let sy = y as f64 + 0.5;
         for x in 0..width {
             let i = y * width + x;
             let sx = x as f64 + 0.5;
-            let linear = match faces[i] {
+            let (linear, kr) = match faces[i] {
                 FLAT => continue,
-                SKY => match frame.eye {
-                    // The line of sight: across both planes through it, away from the eye.
-                    Some(_) => {
-                        let a = [m[0][0] - sx * m[3][0], m[0][1] - sx * m[3][1], m[0][2] - sx * m[3][2]];
-                        let b = [m[1][0] - sy * m[3][0], m[1][1] - sy * m[3][1], m[1][2] - sy * m[3][2]];
-                        let mut d = cross(a, b);
-                        if dot(d, [m[3][0], m[3][1], m[3][2]]) < 0.0 {
-                            d = d.map(|v| -v);
+                SKY => {
+                    let sky_c = match frame.eye {
+                        // The line of sight: across both planes through it, away from the eye.
+                        Some(_) => {
+                            let a = [m[0][0] - sx * m[3][0], m[0][1] - sx * m[3][1], m[0][2] - sx * m[3][2]];
+                            let b = [m[1][0] - sy * m[3][0], m[1][1] - sy * m[3][1], m[1][2] - sy * m[3][2]];
+                            let mut d = cross(a, b);
+                            if dot(d, [m[3][0], m[3][1], m[3][2]]) < 0.0 {
+                                d = d.map(|v| -v);
+                            }
+                            let dir = unit32(d);
+                            if clouds > 0.0 {
+                                sky_with_clouds(&frame.env, dir, clouds, eye_m, px)
+                            } else {
+                                sky(&frame.env, dir)
+                            }
                         }
-                        let dir = unit32(d);
-                        if clouds > 0.0 {
-                            sky_with_clouds(&frame.env, dir, clouds, eye_m, px)
-                        } else {
-                            sky(&frame.env, dir)
-                        }
-                    }
-                    None => iso_sky,
-                },
+                        None => iso_sky,
+                    };
+                    (sky_c, 0.0)
+                }
                 id => {
                     let face = &frame.faces[id as usize];
                     let Some(pos) = on_plane(m, sx, sy, face.normal, face.d) else { continue };
@@ -1135,12 +1402,15 @@ pub fn paint(frame: &Frame, width: usize, height: usize, faces: &[u32], rgba: &m
                     let n = face.normal.map(|v| v as f32);
                     let lit = shadows.as_ref().map_or(1.0, |s| s.lit(pos, n, frame.env.sun_dir));
                     let ao = ao_buf.as_ref().map_or(1.0, |(hw, buf)| buf[(y / 2) * hw + (x / 2)]);
-                    shade(&light, face, texel, pos, lit, ao)
+                    shade_kr(&light, face, texel, pos, lit, ao)
                 }
             };
             let exposed = sc(linear, exposure);
-            if use_bloom {
+            if need_hdr {
                 hdr[i] = exposed;
+                if use_reflect {
+                    kr_buf[i] = kr;
+                }
             } else {
                 let out = encode_curve(exposed, frame.look.curve);
                 rgba[i * 4..i * 4 + 4].copy_from_slice(&[out[0], out[1], out[2], 255]);
@@ -1148,8 +1418,23 @@ pub fn paint(frame: &Frame, width: usize, height: usize, faces: &[u32], rgba: &m
         }
     }
 
+    if use_reflect {
+        hdr = apply_ssr(
+            frame,
+            &light,
+            faces,
+            along.as_deref().expect("along built"),
+            &hdr,
+            &kr_buf,
+            width,
+            height,
+            exposure,
+        );
+    }
     if use_bloom {
         apply_bloom(&mut hdr, width, height, frame.look.bloom);
+    }
+    if need_hdr {
         for (i, &c) in hdr.iter().enumerate() {
             if faces[i] == FLAT {
                 continue;
@@ -1243,5 +1528,58 @@ mod tests {
         assert_eq!(q8(0.0), 0.0);
         assert_eq!(q8(1.0), 1.0);
         assert_eq!(q8(0.5), 128.0 / 255.0);
+    }
+
+    #[test]
+    fn part3_wet_puddles_fill_light_and_ssr_follow_their_rules() {
+        // Puddles are deterministic and bounded in [0, 1], varying across metres.
+        let p0 = puddles(1.2, 3.4);
+        let p1 = puddles(1.2, 3.4);
+        let p2 = puddles(14.7, 29.1);
+        assert_eq!(p0, p1);
+        assert!((0.0..=1.0).contains(&p0) && (0.0..=1.0).contains(&p2));
+        assert_ne!(p0, p2);
+
+        // Shadow-filling light toggle changes haze toward sun.
+        let env = Env::at(14.0);
+        let sun = env.sun_dir;
+        let toward_sun = [-sun[0], -sun[1], -sun[2]];
+        let hz_off = haze_with_light(&env, toward_sun, false);
+        let hz_on = haze_with_light(&env, toward_sun, true);
+        assert_eq!(hz_off, env.horizon);
+        assert!(hz_on[0] > hz_off[0], "sun-ward haze should warm with light=true");
+
+        // Wet ground darkens albedo and returns nonzero deferred kr when reflect=true.
+        let grid = LampGrid::default();
+        let face = Face {
+            normal: [0.0, 0.0, 1.0],
+            d: 0.0,
+            u: [0.25, 0.0, 0.0],
+            v: [0.0, 0.25, 0.0],
+            color: Rgba::rgb(120, 120, 120),
+            texture: 4,
+            glow: 0.0,
+            glass: false,
+        };
+        let dry_light = Light {
+            env: &env,
+            lamps: &[],
+            grid: &grid,
+            eye: Some([0.0, -10.0, 6.0]),
+            toward: [0.0, -0.8, 0.6],
+            cell: 1.0,
+            clouds: 0.0,
+            eye_m: [0.0, -10.0],
+            px_angle: 0.001,
+            wet: 0.0,
+            reflect: true,
+            light: true,
+        };
+        let wet_light = Light { wet: 1.0, ..dry_light };
+        let (dry_c, dry_kr) = shade_kr(&dry_light, &face, [0.5, 0.5, 0.5, 0.0], [2.0, 2.0, 0.0], 1.0, 1.0);
+        let (wet_c, wet_kr) = shade_kr(&wet_light, &face, [0.5, 0.5, 0.5, 0.0], [2.0, 2.0, 0.0], 1.0, 1.0);
+        assert_eq!(dry_kr, 0.0);
+        assert!(wet_kr > 0.0, "wet ground should produce positive kr");
+        assert!(wet_c[0] < dry_c[0], "wet ground darkens base diffuse light");
     }
 }

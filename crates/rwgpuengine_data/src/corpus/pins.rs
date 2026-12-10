@@ -122,6 +122,12 @@
 /// `LookDef` omits default part-2 values in `Debug` so every earlier pin holds.
 /// `examples/district` adds `scenes/look_part2.toml` and `tests/look_part2.toml`.
 /// `look/part2-all` and `look/part2-wrong` came with it.
+///
+/// The look, part 3 (piece N5, ADR 0042): `look/wrong` is newer by the three
+/// keys `wet`, `reflect` and `light` listed in the hint of `rain` in `[look]`;
+/// `LookDef` omits default part-3 values in `Debug` so every earlier pin holds.
+/// `examples/district` adds `scenes/wet_night.toml` and `tests/wet_night.toml`.
+/// `look/part3-all` and `look/part3-wrong` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -131,7 +137,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/model_catalog", "871deb9ce8ceb98a"),
     ("examples/car_yard", "a89d09f4fb743b24"),
     ("examples/street", "538b03b9b3f593b3"),
-    ("examples/district", "2326b3969e2bc78e"),
+    ("examples/district", "80006ac14eb4dfb5"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -796,7 +802,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/scene-systems-not-a-list", "a129933abdbccd61"),
     ("look/open-world", "385ba5204cdf3928"),
     ("look/lit", "d1d4bacede932654"),
-    ("look/wrong", "5b5164c399dce9ba"),
+    ("look/wrong", "f8cd3a97550bf420"),
     ("look/grid-builder", "af1220014ec0fc89"),
     ("look/template-unknown", "ae3b3ce7db1c4bbf"),
     ("look/ground", "d9a3500a876e8d23"),
@@ -805,6 +811,8 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("look/template-far", "a7fe3ff80b9dd272"),
     ("look/part2-all", "a37f33816b9f0031"),
     ("look/part2-wrong", "6a5d07a9b9377e62"),
+    ("look/part3-all", "1081f195060fdf03"),
+    ("look/part3-wrong", "cb0c2d2e5209b293"),
     ("district/valid", "46297417fc347f20"),
     ("district/grid-builder", "dc6944d11bbd1c0b"),
     ("district/orphan-tables", "ec40c557169a30e5"),

@@ -946,6 +946,27 @@ pub static LOOK: Spec = Spec {
             "Tone curve for bright light: `aces` (Hill's ACES fit with the hour's exposure) or `reinhard` (`x / (1 + x)` \
              without exposure). Default: `aces`.",
         ),
+        opt(
+            "wet",
+            Ty::Num { min: 0.0, max: 1.0 },
+            Some("0"),
+            "Wet ground after rain (0 is dry; 1 darkens ground-level surfaces, adds procedural puddles and sharp night \
+             lamp reflections in them). Default: 0.",
+        ),
+        opt(
+            "reflect",
+            Ty::Bool,
+            Some("false"),
+            "Screen-space reflections of the street from the frame in glass and wet ground (40 growing steps and four \
+             halvings, falling back to the sky and clouds). Default: false.",
+        ),
+        opt(
+            "light",
+            Ty::Bool,
+            Some("true"),
+            "Shadow-filling light by rule: ground bounce onto walls, extra sky in sun shadows, and sun-ward haze tint. \
+             Default: true.",
+        ),
     ],
 };
 

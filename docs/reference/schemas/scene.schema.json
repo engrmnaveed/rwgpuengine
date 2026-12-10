@@ -118,6 +118,20 @@
         "curve": {
           "enum": ["aces", "reinhard"],
           "description": "Tone curve for bright light: `aces` (Hill's ACES fit with the hour's exposure) or `reinhard` (`x / (1 + x)` without exposure). Default: `aces`. Default: \"aces\"."
+        },
+        "wet": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Wet ground after rain (0 is dry; 1 darkens ground-level surfaces, adds procedural puddles and sharp night lamp reflections in them). Default: 0. Default: 0."
+        },
+        "reflect": {
+          "type": "boolean",
+          "description": "Screen-space reflections of the street from the frame in glass and wet ground (40 growing steps and four halvings, falling back to the sky and clouds). Default: false. Default: false."
+        },
+        "light": {
+          "type": "boolean",
+          "description": "Shadow-filling light by rule: ground bounce onto walls, extra sky in sun shadows, and sun-ward haze tint. Default: true. Default: true."
         }
       },
       "additionalProperties": false

@@ -1072,6 +1072,34 @@ shape = [
             out.push(Scene { name: format!("look2: clouds mirror at {hour} h, {label}"), list, source: None });
         }
     }
+    // Look part 3 (ADR 0042) on street (perspective & iso): wet, full/half SSR, fill light.
+    for cam in &part2_cams {
+        let mut s = session(&vfs, None).map_err(|e| format!("street part3: {e}"))?;
+        if cam.2 != 0.0 {
+            s.move_camera(&CameraMove { view: Some(cam.0), turn: cam.1, zoom: cam.2, pan: cam.3 });
+        }
+        let base = s.render_list(false);
+        let view = if cam.2 == 0.0 { "perspective" } else { "iso" };
+        for (tag, hour, wet, reflect, reflect_half, light, bloom) in [
+            ("wet night full", 22.0f32, 1.0f32, true, false, true, 0.28f32),
+            ("wet night half", 22.0, 1.0, true, true, true, 0.28),
+            ("wet day full", 14.0, 1.0, true, false, true, 0.0),
+            ("no-light noon", 14.0, 0.0, false, false, false, 0.0),
+        ] {
+            let mut list = base.clone();
+            if let Some(l) = list.look.as_mut() {
+                l.hour = hour;
+                l.ao = true;
+                l.clouds = 0.55;
+                l.bloom = bloom;
+                l.wet = wet;
+                l.reflect = reflect;
+                l.reflect_half = reflect_half;
+                l.light = light;
+            }
+            out.push(Scene { name: format!("look3: street {tag}, {view}"), list, source: None });
+        }
+    }
     Ok(())
 }
 
@@ -1121,6 +1149,29 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
             l.curve = rwgpuengine_render::LookCurve::Aces;
         }
         out.push(Scene { name: format!("look2: district all at {hour} h"), list, source: None });
+    }
+    // Look part 3 (ADR 0042): wet streets & puddles, SSR reflections (full & half),
+    // and switchable shadow-filling light on the 6x5 district with live traffic.
+    for (tag, hour, wet, reflect, reflect_half, light, bloom) in [
+        ("wet day", 14.0f32, 1.0f32, true, false, true, 0.28f32),
+        ("wet dusk", 18.5, 1.0, true, false, true, 0.28),
+        ("wet night full", 22.0, 1.0, true, false, true, 0.28),
+        ("wet night half", 22.0, 1.0, true, true, true, 0.28),
+        ("wet night no-bloom", 22.0, 1.0, true, false, true, 0.0),
+        ("no-fill-light noon", 14.0, 0.0, false, false, false, 0.0),
+    ] {
+        let mut list = traffic_base.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+            l.ao = true;
+            l.clouds = 0.55;
+            l.bloom = bloom;
+            l.wet = wet;
+            l.reflect = reflect;
+            l.reflect_half = reflect_half;
+            l.light = light;
+        }
+        out.push(Scene { name: format!("look3: district {tag}"), list, source: None });
     }
     Ok(())
 }

@@ -22,6 +22,11 @@ pub(crate) struct Gpu {
     pub along: wgpu::RenderPipeline,
     pub ao_pass: wgpu::RenderPipeline,
     pub ao_blur: wgpu::RenderPipeline,
+    pub ssr: wgpu::RenderPipeline,
+    pub ssr_final: wgpu::RenderPipeline,
+    pub ssr_half: wgpu::RenderPipeline,
+    pub ssr_compose: wgpu::RenderPipeline,
+    pub ssr_compose_final: wgpu::RenderPipeline,
     pub down_first: wgpu::RenderPipeline,
     pub down: wgpu::RenderPipeline,
     pub up: wgpu::RenderPipeline,
@@ -46,6 +51,10 @@ pub(crate) struct Gpu {
     pub ao: bool,
     /// Is 5-level bloom active this frame?
     pub bloom: bool,
+    /// Are screen-space reflections active this frame?
+    pub reflect: bool,
+    /// Trace SSR at half size (measurement / comparison mode)?
+    pub reflect_half: bool,
 }
 
 impl Gpu {
@@ -127,6 +136,11 @@ impl Gpu {
             bind_group_layouts: &[Some(&layout0), Some(&empty_layout), Some(&post_layout)],
             immediate_size: 0,
         });
+        let ssr_pipe_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout0), Some(&layout1), Some(&post_layout)],
+            immediate_size: 0,
+        });
         let sun_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[Some(&layout0)],
@@ -164,6 +178,11 @@ impl Gpu {
         let along = full("look_along", &post_pipe_layout, "fs_along", ALONG);
         let ao_pass = full("look_ao", &post_pipe_layout, "fs_ao", AO_FMT);
         let ao_blur = full("look_ao_blur", &post_pipe_layout, "fs_ao_blur", AO_FMT);
+        let ssr = full("look_ssr", &ssr_pipe_layout, "fs_ssr", HDR);
+        let ssr_final = full("look_ssr_final", &ssr_pipe_layout, "fs_ssr_final", crate::COLOR);
+        let ssr_half = full("look_ssr_half", &ssr_pipe_layout, "fs_ssr_half", HDR);
+        let ssr_compose = full("look_ssr_compose", &post_pipe_layout, "fs_ssr_compose", HDR);
+        let ssr_compose_final = full("look_ssr_compose_final", &post_pipe_layout, "fs_ssr_compose_final", crate::COLOR);
         let down_first = full("look_down_first", &post_pipe_layout, "fs_down_first", HDR);
         let down = full("look_down", &post_pipe_layout, "fs_down", HDR);
         let up = full("look_up", &post_pipe_layout, "fs_up", HDR);
@@ -295,6 +314,11 @@ impl Gpu {
             along,
             ao_pass,
             ao_blur,
+            ssr,
+            ssr_final,
+            ssr_half,
+            ssr_compose,
+            ssr_compose_final,
             down_first,
             down,
             up,
@@ -316,6 +340,8 @@ impl Gpu {
             shadow: false,
             ao: false,
             bloom: false,
+            reflect: false,
+            reflect_half: false,
         }
     }
 
@@ -351,6 +377,8 @@ impl Gpu {
         self.shadow = pack.shadow.is_some();
         self.ao = pack.ao;
         self.bloom = pack.bloom;
+        self.reflect = pack.reflect;
+        self.reflect_half = pack.reflect_half;
     }
 
     /// The textures the look's pass reads: the frame's first pass, its planes

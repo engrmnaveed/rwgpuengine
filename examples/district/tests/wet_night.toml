@@ -1,0 +1,17 @@
+# Look part 3 (ADR 0042): wet streets, puddles, screen-space reflections, AO,
+# clouds and bloom on Lantern Quarter with live traffic.
+
+[test]
+doc = "Lantern Quarter after rain pinned at wet dusk (18:30) and wet night (22:00)."
+scene = "scenes/wet_night.toml"
+frames = 43
+
+# 18:30 — wet dusk: dusk clouds and glowing awnings reflected in puddles.
+[[shot]]
+frame = 0
+reference = "tests/refs/district_wet_dusk.png"
+
+# 22:00 — wet night: street lamps, signals, headlights and shopfronts reflected in wet asphalt.
+[[shot]]
+frame = 42
+reference = "tests/refs/district_wet_night.png"
