@@ -168,6 +168,16 @@ fn ci() -> Result {
     run("cargo", &["clippy", "-p", "rwgpuengine_web", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"])?;
     step("tests");
     run("cargo", &["test", "--workspace"])?;
+    run(
+        "cargo",
+        &[
+            "test",
+            "-p",
+            "rwgpuengine_runtime",
+            "--no-default-features",
+            "open_world_session_without_features_fails_with_e0010",
+        ],
+    )?;
     step("generated docs are current, their data is right, every link resolves");
     docs(true)?;
     step("project view: built twice, the same bytes, nothing from another host");

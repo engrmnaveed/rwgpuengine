@@ -133,6 +133,23 @@ uses, its budgets and a reference game (ADR 0033). `rwgpu new` with no
 
 Fix: `rwgpu templates` lists the templates by name; use one of those names.";
 
+    TEMPLATE_FEATURE_MISSING = "E0010", "template-feature-missing", Error, "Template features are not compiled in",
+"This program was built without the compiled engine features the project's
+template needs (for example, `open-world` needs the look, bodies and districts).
+Running the project anyway would draw it without its look and leave its bodies
+still, so the session refuses to start.
+
+Common causes:
+- A game crate's `Cargo.toml` depends on `rwgpuengine` without
+  `features = [\"open-world\"]` (the grid builder's default set is built
+  instead).
+- An open-world project was opened in the grid-builder CPU web module
+  (`rwgpuengine_web.wasm`) instead of `rwgpuengine_web_open_world.wasm`.
+
+Fix: in a game crate's `Cargo.toml`, add `features = [\"open-world\"]` to the
+`rwgpuengine` dependency (`rwgpuengine = { ..., features = [\"open-world\"] }`);
+or run the project with `rwgpu`, the players, or `rwgpuengine_web_open_world.wasm`.";
+
     EXPORT_EXTRA_FILES = "W0001", "export-extra-files", Warning, "The export folder holds other files",
 "`rwgpu export web --force` wrote into a folder that already held files it
 does not write. They were left as they are. A web host that publishes the
