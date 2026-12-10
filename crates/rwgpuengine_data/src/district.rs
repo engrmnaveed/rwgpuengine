@@ -440,6 +440,11 @@ impl Mat {
 pub enum SolidKind {
     /// Axis-aligned box in lot-local space (optional pitch `tilt_x` in degrees about x).
     Box { tilt_x: f64 },
+    /// Near-band recessed building core behind `push_near_facade`: same box as
+    /// `Box { tilt_x: 0.0 }` except its `-y` face is inset 0.20 m from the outer
+    /// side walls (`x0` / `x1`, strictly inside the 0.67 m corner piers) so the
+    /// buried front face never touches the `(x0, REC)` / `(x1, REC)` side-wall seams.
+    CoreBox,
     /// Gable roof (`ridge_y`: false = ridge along x, true = ridge along y).
     Roof { ridge_y: bool },
     /// Upright cylinder with `sides` faces.
@@ -482,6 +487,13 @@ pub fn arch_segments() -> [[[f64; 2]; 4]; 6] {
 fn push_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat) {
     if size[0] > 1e-4 && size[1] > 1e-4 && size[2] > 1e-4 {
         out.push(BuildingSolid { kind: SolidKind::Box { tilt_x: 0.0 }, at, size, mat });
+    }
+}
+
+#[inline(never)]
+fn push_core_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat) {
+    if size[0] > 1e-4 && size[1] > 1e-4 && size[2] > 1e-4 {
+        out.push(BuildingSolid { kind: SolidKind::CoreBox, at, size, mat });
     }
 }
 
@@ -758,7 +770,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                     // Core stands `REC` behind front; pushed after the facade piers so an
                     // exposed outer side wall (`-x`/`+x`) wins any depth tie along the
                     // `(x0, REC)` / `(x1, REC)` seam against the hidden core `-y` face.
-                    push_box(&mut out, [x0, REC, 0.0], [w, d - REC, h], wall_solid);
+                    push_core_box(&mut out, [x0, REC, 0.0], [w, d - REC, h], wall_solid);
                     // String course and eaves cornice.
                     push_box(&mut out, [x0, -0.06, BAY - 0.16], [w, 0.06, 0.16], trim);
                     push_box(&mut out, [x0, -0.22, h - 0.32], [w, 0.22, 0.32], trim);
@@ -846,7 +858,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         },
                         &mut extra,
                     );
-                    push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
+                    push_core_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
                     push_box(&mut out, [x0, -0.30, h - 0.45], [w, 0.30, 0.45], stone);
                     push_box(&mut out, [x0, -0.15, h + 0.35], [w, 0.20, 0.55], stone);
                     let pier = Mat::of("#3a3c3f", "planks", false, 0.0);
@@ -974,8 +986,8 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                             },
                             &mut extra,
                         );
-                        push_box(&mut out, [x0, REC, BAY], [w, d - REC, low - BAY], wall_solid);
-                        push_box(&mut out, [x0, REC + back, low], [w, d - REC - back, h - low], wall_solid);
+                        push_core_box(&mut out, [x0, REC, BAY], [w, d - REC, low - BAY], wall_solid);
+                        push_core_box(&mut out, [x0, REC + back, low], [w, d - REC - back, h - low], wall_solid);
                         // Terrace slab and rail.
                         push_box(&mut out, [x0, -0.35, low], [w, 0.35, 0.25], cap);
                         push_box(&mut out, [x0, -0.25, low + 1.05], [w, 0.06, 0.06], dark);
@@ -1005,7 +1017,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                             },
                             &mut extra,
                         );
-                        push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
+                        push_core_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
                     }
                     // Front and back parapets (kept inside `d - 0.22` so never coplanar with lot behind!).
                     push_box(&mut out, [x0, back - 0.20, h + 0.50], [w, 0.20, 0.90], cap);
@@ -1162,8 +1174,12 @@ mod coplanar {
         let [ax, ay, az] = s.at;
         let [sx, sy, sz] = s.size;
         match &s.kind {
-            SolidKind::Box { tilt_x } => {
-                let (sn, cs) = if *tilt_x != 0.0 { sin_cos_deg64(*tilt_x) } else { (0.0, 1.0) };
+            SolidKind::Box { .. } | SolidKind::CoreBox => {
+                let tilt = match &s.kind {
+                    SolidKind::Box { tilt_x } => *tilt_x,
+                    _ => 0.0,
+                };
+                let (sn, cs) = if tilt != 0.0 { sin_cos_deg64(tilt) } else { (0.0, 1.0) };
                 let my = ay + sy * 0.5;
                 let mz = az + sz * 0.5;
                 let corner = |i: usize| {
