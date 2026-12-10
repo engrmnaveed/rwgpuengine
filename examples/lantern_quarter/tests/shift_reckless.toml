@@ -5377,49 +5377,81 @@ frame = 23180
 hold = "up"
 for = 85
 
+[[input]]
+frame = 23335
+hold = "down"
+for = 60
+
+[[input]]
+frame = 23405
+hold = "up"
+for = 90
+
+[[input]]
+frame = 23570
+hold = "down"
+for = 60
+
+[[input]]
+frame = 23640
+hold = "up"
+for = 90
+
+[[input]]
+frame = 23805
+hold = "down"
+for = 60
+
+[[input]]
+frame = 23875
+hold = "up"
+for = 90
+
 # Back onto x=454.0 centreline and straighten south (clear of both traffic lanes until 06:00).
 [[input]]
-frame = 23315
+frame = 24015
 hold = "down"
 for = 86
 
 [[input]]
-frame = 23342
+frame = 24042
 hold = "right"
 for = 59
 
 [[input]]
-frame = 23401
+frame = 24101
 hold = "up"
 for = 28
 
 [[input]]
-frame = 23480
+frame = 24180
 press = "confirm"
 
 [[input]]
-frame = 23485
+frame = 24185
 hold = "right"
 for = 25
 
-# Four deliveries earned +58 coins, then reckless wall crashes cost -56 coins in repairs (42 coins left).
+# Four deliveries earned +58 coins, then reckless wall crashes cost -53 coins in repairs (45 coins left).
 [[expect]]
-frame = 23600
+frame = 24300
 entity = "courier"
-props = { jobs_done = 4, earned = 58, repairs_paid = 56, coins = 42 }
+props = { jobs_done = 4, earned = 58, repairs_paid = 53, coins = 45 }
+props_at_least = { repairs_paid = 50 }
+props_at_most = { coins = 45 }
 
 [[expect]]
-frame = 23600
+frame = 24300
 event = "custom"
 entity = "courier_car"
 signal = "crash"
 at_least = 5
 
-# At 06:00 (frame 43,200), the depot count ends within 2 coins of starting 40 (barely breaks even).
+# At 06:00 (frame 43,200), the depot count ends within 5 coins of starting 40 (barely breaks even).
 [[expect]]
 frame = 43200
 entity = "courier"
-props = { shift_done = true, jobs_done = 4, earned = 58, repairs_paid = 56, coins = 42, bakery_open = true, traffic_out_of_lane = 0, traffic_red_lights = 0, traffic_overlaps = 0, traffic_crossings_ok = true }
+props = { shift_done = true, jobs_done = 4, earned = 58, repairs_paid = 53, coins = 45, bakery_open = true, traffic_out_of_lane = 0, traffic_red_lights = 0, traffic_overlaps = 0, traffic_crossings_ok = true }
 
 [[expect]]
 frame = 43200

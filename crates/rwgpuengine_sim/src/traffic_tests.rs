@@ -331,3 +331,58 @@ fn traffic_step_limit_e0309_cuts_step_cleanly() {
     let saw_err = world.events.all().iter().any(|ev| ev.kind == EventKind::Error && ev.message.contains("E0309"));
     assert!(saw_err, "hitting TRAFFIC_UPDATES_PER_STEP must write an E0309 error event");
 }
+
+#[test]
+fn traffic_car_brakes_and_waits_for_parked_body_in_lane() {
+    // Use a dense 3x3 district and park the player's car mid-lane clear of initial spawns.
+    let probe = load_world(&traffic_scene([3, 3], 180, 60, ""), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let t0 = probe.traffic.as_ref().unwrap();
+    let clear_lane = dw
+        .lanes
+        .iter()
+        .find(|l| {
+            l.length >= 50.0
+                && l.end_crossing != u32::MAX
+                && t0.lane_cars[l.id as usize].iter().all(|&cid| (t0.cars[cid as usize].s - 28.0).abs() > 8.0)
+        })
+        .expect("lane >= 50 m with open spot at s = 28");
+    let lane_id = clear_lane.id;
+    let park_s = 28.0;
+    let p = clear_lane.point_at(park_s);
+
+    let parked_toml = format!(
+        r##"
+[[entity]]
+name = "player_car"
+prefab = "player_car"
+at = [{x:.3}, {y:.3}]
+heading = {h:.3}
+"##,
+        x = p[0],
+        y = p[1],
+        h = clear_lane.heading,
+    );
+
+    let mut world = load_world(&traffic_scene([3, 3], 180, 60, &parked_toml), 7);
+    world.check_against_scans(true);
+    let empty = InputFrame::default();
+    let mut saw_waiting_car = false;
+    for _ in 0..1200 {
+        world.tick(&empty, &mut NoSystems);
+        let t = world.traffic.as_ref().unwrap();
+        if t.lane_cars[lane_id as usize].iter().any(|&cid| {
+            let c = t.cars[cid as usize];
+            c.s < park_s - 3.5 && c.s > park_s - 10.0 && c.v < 0.1
+        }) {
+            saw_waiting_car = true;
+        }
+    }
+    let t = world.traffic.as_ref().unwrap();
+    assert_eq!(t.stats.handovers, 0, "traffic must stop behind a parked car, never rear-end it");
+    assert!(saw_waiting_car, "at least one traffic car should have approached and waited behind the parked car");
+    let audit = t.audit(world.district.as_ref().unwrap());
+    assert_eq!(audit.out_of_lane, 0);
+    assert_eq!(audit.overlapping, 0);
+    assert_eq!(audit.red_light_entries, 0);
+}
