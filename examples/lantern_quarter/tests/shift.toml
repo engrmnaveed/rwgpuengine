@@ -1,0 +1,61 @@
+# Lantern Quarter playtest 6: a full night shift (18:00 to 06:00, 43,200 steps)
+# completing a parcel carefully on foot, running through dusk, sunset, the 04:00
+# bakery opening on Mill Street, and the 06:00 dawn depot count.
+
+[test]
+doc = "Whole night shift from 18:00 to 06:00: careful parcel delivery, bakery opening at 04:00, clean traffic, and profitable depot count at dawn."
+scene = "scenes/quarter.toml"
+frames = 43200
+
+# Complete opening job on foot cleanly (earns 18 coins -> 58 coins, 0 repairs).
+[[input]]
+frame = 0
+hold = "right"
+for = 30
+
+[[input]]
+frame = 30
+hold = "up"
+for = 135
+
+[[input]]
+frame = 165
+hold = "left"
+for = 30
+
+[[input]]
+frame = 195
+hold = "up"
+for = 240
+
+# Confirm opening delivery earned profit carefully.
+[[expect]]
+frame = 460
+entity = "courier"
+props = { jobs_done = 1, coins = 58, earned = 18, repairs_paid = 0 }
+
+# At 04:00 (frame 36,000), the bakery on Mill Street opens.
+[[expect]]
+frame = 36100
+entity = "courier"
+props = { bakery_open = true }
+
+[[expect]]
+frame = 36100
+event = "custom"
+entity = "courier"
+signal = "bakery_open"
+at_least = 1
+
+# At 06:00 (frame 43,200), the depot counts the night's work with net positive earnings and clean streets.
+[[expect]]
+frame = 43200
+entity = "courier"
+props = { shift_done = true, jobs_done = 1, earned = 18, repairs_paid = 0, coins = 58, traffic_out_of_lane = 0, traffic_red_lights = 0, traffic_overlaps = 0, traffic_crossings_ok = true }
+
+[[expect]]
+frame = 43200
+event = "custom"
+entity = "courier"
+signal = "shift_end"
+at_least = 1

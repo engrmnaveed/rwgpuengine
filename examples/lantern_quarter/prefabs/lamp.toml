@@ -1,0 +1,39 @@
+# Harbour street lamp with cast-iron post, lantern arm and glowing amber bulb.
+footprint = [1, 1]
+solid = true
+allow = ["W0208", "W0301", "W0303"]
+
+[[shape]]
+kind = "cylinder"
+at = [0.36, 0.36, 0.0]
+size = [0.28, 0.28, 0.45]
+texture = "metal"
+color = "#26292e"
+
+[[shape]]
+kind = "cylinder"
+at = [0.42, 0.42, 0.46]
+size = [0.16, 0.16, 4.95]
+texture = "metal"
+color = "#2a2e34"
+
+[[shape]]
+kind = "box"
+at = [0.44, 0.44, 5.25]
+size = [0.95, 0.12, 0.12]
+texture = "metal"
+color = "#2a2e34"
+
+[[shape]]
+kind = "box"
+at = [1.05, 0.34, 4.96]
+size = [0.38, 0.32, 0.26]
+glow = 14.0
+color = "#ffdf9e"
+
+[[shape]]
+kind = "box"
+at = [1.00, 0.30, 5.38]
+size = [0.48, 0.40, 0.08]
+texture = "metal"
+color = "#22262b"

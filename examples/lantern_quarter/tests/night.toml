@@ -1,0 +1,33 @@
+# Lantern Quarter playtest 4: identical fixed street camera at 18:00, 20:30 and 02:00.
+
+[test]
+doc = "Three CPU reference pictures from the same street camera across dusk (18:00), evening (20:30) and late night (02:00)."
+scene = "scenes/night_shots.toml"
+frames = 192
+
+[[expect]]
+frame = 0
+entity = "courier"
+props = { clock = "18:00" }
+
+[[expect]]
+frame = 60
+entity = "courier"
+props = { clock = "20:30" }
+
+[[expect]]
+frame = 192
+entity = "courier"
+props = { clock = "02:00" }
+
+[[shot]]
+frame = 0
+reference = "tests/refs/lq_night_1800.png"
+
+[[shot]]
+frame = 60
+reference = "tests/refs/lq_night_2030.png"
+
+[[shot]]
+frame = 192
+reference = "tests/refs/lq_night_0200.png"

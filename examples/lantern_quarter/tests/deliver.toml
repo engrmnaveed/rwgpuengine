@@ -1,0 +1,56 @@
+# Lantern Quarter playtest 3: fetch and deliver one full parcel on foot, paid by the clock.
+
+[test]
+doc = "Walk on foot to the first job's pickup door, collect the parcel, carry it to the delivery door on foot, and get paid by the clock."
+scene = "scenes/quarter.toml"
+frames = 460
+
+# Turn north (heading 0 -> 90) and walk across Harbour Walk into pickup door (222.2, 5.0).
+[[input]]
+frame = 0
+hold = "right"
+for = 30
+
+[[input]]
+frame = 30
+hold = "up"
+for = 135
+
+# Turn east (heading 90 -> 0) and walk along the pavement into delivery door (238.2, 5.0).
+[[input]]
+frame = 165
+hold = "left"
+for = 30
+
+[[input]]
+frame = 195
+hold = "up"
+for = 240
+
+[[expect]]
+frame = 165
+entity = "courier"
+props = { job_stage = 1 }
+
+[[expect]]
+frame = 165
+event = "custom"
+entity = "courier"
+signal = "picked_up"
+at_least = 1
+
+[[expect]]
+frame = 460
+entity = "courier"
+props = { jobs_done = 1, coins = 58, earned = 18, repairs_paid = 0 }
+
+[[expect]]
+frame = 460
+event = "custom"
+entity = "courier"
+signal = "delivered"
+at_least = 1
+
+[[expect]]
+frame = 460
+music = "night_harbour"

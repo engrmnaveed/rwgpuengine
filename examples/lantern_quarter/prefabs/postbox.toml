@@ -1,0 +1,31 @@
+# Red cast-iron harbour pillar post box.
+footprint = [1, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "cylinder"
+at = [0.24, 0.24, 0.0]
+size = [0.52, 0.52, 0.14]
+texture = "metal"
+color = "#222428"
+
+[[shape]]
+kind = "cylinder"
+at = [0.27, 0.27, 0.15]
+size = [0.46, 0.46, 1.15]
+texture = "metal"
+color = "#a82a24"
+
+[[shape]]
+kind = "cone"
+at = [0.23, 0.23, 1.31]
+size = [0.54, 0.54, 0.18]
+texture = "metal"
+color = "#8c221d"
+
+[[shape]]
+kind = "box"
+at = [0.68, 0.36, 0.98]
+size = [0.07, 0.28, 0.08]
+color = "#1b1d20"

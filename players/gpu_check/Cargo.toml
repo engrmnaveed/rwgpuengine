@@ -19,6 +19,7 @@ rwgpuengine_player.workspace = true
 river_town.workspace = true
 tiny_town_stroll.workspace = true
 car_yard.workspace = true
+lantern_quarter.workspace = true
 wgpu.workspace = true
 
 [lints]

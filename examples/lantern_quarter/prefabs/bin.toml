@@ -1,0 +1,18 @@
+# Dark-green harbour street litter bin.
+footprint = [1, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "cylinder"
+at = [0.24, 0.24, 0.0]
+size = [0.52, 0.52, 0.88]
+texture = "metal"
+color = "#2e4638"
+
+[[shape]]
+kind = "cylinder"
+at = [0.20, 0.20, 0.90]
+size = [0.60, 0.60, 0.08]
+texture = "metal"
+color = "#22272c"

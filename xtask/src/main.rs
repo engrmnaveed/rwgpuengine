@@ -56,6 +56,7 @@ use std::time::Instant;
 mod budgets;
 mod cli_texts;
 mod dist;
+mod lantern_quarter;
 mod links;
 mod load_bench;
 mod md;
@@ -101,6 +102,9 @@ fn main() -> ExitCode {
         "load-bench" => load_bench::run(rest, &root()),
         "load-check" => load_bench::budget_check_ms(&root()).map(|ms| println!("{ms}")),
         "river-town-bench" => river_town::bench(&root()).map(|(check, step, frame)| println!("{check} {step} {frame}")),
+        "lantern-quarter-bench" => {
+            lantern_quarter::bench(&root()).map(|(load, step, frame)| println!("{load} {step} {frame}"))
+        }
         "shape-bench" => shape_bench::run(rest),
         "gpu" => gpu(rest),
         _ => {
@@ -181,7 +185,7 @@ fn ci() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 9] = [
+const EXAMPLES: [&str; 10] = [
     "examples/iso_garden",
     "examples/coin_vault",
     "examples/tiny_town",
@@ -191,6 +195,7 @@ const EXAMPLES: [&str; 9] = [
     "examples/car_yard",
     "examples/street",
     "examples/district",
+    "examples/lantern_quarter",
 ];
 
 /// An example with game code in Rust (ADR 0034). Every gate plays it with
@@ -206,7 +211,7 @@ struct GameCode {
     player_program: &'static str,
 }
 
-const GAMES: [GameCode; 3] = [
+const GAMES: [GameCode; 4] = [
     GameCode {
         example: "examples/river_town",
         package: "river_town",
@@ -227,6 +232,13 @@ const GAMES: [GameCode; 3] = [
         command: "car-yard",
         player: "car_yard_player",
         player_program: "car-yard-player",
+    },
+    GameCode {
+        example: "examples/lantern_quarter",
+        package: "lantern_quarter",
+        command: "lantern-quarter",
+        player: "lantern_quarter_player",
+        player_program: "lantern-quarter-player",
     },
 ];
 
@@ -656,8 +668,14 @@ fn release_cli() -> Result<PathBuf> {
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
 /// The native player of each game with code (GAMES) is one of them.
-const PLAYER_PROGRAMS: [&str; 5] =
-    ["gpu_check", "rwgpu-player", "river-town-player", "tiny-town-stroll-player", "car-yard-player"];
+const PLAYER_PROGRAMS: [&str; 6] = [
+    "gpu_check",
+    "rwgpu-player",
+    "river-town-player",
+    "tiny-town-stroll-player",
+    "car-yard-player",
+    "lantern-quarter-player",
+];
 
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
     let built_s = built.to_string_lossy();
@@ -1039,7 +1057,11 @@ fn budgets() -> Result {
     )?;
     bench("simulation step (release, native)", "sim-step", &["time.sim_step_us"])?;
     bench("load and check (release, native)", "load-check", &["time.load_check_ms"])?;
-    bench("the open world's reference frame (release, native)", "look-bench", &["time.look_frame_ms"])?;
+    bench(
+        "the finished Lantern Quarter (release, native)",
+        "lantern-quarter-bench",
+        &["time.lantern_quarter_load_ms", "time.lantern_quarter_step_us", "time.look_frame_ms"],
+    )?;
     bench(
         "the finished River Town (release, native)",
         "river-town-bench",
@@ -1333,6 +1355,8 @@ fn gpu(args: &[String]) -> Result {
             "tiny_town_stroll_player",
             "-p",
             "car_yard_player",
+            "-p",
+            "lantern_quarter_player",
         ],
     )?;
     step("players: clippy (native)");
@@ -1350,6 +1374,8 @@ fn gpu(args: &[String]) -> Result {
         "tiny_town_stroll_player",
         "-p",
         "car_yard_player",
+        "-p",
+        "lantern_quarter_player",
         "--target",
         "wasm32-unknown-unknown",
         "--",
@@ -1471,8 +1497,10 @@ fn gpu(args: &[String]) -> Result {
                 browser = web::check_runs(&runs, &exe, px_limit, &web::Served::Serve);
                 let start = Instant::now();
                 let mut river_town = None;
+                let mut lantern_quarter = None;
                 exported = export_folders(&runs, &machine).and_then(|folders| {
                     river_town = Some(folder_bytes(&folders.join("river_town"))?);
+                    lantern_quarter = Some(folder_bytes(&folders.join("lantern_quarter"))?);
                     let mut all = web::Measured::default();
                     for base in ["/", PAGES_BASE] {
                         let served = web::Served::Export { folders: &folders, base };
@@ -1490,6 +1518,9 @@ fn gpu(args: &[String]) -> Result {
                 );
                 if let Some(bytes) = river_town {
                     m.add("players.river_town_folder_bytes", bytes);
+                }
+                if let Some(bytes) = lantern_quarter {
+                    m.add("players.lantern_quarter_folder_bytes", bytes);
                 }
                 let px = [&browser, &exported].iter().filter_map(|m| m.as_ref().ok()?.pixels_apart).max();
                 if let Some(px) = px {

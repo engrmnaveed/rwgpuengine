@@ -1,0 +1,169 @@
+# Lantern Quarter — main scene (docs/games/lantern-quarter.md, ADR 0044).
+# 6 by 5 blocks (544.8 x 358.0 m, ~690 buildings): row houses on the outer ring,
+# shops along the middle streets, four office blocks at the heart, a park block,
+# bent Quay Road along the harbour, 120 cars and 300 skinned people, and the
+# courier's depot yard on the south edge.
+
+[scene]
+name = "quarter"
+doc = "Lantern Quarter at 18:00 dusk: 6x5 blocks, 120 cars, 300 pedestrians, courier on foot and at the wheel."
+systems = ["controls", "repairs", "jobs", "clock", "hud"]
+
+[look]
+hour = 18.0
+minutes_per_second = 1.0
+ao = true
+clouds = 0.45
+bloom = 0.25
+curve = "aces"
+light = true
+
+[camera]
+view = "perspective"
+center = [222.0, -4.3]
+turn = 225.0
+zoom = 0.55
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Harbour Walk",
+  "Mill Street",
+  "Lantern Street",
+  "Clock Row",
+  "Bell Avenue",
+  "Quay Road",
+]
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 3]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [1, 2]
+to = [1, 2]
+
+[[point]]
+name = "west_quay"
+at = [20, 286]
+
+[[point]]
+name = "harbour_bend"
+at = [260, 316]
+
+[[point]]
+name = "east_quay"
+at = [520, 276]
+
+[[road]]
+name = "Quay Road"
+points = ["west_quay", "harbour_bend", "east_quay"]
+width = 8.0
+pavement = 3.0
+
+[traffic]
+cars = 120
+people = 300
+person_prefab = "walker"
+green_seconds = 10.0
+
+# ---- The courier & courier's car at the south depot yard (Harbour Walk)
+
+[[entity]]
+name = "courier"
+prefab = "courier"
+at = [222.0, -4.3]
+heading = 0.0
+radius = 0.35
+props = { coins = 40, in_car = false, stall = 0, job_index = 0, job_stage = 0, job_start = 0, job_pay = 18, jobs_done = 0, earned = 0, repairs_paid = 0, nudges = 0, shift_done = false, bakery_open = false, fixed_camera = false, traffic_out_of_lane = 0, traffic_red_lights = 0, traffic_overlaps = 0, traffic_crossings_ok = false, clock = "18:00", job_text = "Fetch at Harbour Walk", job_sub = "right here - pays 18", hint = "Walk into the light or press Enter to drive" }
+
+[[entity]]
+name = "courier_car"
+prefab = "courier_car"
+at = [225.5, -4.2]
+heading = 0.0
+
+[[entity]]
+name = "marker"
+prefab = "marker"
+at = [222.0, 6.2]
+heading = 0.0
+
+# ---- Depot yard furniture (south edge) & test lamp at the east corner kerb
+
+[[entity]]
+name = "depot_board"
+prefab = "depot_board"
+pos = [217, -7]
+
+[[entity]]
+name = "depot_bench"
+prefab = "bench"
+pos = [213, -7]
+
+[[entity]]
+name = "depot_bin"
+prefab = "bin"
+pos = [216, -7]
+
+[[entity]]
+name = "depot_postbox"
+prefab = "postbox"
+pos = [220, -7]
+
+[[entity]]
+name = "depot_tree"
+prefab = "tree"
+pos = [210, -7]
+
+[[entity]]
+name = "depot_lamp"
+prefab = "lamp"
+pos = [277, 32]
+
+# ---- HUD (top-left coins & hour, top-right job, bottom-middle hint, touch Drive/Get out button)
+
+[[entity]]
+name = "hud_top_left"
+screen_pos = [10, 10]
+sprite = { shape = "rect", color = "#101620bb", size = [164, 24] }
+label = { text = "Coins: {coins}  {clock}", scale = 1, offset = [8, 8], color = "#f8f0d8" }
+props = { coins = 40, clock = "18:00" }
+
+[[entity]]
+name = "hud_job"
+screen_pos = [322, 10]
+sprite = { shape = "rect", color = "#101620bb", size = [308, 34] }
+label = { text = "{title}\n{detail}", scale = 1, offset = [8, 6], color = "#ffe5a8" }
+props = { title = "Fetch at Harbour Walk", detail = "1 block north - pays 18" }
+
+[[entity]]
+name = "hud_hint"
+screen_pos = [110, 330]
+sprite = { shape = "rect", color = "#101620aa", size = [420, 22] }
+label = { text = "{msg}", scale = 1, offset = [8, 7], color = "#f4ead4" }
+props = { msg = "Walk into the light or press Enter to drive" }
+
+[[entity]]
+name = "btn_car"
+screen_pos = [544, 322]
+sprite = { shape = "rect", color = "#c97b2cee", size = [86, 28] }
+label = { text = "{act}", scale = 1, offset = [12, 10], color = "#fff8eb" }
+props = { act = "Drive" }

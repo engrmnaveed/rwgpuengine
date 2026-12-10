@@ -1,0 +1,80 @@
+# Lantern Quarter playtest 2: board the car, drive a block, turn north, stop,
+# then drive into depot_lamp on purpose: hit names depot_lamp, coins drop, car stands.
+
+[test]
+doc = "Board the courier's car, drive a block east, turn north, come to a stop, then crash into depot_lamp (event names it, coins drop, car stops)."
+scene = "scenes/quarter.toml"
+frames = 520
+
+# Get into the courier's car at the depot kerb.
+[[input]]
+frame = 0
+press = "confirm"
+
+# Drive east one block along Harbour Walk to the avenue (~x = 272).
+[[input]]
+frame = 5
+hold = "up"
+for = 230
+
+# Turn north onto the avenue (heading 0 -> ~90).
+[[input]]
+frame = 235
+hold = "right"
+for = 34
+
+[[input]]
+frame = 235
+hold = "up"
+for = 34
+
+# Brake to a complete stop on the avenue.
+[[input]]
+frame = 270
+hold = "down"
+for = 60
+
+# Drive north toward depot_lamp (at [277, 36]) and angle gently east (~80 deg) into it on purpose.
+[[input]]
+frame = 345
+hold = "up"
+for = 175
+
+[[input]]
+frame = 360
+hold = "left"
+for = 20
+
+[[expect]]
+frame = 10
+entity = "courier"
+props = { in_car = true }
+
+[[expect]]
+frame = 230
+sound = "engine"
+entity = "courier_car"
+pitch_min = 1.2
+
+[[expect]]
+frame = 520
+entity = "courier"
+props = { coins = 20, repairs_paid = 20 }
+
+[[expect]]
+frame = 520
+event = "hit"
+entity = "courier_car"
+other = "depot_lamp"
+at_least = 1
+
+[[expect]]
+frame = 520
+event = "custom"
+entity = "courier_car"
+signal = "crash"
+at_least = 1
+
+[[shot]]
+frame = 520
+reference = "tests/refs/lq_drive.png"

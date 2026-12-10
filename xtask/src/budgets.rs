@@ -92,11 +92,14 @@ pub static ROWS: &[Row] = &[
     row("players", "web_download_bytes", Home::Template, Gate::Gpu, false),
     row("players", "river_town_gpu_frame_us", Home::Template, Gate::Gpu, true),
     row("players", "river_town_folder_bytes", Home::Template, Gate::Gpu, false),
-    // The open world's (ADR 0037): its reference frame on the CPU, its GPU
-    // frame and memory, and the tolerance its GPU look is held to.
+    // The open world's (ADR 0037, ADR 0044): Lantern Quarter load/step/reference
+    // frame on the CPU, its GPU frame and memory, exported folder, and the look tolerance.
     row("time", "look_frame_ms", Home::Template, Gate::Ci, true),
+    row("time", "lantern_quarter_load_ms", Home::Template, Gate::Ci, true),
+    row("time", "lantern_quarter_step_us", Home::Template, Gate::Ci, true),
     row("players", "look_gpu_frame_us", Home::Template, Gate::Gpu, true),
     row("players", "look_gpu_memory_bytes", Home::Template, Gate::Gpu, false),
+    row("players", "lantern_quarter_folder_bytes", Home::Template, Gate::Gpu, false),
     row("players", "look_structure_pixels_apart", Home::Template, Gate::Gpu, false),
     row("players", "look_far_ppm", Home::Template, Gate::Gpu, false),
     row("players", "look_mean_milli", Home::Template, Gate::Gpu, false),

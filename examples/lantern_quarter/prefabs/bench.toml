@@ -1,0 +1,32 @@
+# Harbour wooden slat bench on cast-iron legs.
+footprint = [2, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.22, 0.25, 0.0]
+size = [0.10, 0.50, 0.42]
+texture = "metal"
+color = "#262a30"
+
+[[shape]]
+kind = "box"
+at = [1.68, 0.25, 0.0]
+size = [0.10, 0.50, 0.42]
+texture = "metal"
+color = "#262a30"
+
+[[shape]]
+kind = "box"
+at = [0.16, 0.28, 0.43]
+size = [1.68, 0.44, 0.08]
+texture = "planks"
+color = "#8c6540"
+
+[[shape]]
+kind = "box"
+at = [0.16, 0.22, 0.54]
+size = [1.68, 0.08, 0.38]
+texture = "planks"
+color = "#845e3a"

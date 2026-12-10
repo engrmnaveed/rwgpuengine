@@ -1,0 +1,29 @@
+# Lantern Quarter — the open-world template's reference game (docs/games/lantern-quarter.md,
+# ADR 0044, piece N7 / E7.8): one night shift of a courier in a 6 by 5 block port city
+# district, on foot and at the wheel.
+#
+#   cargo run -p lantern_quarter -- test examples/lantern_quarter   # its 6 playtests, natively and in wasm
+#   cargo test -p lantern_quarter                                   # the systems' unit tests
+[package]
+name = "lantern_quarter"
+description = "Lantern Quarter: one night shift of a courier in a 6x5 port city district (open-world reference game)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# The game's own command: `rwgpu` with Lantern Quarter's systems inside.
+[[bin]]
+name = "lantern-quarter"
+path = "src/main.rs"
+
+[dependencies]
+rwgpuengine = { workspace = true, features = ["open-world"] }
+
+[lints]
+workspace = true

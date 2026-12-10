@@ -201,28 +201,33 @@ river_town_folder_bytes = 1_600_000
 wasm_bytes = 1_000_000
 
 [template.open-world.time]
-# The CPU reference's frame of the reference game at 1920 x 1080, the slower
-# of noon and night, with its look: the projection, the pixels and their
-# owners, the sun's map and the look's pass (`cargo xtask look-bench`). The
-# owner's limit (Q30). Measured 66 to 69 ms on an Apple M5 Pro (the street).
+# The CPU reference's frame of the reference game (Lantern Quarter, ADR 0044) at
+# 1920 x 1080, the slower of day and night, with its look: the projection, the
+# pixels and their owners, the sun's map and the look's pass
+# (`cargo xtask lantern-quarter-bench`). The owner's limit (Q30).
 look_frame_ms = 1_000
+# Cold load of Lantern Quarter from project files to first render list (including
+# initial district chunk streaming), median of 5 (ADR 0044, docs/games/lantern-quarter.md).
+lantern_quarter_load_ms = 1_000
+# One fixed simulation step of Lantern Quarter (6x5 blocks, 120 cars, 300 skinned
+# people, courier & car, 5 Rust systems), median of 5 batches of 200 (ADR 0044).
+lantern_quarter_step_us = 500
 
 [template.open-world.players]
 # The same download as the grid builder's row (one WebGPU player, the look
 # in it): the owner's limit (Q30).
 web_download_bytes = 2_000_000
-# One frame of the reference game at 1920 x 1080, the slower of noon and
-# night, nothing uploaded, until the GPU has finished it; held on a real GPU
-# only, like the other frame times. The owner's limit for the district (Q30);
-# the street measured 0.73 (noon) and 0.75 ms (night) on an Apple M5 Pro.
-# In a browser the owner's limit is 6 ms: not measured yet (the browser
-# check plays the pictures, it does not time them).
+# One frame of Lantern Quarter at 1920 x 1080, the slower of day and night,
+# nothing uploaded, until the GPU has finished it; held on a real GPU only,
+# like the other frame times. The owner's limit (Q30).
 look_gpu_frame_us = 4_000
 # The GPU memory the renderer holds for that frame (its buffers and
 # textures: the frame and the look's targets, the sixteen textures with
-# their levels, the sun's map). The owner's limit (Q30). Measured
-# 116,047,312 bytes (the street at 1920 x 1080).
+# their levels, the sun's map, district chunks and skinned bones). The owner's limit (Q30).
 look_gpu_memory_bytes = 400_000_000
+# Exported static web folder of Lantern Quarter (WebGPU player + game bundle),
+# uncompressed: within the 2,000,000-byte web download budget (ADR 0044).
+lantern_quarter_folder_bytes = 2_000_000
 # The tolerance the GPU's look is held to (ADR 0037, Q21), for every scene
 # with a look: its structure (the list drawn without the look) at most this
 # many pixels apart, all on an edge; at most this many pixels a million more

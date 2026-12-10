@@ -88,6 +88,30 @@ pub fn river_town_list(root: &Path) -> Result<RenderList, String> {
 /// The open world's reference game (the street, until the district of piece
 /// E7.5) at 1920 x 1080, at noon and at night: its frames are the template's
 /// GPU budget (Q30).
+/// Lantern Quarter (the open world's reference game, ADR 0044) at 1920 x 1080,
+/// by day (14:00) and at night (02:00), with all 6x5 district blocks, 120 cars
+/// and 300 skinned pedestrians active: what `look_gpu_frame_us` and
+/// `look_gpu_memory_bytes` measure.
+pub fn lantern_quarter_lists(root: &Path) -> Result<Vec<(&'static str, RenderList)>, String> {
+    let dir = root.join("examples/lantern_quarter");
+    let mut vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let project = vfs.get("rwgpu.toml").ok_or("examples/lantern_quarter: no rwgpu.toml")?;
+    let big = project.replace("width = 640", "width = 1920").replace("height = 360", "height = 1080");
+    vfs.insert("rwgpu.toml", big);
+    let cfg = SessionConfig { scene: Some("scenes/night_shots.toml".into()), ..SessionConfig::default() };
+    let mut s = Session::load(&vfs, &cfg, lantern_quarter::game())
+        .map_err(|d| d.iter().map(|d| d.render_human()).collect::<String>())?;
+    let mut day = s.render_list(false);
+    if let Some(l) = day.look.as_mut() {
+        l.hour = 14.0;
+    }
+    s.run_to(192);
+    Ok(vec![("day", day), ("night", s.render_list(false))])
+}
+
+/// The open world's street (`examples/street`) at 1920 x 1080, at noon and at
+/// night (ADR 0037).
+#[allow(dead_code)]
 pub fn street_lists(root: &Path) -> Result<Vec<(&'static str, RenderList)>, String> {
     let dir = root.join("examples/street");
     let mut vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -1208,6 +1232,7 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
         "car_yard",
         "street",
         "district",
+        "lantern_quarter",
     ] {
         example(&mut out, root, name)?;
     }

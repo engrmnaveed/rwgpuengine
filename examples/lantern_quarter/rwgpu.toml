@@ -1,0 +1,18 @@
+# Lantern Quarter — reference game 3 (docs/games/lantern-quarter.md, ADR 0044).
+# A port city's old quarter at dusk: 6 by 5 blocks (545 x 358 m, ~690 buildings),
+# 120 cars, 300 skinned people, a courier on foot and at the wheel.
+
+[project]
+name = "Lantern Quarter"
+engine = "0.1"
+main_scene = "scenes/quarter.toml"
+template = "open-world"
+
+[display]
+width = 640
+height = 360
+background = "#87a8c8"
+
+[sim]
+tick_rate = 60
+seed = 7

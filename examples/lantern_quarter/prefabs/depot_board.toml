@@ -1,0 +1,46 @@
+# The courier depot's timber and cast-iron job board with a glowing lantern hood.
+footprint = [2, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.18, 0.42, 0.0]
+size = [0.14, 0.14, 2.20]
+texture = "metal"
+color = "#26292e"
+
+[[shape]]
+kind = "box"
+at = [1.68, 0.42, 0.0]
+size = [0.14, 0.14, 2.20]
+texture = "metal"
+color = "#26292e"
+
+[[shape]]
+kind = "box"
+at = [0.34, 0.44, 0.90]
+size = [1.32, 0.10, 1.15]
+texture = "planks"
+color = "#6e4b2e"
+
+[[shape]]
+kind = "box"
+at = [0.42, 0.56, 1.00]
+size = [1.16, 0.03, 0.92]
+texture = "plaster"
+color = "#ece4ce"
+
+[[shape]]
+kind = "box"
+at = [0.12, 0.32, 2.22]
+size = [1.76, 0.36, 0.16]
+texture = "tiles"
+color = "#2e353f"
+
+[[shape]]
+kind = "box"
+at = [0.55, 0.56, 2.06]
+size = [0.90, 0.10, 0.12]
+glow = 10.0
+color = "#ffdf9a"
