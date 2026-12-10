@@ -1232,10 +1232,13 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
     out.push(Scene { name: "district: over larger ground iso".into(), list: ls.render_list(false), source: None });
     // Named game-owned empty lot ([[lot]] empty = true) with a custom prefab sitting inside it (perspective + iso).
     let mut empty_lot_vfs = Vfs::new();
-    empty_lot_vfs.insert("rwgpu.toml", "[project]\nname = \"lotcheck\"\ntemplate = \"open-world\"\n");
+    empty_lot_vfs.insert(
+        "rwgpu.toml",
+        "[project]\nname = \"lotcheck\"\ntemplate = \"open-world\"\n\n[display]\nwidth = 640\nheight = 360\n",
+    );
     empty_lot_vfs.insert(
         "scenes/main.toml",
-        "[scene]\nname = \"depot\"\n\n[look]\nhour = 18.0\nsunrise = 6.0\nsunset = 20.0\nminutes_per_second = 0\n\n[camera]\nview = \"perspective\"\ncenter = [18, 12]\nturn = 140\nzoom = 0.7\n\n[district]\nname = \"Yard\"\nseed = 3\nblocks = [1, 1]\nblock = [32.0, 24.0]\nstreet = 14.0\npavement = 3.0\n\n[[lot]]\nname = \"depot\"\nblock = [0, 0]\nindex = 1\nempty = true\n\n[[entity]]\nname = \"kiosk\"\npos = [17, 11]\nfootprint = [2, 2]\nsolid = true\nshape = [{ kind = \"box\", at = [0.2, 0.2, 0.0], size = [1.6, 1.6, 2.2], texture = \"brick\", color = \"#9e5e46\" }, { kind = \"roof\", at = [0.1, 0.1, 2.22], size = [1.8, 1.8, 0.8], texture = \"tiles\", color = \"#3b434f\" }]\n",
+        "[scene]\nname = \"depot\"\n\n[look]\nhour = 18.0\nsunrise = 6.0\nsunset = 20.0\nminutes_per_second = 0\n\n[camera]\nview = \"perspective\"\ncenter = [18, 12]\nturn = 145\nzoom = 0.45\n\n[district]\nname = \"Yard\"\nseed = 3\nblocks = [1, 1]\nblock = [32.0, 24.0]\nstreet = 14.0\npavement = 3.0\n\n[[lot]]\nname = \"depot\"\nblock = [0, 0]\nindex = 1\nempty = true\n\n[[entity]]\nname = \"kiosk\"\npos = [17, 11]\nfootprint = [2, 2]\nsolid = true\nshape = [{ kind = \"box\", at = [0.2, 0.2, 0.0], size = [1.6, 1.6, 2.2], texture = \"brick\", color = \"#9e5e46\" }, { kind = \"roof\", at = [0.1, 0.1, 2.22], size = [1.8, 1.8, 0.8], texture = \"tiles\", color = \"#3b434f\" }]\n",
     );
     let mut es = session(&empty_lot_vfs, None).map_err(|e| format!("district/empty-lot: {e}"))?;
     out.push(Scene { name: "district: empty lot".into(), list: es.render_list(false), source: None });
