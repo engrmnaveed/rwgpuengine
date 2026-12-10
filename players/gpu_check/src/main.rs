@@ -841,6 +841,11 @@ fn present_check(gpu: &Gpu, scenes: &[Scene]) -> Result<(), String> {
 
 /// The options ADR 0021 chose between, measured on this adapter: pixels
 /// apart over all scenes, and the frame time of the town.
+///
+/// The CPU reference does not depend on GPU `Options`, and the study measures
+/// structure differences (`differing`, `inside`, i.e. flat geometry without the
+/// look pass), so each scene's CPU reference is rendered once and reused across
+/// all eight GPU option variants.
 fn study(gpu: &Gpu, scenes: &[Scene], a: &Args) -> Result<(), String> {
     let chosen = Options::default();
     let variants: [(&str, Options); 8] = [
@@ -853,11 +858,40 @@ fn study(gpu: &Gpu, scenes: &[Scene], a: &Args) -> Result<(), String> {
         ("iso corner columns: projected by the GPU", Options { columns: Columns::Projected, ..chosen }),
         ("chosen, again", chosen),
     ];
+    let refs: Vec<(String, RenderList, Projected, Frame)> = scenes
+        .iter()
+        .map(|s| {
+            let mut list = s.list.clone();
+            list.look = None;
+            let seen = project(&list);
+            let frame = render(&seen);
+            (s.name.clone(), list, seen, frame)
+        })
+        .collect();
     let boxes = if gpu.real() { 50_000 } else { 5_000 };
     println!("\noptions on this adapter: pixels apart over {} scenes, and a frame of {boxes} boxes", scenes.len());
     println!("{:<44} {:>8} {:>10} {:>8} {:>12}", "option", "apart", "not edge", "scenes", "frame ms");
     for (name, options) in variants {
-        let rows = check(gpu, options, scenes, a, false)?;
+        let mut renderer = Renderer::new(&gpu.device, options);
+        let mut rows = Vec::with_capacity(refs.len());
+        for (scene_name, list, seen, frame) in &refs {
+            let got = gpu_frame(gpu, &mut renderer, list)?;
+            if got.len() != frame.rgba.len() {
+                return Err(format!(
+                    "{scene_name}: the GPU frame has {} bytes, the reference {}",
+                    got.len(),
+                    frame.rgba.len()
+                ));
+            }
+            let outcome = compare(seen, frame, &got);
+            rows.push(Row {
+                name: scene_name.clone(),
+                differing: outcome.differing,
+                inside: outcome.inside,
+                ok: outcome.inside == 0 && outcome.differing <= a.max_pixels,
+                look: None,
+            });
+        }
         let frame = if a.timing { format!("{:.3}", town_times(gpu, options, boxes, false)?.0) } else { "-".into() };
         println!(
             "{name:<44} {:>8} {:>10} {:>8} {frame:>12}",

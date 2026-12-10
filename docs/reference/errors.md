@@ -141,10 +141,11 @@ The WebGPU web player is a wasm module and the JavaScript glue that the
 `wasm-bindgen` tool writes for it. The tool must be the exact version of the
 `wasm-bindgen` crate in `players/Cargo.lock`, or its glue does not fit the
 module. `cargo xtask web-player` (and `cargo xtask gpu`, `cargo xtask dist`)
-looks for that version in `WASM_BINDGEN`, then in `target/tools/`, then on
-`PATH`, and installs it into `target/tools/` with `cargo install --locked` when
-it finds none. This error means that the install failed (with no network, for
-example) or that the tool found does not run.
+looks for that version in `WASM_BINDGEN`, then in `players/target-tools/` (and
+`target/tools/`), then on `PATH`, and installs it into `players/target-tools/`
+with `cargo install --locked` when it finds none. This error means that the
+install failed (with no network, for example) or that the tool found does not
+run.
 
 Fix: run the command again with a network, or install the tool by hand with
 the command in the message and name it in `WASM_BINDGEN` or put it on `PATH`.

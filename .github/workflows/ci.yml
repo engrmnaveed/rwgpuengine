@@ -71,8 +71,9 @@ jobs:
           workspaces: |
             . -> target
             players -> target
-          # The pinned wasm-bindgen tool, installed there by xtask on first use (ADR 0024).
-          cache-directories: target/tools
+          # The pinned wasm-bindgen tool, installed outside `target/` by xtask on first use
+          # so rust-cache's target-dir cleaner does not wipe it between runs (ADR 0024).
+          cache-directories: players/target-tools
       # And, for a window, a virtual X display and the keyboard library winit loads.
       - name: Install Mesa's software Vulkan driver and a virtual display
         if: runner.os == 'Linux'
