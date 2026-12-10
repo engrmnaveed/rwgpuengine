@@ -20,6 +20,8 @@ pub use events::{EVENT_DOCS, Event, EventDoc, EventKind, EventLog, Watch, events
 pub use input::{ActionSet, InputFrame, Tap};
 #[cfg(feature = "district")]
 pub use world::district::{Crossing, DistrictWorld, Lane, LotCollider, PostCollider};
+#[cfg(feature = "district")]
+pub use world::traffic::{TrafficAudit, TrafficCar, TrafficPerson, TrafficStats, TrafficWorld};
 pub use world::{Condition, Connection, Entity, EntityId, LimitHit, NoSystems, Refusal, Systems, Way, World};
 
 /// Rebuild probe for `cargo xtask budgets`: changing this env var makes
@@ -44,3 +46,5 @@ mod place_tests;
 mod scale_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "district", feature = "physics"))]
+mod traffic_tests;

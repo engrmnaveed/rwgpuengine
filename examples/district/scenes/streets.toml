@@ -1,0 +1,61 @@
+# A 6x5 district with street traffic and pedestrians on its road network
+# (ADR 0040, piece N3): 120 cars obeying lane order and crossing lights, and
+# 300 pedestrians walking on the pavements.
+
+[scene]
+name = "streets"
+doc = "Lantern Quarter at street level with 120 traffic cars, 300 pedestrians and live crossing lights."
+
+[look]
+hour = 14
+minutes_per_second = 0
+
+[camera]
+view = "perspective"
+center = [181.6, 143.2]
+turn = 25
+zoom = 0.55
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Quay Road",
+  "Lantern Street",
+  "Harbour Walk",
+  "Mill Lane",
+  "Clock Row",
+  "Bell Avenue",
+]
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 2]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [3, 2]
+to = [3, 2]
+
+[traffic]
+cars = 120
+people = 300
+green_seconds = 10.0
+speed = 9.0
+walk_speed = 1.4
+seed = 19

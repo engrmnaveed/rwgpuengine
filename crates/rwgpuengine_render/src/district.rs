@@ -68,7 +68,8 @@ impl DistrictStream {
         };
         let def = &dw.def;
         let bent = &dw.bent_roads;
-        let hash = dw.hash;
+        let has_traffic = world.traffic.is_some();
+        let hash = if has_traffic { dw.hash ^ 0x5452_4146 } else { dw.hash };
         let [nx, ny] = def.blocks;
         let [px, py] = def.pitch();
         let far = self.bands[2];
@@ -89,7 +90,7 @@ impl DistrictStream {
                 let id = ChunkId { district: hash, kind: 0, bx, by, band: band as u8 };
                 wanted.insert(id);
                 if let std::collections::btree_map::Entry::Vacant(e) = self.cache.entry(id) {
-                    let mesh = Arc::new(build_block_chunk(def, bent, id, bx, by, band, light));
+                    let mesh = Arc::new(build_block_chunk(def, bent, id, bx, by, band, has_traffic, light));
                     e.insert(mesh);
                     built_now += 1;
                 }
@@ -389,6 +390,7 @@ fn yaw_transform(origin: [f64; 3], yaw: f64, scale: f64) -> impl Fn([f64; 3]) ->
 
 /// Build one block's chunk mesh (its asphalt skirt, road markings, pavement,
 /// buildings, turrets, lamps, trees and street furniture) at `band`.
+#[allow(clippy::too_many_arguments)]
 pub fn build_block_chunk(
     def: &DistrictDef,
     bent_roads: &[RoadSegment],
@@ -396,6 +398,7 @@ pub fn build_block_chunk(
     bx: u32,
     by: u32,
     band: Band,
+    has_traffic: bool,
     light: &Light,
 ) -> ChunkMesh {
     let mut b = Builder::new(light);
@@ -749,8 +752,10 @@ pub fn build_block_chunk(
             };
             b.solid(&pole, &xf, 1);
             b.solid(&head, &xf, 1);
-            b.solid(&r_box, &xf, 1);
-            b.solid(&g_box, &xf, 1);
+            if !has_traffic {
+                b.solid(&r_box, &xf, 1);
+                b.solid(&g_box, &xf, 1);
+            }
         }
     }
 
@@ -967,9 +972,9 @@ pavement = 3.0
         let bent = bent_road_segments(&dw.def);
         let light = Light::DEFAULT;
         let mk = |band: Band| ChunkId { district: dw.hash, kind: 0, bx: 2, by: 2, band: band as u8 };
-        let near = build_block_chunk(&dw.def, &bent, mk(Band::Near), 2, 2, Band::Near, &light);
-        let full = build_block_chunk(&dw.def, &bent, mk(Band::Full), 2, 2, Band::Full, &light);
-        let bare = build_block_chunk(&dw.def, &bent, mk(Band::Bare), 2, 2, Band::Bare, &light);
+        let near = build_block_chunk(&dw.def, &bent, mk(Band::Near), 2, 2, Band::Near, false, &light);
+        let full = build_block_chunk(&dw.def, &bent, mk(Band::Full), 2, 2, Band::Full, false, &light);
+        let bare = build_block_chunk(&dw.def, &bent, mk(Band::Bare), 2, 2, Band::Bare, false, &light);
         assert!(near.faces.len() > full.faces.len(), "near ({}) > full ({})", near.faces.len(), full.faces.len());
         assert!(full.faces.len() > bare.faces.len(), "full ({}) > bare ({})", full.faces.len(), bare.faces.len());
         assert!(!near.lamps.is_empty(), "near block should carry street lamps");

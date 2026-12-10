@@ -1,0 +1,14 @@
+# Street traffic flowing through crossing (2, 2) of Lantern Quarter (ADR 0040).
+
+[test]
+doc = "120 cars and 300 pedestrians moving through a district crossing with live signals; pinned at start and after 2 seconds of flow."
+scene = "scenes/streets.toml"
+frames = 120
+
+[[shot]]
+frame = 0
+reference = "tests/refs/district_streets_0.png"
+
+[[shot]]
+frame = 120
+reference = "tests/refs/district_streets.png"

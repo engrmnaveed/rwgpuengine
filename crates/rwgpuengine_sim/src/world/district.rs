@@ -47,12 +47,33 @@ pub struct Lane {
     pub to: [f64; 2],
     pub dir: [f64; 2],
     pub length: f64,
+    /// Heading in degrees (`atan2_deg(dir.y, dir.x)`), precomputed with owned math.
+    pub heading: f64,
     /// Crossing index at the end of this lane (`u32::MAX` at an open end).
     pub end_crossing: u32,
+    /// Opposing lane index returning along the same street segment (`u32::MAX` if none).
+    pub back: u32,
+    /// Distance to the right of this lane's centreline for the pedestrian pavement strip.
+    pub pavement_offset: f64,
     /// Whether this lane runs along the E-W axis (0) or N-S axis (1) at its crossing (for signal phase).
     pub phase: u8,
     /// True for lanes generated from a bent `[[road]]`.
     pub bent: bool,
+}
+
+impl Lane {
+    /// World point `[x, y]` in metres at distance `s` along this lane (`0..=length`).
+    #[inline]
+    pub fn point_at(&self, s: f64) -> [f64; 2] {
+        [self.from[0] + self.dir[0] * s, self.from[1] + self.dir[1] * s]
+    }
+
+    /// World point `[x, y]` in metres on the right-hand pavement beside distance `s`.
+    #[inline]
+    pub fn pavement_point_at(&self, s: f64) -> [f64; 2] {
+        let p = self.point_at(s);
+        [p[0] + self.dir[1] * self.pavement_offset, p[1] - self.dir[0] * self.pavement_offset]
+    }
 }
 
 /// One road crossing (junction) where lanes meet and signals alternate.
@@ -62,6 +83,16 @@ pub struct Crossing {
     pub at: [f64; 2],
     /// Outgoing lane indices from this crossing (in deterministic order).
     pub out: Vec<u32>,
+}
+
+impl Crossing {
+    /// Is the signal green for `phase` (`0` = E-W, `1` = N-S) at `frame`?
+    #[inline]
+    pub fn green(&self, frame: u64, green_frames: u64, phase: u8) -> bool {
+        let period = green_frames.max(1);
+        let ew = ((frame + u64::from(self.id) * 397) / period).is_multiple_of(2);
+        ew == (phase == 0)
+    }
 }
 
 /// The whole district held by the simulation.
@@ -75,6 +106,8 @@ pub struct DistrictWorld {
     block_lots: Vec<Range<u32>>,
     /// Per block `by * blocks[0] + bx`: slice in `posts`.
     block_posts: Vec<Range<u32>>,
+    /// Per block `by * blocks[0] + bx`: lane IDs whose corridor overlaps this block.
+    block_lanes: Vec<Vec<u32>>,
     pub lanes: Vec<Lane>,
     pub crossings: Vec<Crossing>,
     pub hash: u64,
@@ -126,8 +159,24 @@ impl DistrictWorld {
         }
 
         let (lanes, crossings) = build_network(&def, &bent_roads);
+        let mut block_lanes: Vec<Vec<u32>> = vec![Vec::new(); total_blocks];
+        let [px, py] = def.pitch();
+        for lane in &lanes {
+            let pad = lane.pavement_offset + 3.0;
+            let lo = [lane.from[0].min(lane.to[0]) - pad, lane.from[1].min(lane.to[1]) - pad];
+            let hi = [lane.from[0].max(lane.to[0]) + pad, lane.from[1].max(lane.to[1]) + pad];
+            let bx0 = ((lo[0] / px).floor() as i64).clamp(0, i64::from(nx) - 1) as u32;
+            let bx1 = ((hi[0] / px).floor() as i64).clamp(0, i64::from(nx) - 1) as u32;
+            let by0 = ((lo[1] / py).floor() as i64).clamp(0, i64::from(ny) - 1) as u32;
+            let by1 = ((hi[1] / py).floor() as i64).clamp(0, i64::from(ny) - 1) as u32;
+            for by in by0..=by1 {
+                for bx in bx0..=bx1 {
+                    block_lanes[(by as usize) * (nx as usize) + (bx as usize)].push(lane.id);
+                }
+            }
+        }
         let hash = def.hash();
-        DistrictWorld { def, bent_roads, lots, posts, block_lots, block_posts, lanes, crossings, hash }
+        DistrictWorld { def, bent_roads, lots, posts, block_lots, block_posts, block_lanes, lanes, crossings, hash }
     }
 
     /// World size `[width, height]` in metres.
@@ -142,7 +191,8 @@ impl DistrictWorld {
         let [px, py] = self.def.pitch();
         let [nx, ny] = self.def.blocks;
         let size = self.def.size();
-        if hi[0] < 0.0 || lo[0] > size[0] || hi[1] < 0.0 || lo[1] > size[1] {
+        let pad = self.def.street * 0.5 + 2.0;
+        if hi[0] < -pad || lo[0] > size[0] + pad || hi[1] < -pad || lo[1] > size[1] + pad {
             return (0..0, 0..0);
         }
         let bx0 = ((lo[0] / px).floor() as i64).clamp(0, i64::from(nx) - 1) as u32;
@@ -166,6 +216,12 @@ impl DistrictWorld {
         (r.start, &self.posts[r.start as usize..r.end as usize])
     }
 
+    /// Lane IDs whose roadway or pavement overlaps block `(bx, by)`.
+    pub fn block_lanes(&self, bx: u32, by: u32) -> &[u32] {
+        let idx = (by as usize) * (self.def.blocks[0] as usize) + (bx as usize);
+        &self.block_lanes[idx]
+    }
+
     /// Approximate heap memory held by the simulation's whole district, in bytes.
     pub fn memory_bytes(&self) -> usize {
         self.lots.len() * std::mem::size_of::<LotCollider>()
@@ -178,13 +234,24 @@ impl DistrictWorld {
     }
 }
 
-fn push_lane(lanes: &mut Vec<Lane>, from: [f64; 2], to: [f64; 2], end_crossing: u32, phase: u8, bent: bool) -> u32 {
+#[allow(clippy::too_many_arguments)]
+fn push_lane(
+    lanes: &mut Vec<Lane>,
+    from: [f64; 2],
+    to: [f64; 2],
+    end_crossing: u32,
+    back: u32,
+    pavement_offset: f64,
+    phase: u8,
+    bent: bool,
+) -> u32 {
     let dx = to[0] - from[0];
     let dy = to[1] - from[1];
     let length = (dx * dx + dy * dy).sqrt();
     let dir = if length > 1e-9 { [dx / length, dy / length] } else { [1.0, 0.0] };
+    let heading = rwgpuengine_core::math::atan2_deg(dir[1], dir[0]);
     let id = lanes.len() as u32;
-    lanes.push(Lane { id, from, to, dir, length, end_crossing, phase, bent });
+    lanes.push(Lane { id, from, to, dir, length, heading, end_crossing, back, pavement_offset, phase, bent });
     id
 }
 
@@ -195,6 +262,7 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
     let [px, py] = def.pitch();
     let road_w = (def.street - 2.0 * def.pavement).max(2.0);
     let lane_off = road_w * 0.25;
+    let pav_off = road_w * 0.25 + def.pavement * 0.55;
     let stop = def.street * 0.5;
 
     let cx_count = nx + 1;
@@ -217,10 +285,13 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
             if x1 <= x0 + 0.5 {
                 continue;
             }
+            let e_id = lanes.len() as u32;
+            let w_id = e_id + 1;
             // Right-hand driving: eastbound (+x) offset -lane_off in y; westbound (-x) offset +lane_off.
-            let e = push_lane(&mut lanes, [x0, y - lane_off], [x1, y - lane_off], cid(ix + 1, iy), 0, false);
+            let e =
+                push_lane(&mut lanes, [x0, y - lane_off], [x1, y - lane_off], cid(ix + 1, iy), w_id, pav_off, 0, false);
             crossings[cid(ix, iy) as usize].out.push(e);
-            let w = push_lane(&mut lanes, [x1, y + lane_off], [x0, y + lane_off], cid(ix, iy), 0, false);
+            let w = push_lane(&mut lanes, [x1, y + lane_off], [x0, y + lane_off], cid(ix, iy), e_id, pav_off, 0, false);
             crossings[cid(ix + 1, iy) as usize].out.push(w);
         }
     }
@@ -234,10 +305,13 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
             if y1 <= y0 + 0.5 {
                 continue;
             }
+            let n_id = lanes.len() as u32;
+            let s_id = n_id + 1;
             // Northbound (+y) offset +lane_off in x; southbound (-y) offset -lane_off.
-            let n = push_lane(&mut lanes, [x + lane_off, y0], [x + lane_off, y1], cid(ix, iy + 1), 1, false);
+            let n =
+                push_lane(&mut lanes, [x + lane_off, y0], [x + lane_off, y1], cid(ix, iy + 1), s_id, pav_off, 1, false);
             crossings[cid(ix, iy) as usize].out.push(n);
-            let s = push_lane(&mut lanes, [x - lane_off, y1], [x - lane_off, y0], cid(ix, iy), 1, false);
+            let s = push_lane(&mut lanes, [x - lane_off, y1], [x - lane_off, y0], cid(ix, iy), n_id, pav_off, 1, false);
             crossings[cid(ix, iy + 1) as usize].out.push(s);
         }
     }
@@ -245,6 +319,7 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
     // Bent `[[road]]` lanes (two opposing lanes per polyline segment, linked across vertices).
     for road in &def.roads {
         let off = road.width * 0.25;
+        let r_pav = road.width * 0.25 + road.pavement * 0.55;
         let base_c = crossings.len() as u32;
         for &pi in &road.points {
             let id = crossings.len() as u32;
@@ -263,11 +338,15 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
             let rn = [dy / len, -dx / len];
             let c0 = base_c + seg_i as u32;
             let c1 = base_c + seg_i as u32 + 1;
+            let fwd_id = lanes.len() as u32;
+            let rev_id = fwd_id + 1;
             let fwd = push_lane(
                 &mut lanes,
                 [a[0] + rn[0] * off, a[1] + rn[1] * off],
                 [b[0] + rn[0] * off, b[1] + rn[1] * off],
                 c1,
+                rev_id,
+                r_pav,
                 0,
                 true,
             );
@@ -277,6 +356,8 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
                 [b[0] - rn[0] * off, b[1] - rn[1] * off],
                 [a[0] - rn[0] * off, a[1] - rn[1] * off],
                 c0,
+                fwd_id,
+                r_pav,
                 0,
                 true,
             );

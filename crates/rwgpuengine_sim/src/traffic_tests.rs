@@ -1,0 +1,333 @@
+//! Tests for street traffic and pedestrians on a district's road network (ADR 0040):
+//! - 1-hour (216,000-frame) zero-violation invariant test on a 6x5 district
+//! - Player-car collision handover to ADR 0038 physics (verified against full scans)
+//! - Pedestrian gentle nudge & walking-speed cap (Lantern Quarter L2)
+//! - Step-work limit (`E0309`, `TRAFFIC_UPDATES_PER_STEP`)
+//! - Determinism across independent runs and tick-rate updates
+
+use rwgpuengine_core::limits;
+use rwgpuengine_data::{SceneLoader, Vfs};
+
+use crate::code::{Phase, Step};
+use crate::events::EventKind;
+use crate::{InputFrame, NoSystems, Systems, World};
+
+fn traffic_scene(blocks: [u32; 2], cars: u32, people: u32, extra_entities: &str) -> String {
+    format!(
+        r##"
+[scene]
+name = "streets"
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [{bx}, {by}]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [{bx1}, {by1}]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [{bx2}, {by2}]
+
+[[zone]]
+kind = "park"
+from = [{bx2}, {by2}]
+to = [{bx2}, {by2}]
+
+[traffic]
+cars = {cars}
+people = {people}
+green_seconds = 12.0
+speed = 9.0
+walk_speed = 1.4
+seed = 19
+
+{extra_entities}
+"##,
+        bx = blocks[0],
+        by = blocks[1],
+        bx1 = blocks[0] - 1,
+        by1 = blocks[1] - 1,
+        bx2 = (blocks[0] - 1).min(3),
+        by2 = (blocks[1] - 1).min(2),
+    )
+}
+
+const PLAYER_CAR_PREFAB: &str = r##"
+footprint = [5, 5]
+body = { length = 4.4, width = 1.8, mass = 1200, bounce = 0.25 }
+drive = { power = 12, brake = 18, top = 22, reverse = 6, steer = 40, grip = 0.85, drag = 1.5 }
+
+[[shape]]
+kind = "box"
+at = [0.4, 1.6, 0.3]
+size = [4.2, 1.8, 0.9]
+color = "#2080d0"
+"##;
+
+fn load_world(scene: &str, seed: u64) -> World {
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"traffic_test\"\ntemplate = \"open-world\"\n");
+    vfs.insert("prefabs/player_car.toml", PLAYER_CAR_PREFAB);
+    vfs.insert("scenes/main.toml", scene);
+    let mut loader = SceneLoader::new(&vfs);
+    let def = loader.load_scene("scenes/main.toml").unwrap_or_else(|| {
+        panic!("traffic scene failed to load: {:?}", loader.diags);
+    });
+    World::new(&def, seed)
+}
+
+#[test]
+fn district_traffic_keeps_invariants_and_is_deterministic() {
+    let scene = traffic_scene([6, 5], 120, 300, "");
+    let mut w1 = load_world(&scene, 7);
+    let mut w2 = load_world(&scene, 7);
+    let empty = InputFrame::default();
+    let frames = if cfg!(debug_assertions) { 7_200 } else { 216_000 };
+
+    for f in 0..frames {
+        w1.tick(&empty, &mut NoSystems);
+        if f < 600 {
+            w2.tick(&empty, &mut NoSystems);
+        }
+        if f == 599 {
+            assert_eq!(w1.state_hash(), w2.state_hash(), "traffic state hash must be deterministic");
+        }
+        // Audit periodically during the run, plus at the very end.
+        if f % 1_800 == 1_799 || f + 1 == frames {
+            let dw = w1.district.as_ref().unwrap();
+            let audit = w1.traffic.as_ref().unwrap().audit(dw);
+            assert_eq!(audit.out_of_lane, 0, "frame {f}: car left its lane");
+            assert_eq!(audit.overlapping, 0, "frame {f}: cars overlapped on a lane");
+            assert_eq!(audit.red_light_entries, 0, "frame {f}: car entered on a red light");
+        }
+    }
+
+    let dw = w1.district.as_ref().unwrap();
+    let audit = w1.traffic.as_ref().unwrap().audit(dw);
+    assert!(audit.crossed > 200, "cars should cross intersections steadily, got {}", audit.crossed);
+    assert!(
+        audit.people_crossed > 200,
+        "pedestrians should cross intersections steadily, got {}",
+        audit.people_crossed
+    );
+    assert!(w1.limits_hit().is_empty(), "normal traffic must not hit any limit: {:?}", w1.limits_hit());
+}
+
+#[test]
+#[ignore = "full 1-hour (216,000 frames) run — run in --release for N3 gate"]
+fn one_hour_traffic_zero_violations() {
+    let scene = traffic_scene([6, 5], 120, 300, "");
+    let mut world = load_world(&scene, 7);
+    let empty = InputFrame::default();
+    let total = 216_000u64; // 1 hour at 60 Hz
+    for f in 0..total {
+        world.tick(&empty, &mut NoSystems);
+        if f % 6_000 == 5_999 || f + 1 == total {
+            let dw = world.district.as_ref().unwrap();
+            let audit = world.traffic.as_ref().unwrap().audit(dw);
+            assert_eq!(audit.out_of_lane, 0, "frame {f}: out_of_lane");
+            assert_eq!(audit.overlapping, 0, "frame {f}: overlapping");
+            assert_eq!(audit.red_light_entries, 0, "frame {f}: red_light_entries");
+        }
+    }
+    let dw = world.district.as_ref().unwrap();
+    let audit = world.traffic.as_ref().unwrap().audit(dw);
+    assert!(audit.crossed > 10_000, "1 hour should have > 10,000 car crossings, got {}", audit.crossed);
+    assert!(
+        audit.people_crossed > 5_000,
+        "1 hour should have > 5,000 pedestrian crossings, got {}",
+        audit.people_crossed
+    );
+    eprintln!(
+        "1h traffic audit (216,000 frames): crossed={} people_crossed={} out_of_lane={} overlapping={} red_light={} hash={:016x}",
+        audit.crossed,
+        audit.people_crossed,
+        audit.out_of_lane,
+        audit.overlapping,
+        audit.red_light_entries,
+        world.state_hash()
+    );
+}
+
+struct StraightDrive {
+    throttle: f64,
+}
+
+impl Systems for StraightDrive {
+    fn run(&mut self, phase: Phase, world: &mut World, input: &InputFrame) {
+        if phase != Phase::AfterInput {
+            return;
+        }
+        let mut s = Step::new(world, input, "drive");
+        if let Some(id) = s.find("player_car") {
+            s.drive(id, self.throttle, 0.0);
+        }
+    }
+}
+
+#[test]
+fn player_car_hits_traffic_car_and_hands_over_to_physics() {
+    // First probe where traffic car 0 starts so we can place the player car directly ahead of it on the same lane.
+    let probe = load_world(&traffic_scene([6, 5], 120, 120, ""), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let target = probe.traffic.as_ref().unwrap().cars[0];
+    let lane = &dw.lanes[target.lane as usize];
+    // Place the player car 10 m ahead of car 0, facing car 0 head-on!
+    let ahead_s = (target.s + 10.0).min(lane.length - 4.0);
+    let p = lane.point_at(ahead_s);
+    let opposite_heading = (lane.heading + 180.0) % 360.0;
+
+    let player_toml = format!(
+        r##"
+[[entity]]
+name = "player_car"
+prefab = "player_car"
+at = [{x:.3}, {y:.3}]
+heading = {h:.3}
+"##,
+        x = p[0],
+        y = p[1],
+        h = opposite_heading,
+    );
+
+    let mut world = load_world(&traffic_scene([6, 5], 120, 120, &player_toml), 7);
+    // ADR 0026: verify O(1) block-lane broad-phase against a full scan on every step.
+    world.check_against_scans(true);
+
+    let mut driver = StraightDrive { throttle: 1.0 };
+    let empty = InputFrame::default();
+    let mut handed_id = None;
+    for _ in 0..180 {
+        world.tick(&empty, &mut driver);
+        if let Some(eid) = world.traffic.as_ref().unwrap().cars[0].handed_over {
+            handed_id = Some(eid);
+            break;
+        }
+    }
+    let eid = handed_id.expect("head-on player car should strike traffic_car_0 and trigger handover");
+    assert!(world.traffic.as_ref().unwrap().stats.handovers >= 1);
+    let entity = world.get(eid).unwrap();
+    assert_eq!(entity.name.as_deref(), Some("traffic_car_0"));
+    assert!(entity.body.is_some(), "handed-over car must become a physics body");
+
+    // Verify a Hit event recorded the handover.
+    let saw_hit = world.events.all().iter().any(|ev| {
+        ev.kind == EventKind::Hit && ev.message.contains("traffic_car_0") && ev.message.contains("left lane")
+    });
+    assert!(saw_hit, "event log should record the traffic_car_0 handover hit");
+
+    // Coast both cars for 120 frames under ADR 0038 physics (no throttle).
+    let pos_before = world.get(eid).unwrap().free.unwrap().at;
+    driver.throttle = 0.0;
+    for _ in 0..120 {
+        world.tick(&empty, &mut driver);
+    }
+    let pos_after = world.get(eid).unwrap().free.unwrap().at;
+    let moved = ((pos_after[0] - pos_before[0]).powi(2) + (pos_after[1] - pos_before[1]).powi(2)).sqrt();
+    assert!(moved > 0.05, "handed-over car should coast under ADR 0038 physics (moved {moved:.3} m)");
+    let final_speed = {
+        let v = world.get(eid).unwrap().body.as_ref().unwrap().velocity;
+        (v[0] * v[0] + v[1] * v[1]).sqrt()
+    };
+    assert!(final_speed < 0.5, "handed-over car should decelerate toward rest, got {final_speed:.3} m/s");
+}
+
+#[test]
+fn player_car_nudges_pedestrian_gently_and_caps_speed() {
+    let probe = load_world(&traffic_scene([6, 5], 10, 120, ""), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let traffic = probe.traffic.as_ref().unwrap();
+    // Pick a pedestrian away from lane ends and with a clear 5 m run-up along the kerb.
+    let person = traffic
+        .people
+        .iter()
+        .copied()
+        .find(|p| {
+            let l = &dw.lanes[p.lane as usize];
+            if p.s < 12.0 || p.s + 12.0 > l.length {
+                return false;
+            }
+            let start = l.pavement_point_at(p.s + 6.0);
+            let mid = l.pavement_point_at(p.s + 3.0);
+            dw.posts.iter().all(|post| {
+                let d1 = (post.at[0] - start[0]).hypot(post.at[1] - start[1]);
+                let d2 = (post.at[0] - mid[0]).hypot(post.at[1] - mid[1]);
+                d1 > 2.5 && d2 > 2.5
+            }) && dw.lots.iter().all(|lot| {
+                !(start[0] >= lot.lo[0] - 1.5
+                    && start[0] <= lot.hi[0] + 1.5
+                    && start[1] >= lot.lo[1] - 1.5
+                    && start[1] <= lot.hi[1] + 1.5)
+            })
+        })
+        .expect("should find a pedestrian with a clear 6 m run-up");
+    let lane = &dw.lanes[person.lane as usize];
+    let start_s = person.s + 6.0;
+    let p = lane.pavement_point_at(start_s);
+    let opposite_heading = (lane.heading + 180.0) % 360.0;
+
+    let player_toml = format!(
+        r##"
+[[entity]]
+name = "player_car"
+prefab = "player_car"
+at = [{x:.3}, {y:.3}]
+heading = {h:.3}
+"##,
+        x = p[0],
+        y = p[1],
+        h = opposite_heading,
+    );
+
+    let mut world = load_world(&traffic_scene([6, 5], 10, 120, &player_toml), 7);
+    world.check_against_scans(true);
+    let mut driver = StraightDrive { throttle: 1.0 };
+    let empty = InputFrame::default();
+    let mut handed_person = None;
+    let mut car_speed_at_hit = f64::INFINITY;
+    for _ in 0..180 {
+        world.tick(&empty, &mut driver);
+        if let Some(eid) = world.traffic.as_ref().unwrap().people[person.id as usize].handed_over {
+            handed_person = Some(eid);
+            let v = world.by_name("player_car").unwrap().body.as_ref().unwrap().velocity;
+            car_speed_at_hit = (v[0] * v[0] + v[1] * v[1]).sqrt();
+            break;
+        }
+    }
+    let eid = handed_person.expect("car driving along kerb should reach the pedestrian");
+    let expected_name = format!("traffic_person_{}", person.id);
+    assert_eq!(world.get(eid).unwrap().name.as_deref(), Some(expected_name.as_str()));
+    assert!(
+        car_speed_at_hit <= 2.05,
+        "Lantern Quarter L2: car touching a pedestrian must slow to <= 2 m/s, got {car_speed_at_hit:.3}"
+    );
+    let saw_hit = world.events.all().iter().any(|ev| {
+        ev.kind == EventKind::Hit && ev.message.contains(&expected_name) && ev.message.contains("stepped aside")
+    });
+    assert!(saw_hit, "event log should record pedestrian nudge handover");
+}
+
+#[test]
+fn traffic_step_limit_e0309_cuts_step_cleanly() {
+    // 20,000 cars + 35,000 people = 55,000 > TRAFFIC_UPDATES_PER_STEP (50,000),
+    // while each individual count stays within its load limit.
+    let scene = traffic_scene([30, 30], 20_000, 35_000, "");
+    let mut world = load_world(&scene, 7);
+    let empty = InputFrame::default();
+    world.tick(&empty, &mut NoSystems);
+    assert!(
+        world.limits_hit().iter().any(|h| h.limit.name == limits::TRAFFIC_UPDATES_PER_STEP.name),
+        "exceeding 50,000 traffic updates must record TRAFFIC_UPDATES_PER_STEP: {:?}",
+        world.limits_hit()
+    );
+    let saw_err = world.events.all().iter().any(|ev| ev.kind == EventKind::Error && ev.message.contains("E0309"));
+    assert!(saw_err, "hitting TRAFFIC_UPDATES_PER_STEP must write an E0309 error event");
+}

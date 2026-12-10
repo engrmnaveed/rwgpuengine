@@ -68,12 +68,14 @@ fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
 
 /// What stops a body, besides other bodies: an enabled thing on cells that is
 /// solid, pushable or an actor (what stops a mover).
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_blocker(e: &Entity) -> bool {
     let actor = e.mover.is_some() || e.patrol.is_some() || e.wander.is_some();
     e.enabled && e.free.is_none() && e.screen_pos.is_none() && (e.solid || e.pushable || actor)
 }
 
 /// Is `e` a body the physics moves?
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_body(e: &Entity) -> bool {
     e.enabled && e.free.is_some() && e.body.is_some()
 }
@@ -291,6 +293,7 @@ impl World {
         let hi = cell_of([at[0] + reach, at[1] + reach], cell).map(|v| v.saturating_add(1));
         let mut near = std::mem::take(&mut self.near_buffer);
         self.index.obstacles(lo, hi, id, &mut near);
+        #[cfg(not(target_arch = "wasm32"))]
         if self.checking() {
             self.check_contacts(id, &near);
         }
@@ -321,6 +324,11 @@ impl World {
                     self.near_buffer = near;
                     return;
                 }
+                #[cfg(feature = "district")]
+                if !self.collide_traffic(id) {
+                    self.near_buffer = near;
+                    return;
+                }
                 self.push_off_edge(id);
             }
         }
@@ -344,6 +352,7 @@ impl World {
         let hi = [mid[0] + ext[0] + 1.0, mid[1] + ext[1] + 1.0];
         let (bx_range, by_range) = district.blocks_overlapping(lo, hi);
 
+        #[cfg(not(target_arch = "wasm32"))]
         if self.checking() {
             let mut found = Vec::new();
             for by in by_range.clone() {
@@ -465,6 +474,307 @@ impl World {
         self.write(EventKind::Hit, Some(id), None, msg, data);
     }
 
+    /// Collide body `id` against nearby active traffic cars and pedestrians via
+    /// overlapping district blocks' lanes (O(1) lookup, verified against a full
+    /// scan in checking builds; ADR 0026, ADR 0040). On contact, the struck car
+    /// or person leaves its lane and is handed over as a real ADR 0038 `Body`
+    /// entity, trading momentum via `push_pair`.
+    #[cfg(feature = "district")]
+    fn collide_traffic(&mut self, id: EntityId) -> bool {
+        let (Some(district), true) = (self.district.clone(), self.traffic.is_some()) else {
+            return true;
+        };
+        let cell = self.cell;
+        let me = outline(&self.entities[id as usize], cell);
+        let mid = match me {
+            Outline::Circle { mid, .. } | Outline::Box { mid, .. } => mid,
+        };
+        let ext = extent(me);
+        // Pad by car half-length + margin so any traffic car whose nose touches `me` is found.
+        let lo = [mid[0] - ext[0] - 3.5, mid[1] - ext[1] - 3.5];
+        let hi = [mid[0] + ext[0] + 3.5, mid[1] + ext[1] + 3.5];
+        let (bx_range, by_range) = district.blocks_overlapping(lo, hi);
+
+        // Gather unique candidate lanes from overlapping blocks (typically 6-12 lanes).
+        let mut cand_lanes: Vec<u32> = Vec::new();
+        for by in by_range {
+            for bx in bx_range.clone() {
+                for &li in district.block_lanes(bx, by) {
+                    if !cand_lanes.contains(&li) {
+                        cand_lanes.push(li);
+                    }
+                }
+            }
+        }
+        cand_lanes.sort_unstable();
+
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.checking() {
+            let traffic = self.traffic.as_ref().unwrap();
+            let mut found = Vec::new();
+            for &li in &cand_lanes {
+                let lane = &district.lanes[li as usize];
+                for &cid in &traffic.lane_cars[li as usize] {
+                    let c = traffic.cars[cid as usize];
+                    let it = Outline::Box { mid: lane.point_at(c.s), half: [2.2, 0.9], axis: lane.dir };
+                    if touch(me, it).is_some() {
+                        found.push((0u8, cid));
+                    }
+                }
+                for &pid in &traffic.lane_people[li as usize] {
+                    let p = traffic.people[pid as usize];
+                    let it = Outline::Circle { mid: lane.pavement_point_at(p.s), r: super::traffic::PERSON_RADIUS };
+                    if touch(me, it).is_some() {
+                        found.push((1u8, pid));
+                    }
+                }
+            }
+            found.sort_unstable();
+            let mut scanned = Vec::new();
+            for c in &traffic.cars {
+                if c.handed_over.is_some() {
+                    continue;
+                }
+                let lane = &district.lanes[c.lane as usize];
+                let it = Outline::Box { mid: lane.point_at(c.s), half: [2.2, 0.9], axis: lane.dir };
+                if touch(me, it).is_some() {
+                    scanned.push((0u8, c.id));
+                }
+            }
+            for p in &traffic.people {
+                if p.handed_over.is_some() {
+                    continue;
+                }
+                let lane = &district.lanes[p.lane as usize];
+                let it = Outline::Circle { mid: lane.pavement_point_at(p.s), r: super::traffic::PERSON_RADIUS };
+                if touch(me, it).is_some() {
+                    scanned.push((1u8, p.id));
+                }
+            }
+            scanned.sort_unstable();
+            assert_eq!(found, scanned, "traffic block-lane index and scan disagree on body #{id}");
+        }
+
+        // Collect hits first so we can mutate `World` cleanly on handover.
+        let mut car_hits: Vec<(u32, [f64; 2], f64)> = Vec::new();
+        let mut person_hits: Vec<(u32, [f64; 2], f64)> = Vec::new();
+
+        for &li in &cand_lanes {
+            let lane = &district.lanes[li as usize];
+            let cars_on_lane: Vec<u32> =
+                self.traffic.as_ref().unwrap().lane_cars[li as usize].iter().copied().collect();
+            for cid in cars_on_lane {
+                if !self.count_contact_static(id, "a traffic car") {
+                    return false;
+                }
+                let c = self.traffic.as_ref().unwrap().cars[cid as usize];
+                if c.handed_over.is_some() {
+                    continue;
+                }
+                let me = outline(&self.entities[id as usize], cell);
+                let it = Outline::Box { mid: lane.point_at(c.s), half: [2.2, 0.9], axis: lane.dir };
+                if let Some((n, depth)) = touch(me, it) {
+                    car_hits.push((cid, n, depth));
+                }
+            }
+            let people_on_lane: Vec<u32> = self.traffic.as_ref().unwrap().lane_people[li as usize].clone();
+            for pid in people_on_lane {
+                if !self.count_contact_static(id, "a pedestrian") {
+                    return false;
+                }
+                let p = self.traffic.as_ref().unwrap().people[pid as usize];
+                if p.handed_over.is_some() {
+                    continue;
+                }
+                let me = outline(&self.entities[id as usize], cell);
+                let it = Outline::Circle { mid: lane.pavement_point_at(p.s), r: super::traffic::PERSON_RADIUS };
+                if let Some((n, depth)) = touch(me, it) {
+                    person_hits.push((pid, n, depth));
+                }
+            }
+        }
+
+        for (cid, n, depth) in car_hits {
+            self.handover_traffic_car(id, cid, &district, n, depth);
+        }
+        for (pid, n, depth) in person_hits {
+            self.handover_traffic_person(id, pid, &district, n, depth);
+        }
+        true
+    }
+
+    /// Hand traffic car `car_id` over from its lane to ADR 0038 physics on contact with `striker`.
+    #[cfg(feature = "district")]
+    fn handover_traffic_car(
+        &mut self,
+        striker: EntityId,
+        car_id: u32,
+        district: &super::district::DistrictWorld,
+        n: [f64; 2],
+        depth: f64,
+    ) {
+        if self.entities.len() >= self.max_entities {
+            return;
+        }
+        let (old_lane, s, v, shape_idx, car_fp) = {
+            let t = self.traffic.as_ref().unwrap();
+            let c = t.cars[car_id as usize];
+            if c.handed_over.is_some() {
+                return;
+            }
+            let si = t.car_shapes[usize::from(c.palette) % t.car_shapes.len()];
+            (c.lane, c.s, c.v, si, t.car_footprint)
+        };
+        let lane = &district.lanes[old_lane as usize];
+        let pos = lane.point_at(s);
+        let new_id = self.entities.len() as EntityId;
+        let name = format!("traffic_car_{car_id}");
+        let body_def = rwgpuengine_data::BodyDef { length: Some(4.4), width: Some(1.8), mass: 1200.0, bounce: 0.2 };
+        let drive_def = rwgpuengine_data::DriveDef {
+            power: 0.0,
+            brake: 14.0,
+            top: 20.0,
+            reverse: 6.0,
+            steer: 0.0,
+            grip: 0.85,
+            drag: 1.5,
+        };
+        let cell = self.cell;
+        let entity = super::Entity {
+            id: new_id,
+            name: Some(name.clone()),
+            prefab: self.traffic.as_ref().and_then(|t| t.def.car_prefab.clone()),
+            enabled: true,
+            pos: [(pos[0] / cell) as f32, (pos[1] / cell) as f32, 0.0],
+            footprint: car_fp,
+            turn: 0,
+            solid: false,
+            pushable: false,
+            tile: None,
+            block: None,
+            sprite: None,
+            mover: None,
+            patrol: None,
+            wander: None,
+            trigger: None,
+            label: None,
+            screen_pos: None,
+            props: std::collections::BTreeMap::new(),
+            counts: Vec::new(),
+            allow: Vec::new(),
+            shapes: Some(shape_idx),
+            free: Some(super::Free { at: [pos[0], pos[1], 0.0], heading: lane.heading, radius: 0.25 }),
+            body: Some(Box::new(super::Body {
+                def: body_def,
+                drive: Some(drive_def),
+                velocity: [lane.dir[0] * v, lane.dir[1] * v],
+                wish: [0.0, 0.0],
+            })),
+        };
+        self.entities.0.push(entity);
+        self.names.insert(name.clone(), new_id);
+        let entered = self.entities.0[new_id as usize].clone();
+        self.index.enter(&entered);
+        self.traffic.as_mut().unwrap().detach_car(car_id, new_id);
+        // Apply ADR 0038 impulse and push both apart.
+        self.push_pair(striker, new_id, n, depth);
+        // Record the handover in the event log when wanted.
+        if self.wants(EventKind::Hit, Some(new_id), Some(striker)) {
+            let msg = format!("{name} left lane {old_lane} after collision with {}", self.describe(striker));
+            let data =
+                Json::object().with("handover", true).with("lane", old_lane as i64).with("against", "traffic_car");
+            self.write(EventKind::Hit, Some(new_id), Some(striker), msg, data);
+        }
+    }
+
+    /// Hand pedestrian `person_id` over from their pavement strip on contact with `striker`.
+    /// Per Lantern Quarter L2, nobody is hurt: the person is gently nudged aside and a car
+    /// touching them slows to walking pace.
+    #[cfg(feature = "district")]
+    fn handover_traffic_person(
+        &mut self,
+        striker: EntityId,
+        person_id: u32,
+        district: &super::district::DistrictWorld,
+        n: [f64; 2],
+        depth: f64,
+    ) {
+        if self.entities.len() >= self.max_entities {
+            return;
+        }
+        let (old_lane, s, v, shape_idx, person_fp) = {
+            let t = self.traffic.as_ref().unwrap();
+            let p = t.people[person_id as usize];
+            if p.handed_over.is_some() {
+                return;
+            }
+            let si = t.person_shapes[usize::from(p.palette) % t.person_shapes.len()];
+            (p.lane, p.s, p.v, si, t.person_footprint)
+        };
+        let lane = &district.lanes[old_lane as usize];
+        let pos = lane.pavement_point_at(s);
+        let z = rwgpuengine_data::district::KERB;
+        let new_id = self.entities.len() as EntityId;
+        let name = format!("traffic_person_{person_id}");
+        let body_def = rwgpuengine_data::BodyDef { length: None, width: None, mass: 75.0, bounce: 0.1 };
+        let cell = self.cell;
+        let entity = super::Entity {
+            id: new_id,
+            name: Some(name.clone()),
+            prefab: self.traffic.as_ref().and_then(|t| t.def.person_prefab.clone()),
+            enabled: true,
+            pos: [(pos[0] / cell) as f32, (pos[1] / cell) as f32, (z / cell) as f32],
+            footprint: person_fp,
+            turn: 0,
+            solid: false,
+            pushable: false,
+            tile: None,
+            block: None,
+            sprite: None,
+            mover: None,
+            patrol: None,
+            wander: None,
+            trigger: None,
+            label: None,
+            screen_pos: None,
+            props: std::collections::BTreeMap::new(),
+            counts: Vec::new(),
+            allow: Vec::new(),
+            shapes: Some(shape_idx),
+            free: Some(super::Free {
+                at: [pos[0], pos[1], z],
+                heading: lane.heading,
+                radius: super::traffic::PERSON_RADIUS,
+            }),
+            body: Some(Box::new(super::Body {
+                def: body_def,
+                drive: None,
+                velocity: [lane.dir[0] * v, lane.dir[1] * v],
+                wish: [0.0, 0.0],
+            })),
+        };
+        self.entities.0.push(entity);
+        self.names.insert(name.clone(), new_id);
+        let entered = self.entities.0[new_id as usize].clone();
+        self.index.enter(&entered);
+        self.traffic.as_mut().unwrap().detach_person(person_id, new_id);
+        self.push_pair(striker, new_id, n, depth);
+        // Cap striker's speed to walking pace (<= 2 m/s) while nudging a person (L2).
+        if let Some(b) = self.entities.0[striker as usize].body.as_mut() {
+            let spd = (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt();
+            if spd > 2.0 {
+                let scale = 2.0 / spd;
+                b.velocity = [b.velocity[0] * scale, b.velocity[1] * scale];
+            }
+        }
+        if self.wants(EventKind::Hit, Some(new_id), Some(striker)) {
+            let msg = format!("{name} stepped aside from {} on lane {old_lane}", self.describe(striker));
+            let data =
+                Json::object().with("handover", true).with("lane", old_lane as i64).with("against", "traffic_person");
+            self.write(EventKind::Hit, Some(new_id), Some(striker), msg, data);
+        }
+    }
+
     /// One more contact tested in this step: false, with an `error` event,
     /// once the step has tested [`CONTACT_TESTS_PER_STEP`].
     fn count_contact(&mut self, id: EntityId, other: EntityId) -> bool {
@@ -491,10 +801,17 @@ impl World {
         let cell = self.cell;
         let (lo, hi) = if let Some(size) = self.ground.as_ref().map(|g| g.size) {
             ([-0.5 * cell, -0.5 * cell], [(f64::from(size[0]) - 0.5) * cell, (f64::from(size[1]) - 0.5) * cell])
-        } else if let Some((lo, hi)) = self.district_bounds() {
-            (lo, hi)
         } else {
-            return;
+            #[cfg(feature = "district")]
+            let dist = self.district.as_ref().map(|d| {
+                let s = d.size();
+                let pad = d.def.street * 0.5;
+                ([-pad, -pad], [s[0] + pad, s[1] + pad])
+            });
+            #[cfg(not(feature = "district"))]
+            let dist: Option<([f64; 2], [f64; 2])> = None;
+            let Some(b) = dist else { return };
+            b
         };
         for axis in 0..2 {
             let o = outline(&self.entities[id as usize], cell);
@@ -592,6 +909,7 @@ impl World {
 
     /// Checking builds: what body `id` touches, from the index's candidates
     /// and from a scan of every entity, must be the same.
+    #[cfg(not(target_arch = "wasm32"))]
     fn check_contacts(&self, id: EntityId, near: &[EntityId]) {
         let cell = self.cell;
         let me = outline(&self.entities[id as usize], cell);

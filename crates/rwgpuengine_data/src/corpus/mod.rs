@@ -57,6 +57,7 @@ mod models;
 mod pins;
 mod place;
 mod shapes;
+mod traffic;
 
 use base::*;
 use bodies::*;
@@ -71,6 +72,7 @@ use models::*;
 use pins::*;
 use place::*;
 use shapes::*;
+use traffic::*;
 
 /// One file set of the corpus.
 pub(crate) struct Case {
@@ -245,6 +247,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(look_cases());
     v.extend(body_cases());
     v.extend(district_cases());
+    v.extend(traffic_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());

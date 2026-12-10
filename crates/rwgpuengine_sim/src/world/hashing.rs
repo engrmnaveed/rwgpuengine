@@ -30,6 +30,25 @@ impl World {
         if let Some(d) = &self.district {
             h.u8(0xA5).u64(d.hash).u64(d.lots.len() as u64).u64(d.posts.len() as u64).u64(d.lanes.len() as u64);
         }
+        // Street traffic state (only in scenes with `[traffic]`).
+        #[cfg(feature = "district")]
+        if let Some(t) = &self.traffic {
+            let (ts, tinc) = t.rng.state();
+            h.u8(0xA6)
+                .u64(ts)
+                .u64(tinc)
+                .u64(t.stats.crossed)
+                .u64(t.stats.people_crossed)
+                .u64(t.stats.handovers)
+                .u64(t.cars.len() as u64)
+                .u64(t.people.len() as u64);
+            for c in &t.cars {
+                h.u32(c.lane).f64(c.s).f64(c.v).u32(c.next).u32(c.handed_over.unwrap_or(u32::MAX));
+            }
+            for p in &t.people {
+                h.u32(p.lane).f64(p.s).f64(p.v).u32(p.next).u32(p.handed_over.unwrap_or(u32::MAX));
+            }
+        }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.
         if !self.shapes.is_empty() {

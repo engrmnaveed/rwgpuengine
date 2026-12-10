@@ -434,6 +434,9 @@ pub fn run(args: &[String]) -> Result {
         };
         return write_town(n, std::path::Path::new(dir));
     }
+    if kinds.len() == 1 && kinds[0] == "traffic" {
+        return run_traffic_bench();
+    }
     if kinds.is_empty() {
         kinds = KINDS.iter().map(|k| k.to_string()).collect();
     }
@@ -474,5 +477,101 @@ pub fn run(args: &[String]) -> Result {
             );
         }
     }
+    Ok(())
+}
+
+/// Measure traffic at 1x (120 cars, 300 people), 10x (1,200 cars, 3,000 people on 19x16 blocks),
+/// combined open-world step (6x5 district + 120 cars + 300 people + 100 active bodies), and the
+/// 1-hour (216,000-frame) invariant audit (ADR 0040, piece N3).
+fn run_traffic_bench() -> Result {
+    fn build(blocks: [u32; 2], cars: u32, people: u32, extra_bodies: usize) -> Result<World> {
+        let mut scene = format!(
+            "[scene]\nname = \"traffic_bench\"\n\n\
+             [district]\nname = \"Bench\"\nseed = 7\nblocks = [{}, {}]\nblock = [76.8, 57.6]\nstreet = 14.0\npavement = 3.0\n\n\
+             [[zone]]\nkind = \"rowhouses\"\nfrom = [0, 0]\nto = [{}, {}]\n\n\
+             [traffic]\ncars = {cars}\npeople = {people}\ngreen_seconds = 12.0\nspeed = 9.0\nwalk_speed = 1.4\nseed = 19\n",
+            blocks[0],
+            blocks[1],
+            blocks[0] - 1,
+            blocks[1] - 1
+        );
+        let [px, py] = [76.8 + 14.0, 57.6 + 14.0];
+        for i in 0..extra_bodies {
+            let bx = (i % (blocks[0] as usize)) as f64;
+            let by = ((i / (blocks[0] as usize)) % (blocks[1] as usize)) as f64;
+            let x = bx * px + 18.0 + ((i * 7) % 40) as f64;
+            let y = by * py + 1.0 + if i % 2 == 0 { 1.5 } else { -1.5 };
+            if i % 2 == 0 {
+                scene.push_str(&format!(
+                    "\n[[entity]]\nat = [{x:.2}, {y:.2}]\nheading = 0\n\
+                     body = {{ length = 4.4, width = 1.8, mass = 1200 }}\ndrive = {{}}\n"
+                ));
+            } else {
+                scene.push_str(&format!("\n[[entity]]\nat = [{x:.2}, {y:.2}]\nbody = {{ mass = 70 }}\n"));
+            }
+        }
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"traffic_bench\"\ntemplate = \"open-world\"\n");
+        vfs.insert("scenes/main.toml", scene);
+        let mut loader = SceneLoader::new(&vfs);
+        let def = loader
+            .load_scene("scenes/main.toml")
+            .ok_or_else(|| format!("traffic bench scene failed: {:?}", loader.diags))?;
+        Ok(World::new(&def, 7))
+    }
+
+    let input = InputFrame::default();
+    let bench = |label: &str, mut w: World, steps: usize| {
+        for _ in 0..60 {
+            w.tick(&input, &mut NoSystems);
+        }
+        let mut times = Vec::with_capacity(steps);
+        for _ in 0..steps {
+            let t0 = Instant::now();
+            w.tick(&input, &mut NoSystems);
+            times.push(t0.elapsed().as_nanos() as f64 * 1e-3); // microseconds
+        }
+        times.sort_by(|a, b| a.total_cmp(b));
+        let med = times[times.len() / 2];
+        let min = times[0];
+        let p99 = times[(times.len() * 99) / 100];
+        println!(
+            "{label:<42} median={med:>7.2} us  fastest={min:>7.2} us  p99={p99:>7.2} us  hash={}",
+            hash::hex(w.state_hash())
+        );
+    };
+
+    println!("--- street traffic & open-world step benchmark (ADR 0040) ---");
+    bench("1x traffic (6x5, 120 cars, 300 people)", build([6, 5], 120, 300, 0)?, 1000);
+    bench("10x traffic (19x16, 1200 cars, 3000 ppl)", build([19, 16], 1_200, 3_000, 0)?, 1000);
+    bench("combined (6x5 + 1x traffic + 100 bodies)", build([6, 5], 120, 300, 100)?, 1000);
+
+    // Full 1-hour (216,000 frames at 60 Hz) invariant check at 1x traffic.
+    let mut w = build([6, 5], 120, 300, 0)?;
+    let t0 = Instant::now();
+    let mut max_out = 0u64;
+    let mut max_overlap = 0u64;
+    for f in 0..216_000u64 {
+        w.tick(&input, &mut NoSystems);
+        if f % 6_000 == 5_999 || f == 215_999 {
+            let dw = w.district.as_ref().unwrap();
+            let a = w.traffic.as_ref().unwrap().audit(dw);
+            max_out = max_out.max(a.out_of_lane);
+            max_overlap = max_overlap.max(a.overlapping);
+        }
+    }
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let dw = w.district.as_ref().unwrap();
+    let a = w.traffic.as_ref().unwrap().audit(dw);
+    println!(
+        "1h audit (216,000 frames, {elapsed_ms:.1} ms total, {:.2} us/step): crossed={} people_crossed={} out_of_lane={} overlapping={} red_light={} hash={}",
+        elapsed_ms * 1000.0 / 216_000.0,
+        a.crossed,
+        a.people_crossed,
+        max_out,
+        max_overlap,
+        a.red_light_entries,
+        hash::hex(w.state_hash())
+    );
     Ok(())
 }

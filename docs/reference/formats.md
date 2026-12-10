@@ -61,7 +61,7 @@ The fixed-step simulation. A frame is one simulation step.
 
 ## Scenes: scenes/*.toml
 
-A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), `[look]` and `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables, in an `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.
+A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), `[look]`, `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables) and `[traffic]` (in an `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.
 
 ### `scene file`
 
@@ -76,6 +76,7 @@ A level: ground, entities and the connections between their signals.
 | `zone` | [[zone]] | — | Which blocks carry which kind of building (`rowhouses`, `shops`, `offices`, `park`), in a scene with `[district]`. A later zone wins where two overlap. |
 | `point` | [[point]] | — | Named ground points in metres (`at = [x, y]`) that `[[road]]` lines pass through, in a scene with `[district]`. |
 | `road` | [[road]] | — | Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`. |
+| `traffic` | table: traffic | — | Moving cars and pedestrians on the `[district]` road network (ADR 0040): lanes, crossing signals, and physics handover near bodies. Only in an `open-world` project with `[district]`. |
 | `ground` | table: scene.ground | — | A rectangle of floor cells; also the bounds movers stay inside. |
 | `terrain` | [[terrain]] | — | Kinds of ground used by `[ground] map`, one `[[terrain]]` table each (grass, water, ...). |
 | `entity` | [[entity]] | — | Things in the world, one `[[entity]]` table each. |
@@ -183,6 +184,22 @@ A road drawn and laid out as a polyline through named `[[point]]`s, so a street 
 | `points` | ["...", ...] | **required** | Two or more `[[point]]` names in order along the road. |
 | `width` | number 2–60 | — | Carriageway width in metres. Default: `street - 2 * pavement`. |
 | `pavement` | number 0–20 | — | Pavement width along each side in metres. Default: `[district] pavement`. |
+
+### `[traffic]`
+
+Cars on the road lanes and pedestrians on the pavements of a `[district]` (ADR 0040). Cars keep their lanes and wait at red lights; people walk pavements and wait at crossings. Near a physics body (such as the player's car), hitting a traffic car or person hands it over to the physics on the ground plane.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `cars` | integer ≥ 0 | `0` | Number of traffic cars on the lanes (at most 20000). |
+| `people` | integer ≥ 0 | `0` | Number of pedestrians on the pavements (at most 50000). |
+| `car_prefab` | name | — | Optional prefab (`prefabs/<name>.toml`) drawn for traffic cars. |
+| `person_prefab` | name | — | Optional prefab (`prefabs/<name>.toml`) drawn for pedestrians. |
+| `green_seconds` | number 2–120 | `20` | Seconds each crossing signal phase stays green. |
+| `speed` | number 2–30 | `12` | Target cruise speed of traffic cars in metres per second. |
+| `walk_speed` | number 0.5–4 | `1.3` | Base walking speed of pedestrians in metres per second. |
+| `near_radius` | number 10–200 | `45` | Metres around bodies where traffic enters collision broad-phase. |
+| `seed` | integer ≥ 0 | — | Optional seed for traffic placement and route choices (default: district seed). |
 
 ### `entity`
 
@@ -590,6 +607,8 @@ single values are in the tables above.
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
 | blocks in a district | 16384 | load | E0209 | Blocks of one `[district]` (`blocks` x by y, up to 128 x 128): the simulation holds every block's colliders and lanes whole. A larger district is not built. |
 | zones, points and roads in a district | 256 | load | E0209 | `[[zone]]`, `[[point]]` and `[[road]]` tables in one scene, points in one road, and names in `[district] streets`, each counted apart. A file with more is not read past its schema check. |
+| traffic cars in a scene | 20000 | load | E0209 | Cars declared in `[traffic] cars`. A scene with more is refused at load before building the traffic. |
+| traffic people in a scene | 50000 | load | E0209 | Pedestrians declared in `[traffic] people`. A scene with more is refused at load before building the traffic. |
 | "did you mean" hints per file | 300 | load | — | Unknown names in one file (an entity, prefab, prop or terrain) that get a "did you mean": each is compared with every name there is. Past them, the hint says where the names are. Not an error. |
 | signals per step | 1000 | step | E0301 | Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of connections. |
 | actions per step | 10000 | step | E0302 | `[[connect]]` actions run or skipped in one step. The step stops at the next one and drops the signals still queued: one signal can reach many connections with many actions each. |
@@ -599,6 +618,7 @@ single values are in the tables above.
 | road cells searched per step | 200000 | step | E0306 | Road cells the searches of game code's road questions reach in one step (a search is made once for a goal and kept until a road changes). Past it, the road network answers `Cut` for the rest of the step. |
 | cells searched for near things per step | 250000 | step | E0307 | Cells of the cell index that game code's questions "who is within this distance of this point" look at in one step (a question looks at the cells its circle touches, and one more all round). Past it, the question answers nothing for the rest of the step. |
 | contacts tested per step | 500000 | step | E0308 | Pairs the physics tests in one step: each body against each thing entered on the cells around it, twice a step. Past it, the step's collisions stop there and bodies may overlap until the next step. |
+| traffic updates per step | 50000 | step | E0309 | Traffic cars and pedestrians updated in one step. Past it, the rest of the step's traffic updates stop with an `error` event. |
 | events of one kind per step | 256 | events | — | `moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest are counted, one `omitted` event per kind says how many, and the entities a run watches (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and always written. |
 | events kept | 100000 | events | — | Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask for an earlier frame (`--frame`, `--since`) to see them. |
 
@@ -686,6 +706,15 @@ there. Rendering streams block and road chunks by distance in three bands from `
 lamps; full with roofs, awnings and benches; bare with simplified massing) and drops chunks behind the camera.
 `rwgpu check` warns (`W0210`) if two buildings share a face plane. `examples/district` shows a 6 x 5 district
 from a roof.
+
+**Traffic and pedestrians (an open world).** A district scene can add `[traffic]` (`cars`, `people`, optional
+`car_prefab`, `person_prefab`, `green_seconds`, `speed`, `walk_speed`, `seed`). Cars move in lane order along
+the district's road network and wait at red lights or blocked crossings without running full physics (O(1) per
+car); pedestrians walk along the right-hand pavement strip and cross on green. When a physics body (such as the
+player's car) hits a traffic car or nudges a pedestrian, that actor leaves its lane, becomes a real physics body
+(`traffic_car_N` / `traffic_person_N`) and logs a `hit` event; nudging a pedestrian also slows the car to walking
+pace (2 m/s). Per-step updates are bounded by `TRAFFIC_UPDATES_PER_STEP` (`E0309`). `examples/district` (`streets`
+playtest) and `examples/car_yard` (`traffic_handover` playtest) demonstrate street traffic and handover.
 
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of

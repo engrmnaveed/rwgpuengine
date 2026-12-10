@@ -123,6 +123,19 @@ pub fn in_template(vfs: &Vfs, project: &ProjectDef, scene: &SceneDef) -> Vec<Dia
             .hint(format!("districts are the open-world template's: {fix}, or remove [district]")),
         );
     }
+    if let Some(t) = &scene.traffic {
+        out.push(
+            Diagnostic::new(
+                &codes::INVALID_VALUE,
+                format!(
+                    "scene `{}` has a [traffic], and this project's template is `{}`",
+                    scene.path, project.template
+                ),
+            )
+            .at(&src, t.span)
+            .hint(format!("traffic is the open-world template's: {fix}, or remove [traffic]")),
+        );
+    }
     let bodies: Vec<&defs::EntityDef> = scene.entities.iter().filter(|e| e.body.is_some()).collect();
     if let Some(first) = bodies.first() {
         let who = first.name.clone().or_else(|| first.prefab.clone()).map_or("an entity".into(), |n| format!("`{n}`"));

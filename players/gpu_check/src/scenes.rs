@@ -1022,6 +1022,17 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
         }
         out.push(Scene { name: format!("district: street at {hour} h"), list, source: None });
     }
+    // Street-level crossing with live traffic cars, pedestrians and glowing crossing lights (ADR 0040).
+    let mut ts = session(&vfs, Some("tests/streets.toml")).map_err(|e| format!("district/streets: {e}"))?;
+    ts.run_to(120);
+    let traffic_base = ts.render_list(false);
+    for hour in [14.0, 22.0] {
+        let mut list = traffic_base.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+        }
+        out.push(Scene { name: format!("district: streets with traffic at {hour} h"), list, source: None });
+    }
     Ok(())
 }
 
