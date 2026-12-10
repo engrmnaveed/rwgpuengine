@@ -53,7 +53,7 @@ pub fn new(p: &Parsed) -> Outcome {
     let name = p.value("--name").map(str::to_string).unwrap_or(folder).replace('"', "'");
     let mut files = template.files(&name);
     if p.has("--code") {
-        files.extend(code_files(&name, p.value("--engine")));
+        files.extend(code_files(&name, p.value("--engine"), template.name));
         // The crate's build folder is not the game's.
         if let Some((_, text)) = files.iter_mut().find(|(f, _)| f == ".gitignore") {
             text.push_str("/target/\n");
@@ -91,10 +91,10 @@ pub fn new(p: &Parsed) -> Outcome {
 
 /// The files of a project's Rust crate for game code (`new --code`), and the
 /// starter's `.gitignore` with the crate's build folder in it.
-fn code_files(name: &str, engine: Option<&str>) -> Vec<(String, String)> {
+fn code_files(name: &str, engine: Option<&str>, template: &str) -> Vec<(String, String)> {
     let krate = crate::code::crate_name(name);
     vec![
-        ("Cargo.toml".into(), crate::code::cargo_toml(&krate, engine)),
+        ("Cargo.toml".into(), crate::code::cargo_toml(&krate, engine, template)),
         ("clippy.toml".into(), crate::code::CLIPPY_TOML.into()),
         ("rust-toolchain.toml".into(), crate::code::RUST_TOOLCHAIN_TOML.into()),
         ("src/lib.rs".into(), crate::code::LIB_RS.into()),

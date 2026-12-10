@@ -225,7 +225,15 @@ mod tests {
                 vfs.insert(path, text);
             }
             let (project, _) = rwgpuengine_data::load_project(&vfs);
-            assert_eq!(project.map(|p| p.template), Some(t.name.to_string()), "{}", t.name);
+            let project = project.unwrap_or_else(|| panic!("{}: no project", t.name));
+            assert_eq!(project.template, t.name, "{}", t.name);
+            if t.name == "open-world" {
+                assert_eq!(
+                    (project.display.width, project.display.height),
+                    (640, 360),
+                    "open-world starter [display] must match AGENTS.md (640 x 360)"
+                );
+            }
         }
     }
 
