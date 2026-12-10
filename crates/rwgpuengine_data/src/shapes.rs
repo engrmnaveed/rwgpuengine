@@ -47,6 +47,8 @@ struct Ctx<'a, 'o> {
     /// The solids so far, each with the palette place its color comes from.
     shapes: Vec<(ShapeDef, Option<u8>)>,
     palette_len: usize,
+    used_parts: u32,
+    has_parent: bool,
     failed: bool,
 }
 
@@ -224,7 +226,23 @@ impl Ctx<'_, '_> {
         }
         let mut s = shape.clone();
         s.source = source;
-        let chain = part.map(|p| self.chain(p)).unwrap_or_default();
+        let chain = part
+            .map(|p| {
+                let c = self.chain(p);
+                if c.len() >= 2 {
+                    self.has_parent = true;
+                }
+                for link in &c {
+                    if &*link.name != "body"
+                        && let Some(k) = self.parts.iter().position(|q| q.name == &*link.name)
+                        && k < 32
+                    {
+                        self.used_parts |= 1u32 << k;
+                    }
+                }
+                c
+            })
+            .unwrap_or_default();
         if mask != 0 || !chain.is_empty() {
             let mut more = s.more.as_deref().cloned().unwrap_or_default();
             more.mirror = mask;
@@ -543,6 +561,8 @@ pub(crate) fn decode(t: &Table, src: &SourceFile, out: &mut dyn FnMut(Diagnostic
         middle: [fw.max(1) as f32 / 2.0, fh.max(1) as f32 / 2.0],
         shapes: Vec::new(),
         palette_len: palettes.first().map_or(0, Vec::len),
+        used_parts: 0,
+        has_parent: false,
         failed: false,
     };
     // Every parent is a part, and no part hangs from itself through others.
@@ -566,6 +586,31 @@ pub(crate) fn decode(t: &Table, src: &SourceFile, out: &mut dyn FnMut(Diagnostic
     let parents_failed = std::mem::replace(&mut ctx.failed, false);
     let top = From { at: [0.0; 3], mirrors: [0; 4], mirrored: 1, part: None, source: None, depth: 1 };
     ctx.list(items, top);
+    if !parents_failed
+        && !ctx.failed
+        && ctx.has_parent
+        && ctx.used_parts.count_ones() >= limits::SKELETON_BONES.value as u32
+    {
+        let mut seen = 0u32;
+        let mut span = Span::default();
+        for (i, node) in tables("part").iter().enumerate() {
+            if i < 32 && (ctx.used_parts & (1u32 << i)) != 0 {
+                seen += 1;
+                if seen == limits::SKELETON_BONES.value as u32 {
+                    span = node.span;
+                    break;
+                }
+            }
+        }
+        ctx.error(
+            Diagnostic::new(
+                &codes::TOO_LARGE,
+                format!("this skeleton has more than {} bones (`body` plus 15 parts)", limits::SKELETON_BONES.value),
+            )
+            .at(src, span)
+            .hint("keep a model with `parent` parts to at most 15 parts (16 bones with `body`), or drop `parent`"),
+        );
+    }
     if parents_failed || ctx.failed || ctx.shapes.is_empty() {
         return None;
     }

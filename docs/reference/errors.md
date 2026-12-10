@@ -361,8 +361,10 @@ The message says which limit and by how much:
 - a prism's `outline` or a loft's `sections` of more than 64 corners or
   sections, or a section of more than 64 corners;
 - a model of more than 32 `[[group]]` tables, 32 `[[part]]` tables or 32
-  palettes, or a palette of more than 32 colors; groups placed inside one
-  another more than 4 deep (a group that places itself);
+  palettes, or a palette of more than 32 colors; a skinned skeleton (a model
+  whose `[[part]]` tables use `parent`) of more than 16 bones (`"body"` plus
+  15 parts); groups placed inside one another more than 4 deep (a group that
+  places itself);
 - a scene's `systems` of more than 32 names;
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them;

@@ -137,6 +137,9 @@
 ///
 /// Lantern Quarter (piece N7, ADR 0044): `examples/lantern_quarter` joins the
 /// example projects pinned by the corpus.
+///
+/// Skeleton bone limit (piece N8): `model/skeleton-16` (16 bones, ok) and
+/// `model/skeleton-17` (17 bones, E0209); all earlier pins hold.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -543,6 +546,8 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("model/prefab", "f5c36b0f96ffea72"),
     ("model/prefab-unknown-kind", "7fddd2ab5a923eb4"),
     ("model/prefab-missing-names", "d002ea2b653b47fe"),
+    ("model/skeleton-16", "4cd4afc91c40a268"),
+    ("model/skeleton-17", "0835ef6b7697e0e7"),
     ("place/ok", "4472f83dcd7e3cef"),
     ("place/list", "0d25e6f0bc81c6f5"),
     ("place/sections", "bd4a692a9493a35a"),

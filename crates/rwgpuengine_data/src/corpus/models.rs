@@ -81,5 +81,23 @@ pub(super) fn model_cases() -> Vec<Case> {
     v.push(case("model/prefab-unknown-kind", with(&[("prefabs/doll.toml", unknown), ("scenes/main.toml", &scene)])));
     let missing = format!("{DOLL}\n[[shape]]\ngroup = \"arm\"\npart = \"arm_l\"\n");
     v.push(case("model/prefab-missing-names", with(&[("prefabs/doll.toml", &missing), ("scenes/main.toml", &scene)])));
+    v.push(case("model/skeleton-16", scene_with(&skeleton_entity(15))));
+    v.push(case("model/skeleton-17", scene_with(&skeleton_entity(16))));
     v
+}
+
+/// An entity whose `[[part]]` chain has `parts` named parts (`parts + 1` bones with `"body"`).
+fn skeleton_entity(parts: usize) -> String {
+    let mut s = String::from(
+        "[[entity]]\nname = \"rig\"\npos = [0, 2]\nshape = [{ kind = \"box\", at = [0.2, 0.2, 0.1], size = [0.4, 0.4, 0.4], part = \"p",
+    );
+    s.push_str(&parts.to_string());
+    s.push_str("\" }]\n");
+    for i in 1..=parts {
+        s.push_str(&format!("\n[[entity.part]]\nname = \"p{i}\"\npivot = [0.4, 0.4, 0.1]\n"));
+        if i > 1 {
+            s.push_str(&format!("parent = \"p{}\"\n", i - 1));
+        }
+    }
+    s
 }

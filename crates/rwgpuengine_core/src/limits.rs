@@ -392,6 +392,19 @@ pub const MODEL_TABLES: Limit = Limit {
     ),
 };
 
+/// Bones in one skinned skeleton (`"body"` plus named `[[part]]` bones when
+/// any part hangs from a `parent`, ADR 0043).
+pub const SKELETON_BONES: Limit = Limit {
+    name: "bones in a skeleton",
+    value: 16,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Bones of one skinned model (`\"body\"` plus up to 15 `[[part]]` bones when any part has a `parent`). \
+          A model with more is refused at load.",
+    ),
+};
+
 /// Groups placed inside one another: a group that places itself, directly or
 /// through others, stops here.
 pub const GROUP_DEPTH: Limit = Limit {
@@ -496,6 +509,7 @@ pub const ALL: &[&Limit] = &[
     &SHAPES_IN_A_MODEL,
     &CORNERS_IN_A_SHAPE,
     &MODEL_TABLES,
+    &SKELETON_BONES,
     &GROUP_DEPTH,
     &SCENE_SYSTEMS,
     &PLACE_RULES,

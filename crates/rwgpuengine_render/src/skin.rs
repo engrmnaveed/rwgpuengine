@@ -20,7 +20,7 @@ use rwgpuengine_data::{Axis, ShapeDef};
 use crate::model::Pose;
 
 /// Maximum bones per skinned skeleton (root `"body"` plus up to 15 parts).
-pub const MAX_BONES: usize = 16;
+pub const MAX_BONES: usize = rwgpuengine_core::limits::SKELETON_BONES.value as usize;
 
 /// How near a joint a vertex must be, in metres, to blend with the adjacent bone.
 pub const BLEND_METRES: f32 = 0.12;

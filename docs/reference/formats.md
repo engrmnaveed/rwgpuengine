@@ -615,6 +615,7 @@ single values are in the tables above.
 | shapes in a model | 512 | load | E0209 | Shapes one model is drawn with, once every `group` placed, every `repeat` and every `mirror` is counted. A model with more is not drawn. |
 | corners in a shape | 64 | load | E0209 | Corners in a prism's `outline`, sections in a loft's `sections`, and corners in one section. A file with more is not read past its schema check. |
 | groups, parts and palettes in a model | 32 | load | E0209 | `[[group]]` tables, `[[part]]` tables and `palettes` in one model, each counted apart, and colors in one palette. A file with more is not read past its schema check. |
+| bones in a skeleton | 16 | load | E0209 | Bones of one skinned model (`"body"` plus up to 15 `[[part]]` bones when any part has a `parent`). A model with more is refused at load. |
 | groups inside groups | 4 | load | E0209 | Groups placed inside one another, counting the shape list as the first: a group that places itself, directly or through others, stops here. |
 | systems a scene runs | 32 | load | E0209 | Names in a scene's `systems`: the systems of game code that run in it. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
