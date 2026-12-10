@@ -1453,7 +1453,13 @@ fn gpu(args: &[String]) -> Result {
         }
     }
     // The open world's tolerance and its GPU memory (ADR 0037).
-    for row in ["look_structure_pixels_apart", "look_far_ppm", "look_mean_milli", "look_gpu_memory_bytes"] {
+    for row in [
+        "look_structure_pixels_apart",
+        "look_far_ppm",
+        "look_mean_milli",
+        "look_gpu_memory_bytes",
+        "drive_gpu_memory_bytes",
+    ] {
         if let Some(v) = measured(row) {
             m.add(&format!("players.{row}"), v);
         }

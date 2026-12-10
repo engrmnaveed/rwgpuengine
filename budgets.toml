@@ -224,6 +224,11 @@ look_gpu_frame_us = 4_000
 # textures: the frame and the look's targets, the sixteen textures with
 # their levels, the sun's map, district chunks and skinned bones). The owner's limit (Q30).
 look_gpu_memory_bytes = 400_000_000
+# Peak GPU memory held across a two-lap scripted drive through a 24 x 20
+# multi-district city (16 districts, ~11,000 buildings), streaming chunks in
+# and dropping them out; lap 2 must stay flat against lap 1. The owner's
+# limit (Q30).
+drive_gpu_memory_bytes = 400_000_000
 # Exported static web folder of Lantern Quarter (WebGPU player + game bundle),
 # uncompressed: within the 2,000,000-byte web download budget (ADR 0044).
 lantern_quarter_folder_bytes = 2_000_000
