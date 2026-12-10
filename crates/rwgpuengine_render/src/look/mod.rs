@@ -25,8 +25,13 @@ use rwgpuengine_core::color::Rgba;
 
 pub use env::Env;
 
+use crate::chunk::{ChunkMesh, ChunkRef};
 use crate::list::{Look, Mesh, RenderList};
 use crate::model::Baked;
+
+/// Maximum horizontal distance (metres) from the camera center within which
+/// streamed district chunks cast shadows into the sun's map.
+pub const SHADOW_REACH_METRES: f32 = 220.0;
 
 /// The face buffer's value where nothing of the world shows: the sky.
 pub const SKY: u32 = u32::MAX;
@@ -95,6 +100,10 @@ pub struct Frame {
     /// as polygons over `corners` (start and length).
     pub corners: Vec<[f32; 3]>,
     pub polygons: Vec<[u32; 2]>,
+    /// Streamed chunks that cast shadows in this frame (within [`SHADOW_REACH_METRES`]).
+    pub shadow_chunks: Vec<ChunkRef>,
+    /// Precomputed shadow map rows shared with the GPU renderer.
+    pub shadow_rows: Option<([[f64; 4]; 3], f32, f32)>,
     pub lamps: Vec<Lamp>,
     /// The projector's rows, and the eye of a perspective camera.
     pub rows: [[f64; 4]; 4],
@@ -111,6 +120,8 @@ impl Frame {
             faces: Vec::new(),
             corners: Vec::new(),
             polygons: Vec::new(),
+            shadow_chunks: Vec::new(),
+            shadow_rows: None,
             lamps: Vec::new(),
             rows,
             eye,
@@ -183,8 +194,50 @@ pub fn casters(list: &RenderList, baked: &[Baked]) -> (Vec<[f32; 3]>, Vec<[u32; 
     (corners, polygons)
 }
 
+/// Does streamed `chunk` cast shadows into the sun's map for `list`? Both
+/// renderers ask this so their shadow maps hold the exact same casters.
+pub fn chunk_casts_shadow(list: &RenderList, chunk: &ChunkMesh) -> bool {
+    if !chunk.casts_shadow || chunk.faces.is_empty() {
+        return false;
+    }
+    let cell = list.look.map_or(1.0, |l| l.cell).max(1e-3);
+    let reach = SHADOW_REACH_METRES / cell;
+    let [lo, hi] = chunk.bounds;
+    let cx = list.camera.center[0];
+    let cy = list.camera.center[1];
+    let dx = (lo[0] - cx).max(0.0).max(cx - hi[0]);
+    let dy = (lo[1] - cy).max(0.0).max(cy - hi[1]);
+    dx * dx + dy * dy <= reach * reach
+}
+
+/// Streamed chunks of `list` that cast shadows into the sun's map.
+pub fn shadow_chunks(list: &RenderList) -> Vec<ChunkRef> {
+    list.chunks.iter().filter(|c| chunk_casts_shadow(list, &c.0)).cloned().collect()
+}
+
+/// The sun's shadow map rows for `list`, including both entity casters and
+/// streamed chunks within [`SHADOW_REACH_METRES`]. Without chunks this runs
+/// the exact existing [`casters`] path so older scenes stay bit-identical.
+pub fn shadow_rows(list: &RenderList, baked: &[Baked], sun: [f32; 3]) -> Option<([[f64; 4]; 3], f32, f32)> {
+    let (mut corners, _) = casters(list, baked);
+    if !list.chunks.is_empty() {
+        for c in list.chunks.iter().filter(|c| chunk_casts_shadow(list, &c.0)) {
+            let [lo, hi] = c.0.bounds;
+            for i in 0..8 {
+                corners.push([
+                    if i & 1 != 0 { hi[0] } else { lo[0] },
+                    if i & 2 != 0 { hi[1] } else { lo[1] },
+                    if i & 4 != 0 { hi[2] } else { lo[2] },
+                ]);
+            }
+        }
+    }
+    ShadowMap::rows(sun, &corners)
+}
+
 /// The lamps of a list: every shape that glows, of every model, lit at the
-/// middle of its box, in the order of the list.
+/// middle of its box, in the order of the list, followed by every streamed
+/// chunk's street lamps.
 pub fn lamps(list: &RenderList, baked: &[Baked]) -> Vec<Lamp> {
     let cell = list.look.map_or(1.0, |l| l.cell);
     let mut out = Vec::new();
@@ -208,6 +261,11 @@ pub fn lamps(list: &RenderList, baked: &[Baked]) -> Vec<Lamp> {
             }
             let middle = std::array::from_fn(|a| ((lo[a] + hi[a]) / 2.0) as f32);
             out.push(Lamp::of(middle, shape.color, glow, cell));
+        }
+    }
+    for chunk in &list.chunks {
+        for lamp in &chunk.0.lamps {
+            out.push(Lamp::of(lamp.pos, lamp.color, lamp.glow, cell));
         }
     }
     out
@@ -304,7 +362,8 @@ impl ShadowMap {
 
     /// Draw the map: for every texel, the depth of what is nearest the sun.
     pub fn build(frame: &Frame) -> Option<ShadowMap> {
-        let (rows, texel, per_cell) = ShadowMap::rows(frame.env.sun_dir, &frame.corners)?;
+        let (rows, texel, per_cell) =
+            frame.shadow_rows.or_else(|| ShadowMap::rows(frame.env.sun_dir, &frame.corners))?;
         let n = SHADOW_SIZE;
         let mut depth = vec![1.0f32; n * n];
         let at = |p: [f32; 3]| {
@@ -313,20 +372,36 @@ impl ShadowMap {
             (row(&rows[0]), row(&rows[1]), row(&rows[2]))
         };
         let clip = crate::draw::Rect { x0: 0, y0: 0, x1: n as i32, y1: n as i32 };
+        let mut raster = |tri: [[f64; 3]; 3]| {
+            crate::reference::scan_depth(tri, clip, |y, from, to, d| {
+                let row = &mut depth[y as usize * n..y as usize * n + n];
+                for x in from..to {
+                    let z = d(x);
+                    if z < row[x as usize] {
+                        row[x as usize] = z;
+                    }
+                }
+            });
+        };
         for [start, len] in &frame.polygons {
             let poly = &frame.corners[*start as usize..(*start + *len) as usize];
             let (x0, y0, z0) = at(poly[0]);
             for k in 1..poly.len().saturating_sub(1) {
                 let ((x1, y1, z1), (x2, y2, z2)) = (at(poly[k]), at(poly[k + 1]));
-                crate::reference::scan_depth([[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]], clip, |y, from, to, d| {
-                    let row = &mut depth[y as usize * n..y as usize * n + n];
-                    for x in from..to {
-                        let z = d(x);
-                        if z < row[x as usize] {
-                            row[x as usize] = z;
-                        }
-                    }
-                });
+                raster([[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]]);
+            }
+        }
+        for chunk in &frame.shadow_chunks {
+            let pts = &chunk.0.points;
+            for face in &chunk.0.faces {
+                let (x0, y0, z0) = at(pts[face.corners[0] as usize]);
+                let (x1, y1, z1) = at(pts[face.corners[1] as usize]);
+                let (x2, y2, z2) = at(pts[face.corners[2] as usize]);
+                raster([[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]]);
+                if face.corners[3] != u32::MAX {
+                    let (x3, y3, z3) = at(pts[face.corners[3] as usize]);
+                    raster([[x0, y0, z0], [x2, y2, z2], [x3, y3, z3]]);
+                }
             }
         }
         Some(ShadowMap { rows, depth, texel, per_cell })

@@ -195,6 +195,14 @@ mod tests {
             assert_eq!(on_disk, listed, "{}: the starter's files and the list in templates.rs", t.name);
             let def = t.def().unwrap_or_else(|d| panic!("{}: {d:#?}", t.path()));
             assert_eq!(def.name, t.name, "{}: `name` is the folder's name", t.path());
+            if t.name == "open-world" {
+                assert_eq!(
+                    def.bands,
+                    Some(rwgpuengine_data::template::OPEN_WORLD_BANDS),
+                    "{}: `bands` must match OPEN_WORLD_BANDS",
+                    t.path()
+                );
+            }
             assert!(
                 repo().join(&def.reference_game).join("rwgpu.toml").is_file(),
                 "{}: reference_game `{}` is not a project of the repository",

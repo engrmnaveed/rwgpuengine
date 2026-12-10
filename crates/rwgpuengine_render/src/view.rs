@@ -80,11 +80,15 @@ impl View {
 }
 
 /// The ground point a scene's camera looks at when it starts: `[camera]
-/// center`, or the middle of the ground.
+/// center`, or the middle of the ground or district.
 pub fn start_center(scene: &SceneDef) -> [f32; 2] {
-    scene.camera.center.unwrap_or_else(|| match &scene.ground {
-        Some(g) => [(g.size[0] - 1) as f32 / 2.0, (g.size[1] - 1) as f32 / 2.0],
-        None => [0.0, 0.0],
+    scene.camera.center.unwrap_or_else(|| match (&scene.ground, &scene.district) {
+        (Some(g), _) => [(g.size[0] - 1) as f32 / 2.0, (g.size[1] - 1) as f32 / 2.0],
+        (None, Some(d)) => {
+            let [w, h] = d.size();
+            [(w * 0.5) as f32, (h * 0.5) as f32]
+        }
+        (None, None) => [0.0, 0.0],
     })
 }
 

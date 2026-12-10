@@ -27,10 +27,11 @@
 mod look;
 mod pack;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use rwgpuengine_render::{Instance, Light, Model, Rect, RenderList};
+use rwgpuengine_render::{ChunkId, Instance, Light, Model, Rect, RenderList};
 
 use pack::{
     COLUMNS_BYTES, GLOBALS_BYTES, Glass, INSTANCE_BYTES, MODEL_INSTANCE_BYTES, MODEL_VERTEX_BYTES, SHAPE_BYTES,
@@ -317,10 +318,21 @@ pub struct Renderer {
     /// The iso view: every corner column of every instance of a model (a
     /// storage buffer: how many an instance has depends on its model).
     model_columns: Growing,
+    /// Identity model-instance buffer `[0, 0, 0, u32::MAX]` shared by all streamed chunks.
+    chunk_origin: wgpu::Buffer,
+    /// Streamed district chunks currently resident on the GPU, keyed by [`ChunkId`].
+    chunks: BTreeMap<ChunkId, GpuChunk>,
     blit: Blit,
     stats: Stats,
     /// The look's resources, made the first time a list with a look is drawn.
     look: Option<look::Gpu>,
+}
+
+/// One streamed chunk uploaded into its own vertex buffer (dropped when out of reach).
+struct GpuChunk {
+    buffer: wgpu::Buffer,
+    levels: std::ops::Range<u32>,
+    sides: std::ops::Range<u32>,
 }
 
 struct Blit {
@@ -606,6 +618,20 @@ impl Renderer {
             })
         };
 
+        let chunk_origin = {
+            let mut bytes = [0u8; MODEL_INSTANCE_BYTES];
+            bytes[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+            let b = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("chunk origin"),
+                size: bytes.len() as u64,
+                usage: wgpu::BufferUsages::VERTEX,
+                mapped_at_creation: true,
+            });
+            b.get_mapped_range_mut(..).expect("a new buffer is mapped").copy_from_slice(&bytes);
+            b.unmap();
+            b
+        };
+
         Renderer {
             options,
             pipes,
@@ -625,6 +651,8 @@ impl Renderer {
             model_vertices: Growing::new(device, vertex),
             model_instances: Growing::new(device, vertex),
             model_columns,
+            chunk_origin,
+            chunks: BTreeMap::new(),
             blit: Blit {
                 module: blit_module,
                 layout: blit_layout,
@@ -646,6 +674,16 @@ impl Renderer {
         self.stats
     }
 
+    /// The number of streamed chunks currently resident on the GPU.
+    pub fn chunk_count(&self) -> usize {
+        self.chunks.len()
+    }
+
+    /// Bytes of GPU vertex buffers held by streamed chunks right now.
+    pub fn chunk_memory_bytes(&self) -> u64 {
+        self.chunks.values().map(|c| c.buffer.size()).sum()
+    }
+
     /// The bytes of GPU memory this renderer holds: its buffers and textures
     /// as made (what a driver adds around them is not known here).
     pub fn memory_bytes(&self) -> u64 {
@@ -656,7 +694,9 @@ impl Renderer {
             .sum::<u64>()
             + self.globals.size()
             + self.sides.size()
-            + self.levels.size();
+            + self.levels.size()
+            + self.chunk_origin.size()
+            + self.chunk_memory_bytes();
         let frame = self.target.as_ref().map_or(0, |t| {
             let px = u64::from(t.width) * u64::from(t.height);
             // Color, its copy and depth; the look's planes and materials.
@@ -786,6 +826,33 @@ impl Renderer {
             self.target.as_mut().expect("made above").look(device);
         }
 
+        // Streamed district chunks: drop out-of-range buffers, upload only unseen ids.
+        if list.chunks.is_empty() {
+            self.chunks.clear();
+        } else {
+            let active: BTreeSet<ChunkId> = list.chunks.iter().map(|c| c.0.id).collect();
+            self.chunks.retain(|id, _| active.contains(id));
+            for chunk in &list.chunks {
+                let id = chunk.0.id;
+                if self.chunks.contains_key(&id) || chunk.0.faces.is_empty() {
+                    continue;
+                }
+                let packed = pack::chunk(&chunk.0);
+                if packed.vertices.is_empty() {
+                    continue;
+                }
+                let b = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("district chunk"),
+                    size: packed.vertices.len() as u64,
+                    usage: wgpu::BufferUsages::VERTEX,
+                    mapped_at_creation: true,
+                });
+                b.get_mapped_range_mut(..).expect("a new buffer is mapped").copy_from_slice(&packed.vertices);
+                b.unmap();
+                self.chunks.insert(id, GpuChunk { buffer: b, levels: packed.levels, sides: packed.sides });
+            }
+        }
+
         // The frame as runs of draws. A new run starts where a see-through
         // color needs the picture so far and that picture has changed there
         // since the last copy.
@@ -897,6 +964,23 @@ impl Renderer {
                     }
                 }
             }
+            if !list.chunks.is_empty() {
+                pass.set_pipeline(&gpu.sun_model);
+                pass.set_vertex_buffer(1, self.chunk_origin.slice(..));
+                for chunk in &list.chunks {
+                    if !rwgpuengine_render::look::chunk_casts_shadow(list, &chunk.0) {
+                        continue;
+                    }
+                    let Some(gc) = self.chunks.get(&chunk.0.id) else { continue };
+                    pass.set_vertex_buffer(0, gc.buffer.slice(..));
+                    for vertices in [&gc.levels, &gc.sides] {
+                        if !vertices.is_empty() {
+                            pass.draw(vertices.clone(), 0..1);
+                            stats.draws += 1;
+                        }
+                    }
+                }
+            }
             stats.passes += 1;
         }
         let copy_to_prev = |encoder: &mut wgpu::CommandEncoder| {
@@ -975,6 +1059,33 @@ impl Renderer {
                 }
                 pass.draw(c.vertices.clone(), c.instances.clone());
                 stats.draws += 1;
+            }
+            // Streamed district chunks (pass k == 0 only, frustum-culled like the reference).
+            if k == 0 && !list.chunks.is_empty() {
+                let visible: Vec<&GpuChunk> = list
+                    .chunks
+                    .iter()
+                    .filter(|c| {
+                        let [lo, hi] = c.0.bounds;
+                        view.proj.visible_aabb(lo.map(f64::from), hi.map(f64::from))
+                    })
+                    .filter_map(|c| self.chunks.get(&c.0.id))
+                    .collect();
+                if !visible.is_empty() {
+                    pass.set_vertex_buffer(1, self.chunk_origin.slice(..));
+                    for (base_pipe, is_level) in [(Pipe::ModelLevel, true), (Pipe::ModelSide, false)] {
+                        let pipe = if g.is_some() { base_pipe.for_look() } else { base_pipe };
+                        pass.set_pipeline(self.pipe(pipe, iso));
+                        for gc in &visible {
+                            let vertices = if is_level { &gc.levels } else { &gc.sides };
+                            if !vertices.is_empty() {
+                                pass.set_vertex_buffer(0, gc.buffer.slice(..));
+                                pass.draw(vertices.clone(), 0..1);
+                                stats.draws += 1;
+                            }
+                        }
+                    }
+                }
             }
             stats.passes += 1;
             drop(pass);

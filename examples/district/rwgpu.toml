@@ -1,0 +1,20 @@
+# district — a district from text that streams (ADR 0039, piece N2 / E7.5):
+# 6 by 5 blocks (545 x 358 m, ~690 buildings) with row houses, shops, offices,
+# a park, and a bent quay road between named points. Its playtest pins a roof
+# view drawn by the CPU reference in the open world's look; `cargo xtask gpu`
+# holds the GPU to it within the template's tolerance.
+
+[project]
+name = "district"
+engine = "0.1"
+main_scene = "scenes/district.toml"
+template = "open-world"
+
+[display]
+width = 640
+height = 360
+background = "#87a8c8"
+
+[sim]
+tick_rate = 60
+seed = 7

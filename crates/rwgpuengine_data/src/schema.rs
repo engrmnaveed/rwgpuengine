@@ -177,12 +177,15 @@ pub const BLOCK_REASONS: &[&str] =
 pub const REFUSE_REASONS: &[&str] = &["edge", "terrain", "occupied", "touching", "funds"];
 /// Names that refer to something other than an entity in `[[connect]]`.
 pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
+/// Kinds of blocks in a district (`[[zone]] kind`, ADR 0039).
+pub const ZONE_KINDS: &[&str] = &["rowhouses", "shops", "offices", "park"];
 /// The parts of the engine a template can use (`[template] parts`, ADR 0033).
 pub const TEMPLATE_PARTS: &[&str] = &[
     "grid",
     "shapes",
     "free-places",
     "look",
+    "districts",
     "reference-renderer",
     "gpu-renderer",
     "native-player",
@@ -283,6 +286,33 @@ pub static SCENE_FILE: Spec = Spec {
             Ty::Table(&LOOK),
             None,
             "The open world's look (ADR 0037): the time of day, and whether it rained. Only in an `open-world` project.",
+        ),
+        opt(
+            "district",
+            Ty::Table(&DISTRICT),
+            None,
+            "A town plan made by rule (ADR 0039): blocks, streets, zones and bent roads. The simulation holds every \
+             building's collider and every lane whole; pictures stream by distance. Only in an `open-world` project.",
+        ),
+        opt(
+            "zone",
+            Ty::TablesUpTo(&ZONE, &limits::DISTRICT_TABLES),
+            None,
+            "Which blocks carry which kind of building (`rowhouses`, `shops`, `offices`, `park`), in a scene with \
+             `[district]`. A later zone wins where two overlap.",
+        ),
+        opt(
+            "point",
+            Ty::TablesUpTo(&POINT, &limits::DISTRICT_TABLES),
+            None,
+            "Named ground points in metres (`at = [x, y]`) that `[[road]]` lines pass through, in a scene with \
+             `[district]`.",
+        ),
+        opt(
+            "road",
+            Ty::TablesUpTo(&ROAD, &limits::DISTRICT_TABLES),
+            None,
+            "Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`.",
         ),
         opt("ground", Ty::Table(&GROUND), None, "A rectangle of floor cells; also the bounds movers stay inside."),
         opt(
@@ -878,6 +908,96 @@ pub static LOOK: Spec = Spec {
             Some("0"),
             "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an \
              hour a second.",
+        ),
+    ],
+};
+
+pub static DISTRICT: Spec = Spec {
+    id: "district",
+    title: "[district]",
+    doc: cli_text(
+        "A district from text (ADR 0039): a grid of blocks separated by streets, with `[[zone]]` rules turning each \
+          lot into a building from the lot's seed and optional `[[road]]` lines between named `[[point]]`s so streets \
+          can bend. All lengths are in metres. The simulation holds every lot's collider, every kerbside post and \
+          every lane whole; pictures stream block by block in the template's three distance bands.",
+    ),
+    fields: &[
+        opt("name", Ty::Str, None, "District name. Default: the scene's name."),
+        opt("seed", SEED, Some("1"), "Seed for lots, styles, buildings, lamps and trees."),
+        req("blocks", Ty::Cell, "Number of blocks [along_x, along_y], each at least 1, product at most 16384."),
+        opt(
+            "block",
+            Ty::Vec2,
+            Some("[76.8, 57.6]"),
+            "One block's lot rectangle [width, height] in metres (typically multiples of the 3.2 m bay).",
+        ),
+        opt(
+            "street",
+            Ty::Num { min: 6.0, max: 100.0 },
+            Some("14"),
+            "Width of the street between two blocks in metres: road plus pavement on each side.",
+        ),
+        opt(
+            "pavement",
+            Ty::Num { min: 0.0, max: 20.0 },
+            Some("3"),
+            "Width of each pavement beside a block in metres; twice this must be less than `street`.",
+        ),
+        opt(
+            "repeat",
+            Ty::Cell,
+            None,
+            "Tile `[[zone]]` coordinates every [rx, ry] blocks for multi-district cities. Default: `blocks`.",
+        ),
+        opt("streets", Ty::Strs, None, "Optional street names for the district's grid streets (at most 256)."),
+    ],
+};
+
+pub static ZONE: Spec = Spec {
+    id: "zone",
+    title: "[[zone]]",
+    doc: cli_text(
+        "What kind of buildings stand on a rectangle of blocks (`from` to `to`, inclusive) in a `[district]`. A later \
+          `[[zone]]` wins where two overlap; blocks covered by none default to `rowhouses`.",
+    ),
+    fields: &[
+        req("kind", Ty::Enum(ZONE_KINDS), "Kind of block: `rowhouses`, `shops`, `offices` or `park`."),
+        req("from", Ty::Cell, "Lowest block [bx, by] of the zone (0-based, inclusive)."),
+        req("to", Ty::Cell, "Highest block [bx, by] of the zone (0-based, inclusive)."),
+    ],
+};
+
+pub static POINT: Spec = Spec {
+    id: "point",
+    title: "[[point]]",
+    doc: cli_text("A named ground point in metres that `[[road]]` lines can pass through in a `[district]`."),
+    fields: &[
+        req("name", Ty::Name, "Unique point name referenced by `[[road]]` `points`."),
+        req("at", Ty::Vec2, "Position [x, y] in metres."),
+    ],
+};
+
+pub static ROAD: Spec = Spec {
+    id: "road",
+    title: "[[road]]",
+    doc: cli_text(
+        "A road drawn and laid out as a polyline through named `[[point]]`s, so a street can bend across a \
+          `[district]`. Lots overlapping its corridor are cleared.",
+    ),
+    fields: &[
+        opt("name", Ty::Str, None, "Road name."),
+        req("points", Ty::Names(&limits::DISTRICT_TABLES), "Two or more `[[point]]` names in order along the road."),
+        opt(
+            "width",
+            Ty::Num { min: 2.0, max: 60.0 },
+            None,
+            "Carriageway width in metres. Default: `street - 2 * pavement`.",
+        ),
+        opt(
+            "pavement",
+            Ty::Num { min: 0.0, max: 20.0 },
+            None,
+            "Pavement width along each side in metres. Default: `[district] pavement`.",
         ),
     ],
 };
@@ -1514,6 +1634,14 @@ pub static TEMPLATE: Spec = Spec {
         req("parts", Ty::Words(TEMPLATE_PARTS), "The parts of the engine it uses."),
         req("budgets", Ty::Name, "Its table in the engine's budgets.toml, [template.NAME]."),
         req("reference_game", Ty::Str, "The example of the engine's repository that proves it."),
+        opt(
+            "bands",
+            Ty::Size3 { max: 100_000.0 },
+            None,
+            "Streaming detail bands [near, full, far] in metres (strictly increasing) for districts of this template \
+             (ADR 0039): full building detail within `near`, simplified buildings within `full`, bare volumes within \
+             `far`, dropped beyond.",
+        ),
     ],
 };
 
@@ -1529,6 +1657,10 @@ pub static ALL_SPECS: &[&Spec] = &[
     &CAMERA,
     &GROUND,
     &TERRAIN,
+    &DISTRICT,
+    &ZONE,
+    &POINT,
+    &ROAD,
     &ENTITY,
     &CONNECT,
     &ACTION,
@@ -2171,6 +2303,18 @@ impl<'a> Fields<'a> {
         Some([items.first()?.as_num()? as f32, items.get(1)?.as_num()? as f32])
     }
 
+    pub fn opt_vec2_f64(&self, key: &str) -> Option<[f64; 2]> {
+        let n = self.node(key)?;
+        let items = n.as_array()?;
+        Some([items.first()?.as_num()?, items.get(1)?.as_num()?])
+    }
+
+    pub fn opt_size3_f64(&self, key: &str) -> Option<[f64; 3]> {
+        let n = self.table.get(key)?;
+        let items = n.as_array()?;
+        Some([items.first()?.as_num()?, items.get(1)?.as_num()?, items.get(2)?.as_num()?])
+    }
+
     pub fn vec2(&self, key: &str) -> [f32; 2] {
         self.opt_vec2(key).unwrap_or([0.0, 0.0])
     }
@@ -2178,6 +2322,10 @@ impl<'a> Fields<'a> {
     pub fn opt_pos(&self, key: &str) -> Option<[f32; 3]> {
         let n = self.node(key)?;
         node_pos(&n)
+    }
+
+    pub fn opt_cell(&self, key: &str) -> Option<[i32; 2]> {
+        self.table.get(key).and_then(node_cell)
     }
 
     pub fn cell(&self, key: &str) -> [i32; 2] {

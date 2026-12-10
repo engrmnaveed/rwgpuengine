@@ -15,6 +15,9 @@
 //! without owners, statistics or a report.
 
 pub mod camera;
+pub mod chunk;
+#[cfg(feature = "district")]
+pub mod district;
 pub mod draw;
 pub mod font;
 pub mod image;
@@ -29,6 +32,9 @@ pub mod report;
 pub mod view;
 
 pub use camera::{Camera, CardPlace, FacePlanes, Projector};
+pub use chunk::{ChunkFace, ChunkId, ChunkLamp, ChunkMesh, ChunkRef};
+#[cfg(feature = "district")]
+pub use district::{DistrictStream, StreamStats};
 pub use draw::{DrawItem, Part, Rect, Shape};
 pub use list::{Card, CardBody, Instance, Light, Look, Mesh, RenderList};
 pub use model::{Baked, Model, bake};

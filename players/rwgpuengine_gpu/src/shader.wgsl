@@ -202,7 +202,12 @@ fn vs_model(v: ModelIn) -> MeshOut {
     var o: MeshOut;
     o.clip = g.clip * vec4<f32>(world, 1.0);
     if (g.flags.x & ISO_COLUMNS) != 0u {
-        o.clip.x = f32(columns[v.first + v.extra.y + 256u * v.extra.z]) * (g.frame.x / 256.0) - 1.0;
+        if v.first != 0xffffffffu {
+            o.clip.x = f32(columns[v.first + v.extra.y + 256u * v.extra.z]) * (g.frame.x / 256.0) - 1.0;
+        } else {
+            let col = (o.clip.x + 1.0) / g.frame.x;
+            o.clip.x = floor(col * 256.0 + 0.5) / 256.0 * g.frame.x - 1.0;
+        }
         // The row on the reference's grid of 1/256 of a pixel too: a free
         // thing's edge can lie flat on the screen (ADR 0035), and one exactly
         // between two rows of pixels must fall on the reference's side.

@@ -18,17 +18,20 @@ use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
 use rwgpuengine_core::limits::{self, Limit};
 use rwgpuengine_core::text::did_you_mean_in;
 
+#[cfg(feature = "district")]
+use super::district;
 use super::ground;
 use super::order::{ActionStep, At, ConnectStep, Diags, EntityStep};
 use super::parse::Parsed;
 use super::scene::SceneLoader;
-use crate::defs::{self, ActionDef, ConnectAction, ConnectDef, ConnectFrom, EntityDef, GroundDef, Origin};
+use crate::defs::{self, ActionDef, ConnectAction, ConnectDef, ConnectFrom, DistrictDef, EntityDef, GroundDef, Origin};
 use crate::node::{Node, Table};
 use crate::schema::{self, Fields};
 
 /// A scene with what its tables refer to.
 pub(crate) struct Resolved<'p> {
     pub ground: Option<GroundDef>,
+    pub district: Option<Arc<DistrictDef>>,
     /// Every entity, in file order: one per [[entity]] table, or one per
     /// cell of its `cells`.
     pub entities: Vec<EntityDef>,
@@ -229,6 +232,16 @@ impl Signals {
 pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut Diags) -> Resolved<'p> {
     let (src, root) = (&parsed.src, &parsed.root);
     let ground = ground::ground(root, src, &mut out.at(At::Ground));
+    #[cfg(feature = "district")]
+    let district = {
+        let empty = Table::default();
+        let default_name = Fields::new(root.table("scene").unwrap_or(&empty), &schema::SCENE)
+            .opt_str("name")
+            .unwrap_or_else(|| src.path.rsplit('/').next().unwrap_or(&src.path).trim_end_matches(".toml").to_string());
+        district::district(root, src, &default_name, &mut out.at(At::District))
+    };
+    #[cfg(not(feature = "district"))]
+    let district = None;
     let (entities, tables, over_limit) = entities(loader, parsed, out);
     let mut index: BTreeMap<String, usize> = BTreeMap::new();
     for (i, e) in entities.iter().enumerate() {
@@ -259,7 +272,18 @@ pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut 
             touching.insert(name.clone());
         }
     }
-    Resolved { ground, entities, tables, index, connections, signals, templates: templates.defs, touching, over_limit }
+    Resolved {
+        ground,
+        district,
+        entities,
+        tables,
+        index,
+        connections,
+        signals,
+        templates: templates.defs,
+        touching,
+        over_limit,
+    }
 }
 
 /// What a scene has taken so far of the limits on its size.

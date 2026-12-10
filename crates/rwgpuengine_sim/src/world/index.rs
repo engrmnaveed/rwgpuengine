@@ -214,6 +214,9 @@ impl Index {
     /// ground is not ten times slower per move (ADR 0027). Cells outside it,
     /// where they walk to or are spawned, are in the sorted map.
     fn cells_without_ground(entities: &[Entity]) -> Cells {
+        if entities.is_empty() {
+            return Cells::new(None);
+        }
         let mut lo = [i64::MAX; 2];
         let mut hi = [i64::MIN; 2];
         for e in entities {
@@ -228,7 +231,7 @@ impl Index {
         // 4 bytes a cell for at most 16 cells an entity (the town of 50,000
         // has 4). A few entities far apart stay in the map.
         let cells = (hi[0] - lo[0]).saturating_mul(hi[1] - lo[1]);
-        if entities.is_empty() || cells > 16 * entities.len() as i64 + 4_096 {
+        if cells > 16 * entities.len() as i64 + 4_096 {
             return Cells::new(None);
         }
         Cells::over([lo[0] as i32, lo[1] as i32], [(hi[0] - lo[0]) as i32, (hi[1] - lo[1]) as i32])

@@ -316,10 +316,153 @@ impl World {
                 }
             }
             if !bodies {
+                #[cfg(feature = "district")]
+                if !self.collide_district(id) {
+                    self.near_buffer = near;
+                    return;
+                }
                 self.push_off_edge(id);
             }
         }
         self.near_buffer = near;
+    }
+
+    /// Collide body `id` against the district's building lots and kerbside
+    /// posts in overlapping blocks (O(1) lookup, verified against a full scan
+    /// in checking builds; ADR 0026, ADR 0039). Returns `false` if the step
+    /// reached `CONTACT_TESTS_PER_STEP`.
+    #[cfg(feature = "district")]
+    fn collide_district(&mut self, id: EntityId) -> bool {
+        let Some(district) = self.district.clone() else { return true };
+        let cell = self.cell;
+        let me = outline(&self.entities[id as usize], cell);
+        let mid = match me {
+            Outline::Circle { mid, .. } | Outline::Box { mid, .. } => mid,
+        };
+        let ext = extent(me);
+        let lo = [mid[0] - ext[0] - 1.0, mid[1] - ext[1] - 1.0];
+        let hi = [mid[0] + ext[0] + 1.0, mid[1] + ext[1] + 1.0];
+        let (bx_range, by_range) = district.blocks_overlapping(lo, hi);
+
+        if self.checking() {
+            let mut found = Vec::new();
+            for by in by_range.clone() {
+                for bx in bx_range.clone() {
+                    let (base, lots) = district.block_lots(bx, by);
+                    for (k, lot) in lots.iter().enumerate() {
+                        let it = Outline::Box { mid: lot.mid, half: lot.half, axis: [1.0, 0.0] };
+                        if touch(me, it).is_some() {
+                            found.push((0u8, base + k as u32));
+                        }
+                    }
+                    let (pbase, posts) = district.block_posts(bx, by);
+                    for (k, post) in posts.iter().enumerate() {
+                        let it = Outline::Circle { mid: post.at, r: post.radius };
+                        if touch(me, it).is_some() {
+                            found.push((1u8, pbase + k as u32));
+                        }
+                    }
+                }
+            }
+            found.sort_unstable();
+            let mut scanned = Vec::new();
+            for (k, lot) in district.lots.iter().enumerate() {
+                let it = Outline::Box { mid: lot.mid, half: lot.half, axis: [1.0, 0.0] };
+                if touch(me, it).is_some() {
+                    scanned.push((0u8, k as u32));
+                }
+            }
+            for (k, post) in district.posts.iter().enumerate() {
+                let it = Outline::Circle { mid: post.at, r: post.radius };
+                if touch(me, it).is_some() {
+                    scanned.push((1u8, k as u32));
+                }
+            }
+            assert_eq!(found, scanned, "district block index and scan disagree on body #{id}");
+        }
+
+        for by in by_range {
+            for bx in bx_range.clone() {
+                let (base, lots) = district.block_lots(bx, by);
+                for (k, lot) in lots.iter().enumerate() {
+                    if !self.count_contact_static(id, "a building") {
+                        return false;
+                    }
+                    let me = outline(&self.entities[id as usize], cell);
+                    let it = Outline::Box { mid: lot.mid, half: lot.half, axis: [1.0, 0.0] };
+                    if let Some((n, depth)) = touch(me, it) {
+                        let key_lo = 0x8000_0000u32 | ((base + k as u32) & 0x3FFF_FFFF);
+                        let what = format!("building {}.{}", lot.block[0], lot.block[1]);
+                        self.push_off_static(id, key_lo, n, depth, "building", &what);
+                    }
+                }
+                let (pbase, posts) = district.block_posts(bx, by);
+                for (k, post) in posts.iter().enumerate() {
+                    let kind_word = match post.kind {
+                        rwgpuengine_data::district::PostKind::Lamp => "lamp",
+                        rwgpuengine_data::district::PostKind::Tree => "tree",
+                    };
+                    if !self.count_contact_static(id, kind_word) {
+                        return false;
+                    }
+                    let me = outline(&self.entities[id as usize], cell);
+                    let it = Outline::Circle { mid: post.at, r: post.radius };
+                    if let Some((n, depth)) = touch(me, it) {
+                        let key_lo = 0xC000_0000u32 | ((pbase + k as u32) & 0x3FFF_FFFF);
+                        let what = format!("{kind_word} {}.{}", post.block[0], post.block[1]);
+                        self.push_off_static(id, key_lo, n, depth, kind_word, &what);
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    #[cfg(feature = "district")]
+    fn count_contact_static(&mut self, id: EntityId, what: &str) -> bool {
+        self.work.contact_tests += 1;
+        if self.work.contact_tests as u64 <= CONTACT_TESTS_PER_STEP.value {
+            return true;
+        }
+        let limit = CONTACT_TESTS_PER_STEP.value;
+        let msg = format!(
+            "the bodies of one step tested more than {limit} contacts (the last {} against {what}); the rest of this \
+             step's collisions were not looked at (E0308)",
+            self.describe(id),
+        );
+        self.reached(&CONTACT_TESTS_PER_STEP, &msg);
+        let data = Json::object().with("code", "E0308");
+        self.write(EventKind::Error, Some(id), None, msg, data);
+        self.work.contacts_cut = true;
+        false
+    }
+
+    #[cfg(feature = "district")]
+    fn push_off_static(&mut self, id: EntityId, key_lo: u32, n: [f64; 2], depth: f64, against: &str, what: &str) {
+        let e = &mut self.entities.0[id as usize];
+        let (Some(f), Some(b)) = (e.free.as_ref(), e.body.as_mut()) else { return };
+        let at = [f.at[0] + n[0] * depth, f.at[1] + n[1] * depth, f.at[2]];
+        let into = dot(b.velocity, n);
+        let mut speed = 0.0;
+        if into < 0.0 {
+            speed = -into;
+            let k = (1.0 + b.def.bounce) * into;
+            b.velocity = [b.velocity[0] - n[0] * k, b.velocity[1] - n[1] * k];
+        }
+        self.put_free(id, at);
+        let key = (u64::from(id) << 32) | u64::from(key_lo);
+        let (last, now) = (&self.contacts, &self.contacts_now);
+        let seen = noted(&last[..self.contacts_split], key)
+            || noted(&last[self.contacts_split..], key)
+            || noted(&now[..self.contacts_pass], key)
+            || noted(&now[self.contacts_pass..], key);
+        self.contacts_now.push(key);
+        if seen || speed < HIT_SPEED || !self.wants(EventKind::Hit, Some(id), None) {
+            return;
+        }
+        let msg = format!("{} hit {what} at {speed:.1} m/s", self.describe(id));
+        let data = Json::object().with("speed", speed).with("against", against);
+        self.write(EventKind::Hit, Some(id), None, msg, data);
     }
 
     /// One more contact tested in this step: false, with an `error` event,
@@ -343,12 +486,16 @@ impl World {
         false
     }
 
-    /// Keep body `id` on the ground: its edge stops it as a wall would.
+    /// Keep body `id` on the ground (or inside the district): its edge stops it as a wall would.
     fn push_off_edge(&mut self, id: EntityId) {
-        let Some(size) = self.ground.as_ref().map(|g| g.size) else { return };
         let cell = self.cell;
-        let lo = [-0.5 * cell, -0.5 * cell];
-        let hi = [(f64::from(size[0]) - 0.5) * cell, (f64::from(size[1]) - 0.5) * cell];
+        let (lo, hi) = if let Some(size) = self.ground.as_ref().map(|g| g.size) {
+            ([-0.5 * cell, -0.5 * cell], [(f64::from(size[0]) - 0.5) * cell, (f64::from(size[1]) - 0.5) * cell])
+        } else if let Some((lo, hi)) = self.district_bounds() {
+            (lo, hi)
+        } else {
+            return;
+        };
         for axis in 0..2 {
             let o = outline(&self.entities[id as usize], cell);
             let mid = match o {

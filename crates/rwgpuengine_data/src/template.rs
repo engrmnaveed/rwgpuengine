@@ -13,6 +13,11 @@ use crate::schema::{self, Checker, Fields};
 /// The file's name in a template's folder.
 pub const TEMPLATE_FILE: &str = "template.toml";
 
+/// Streaming detail bands [near, full, far] in metres for the open-world
+/// template (ADR 0039; held equal to `templates/open-world/template.toml` by a
+/// test in `rwgpuengine_cli::templates`).
+pub const OPEN_WORLD_BANDS: [f64; 3] = [90.0, 260.0, 900.0];
+
 /// A template's file, checked against [`schema::TEMPLATE_FILE`].
 #[derive(Clone, Debug)]
 pub struct TemplateDef {
@@ -24,6 +29,8 @@ pub struct TemplateDef {
     pub budgets: String,
     /// The example folder of the engine's repository that proves it.
     pub reference_game: String,
+    /// Streaming detail bands [near, full, far] in metres (optional).
+    pub bands: Option<[f64; 3]>,
 }
 
 /// Read a template's file. `path` locates its diagnostics.
@@ -36,6 +43,19 @@ pub fn load_template(path: &str, text: &str) -> Result<TemplateDef, Vec<Diagnost
     }
     let t = root.table("template").expect("checked: [template] is required");
     let f = Fields::new(t, &schema::TEMPLATE);
+    let bands = f.opt_size3_f64("bands");
+    if let Some([a, b, c]) = bands
+        && !(a < b && b < c)
+    {
+        return Err(vec![
+            Diagnostic::new(
+                &rwgpuengine_core::codes::INVALID_VALUE,
+                format!("`bands` must increase strictly ([near, full, far]), found [{a}, {b}, {c}]"),
+            )
+            .at(&src, t.value_span("bands", Span::new(0, 0)))
+            .hint("for example `bands = [90, 260, 900]`"),
+        ]);
+    }
     Ok(TemplateDef {
         name: f.str("name"),
         kind: f.str("kind"),
@@ -43,6 +63,7 @@ pub fn load_template(path: &str, text: &str) -> Result<TemplateDef, Vec<Diagnost
         parts: f.strs("parts"),
         budgets: f.str("budgets"),
         reference_game: f.str("reference_game"),
+        bands,
     })
 }
 

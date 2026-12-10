@@ -104,6 +104,9 @@ impl Bound {
         match world.bounds {
             Some([w, h]) if w > 0 && h > 0 => take([-0.5, -0.5], [w as f32 - 0.5, h as f32 - 0.5]),
             _ => {
+                if let Some((lo, hi)) = world.district_bounds() {
+                    take([lo[0] as f32, lo[1] as f32], [hi[0] as f32, hi[1] as f32]);
+                }
                 for e in world.entities.iter().filter(|e| e.takes_space()) {
                     // The cells as covered: a turned entity's footprint is turned already (ADR 0029).
                     let ([x, y], [fw, fh]) = (e.cell(), e.footprint);
@@ -336,6 +339,28 @@ impl Projector {
     /// Is `h` inside every bounding half-plane?
     pub fn inside(&self, h: &Hom) -> bool {
         self.planes.iter().all(|p| dot4(p, h) >= 0.0)
+    }
+
+    /// Conservative frustum test for a world-space AABB `[lo, hi]`: returns
+    /// `false` only when all 8 corners lie strictly outside one clip plane.
+    pub fn visible_aabb(&self, lo: [f64; 3], hi: [f64; 3]) -> bool {
+        let corners: [Hom; 8] = std::array::from_fn(|i| {
+            self.hom(
+                [
+                    if i & 1 != 0 { hi[0] } else { lo[0] },
+                    if i & 2 != 0 { hi[1] } else { lo[1] },
+                    if i & 4 != 0 { hi[2] } else { lo[2] },
+                ],
+                0,
+            )
+        });
+        for plane in &self.planes {
+            if corners.iter().all(|h| dot4(plane, h) < 0.0) {
+                return false;
+            }
+        }
+        // Perspective: also cull boxes entirely behind the camera (`w <= 0`).
+        !(self.near.is_some() && corners.iter().all(|h| h[3] <= 0.0))
     }
 
     pub(crate) fn planes(&self) -> &[[f64; 4]; 6] {

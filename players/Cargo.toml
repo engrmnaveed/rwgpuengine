@@ -23,11 +23,11 @@ publish = false
 # The agent's half, by path: the render list and the reference renderer.
 rwgpuengine_core = { path = "../crates/rwgpuengine_core" }
 rwgpuengine_data = { path = "../crates/rwgpuengine_data" }
-# The players draw the open world's look (ADR 0037): the GPU is held to the
+# The players draw the open world's look and districts (ADR 0037, ADR 0039): the GPU is held to the
 # reference's, and the browser's fallback paints it.
-rwgpuengine_render = { path = "../crates/rwgpuengine_render", features = ["look"] }
+rwgpuengine_render = { path = "../crates/rwgpuengine_render", features = ["look", "district"] }
 rwgpuengine_sim = { path = "../crates/rwgpuengine_sim" }
-rwgpuengine_runtime = { path = "../crates/rwgpuengine_runtime", features = ["look", "physics"] }
+rwgpuengine_runtime = { path = "../crates/rwgpuengine_runtime", features = ["look", "physics", "district"] }
 # The command line's library, for what a player shares with `rwgpu`: the
 # arguments of `rwgpu play`, finding and loading a project, and printing
 # results and diagnostics. Only its library is built here, never `rwgpu`.

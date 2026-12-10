@@ -19,6 +19,8 @@ png.workspace = true
 # shadows, a sky, lamps at night, fog. A build without it (the grid
 # builder's web module) draws every scene as the grid builder does.
 look = []
+# A district from text streamed by distance band (ADR 0039).
+district = ["rwgpuengine_data/district", "rwgpuengine_sim/district"]
 
 [lints]
 workspace = true

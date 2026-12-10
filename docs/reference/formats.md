@@ -61,7 +61,7 @@ The fixed-step simulation. A frame is one simulation step.
 
 ## Scenes: scenes/*.toml
 
-A scene has optional `[scene]`, `[camera]` and `[ground]` tables (with `[[terrain]]` tables for a ground `map`), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.
+A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), `[look]` and `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables, in an `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.
 
 ### `scene file`
 
@@ -72,6 +72,10 @@ A level: ground, entities and the connections between their signals.
 | `scene` | table: scene.scene | — | Scene metadata. |
 | `camera` | table: scene.camera | — | What part of the world is on screen. |
 | `look` | table: look | — | The open world's look (ADR 0037): the time of day, and whether it rained. Only in an `open-world` project. |
+| `district` | table: district | — | A town plan made by rule (ADR 0039): blocks, streets, zones and bent roads. The simulation holds every building's collider and every lane whole; pictures stream by distance. Only in an `open-world` project. |
+| `zone` | [[zone]] | — | Which blocks carry which kind of building (`rowhouses`, `shops`, `offices`, `park`), in a scene with `[district]`. A later zone wins where two overlap. |
+| `point` | [[point]] | — | Named ground points in metres (`at = [x, y]`) that `[[road]]` lines pass through, in a scene with `[district]`. |
+| `road` | [[road]] | — | Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`. |
 | `ground` | table: scene.ground | — | A rectangle of floor cells; also the bounds movers stay inside. |
 | `terrain` | [[terrain]] | — | Kinds of ground used by `[ground] map`, one `[[terrain]]` table each (grass, water, ...). |
 | `entity` | [[entity]] | — | Things in the world, one `[[entity]]` table each. |
@@ -88,6 +92,15 @@ Scene metadata.
 | `seed` | integer ≥ 0 | — | Overrides the project seed for this scene. |
 | `cell` | number 0.001–1000000 | `1` | Metres a cell: how a free thing's `at` (metres) lies on the cells. Cell [x, y] is the square of this side whose middle is at [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. |
 | `systems` | ["...", ...] | — | The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none. |
+
+### `[look]`
+
+How an open world's scene is lit: textures made by rule, the sun and its shadows, a sky, lamps at night and fog, for the hour the scene starts at and the pace its day runs. The picture of `rwgpu shot` and of a playtest's `[[shot]]` is drawn with it; the state of the world does not depend on it.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `hour` | number 0–24 | `13` | The hour the scene starts at: 13 is early afternoon, 22 night. |
+| `minutes_per_second` | number 0–1440 | `0` | Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. |
 
 ### `[camera]`
 
@@ -125,6 +138,51 @@ A kind of ground for `[ground] map`: its character, look, and whether things can
 | `alt_color` | color | — | Color of every other cell (checkerboard). Default: `color`, slightly darker. |
 | `build` | bool | `true` | Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's `place` can still list it `on`). |
 | `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule its color tints, in an open world's look (`[look]`): `asphalt` for a road, `pavers` for a pavement, `grass`. |
+
+### `[district]`
+
+A district from text (ADR 0039): a grid of blocks separated by streets, with `[[zone]]` rules turning each lot into a building from the lot's seed and optional `[[road]]` lines between named `[[point]]`s so streets can bend. All lengths are in metres. The simulation holds every lot's collider, every kerbside post and every lane whole; pictures stream block by block in the template's three distance bands.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `name` | string | — | District name. Default: the scene's name. |
+| `seed` | integer ≥ 0 | `1` | Seed for lots, styles, buildings, lamps and trees. |
+| `blocks` | [x, y] int | **required** | Number of blocks [along_x, along_y], each at least 1, product at most 16384. |
+| `block` | [x, y] | `[76.8, 57.6]` | One block's lot rectangle [width, height] in metres (typically multiples of the 3.2 m bay). |
+| `street` | number 6–100 | `14` | Width of the street between two blocks in metres: road plus pavement on each side. |
+| `pavement` | number 0–20 | `3` | Width of each pavement beside a block in metres; twice this must be less than `street`. |
+| `repeat` | [x, y] int | — | Tile `[[zone]]` coordinates every [rx, ry] blocks for multi-district cities. Default: `blocks`. |
+| `streets` | ["...", ...] | — | Optional street names for the district's grid streets (at most 256). |
+
+### `[[zone]]`
+
+What kind of buildings stand on a rectangle of blocks (`from` to `to`, inclusive) in a `[district]`. A later `[[zone]]` wins where two overlap; blocks covered by none default to `rowhouses`.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `kind` | rowhouses \| shops \| offices \| park | **required** | Kind of block: `rowhouses`, `shops`, `offices` or `park`. |
+| `from` | [x, y] int | **required** | Lowest block [bx, by] of the zone (0-based, inclusive). |
+| `to` | [x, y] int | **required** | Highest block [bx, by] of the zone (0-based, inclusive). |
+
+### `[[point]]`
+
+A named ground point in metres that `[[road]]` lines can pass through in a `[district]`.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `name` | name | **required** | Unique point name referenced by `[[road]]` `points`. |
+| `at` | [x, y] | **required** | Position [x, y] in metres. |
+
+### `[[road]]`
+
+A road drawn and laid out as a polyline through named `[[point]]`s, so a street can bend across a `[district]`. Lots overlapping its corridor are cleared.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `name` | string | — | Road name. |
+| `points` | ["...", ...] | **required** | Two or more `[[point]]` names in order along the road. |
+| `width` | number 2–60 | — | Carriageway width in metres. Default: `street - 2 * pavement`. |
+| `pavement` | number 0–20 | — | Pavement width along each side in metres. Default: `[district] pavement`. |
 
 ### `entity`
 
@@ -530,6 +588,8 @@ single values are in the tables above.
 | groups inside groups | 4 | load | E0209 | Groups placed inside one another, counting the shape list as the first: a group that places itself, directly or through others, stops here. |
 | systems a scene runs | 32 | load | E0209 | Names in a scene's `systems`: the systems of game code that run in it. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
+| blocks in a district | 16384 | load | E0209 | Blocks of one `[district]` (`blocks` x by y, up to 128 x 128): the simulation holds every block's colliders and lanes whole. A larger district is not built. |
+| zones, points and roads in a district | 256 | load | E0209 | `[[zone]]`, `[[point]]` and `[[road]]` tables in one scene, points in one road, and names in `[district] streets`, each counted apart. A file with more is not read past its schema check. |
 | "did you mean" hints per file | 300 | load | — | Unknown names in one file (an entity, prefab, prop or terrain) that get a "did you mean": each is compared with every name there is. Past them, the hint says where the names are. Not an error. |
 | signals per step | 1000 | step | E0301 | Signals dispatched in one step. The rest of the step's signals are dropped: usually a loop of connections. |
 | actions per step | 10000 | step | E0302 | `[[connect]]` actions run or skipped in one step. The step stops at the next one and drops the signals still queued: one signal can reach many connections with many actions each. |
@@ -614,6 +674,18 @@ and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixt
 a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow; `glass = true` shows
 the sky. The look is only the picture: the world, its state and its playtests do not depend on it, and a
 `[[shot]]` pins the picture the look gives at that frame's hour.
+
+**Districts (an open world).** A scene in an `open-world` project can describe a district of city blocks with
+`[district]` (`blocks = [cols, rows]`, `block = [w, h]`, `street`, `pavement`, `seed`, optional `repeat` for
+repeating a multi-block tile across a larger city), `[[zone]]` (`rowhouses`, `shops`, `offices`, `park` over
+block ranges `from..to`), `[[point]]` (named coordinates in metres) and `[[road]]` (a bent road connecting two
+or more named points; unknown points are `E0213`). The simulation builds the entire district's building
+colliders, kerb posts and road lanes at load time so physics and playtests work in any corner with no camera
+there. Rendering streams block and road chunks by distance in three bands from `template.toml` (`bands = [90,
+260, 900]` m: near with recessed windows, mansards, dormers, bays, shutters, arches, corner turrets and street
+lamps; full with roofs, awnings and benches; bare with simplified massing) and drops chunks behind the camera.
+`rwgpu check` warns (`W0210`) if two buildings share a face plane. `examples/district` shows a 6 x 5 district
+from a roof.
 
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of
@@ -773,7 +845,8 @@ What the template is for, what it uses, what it is held to and what proves it. T
 | `name` | name | **required** | The template's name: its folder's name, as `rwgpu new --template` takes it. |
 | `kind` | string | **required** | The kind of game, in a few words. |
 | `about` | string | — | What games it is for and how they look, in a sentence or two. |
-| `parts` | [grid \| shapes \| free-places \| look \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
+| `parts` | [grid \| shapes \| free-places \| look \| districts \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
 | `budgets` | name | **required** | Its table in the engine's budgets.toml, [template.NAME]. |
 | `reference_game` | string | **required** | The example of the engine's repository that proves it. |
+| `bands` | [x, y, z] | — | Streaming detail bands [near, full, far] in metres (strictly increasing) for districts of this template (ADR 0039): full building detail within `near`, simplified buildings within `full`, bare volumes within `far`, dropped beyond. |
 

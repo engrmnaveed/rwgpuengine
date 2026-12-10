@@ -25,6 +25,11 @@ impl World {
         if self.cell != 1.0 {
             h.u8(0xA2).f64(self.cell);
         }
+        // The district plan and derived counts (only in scenes with `[district]`).
+        #[cfg(feature = "district")]
+        if let Some(d) = &self.district {
+            h.u8(0xA5).u64(d.hash).u64(d.lots.len() as u64).u64(d.posts.len() as u64).u64(d.lanes.len() as u64);
+        }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.
         if !self.shapes.is_empty() {

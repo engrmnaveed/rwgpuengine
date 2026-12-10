@@ -107,6 +107,14 @@
 /// Their records equal those before line for line but the project's (its
 /// definition prints `template`), a script compared them; `body/grid-builder`
 /// came with it, a body in a project of the grid builder (E0105).
+///
+/// Districts from text (piece N2 / E7.5, ADR 0039): four pins are newer by the
+/// code name written to test an unregistered warning code: `W0210` is a real
+/// warning code now (`buildings-in-one-plane`), so `entity/allow-invalid`,
+/// `entity/all`, `everything` and `tests/allow-3` write `W0291` instead, still
+/// testing an unknown warning code whose nearest match is `W0201`. A scene's
+/// `[district]` prints only where it is written, so every other pin holds. The
+/// cases under `district/` came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -116,6 +124,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/model_catalog", "871deb9ce8ceb98a"),
     ("examples/car_yard", "d4e5aabc7df08d36"),
     ("examples/street", "538b03b9b3f593b3"),
+    ("examples/district", "87d6d8f4519078d4"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -186,11 +195,11 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("entity/props-nested", "8d77aea437cd5070"),
     ("entity/props-wrong-type", "bd9895328d683b0c"),
     ("entity/counts-not-names", "733cf7e765a62847"),
-    ("entity/allow-invalid", "3d1f8bb05db13f3a"),
+    ("entity/allow-invalid", "bfc14c214a63eb0c"),
     ("entity/allow-wrong-type", "1a73634911bc1125"),
     ("entity/missing-required", "df6e472e0ecbc578"),
     ("entity/bool-wrong-type", "ef392472d4c1c046"),
-    ("entity/all", "17758cbf406645dc"),
+    ("entity/all", "39e0b700227bd0e8"),
     ("placement/solid-overlap", "5445844e40504593"),
     ("placement/solid-overlap-allowed-first", "a7bc67f6acfacf26"),
     ("placement/solid-overlap-footprint", "0215b0a7bc1b465f"),
@@ -593,7 +602,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/body-box", "1fface5dac39e7f5"),
     ("limits/body-box-exactly", "eeaecd4cbf1859ce"),
     ("body/grid-builder", "ff56398c9900a879"),
-    ("everything", "c6ec919df726dec5"),
+    ("everything", "5762a34c96870b0f"),
     ("tests/a-valid-project", "ee60916e978d9580"),
     ("tests/missing-prefab", "63bab07b03a580ed"),
     ("tests/reference-errors", "828b83965df45d91"),
@@ -605,7 +614,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("tests/allow-0", "2300c8befffdad96"),
     ("tests/allow-1", "4270d12217be2c45"),
     ("tests/allow-2", "a2e20b7b5f1947ed"),
-    ("tests/allow-3", "691c4cd6bc4e8f5e"),
+    ("tests/allow-3", "164128ee983f996a"),
     ("tests/actor-in-solid-0", "dffd1246893ff15d"),
     ("tests/actor-in-solid-1", "177f2d7c454a36b9"),
     ("tests/logic-valid", "172445b4583b480d"),
@@ -787,4 +796,17 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("look/ground-wrong", "4c4769da1369396d"),
     ("look/ground-plain", "23204823e6d3f120"),
     ("look/template-far", "a7fe3ff80b9dd272"),
+    ("district/valid", "46297417fc347f20"),
+    ("district/grid-builder", "dc6944d11bbd1c0b"),
+    ("district/orphan-tables", "ec40c557169a30e5"),
+    ("district/bad-params", "681460ee69a9e6b5"),
+    ("district/over-limit", "fc2fd3ce8b939d16"),
+    ("district/zone-out-of-range", "ca98b7e48c018fbd"),
+    ("district/duplicate-point", "0cf21891bb2f9ccf"),
+    ("district/unknown-point", "fbef861544edeacf"),
+    ("district/unknown-point-and-other", "db8ff5954b898a8e"),
+    ("district/zero-road", "6619f925924a4423"),
+    ("district/coplanar-alone", "73ed17d01a8c3335"),
+    ("district/coplanar-allowed", "ec80c2c31582c598"),
+    ("district/coplanar-with-other", "0d3e779eee374f76"),
 ];

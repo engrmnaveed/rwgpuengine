@@ -29,6 +29,8 @@ mod actions;
 mod by_code;
 mod cells;
 mod counting;
+#[cfg(feature = "district")]
+pub mod district;
 mod entity;
 mod hashing;
 mod index;
@@ -161,6 +163,9 @@ pub struct World {
     contacts_pass: usize,
     /// The ground with its terrain (placement rules read it).
     pub ground: Option<GroundDef>,
+    /// The whole district (colliders and road lanes), when the scene has `[district]` (ADR 0039).
+    #[cfg(feature = "district")]
+    pub district: Option<Arc<district::DistrictWorld>>,
     /// The scene's `[[connect]]` tables, in file order ([`World::connections`]).
     /// Shared, so that dispatching a signal does not copy them.
     connections: Rc<[Connection]>,
@@ -236,6 +241,8 @@ impl World {
             entities: Entities(entities),
             bounds,
             ground: scene.ground.clone(),
+            #[cfg(feature = "district")]
+            district: scene.district.as_ref().map(|d| Arc::new(district::DistrictWorld::build(d.clone()))),
             connections: connections.into(),
             events: EventLog::default(),
             templates,
@@ -273,6 +280,18 @@ impl World {
 
     pub fn find(&self, name: &str) -> Option<EntityId> {
         self.names.get(name).copied()
+    }
+
+    /// World-space `[lo, hi]` bounds of the scene's `[district]` in metres, if any.
+    pub fn district_bounds(&self) -> Option<([f64; 2], [f64; 2])> {
+        #[cfg(feature = "district")]
+        {
+            self.district.as_ref().map(|d| ([0.0, 0.0], d.size()))
+        }
+        #[cfg(not(feature = "district"))]
+        {
+            None
+        }
     }
 
     pub fn get(&self, id: EntityId) -> Option<&Entity> {

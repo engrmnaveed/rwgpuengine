@@ -1,0 +1,15 @@
+# Roof view of the 6x5 district, pinned as a CPU reference picture (ADR 0039).
+
+[test]
+doc = "The 6x5 district seen from a roof at two in the afternoon; near, full and bare blocks and the bent quay road are visible."
+scene = "scenes/district.toml"
+frames = 5
+
+[[shot]]
+frame = 0
+reference = "tests/refs/district_roof.png"
+
+[[expect]]
+entity = "courier"
+at = [364.0, 215.0]
+heading = 0

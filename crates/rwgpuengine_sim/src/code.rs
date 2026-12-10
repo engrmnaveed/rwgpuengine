@@ -319,6 +319,12 @@ impl<'w> Step<'w> {
         self.entity(id).enabled
     }
 
+    /// The scene's `[district]` (colliders, lots, road lanes), if any.
+    #[cfg(feature = "district")]
+    pub fn district(&self) -> Option<&crate::DistrictWorld> {
+        self.world.district.as_deref()
+    }
+
     // ---- props
 
     pub fn prop(&self, id: EntityId, name: &str) -> Option<&PropValue> {

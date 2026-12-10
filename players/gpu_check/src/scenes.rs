@@ -998,6 +998,33 @@ fn look(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// A district from text that streams (ADR 0039): roof view at noon, dusk and
+/// night, plus a street-level perspective view across near, full and bare bands.
+fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
+    let dir = root.join("examples/district");
+    let vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut s = session(&vfs, None).map_err(|e| format!("district: {e}"))?;
+    let base = s.render_list(false);
+    for hour in [14.0, 18.5, 22.0] {
+        let mut list = base.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+        }
+        out.push(Scene { name: format!("district: roof at {hour} h"), list, source: None });
+    }
+    // Street-level perspective view (pan closer along Quay Road, higher zoom).
+    s.move_camera(&CameraMove { view: Some(PER), turn: 0.0, zoom: 0.35, pan: [-10.0, 0.0] });
+    let street = s.render_list(false);
+    for hour in [14.0, 22.0] {
+        let mut list = street.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+        }
+        out.push(Scene { name: format!("district: street at {hour} h"), list, source: None });
+    }
+    Ok(())
+}
+
 pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     let mut out = Vec::new();
     for name in [
@@ -1009,10 +1036,12 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
         "model_catalog",
         "car_yard",
         "street",
+        "district",
     ] {
         example(&mut out, root, name)?;
     }
     look(&mut out, root)?;
+    district_scenes(&mut out, root)?;
     out.push(Scene { name: "town of 5,000 boxes".into(), list: town_list(5_000, false)?, source: None });
     // The same town through the iso view, straight and turned, far and near: its boxes stand wall to wall.
     for cam in [

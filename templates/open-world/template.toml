@@ -7,6 +7,7 @@
 name = "open-world"
 kind = "An open world"
 about = "A town in metres, seen in perspective at any hour: buildings, lamps and people as models written as text, people who stand free off the grid, and the look: textures made by rule, the sun and its shadows, a sky, a dark night lit by lamps and windows, glass that shows the sky, fog. Drawn by the CPU reference, and on the GPU held to it, natively and in a browser."
-parts = ["grid", "shapes", "free-places", "look", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player"]
+parts = ["grid", "shapes", "free-places", "look", "districts", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player"]
 budgets = "open-world"
 reference_game = "examples/street"
+bands = [90, 260, 900]

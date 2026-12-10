@@ -24,6 +24,9 @@ pub(crate) enum At {
     File,
     /// `[ground]` and the `[[terrain]]` tables.
     Ground,
+    /// `[district]`, `[[zone]]`, `[[point]]` and `[[road]]`.
+    #[cfg(feature = "district")]
+    District,
     /// The `n`-th item of `entity` (counted from 0, tables or not).
     Entity(usize, EntityStep),
     /// The `n`-th item of `connect`.
@@ -104,6 +107,9 @@ pub(crate) enum PlacementStep {
     InSolid,
     /// Outside the ground (W0202).
     Outside,
+    /// Two buildings sharing a plane in a district (W0210).
+    #[cfg(all(feature = "district", not(target_arch = "wasm32")))]
+    Coplanar,
 }
 
 /// Problems found so far, each with its place.

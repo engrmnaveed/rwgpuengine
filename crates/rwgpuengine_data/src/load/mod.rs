@@ -21,6 +21,8 @@
 //! playtest against its scene.
 
 mod check;
+#[cfg(feature = "district")]
+mod district;
 mod ground;
 mod order;
 mod parse;
@@ -106,6 +108,19 @@ pub fn in_template(vfs: &Vfs, project: &ProjectDef, scene: &SceneDef) -> Vec<Dia
             )
             .at(&src, look.span)
             .hint(format!("the look is the open-world template's: {fix}, or remove [look]")),
+        );
+    }
+    if let Some(d) = &scene.district {
+        out.push(
+            Diagnostic::new(
+                &codes::INVALID_VALUE,
+                format!(
+                    "scene `{}` has a [district], and this project's template is `{}`",
+                    scene.path, project.template
+                ),
+            )
+            .at(&src, d.span)
+            .hint(format!("districts are the open-world template's: {fix}, or remove [district]")),
         );
     }
     let bodies: Vec<&defs::EntityDef> = scene.entities.iter().filter(|e| e.body.is_some()).collect();

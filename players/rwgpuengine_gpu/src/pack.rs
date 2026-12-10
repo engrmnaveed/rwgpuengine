@@ -237,6 +237,51 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
     out
 }
 
+/// One streamed district chunk packed into `MODEL_VERTEX_BYTES` triangles,
+/// level faces first and the rest after.
+pub(crate) struct PackedChunk {
+    pub vertices: Vec<u8>,
+    pub levels: Range<u32>,
+    pub sides: Range<u32>,
+}
+
+/// Pack a [`ChunkMesh`](rwgpuengine_render::ChunkMesh) for the GPU's model
+/// pipelines (same vertex format and face fan cut as models).
+pub(crate) fn chunk(mesh: &rwgpuengine_render::ChunkMesh) -> PackedChunk {
+    let mut vertices = Vec::with_capacity(mesh.faces.len() * 6 * MODEL_VERTEX_BYTES);
+    let mut levels = 0..0;
+    let mut sides = 0..0;
+    for level in [true, false] {
+        let start = (vertices.len() / MODEL_VERTEX_BYTES) as u32;
+        for face in mesh.faces.iter().filter(|f| f.level.is_some() == level) {
+            let glow = glow_milli(face.glow).to_le_bytes();
+            let push_v = |out: &mut Vec<u8>, c: u32| {
+                f32s(out, &mesh.points[c as usize]);
+                rgba(out, face.shaded);
+                out.extend_from_slice(&[if level { face.rank } else { 0 }, 0, 0, 0]);
+                f32s(out, &face.normal);
+                rgba(out, face.color);
+                out.extend_from_slice(&[face.texture, u8::from(face.glass), glow[0], glow[1]]);
+            };
+            push_v(&mut vertices, face.corners[0]);
+            push_v(&mut vertices, face.corners[1]);
+            push_v(&mut vertices, face.corners[2]);
+            if face.corners[3] != u32::MAX {
+                push_v(&mut vertices, face.corners[0]);
+                push_v(&mut vertices, face.corners[2]);
+                push_v(&mut vertices, face.corners[3]);
+            }
+        }
+        let range = start..(vertices.len() / MODEL_VERTEX_BYTES) as u32;
+        if level {
+            levels = range;
+        } else {
+            sides = range;
+        }
+    }
+    PackedChunk { vertices, levels, sides }
+}
+
 /// The instances of models in a list, ready to upload: together by model,
 /// each model's in list order.
 #[derive(Debug, Default)]
@@ -410,7 +455,7 @@ pub(crate) fn look(
     origin: [f32; 3],
     baked: &[rwgpuengine_render::Baked],
 ) -> Option<LookPack> {
-    use rwgpuengine_render::look::{Env, LampGrid, ShadowMap, casters, lamps};
+    use rwgpuengine_render::look::{Env, LampGrid, lamps, shadow_rows};
     let look = list.look?;
     let env = Env::at(look.hour);
     let o = origin.map(f64::from);
@@ -438,8 +483,7 @@ pub(crate) fn look(
     v4(&mut u, env.ground, env.exposure);
     v4(&mut u, env.horizon, env.lamp_gain);
     v4(&mut u, env.zenith, env.window_glow);
-    let (corners, _) = casters(list, baked);
-    let shadow = ShadowMap::rows(env.sun_dir, &corners);
+    let shadow = shadow_rows(list, baked, env.sun_dir);
     let rows = shadow.map(|(rows, _, _)| rows.map(|r| from_origin(&r)));
     for r in rows.unwrap_or([[0.0; 4]; 3]) {
         f32s(&mut u, &r);

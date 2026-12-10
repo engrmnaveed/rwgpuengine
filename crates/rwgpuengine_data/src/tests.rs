@@ -220,7 +220,7 @@ fn allow_silences_intended_warnings_and_only_warnings() {
     assert!(codes(&stacked("allow = [\"W0201\"]")).is_empty());
     // An invalid entry is an error, and silences nothing.
     assert_eq!(codes(&stacked("allow = [\"E0101\"]")), vec!["W0201", "E0105"]);
-    let r = check_project(&stacked("allow = [\"W0210\"]"));
+    let r = check_project(&stacked("allow = [\"W0291\"]"));
     let bad = r.diagnostics.iter().find(|d| d.code == "E0105").expect("E0105");
     assert_eq!(bad.hint.as_deref(), Some("did you mean `W0201`?"));
 }

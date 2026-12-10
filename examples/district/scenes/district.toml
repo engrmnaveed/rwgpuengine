@@ -1,0 +1,82 @@
+# A 6x5 district of Lantern Quarter's size (544.8 x 358.0 m, ~690 buildings),
+# seen from above the rooftops (ADR 0039, piece N2).
+
+[scene]
+name = "district"
+doc = "Six by five blocks of row houses, shops, offices and a park crossed by a bent quay road, viewed from above the roofs."
+
+[look]
+hour = 14
+minutes_per_second = 0
+
+[camera]
+view = "perspective"
+center = [368, 224]
+turn = 25
+zoom = 0.125
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Quay Road",
+  "Lantern Street",
+  "Harbour Walk",
+  "Mill Lane",
+  "Clock Row",
+  "Bell Avenue",
+]
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 2]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [3, 2]
+to = [3, 2]
+
+[[point]]
+name = "west"
+at = [20, 286]
+
+[[point]]
+name = "bend"
+at = [260, 316]
+
+[[point]]
+name = "east"
+at = [520, 276]
+
+[[road]]
+name = "Quay Road"
+points = ["west", "bend", "east"]
+width = 8.0
+pavement = 3.0
+
+# A red car on the avenue beside the park in view of the roof camera.
+[[entity]]
+name = "courier"
+at = [364.0, 215.0]
+heading = 0
+body = { length = 4.4, width = 1.8, mass = 1200 }
+drive = {}
+shape = [
+  { kind = "box", at = [0.1, 0.2, 0.25], size = [0.8, 0.6, 0.45], color = "#c44234", texture = "metal" },
+  { kind = "box", at = [0.22, 0.25, 0.70], size = [0.5, 0.5, 0.35], color = "#506474", texture = "plain" },
+]
