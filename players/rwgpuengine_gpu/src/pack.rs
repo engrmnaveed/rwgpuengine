@@ -434,11 +434,11 @@ pub(crate) fn glow_milli(glow: f32) -> u16 {
 }
 
 /// Bytes of the look's uniform block (`Look` in `look.wgsl`).
-pub(crate) const LOOK_BYTES: usize = 304;
+pub(crate) const LOOK_BYTES: usize = 320;
 
-/// What the look of a frame needs on the GPU (ADR 0037), worked out by the
-/// reference's own functions: the hour's light, the lamps and their grid,
-/// the sun's map. Positions are taken from the same origin as the frame's.
+/// What the look of a frame needs on the GPU (ADR 0037, ADR 0041), worked out
+/// by the reference's own functions: the hour's light, the lamps and their
+/// grid, the sun's map, and which part-2 passes are active.
 pub(crate) struct LookPack {
     pub uniform: Vec<u8>,
     pub lamps: Vec<u8>,
@@ -447,6 +447,8 @@ pub(crate) struct LookPack {
     /// The sun's map, (x, y, depth) over (point from the origin, 1): `None`
     /// when nothing casts a shadow.
     pub shadow: Option<[[f32; 4]; 3]>,
+    pub ao: bool,
+    pub bloom: bool,
 }
 
 pub(crate) fn look(
@@ -455,7 +457,8 @@ pub(crate) fn look(
     origin: [f32; 3],
     baked: &[rwgpuengine_render::Baked],
 ) -> Option<LookPack> {
-    use rwgpuengine_render::look::{Env, LampGrid, lamps, shadow_rows};
+    use rwgpuengine_render::LookCurve;
+    use rwgpuengine_render::look::{Env, LampGrid, lamps, px_angle, shadow_rows};
     let look = list.look?;
     let env = Env::at(look.hour);
     let o = origin.map(f64::from);
@@ -467,10 +470,15 @@ pub(crate) fn look(
     }
     f32s(&mut u, &[origin[0], origin[1], origin[2], look.cell]);
     let eye = view.proj.eye();
-    let e = eye.unwrap_or([0.0; 3]);
+    let ref_pt = eye.unwrap_or([f64::from(list.camera.center[0]), f64::from(list.camera.center[1]), 0.0]);
     f32s(
         &mut u,
-        &[(e[0] - o[0]) as f32, (e[1] - o[1]) as f32, (e[2] - o[2]) as f32, f32::from(u8::from(eye.is_some()))],
+        &[
+            (ref_pt[0] - o[0]) as f32,
+            (ref_pt[1] - o[1]) as f32,
+            (ref_pt[2] - o[2]) as f32,
+            f32::from(u8::from(eye.is_some())),
+        ],
     );
     let t = view.proj.toward_eye();
     let l = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
@@ -480,7 +488,11 @@ pub(crate) fn look(
     v4(&mut u, env.sun_dir, h);
     v4(&mut u, env.sun, env.fog);
     v4(&mut u, env.sky, env.night);
-    v4(&mut u, env.ground, env.exposure);
+    let exposure = match look.curve {
+        LookCurve::Aces => env.exposure,
+        LookCurve::Reinhard => 1.0,
+    };
+    v4(&mut u, env.ground, exposure);
     v4(&mut u, env.horizon, env.lamp_gain);
     v4(&mut u, env.zenith, env.window_glow);
     let shadow = shadow_rows(list, baked, env.sun_dir);
@@ -493,9 +505,12 @@ pub(crate) fn look(
     let lamps = lamps(list, baked);
     let grid = LampGrid::build(&lamps, look.cell);
     f32s(&mut u, &[grid.origin[0], grid.origin[1], grid.square, 0.0]);
-    for v in [grid.nx, grid.ny, lamps.len() as u32, 0] {
+    let flags: u32 = u32::from(look.ao) | (u32::from(look.curve == LookCurve::Reinhard) << 1);
+    for v in [grid.nx, grid.ny, lamps.len() as u32, flags] {
         u.extend_from_slice(&v.to_le_bytes());
     }
+    let px = px_angle(view.proj.rows(), list.view.width, list.view.height, eye);
+    f32s(&mut u, &[look.clouds, look.bloom, px, 0.0]);
     debug_assert_eq!(u.len(), LOOK_BYTES);
     let mut lamp_bytes = Vec::with_capacity(lamps.len() * 32);
     for lamp in &lamps {
@@ -508,7 +523,7 @@ pub(crate) fn look(
         squares.extend_from_slice(&len.to_le_bytes());
     }
     let index = grid.index.iter().flat_map(|i| i.to_le_bytes()).collect();
-    Some(LookPack { uniform: u, lamps: lamp_bytes, squares, index, shadow: rows })
+    Some(LookPack { uniform: u, lamps: lamp_bytes, squares, index, shadow: rows, ao: look.ao, bloom: look.bloom > 0.0 })
 }
 
 /// The 40 pixels of each glyph as bits: bit `row * 5 + col`.

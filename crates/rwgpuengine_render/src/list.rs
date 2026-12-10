@@ -93,14 +93,22 @@ pub struct Instance {
     pub texture: u8,
 }
 
-/// The look a frame is drawn with (ADR 0037): only in an open world's scene
-/// with a `[look]`.
+/// The look a frame is drawn with (ADR 0037, ADR 0041): only in an open
+/// world's scene with a `[look]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     /// The hour of the day, 0 to 24.
     pub hour: f32,
     /// Metres a cell: textures repeat and lamps reach in metres.
     pub cell: f32,
+    /// Half-size corner shadow (ambient occlusion).
+    pub ao: bool,
+    /// Procedural cloud cover at 1,500 m (`0` = off, `0..=1`).
+    pub clouds: f32,
+    /// Bloom glow strength around bright lights (`0` = off, `0..=2`).
+    pub bloom: f32,
+    /// Tone curve (`Aces` or `Reinhard`).
+    pub curve: rwgpuengine_data::LookCurve,
 }
 
 /// What a [`Card`] shows.
@@ -353,7 +361,14 @@ fn build_inner(
         overlay: draw::overlay(world, include_disabled),
         models,
         chunks,
-        look: view.look.map(|l| Look { hour: l.hour_at(world.frame), cell: l.cell }),
+        look: view.look.map(|l| Look {
+            hour: l.hour_at(world.frame),
+            cell: l.cell,
+            ao: l.ao,
+            clouds: l.clouds,
+            bloom: l.bloom,
+            curve: l.curve,
+        }),
     }
 }
 

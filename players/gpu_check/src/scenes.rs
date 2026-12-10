@@ -995,6 +995,83 @@ fn look(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
             out.push(Scene { name: format!("look: the street at {hour} h, {view}"), list, source: None });
         }
     }
+    // Look part 2 (ADR 0041): corner shadow (AO), clouds, bloom, and Reinhard vs ACES
+    // checked individually and together under perspective and iso cameras.
+    use rwgpuengine_render::LookCurve;
+    let part2_cams: [Cam; 2] = [(PER, 0.0, 0.0, [0.0, 0.0]), (ISO, 0.0, 0.5, [0.0, 0.0])];
+    let configs: [(&str, bool, f32, f32, LookCurve); 5] = [
+        ("ao", true, 0.0, 0.0, LookCurve::Aces),
+        ("clouds", false, 0.55, 0.0, LookCurve::Aces),
+        ("bloom", false, 0.0, 0.28, LookCurve::Aces),
+        ("reinhard", false, 0.0, 0.0, LookCurve::Reinhard),
+        ("all", true, 0.55, 0.28, LookCurve::Aces),
+    ];
+    for cam in &part2_cams {
+        let mut s = session(&vfs, None).map_err(|e| format!("street part2: {e}"))?;
+        if cam.2 != 0.0 {
+            s.move_camera(&CameraMove { view: Some(cam.0), turn: cam.1, zoom: cam.2, pan: cam.3 });
+        }
+        let base = s.render_list(false);
+        let view = if cam.2 == 0.0 { "perspective" } else { "iso" };
+        for (tag, ao, clouds, bloom, curve) in configs {
+            let hours: &[f32] = if tag == "all" { &[14.0, 18.5, 22.0] } else { &[14.0, 22.0] };
+            for &hour in hours {
+                let mut list = base.clone();
+                if let Some(l) = list.look.as_mut() {
+                    l.hour = hour;
+                    l.ao = ao;
+                    l.clouds = clouds;
+                    l.bloom = bloom;
+                    l.curve = curve;
+                }
+                out.push(Scene { name: format!("look2: street {tag} at {hour} h, {view}"), list, source: None });
+            }
+        }
+    }
+    // Dedicated sky-reflecting glass mirror scene so every pixel exercises the
+    // procedural cloud deck across elevations and mip levels on both renderers.
+    let mirror = r##"
+[scene]
+cell = 1.0
+
+[look]
+hour = 14
+minutes_per_second = 0
+clouds = 0.65
+ao = true
+bloom = 0.25
+
+[ground]
+size = [24, 24]
+
+[[entity]]
+name = "mirror"
+pos = [0, 0]
+footprint = [24, 24]
+shape = [
+  { kind = "box", at = [0, 0, 0], size = [24, 24, 0.2], color = "#90a0b0", glass = true },
+  { kind = "box", at = [10, 10, 0.2], size = [4, 4, 4], color = "#d8c8a8", texture = "plaster" },
+  { kind = "box", at = [10.8, 9.9, 1.0], size = [2.4, 0.2, 2.0], color = "#ffe8b0", glow = 2.5 },
+]
+"##;
+    let mut mirror_vfs = Vfs::new();
+    mirror_vfs.insert(
+        "rwgpu.toml",
+        "[project]\nname = \"check\"\ntemplate = \"open-world\"\n[display]\nwidth = 640\nheight = 480\n",
+    );
+    mirror_vfs.insert("scenes/main.toml", mirror);
+    for (label, cam) in [("perspective", (PER, 35.0, 0.6, [0.0, 0.0])), ("iso", (ISO, 35.0, 0.6, [0.0, 0.0]))] {
+        let mut s = session(&mirror_vfs, None).map_err(|e| format!("look2 mirror: {e}"))?;
+        s.move_camera(&CameraMove { view: Some(cam.0), turn: cam.1, zoom: cam.2, pan: cam.3 });
+        let base = s.render_list(false);
+        for hour in [14.0, 18.5, 22.0] {
+            let mut list = base.clone();
+            if let Some(l) = list.look.as_mut() {
+                l.hour = hour;
+            }
+            out.push(Scene { name: format!("look2: clouds mirror at {hour} h, {label}"), list, source: None });
+        }
+    }
     Ok(())
 }
 
@@ -1032,6 +1109,18 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
             l.hour = hour;
         }
         out.push(Scene { name: format!("district: streets with traffic at {hour} h"), list, source: None });
+    }
+    // Look part 2 (ADR 0041) on the full 6x5 district with live traffic at noon, dusk and night.
+    for hour in [14.0, 18.5, 22.0] {
+        let mut list = traffic_base.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+            l.ao = true;
+            l.clouds = 0.55;
+            l.bloom = 0.28;
+            l.curve = rwgpuengine_render::LookCurve::Aces;
+        }
+        out.push(Scene { name: format!("look2: district all at {hour} h"), list, source: None });
     }
     Ok(())
 }

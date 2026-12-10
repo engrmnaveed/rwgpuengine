@@ -421,9 +421,10 @@ down-right, +y down-left, z up. The camera centers the ground by default.
 
 ### The look
 
-[ADR 0037](decisions/0037-the-look-and-its-tolerance.md). An open world's scene has a `[look]`; its render
-list then carries the hour (`RenderList::look`, from the scene's clock and the step) and each ground cell its
-terrain's texture. The look is a stage after the structure, in `rwgpuengine_render::look`, behind the crate's
+[ADR 0037](decisions/0037-the-look-and-its-tolerance.md), [ADR 0041](decisions/0041-the-look-part-2-ao-clouds-bloom.md).
+An open world's scene has a `[look]`; its render list then carries the hour and optional part-2 switches
+(`ao`, `clouds`, `bloom`, `curve`: `RenderList::look`, from the scene's clock and the step) and each ground cell
+its terrain's texture. The look is a stage after the structure, in `rwgpuengine_render::look`, behind the crate's
 feature `look` (on in `rwgpu`, the runtime's feature and the players; off in the grid builder's web module):
 
 ```text
@@ -431,10 +432,13 @@ feature `look` (on in `rwgpu`, the runtime's feature and the players; off in the
                     texture, glow, glass (look::Frame::faces); what casts a shadow (look::casters);
                     the lamps, every shape that glows (look::lamps)
  render / Painter   the solid items, recording each pixel's face beside its owner
-                    → look::paint: per pixel, the point of its face's plane it sees (Cramer's rule on
-                      the projector's rows), the texture made by rule (tex.rs, 16 × 512² with levels),
-                      the sun's map (2048², nine taps), the lamps of its 8 m square, the hour's light
-                      (env.rs), sky, glass, fog, Hill's ACES with the hour's exposure → bytes
+                    → look::paint: optional half-size corner shadow (12-sample SSAO + 4×4 bilateral
+                      blur, 8-bit quantized), then per pixel: the point of its face's plane (Cramer's
+                      rule on the projector's rows), the texture made by rule (tex.rs, 16 × 512²
+                      surface layers + procedural cloud layer 16 with mip levels), the sun's map
+                      (2048², nine taps), the lamps of its 8 m square, the hour's light (env.rs),
+                      sky with optional cloud deck, glass reflection, fog, optional 5-level HDR bloom
+                      pyramid, and Hill's ACES or Reinhard curve → bytes
                     → the see-through items and the 2D layer over it
 ```
 
@@ -473,11 +477,15 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
 - **See-through colors** are mixed in the fragment shader with the reference's integer formula, from a copy
   of the picture so far. Things that overlap on the screen take a pass each; things that do not share one.
 - **The 2D layer** is the same shapes with no depth test, in list order.
-- **The look** ([ADR 0037](decisions/0037-the-look-and-its-tolerance.md)): for a looked list the first pass
+- **The look** ([ADR 0037](decisions/0037-the-look-and-its-tolerance.md),
+  [ADR 0041](decisions/0041-the-look-part-2-ao-clouds-bloom.md)): for a looked list the first pass
   writes beside each pixel's color its face's plane and material (a G-buffer of 28 bytes a pixel); a
-  depth pass draws the sun's map from the same boxes and models by the reference's rows; one pass over
-  the frame (`look.wgsl`) lights each pixel with the reference's formulas, sampling the reference's own
-  texture bytes by hand; the see-through things and the 2D layer follow. Every draw is without indices.
+  depth pass draws the sun's map from the same boxes and models by the reference's rows; optional Group 2
+  passes compute half-size corner shadow (`R32Float` view distance, half-size `R8Unorm` SSAO and bilateral blur);
+  the main pass (`look.wgsl`) lights each pixel with the reference's formulas, sampling all 17 layers (16 surface
+  textures + cloud deck) by hand—either directly to `Rgba8Unorm` (`fs_look`) or to `Rgba16Float` (`fs_look_hdr`)
+  followed by a 5-level HDR bloom pyramid and `fs_final` when `bloom > 0`; the see-through things and the 2D layer
+  follow. Every draw is without indices and uses only core WebGPU 1.0 formats.
 - **District streaming chunks** ([ADR 0039](decisions/0039-districts-from-text-and-streaming.md)): `Session`
   keeps a `DistrictStream` (`rwgpuengine_render::district`) that builds block and bent-road `ChunkMesh`es in
   three bands (`bands = [90, 260, 900]` m from `template.toml`) and drops chunks that leave reach. Both

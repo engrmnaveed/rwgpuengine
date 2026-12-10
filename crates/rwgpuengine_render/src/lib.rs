@@ -40,6 +40,7 @@ pub use list::{Card, CardBody, Instance, Light, Look, Mesh, RenderList};
 pub use model::{Baked, Model, bake};
 pub use reference::{Coverage, Frame, Item, ItemStats, Painter, Projected, project, render};
 pub use report::{EntityReport, FrameReport, build_report};
+pub use rwgpuengine_data::LookCurve;
 pub use view::{LookClock, View};
 
 #[cfg(test)]

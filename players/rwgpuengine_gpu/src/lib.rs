@@ -261,32 +261,94 @@ struct Target {
     look: Option<LookTarget>,
 }
 
+struct AoTargets {
+    along: wgpu::TextureView,
+    raw: wgpu::TextureView,
+    blur: wgpu::TextureView,
+    bytes: u64,
+}
+
+struct BloomTargets {
+    hdr: wgpu::TextureView,
+    down: [wgpu::TextureView; 5],
+    up: [wgpu::TextureView; 4],
+    bytes: u64,
+}
+
 struct LookTarget {
     planes: wgpu::TextureView,
     materials: wgpu::TextureView,
+    base_bytes: u64,
+    ao: Option<AoTargets>,
+    bloom: Option<BloomTargets>,
+}
+
+impl LookTarget {
+    fn memory_bytes(&self) -> u64 {
+        self.base_bytes + self.ao.as_ref().map_or(0, |a| a.bytes) + self.bloom.as_ref().map_or(0, |b| b.bytes)
+    }
+}
+
+fn tex_2d(device: &wgpu::Device, width: u32, height: u32, format: wgpu::TextureFormat) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
 }
 
 impl Target {
-    /// The look's first pass's textures, at the frame's size.
-    fn look(&mut self, device: &wgpu::Device) -> &LookTarget {
-        let size = wgpu::Extent3d { width: self.width.max(1), height: self.height.max(1), depth_or_array_layers: 1 };
-        self.look.get_or_insert_with(|| {
-            let view = |format| {
-                device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: None,
-                        size,
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                    })
-                    .create_view(&Default::default())
-            };
-            LookTarget { planes: view(PLANE), materials: view(MATERIAL) }
-        })
+    /// The look's first pass's textures (plus optional AO and bloom targets) at the frame's size.
+    fn look(&mut self, device: &wgpu::Device, need_ao: bool, need_bloom: bool) -> &LookTarget {
+        let (w, h) = (self.width.max(1), self.height.max(1));
+        let t = self.look.get_or_insert_with(|| LookTarget {
+            planes: tex_2d(device, w, h, PLANE),
+            materials: tex_2d(device, w, h, MATERIAL),
+            base_bytes: u64::from(w) * u64::from(h) * (16 + 8),
+            ao: None,
+            bloom: None,
+        });
+        if need_ao {
+            t.ao.get_or_insert_with(|| {
+                let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
+                let bytes = u64::from(w) * u64::from(h) * 4 + u64::from(hw) * u64::from(hh) * 2;
+                AoTargets {
+                    along: tex_2d(device, w, h, look::ALONG),
+                    raw: tex_2d(device, hw, hh, look::AO_FMT),
+                    blur: tex_2d(device, hw, hh, look::AO_FMT),
+                    bytes,
+                }
+            });
+        } else {
+            t.ao = None;
+        }
+        if need_bloom {
+            t.bloom.get_or_insert_with(|| {
+                let mut dims = [(1u32, 1u32); 5];
+                let (mut sw, mut sh) = (w, h);
+                for slot in &mut dims {
+                    sw = (sw / 2).max(1);
+                    sh = (sh / 2).max(1);
+                    *slot = (sw, sh);
+                }
+                let down = dims.map(|(dw, dh)| tex_2d(device, dw, dh, look::HDR));
+                let up = std::array::from_fn(|k| tex_2d(device, dims[k].0, dims[k].1, look::HDR));
+                let down_px: u64 = dims.iter().map(|(dw, dh)| u64::from(*dw) * u64::from(*dh)).sum();
+                let up_px: u64 = dims[..4].iter().map(|(dw, dh)| u64::from(*dw) * u64::from(*dh)).sum();
+                let bytes = (u64::from(w) * u64::from(h) + down_px + up_px) * 8;
+                BloomTargets { hdr: tex_2d(device, w, h, look::HDR), down, up, bytes }
+            });
+        } else {
+            t.bloom = None;
+        }
+        t
     }
 }
 
@@ -699,8 +761,8 @@ impl Renderer {
             + self.chunk_memory_bytes();
         let frame = self.target.as_ref().map_or(0, |t| {
             let px = u64::from(t.width) * u64::from(t.height);
-            // Color, its copy and depth; the look's planes and materials.
-            px * (4 + 4 + 4) + if t.look.is_some() { px * (16 + 8) } else { 0 }
+            // Color, its copy and depth; plus the look's G-buffer and any active AO/bloom targets.
+            px * (4 + 4 + 4) + t.look.as_ref().map_or(0, LookTarget::memory_bytes)
         });
         buffers + frame + self.look.as_ref().map_or(0, look::Gpu::memory_bytes)
     }
@@ -823,7 +885,7 @@ impl Renderer {
         let looked = pack::look(list, &view, origin, &meshes.baked);
         if let Some(pack) = &looked {
             self.look.get_or_insert_with(|| look::Gpu::new(device, queue)).write(device, queue, pack);
-            self.target.as_mut().expect("made above").look(device);
+            self.target.as_mut().expect("made above").look(device, pack.ao, pack.bloom);
         }
 
         // Streamed district chunks: drop out-of-range buffers, upload only unseen ids.
@@ -1089,25 +1151,120 @@ impl Renderer {
             }
             stats.passes += 1;
             drop(pass);
-            // The look's pass: every pixel lit from what the first pass left.
+            // The look's pass (with optional half-size AO and 5-level bloom): every
+            // pixel lit from what the first pass left.
             if let (Some(t), Some(gpu)) = (g, look_gpu) {
                 copy_to_prev(&mut encoder);
                 let prev = target.prev.create_view(&Default::default());
-                let bind1 = gpu.bind1(device, &prev, &t.planes, &t.materials);
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("look"),
-                    color_attachments: &[attach(&target.color_view, wgpu::LoadOp::Load)],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                pass.set_pipeline(&gpu.pass);
-                pass.set_bind_group(0, &gpu.bind0, &[]);
-                pass.set_bind_group(1, &bind1, &[]);
-                pass.draw(0..3, 0..1);
-                stats.draws += 1;
-                stats.passes += 1;
+                let post = |encoder: &mut wgpu::CommandEncoder,
+                            stats: &mut Stats,
+                            label: &str,
+                            pipe: &wgpu::RenderPipeline,
+                            dst: &wgpu::TextureView,
+                            a: &wgpu::TextureView,
+                            b: &wgpu::TextureView| {
+                    let bind = gpu.bind_post(device, a, b, &t.materials, &prev);
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some(label),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: dst,
+                            depth_slice: None,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                        multiview_mask: None,
+                    });
+                    pass.set_pipeline(pipe);
+                    pass.set_bind_group(0, &gpu.bind0, &[]);
+                    pass.set_bind_group(1, &gpu.empty_bind, &[]);
+                    pass.set_bind_group(2, &bind, &[]);
+                    pass.draw(0..3, 0..1);
+                    stats.draws += 1;
+                    stats.passes += 1;
+                };
+                if gpu.ao
+                    && let Some(ao) = &t.ao
+                {
+                    post(&mut encoder, &mut stats, "look_along", &gpu.along, &ao.along, &t.planes, &gpu.ao_one);
+                    post(&mut encoder, &mut stats, "look_ao", &gpu.ao_pass, &ao.raw, &t.planes, &ao.along);
+                    post(&mut encoder, &mut stats, "look_ao_blur", &gpu.ao_blur, &ao.blur, &ao.raw, &ao.along);
+                }
+                let ao_view = t.ao.as_ref().filter(|_| gpu.ao).map(|a| &a.blur);
+                let bind1 = gpu.bind1(device, &prev, &t.planes, &t.materials, ao_view);
+                if gpu.bloom
+                    && let Some(bl) = &t.bloom
+                {
+                    {
+                        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label: Some("look_hdr"),
+                            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                                view: &bl.hdr,
+                                depth_slice: None,
+                                resolve_target: None,
+                                ops: wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                                    store: wgpu::StoreOp::Store,
+                                },
+                            })],
+                            depth_stencil_attachment: None,
+                            timestamp_writes: None,
+                            occlusion_query_set: None,
+                            multiview_mask: None,
+                        });
+                        pass.set_pipeline(&gpu.pass_hdr);
+                        pass.set_bind_group(0, &gpu.bind0, &[]);
+                        pass.set_bind_group(1, &bind1, &[]);
+                        pass.draw(0..3, 0..1);
+                        stats.draws += 1;
+                        stats.passes += 1;
+                    }
+                    post(&mut encoder, &mut stats, "look_down_0", &gpu.down_first, &bl.down[0], &bl.hdr, &gpu.ao_one);
+                    for k in 1..5 {
+                        post(
+                            &mut encoder,
+                            &mut stats,
+                            "look_down",
+                            &gpu.down,
+                            &bl.down[k],
+                            &bl.down[k - 1],
+                            &gpu.ao_one,
+                        );
+                    }
+                    for k in (0..4).rev() {
+                        let lower = if k == 3 { &bl.down[4] } else { &bl.up[k + 1] };
+                        post(&mut encoder, &mut stats, "look_up", &gpu.up, &bl.up[k], &bl.down[k], lower);
+                    }
+                    post(
+                        &mut encoder,
+                        &mut stats,
+                        "look_final",
+                        &gpu.final_pass,
+                        &target.color_view,
+                        &bl.hdr,
+                        &bl.up[0],
+                    );
+                } else {
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("look"),
+                        color_attachments: &[attach(&target.color_view, wgpu::LoadOp::Load)],
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                        multiview_mask: None,
+                    });
+                    pass.set_pipeline(&gpu.pass);
+                    pass.set_bind_group(0, &gpu.bind0, &[]);
+                    pass.set_bind_group(1, &bind1, &[]);
+                    pass.draw(0..3, 0..1);
+                    stats.draws += 1;
+                    stats.passes += 1;
+                }
             }
         }
         self.stats = stats;

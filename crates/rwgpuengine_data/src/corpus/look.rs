@@ -43,5 +43,19 @@ pub(super) fn look_cases() -> Vec<Case> {
             ]),
         ),
         case("look/template-far", with(&[("rwgpu.toml", "[project]\nname = \"corpus\"\ntemplate = 2\n")])),
+        case(
+            "look/part2-all",
+            open(&format!(
+                "{}\n[look]\nhour = 18.5\nminutes_per_second = 0\nao = true\nclouds = 0.55\nbloom = 0.28\ncurve = \"reinhard\"\n",
+                base_scene()
+            )),
+        ),
+        case(
+            "look/part2-wrong",
+            open(&format!(
+                "{}\n[look]\nhour = 14\nao = \"yes\"\nclouds = 1.5\nbloom = -0.2\ncurve = \"filmic\"\n",
+                base_scene()
+            )),
+        ),
     ]
 }

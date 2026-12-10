@@ -22,8 +22,58 @@ pub mod env;
 pub mod tex;
 
 use rwgpuengine_core::color::Rgba;
+use rwgpuengine_data::LookCurve;
 
 pub use env::Env;
+
+/// Cloud deck altitude and repeat span in metres (E9 `look2.rs`).
+pub const CLOUD_HEIGHT: f32 = 1500.0;
+pub const CLOUD_SPAN: f32 = 6000.0;
+/// Corner shadow (ambient occlusion) base radius in metres and sample count (E9 `look2.rs`).
+pub const AO_RADIUS: f32 = 0.6;
+pub const AO_SAMPLES: usize = 12;
+/// Bloom pyramid depth and luminance threshold after exposure (E9 `look2.rs`).
+pub const BLOOM_LEVELS: usize = 5;
+pub const BLOOM_FROM: f32 = 1.0;
+
+/// Twelve directions in a half ball about +z and sample fractions (E9 `look2.rs`).
+pub const AO_KERNEL: [[f32; 4]; AO_SAMPLES] = [
+    [0.263778, 0.000000, 0.964583, 0.079102],
+    [-0.330758, 0.303002, 0.893750, 0.516602],
+    [0.049672, -0.565987, 0.822917, 0.165039],
+    [0.401003, 0.523037, 0.752083, 0.711914],
+    [-0.720860, -0.127510, 0.681250, 0.282227],
+    [0.668322, -0.425132, 0.610417, 0.938477],
+    [-0.218569, 0.813067, 0.539583, 0.430664],
+    [-0.407133, -0.783911, 0.468750, 0.118164],
+    [0.861754, 0.314711, 0.397917, 0.610352],
+    [-0.873502, 0.360569, 0.327083, 0.219727],
+    [0.409694, -0.875492, 0.256250, 0.821289],
+    [0.294094, 0.937619, 0.185417, 0.352539],
+];
+
+/// Sixteen rotations about the surface normal across a 4 x 4 tile (E9 `look2.rs`).
+pub const AO_ROT: [[f32; 2]; 16] = [
+    [0.980795, 0.195042],
+    [0.831497, 0.555529],
+    [0.555611, 0.831442],
+    [0.195139, 0.980776],
+    [-0.195042, 0.980795],
+    [-0.555529, 0.831497],
+    [-0.831442, 0.555611],
+    [-0.980776, 0.195139],
+    [-0.980795, -0.195042],
+    [-0.831497, -0.555529],
+    [-0.555611, -0.831442],
+    [-0.195139, -0.980776],
+    [0.195042, -0.980795],
+    [0.555529, -0.831497],
+    [0.831442, -0.555611],
+    [0.980776, -0.195139],
+];
+
+/// Bayer-like permutation over a 4 x 4 tile so neighbouring pixels pick distant rotations.
+pub const AO_TILE: [usize; 16] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 use crate::chunk::{ChunkMesh, ChunkRef};
 use crate::list::{Look, Mesh, RenderList};
@@ -110,10 +160,18 @@ pub struct Frame {
     pub eye: Option<[f64; 3]>,
     /// Toward the camera, for an iso view.
     pub toward: [f64; 3],
+    /// Reference ground origin `[camera.center.x, camera.center.y, 0]` for iso depth & clouds.
+    pub ref_origin: [f64; 3],
 }
 
 impl Frame {
-    pub fn new(look: Look, rows: [[f64; 4]; 4], eye: Option<[f64; 3]>, toward: [f64; 3]) -> Frame {
+    pub fn new(
+        look: Look,
+        rows: [[f64; 4]; 4],
+        eye: Option<[f64; 3]>,
+        toward: [f64; 3],
+        ref_origin: [f64; 3],
+    ) -> Frame {
         Frame {
             look,
             env: Env::at(look.hour),
@@ -126,6 +184,7 @@ impl Frame {
             rows,
             eye,
             toward,
+            ref_origin,
         }
     }
 
@@ -524,6 +583,30 @@ fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Angular height (radians) covered by one vertical pixel at the frame's
+/// center, shared by both renderers for the cloud layer's mip selection.
+pub fn px_angle(rows: &[[f64; 4]; 4], width: u32, height: u32, eye: Option<[f64; 3]>) -> f32 {
+    if eye.is_none() || height == 0 {
+        return 0.001;
+    }
+    let ray = |sx: f64, sy: f64| -> [f64; 3] {
+        let a = [rows[0][0] - sx * rows[3][0], rows[0][1] - sx * rows[3][1], rows[0][2] - sx * rows[3][2]];
+        let b = [rows[1][0] - sy * rows[3][0], rows[1][1] - sy * rows[3][1], rows[1][2] - sy * rows[3][2]];
+        let mut d = cross(a, b);
+        if dot(d, [rows[3][0], rows[3][1], rows[3][2]]) < 0.0 {
+            d = d.map(|v| -v);
+        }
+        let l = dot(d, d).sqrt().max(1e-12);
+        [d[0] / l, d[1] / l, d[2] / l]
+    };
+    let cx = f64::from(width) * 0.5;
+    let cy = f64::from(height) * 0.5;
+    let r0 = ray(cx, cy);
+    let r1 = ray(cx, cy + 1.0);
+    let diff = [r1[0] - r0[0], r1[1] - r0[1], r1[2] - r0[2]];
+    dot(diff, diff).sqrt().max(1e-6) as f32
+}
+
 /// The color of the sky in a direction of unit length: the horizon's toward
 /// the zenith's, the sun's halo (Henyey and Greenstein's forward scattering
 /// with g = 0.8) and its disc.
@@ -539,13 +622,45 @@ pub fn sky(env: &Env, dir: [f32; 3]) -> [f32; 3] {
     add(c, sc(env.sun, mie * 0.006 * sunlit + disc))
 }
 
-/// What glass reflects: the sky, and below the horizon and just above it the
-/// street and its far side.
-pub fn reflected(env: &Env, r: [f32; 3]) -> [f32; 3] {
+/// Sky with optional E9 procedural cloud deck at [`CLOUD_HEIGHT`] metres.
+/// When `clouds <= 0.0`, equals [`sky`] bit for bit.
+#[inline(never)]
+pub fn sky_with_clouds(env: &Env, dir: [f32; 3], clouds: f32, eye_m: [f32; 2], px: f32) -> [f32; 3] {
+    let mut c = sky(env, dir);
+    if clouds > 0.0 && dir[2] > 0.0 {
+        let cosd = dot32(dir, env.sun_dir);
+        let k = 1.64 - 1.6 * cosd;
+        let mie = 0.36 / (k * k.sqrt());
+        let sunlit = 1.0 - env.night;
+        let z = dir[2].max(0.02);
+        let t = CLOUD_HEIGHT / z;
+        let u = (eye_m[0] + dir[0] * t) / CLOUD_SPAN;
+        let v = (eye_m[1] + dir[1] * t) / CLOUD_SPAN;
+        let texels = t * px / z.max(0.05) * tex::SIZE as f32 / CLOUD_SPAN;
+        let dens = tex::sample_lod(tex::CLOUDS, u - u.floor(), v - v.floor(), tex::log2(texels.max(1e-6)))[0];
+        let a = ((dens * 1.6 - (1.0 - clouds) * 0.6).clamp(0.0, 1.0)) * smooth(0.0, 0.22, dir[2]);
+        let bright = add(sc(env.sun, 0.34 * sunlit), sc(env.sky, 0.9));
+        let grey = add(sc(env.sun, 0.12 * sunlit), sc(env.sky, 0.75));
+        let mut cloud = lerp3(bright, grey, (dens * 1.4).min(1.0));
+        cloud = add(cloud, sc(env.sun, mie * 0.02 * sunlit * (1.0 - dens)));
+        cloud = add(cloud, sc(env.horizon, 1.5 * env.night));
+        c = lerp3(c, cloud, a);
+    }
+    c
+}
+
+/// What glass reflects: the sky (with clouds if enabled), and below the
+/// horizon and just above it the street and its far side.
+pub fn reflected(env: &Env, r: [f32; 3], clouds: f32, eye_m: [f32; 2], px: f32) -> [f32; 3] {
     let street = sc(add(sc(env.sun, 0.22 * (1.0 - env.night)), env.sky), 0.32);
     let up = smooth(-0.02, 0.2, r[2]);
-    let sky = if up > 0.0 { sky(env, norm([r[0], r[1], r[2].max(0.001)])) } else { street };
-    lerp3(street, sky, up)
+    let s = if up > 0.0 {
+        let d = norm([r[0], r[1], r[2].max(0.001)]);
+        if clouds > 0.0 { sky_with_clouds(env, d, clouds, eye_m, px) } else { sky(env, d) }
+    } else {
+        street
+    };
+    lerp3(street, s, up)
 }
 
 /// The fog's color: the horizon's, and a share of the sun's toward the sun.
@@ -566,6 +681,12 @@ pub struct Light<'a> {
     pub toward: [f32; 3],
     /// Metres a cell.
     pub cell: f32,
+    /// Cloud deck coverage (`0` = off, `0..=1`).
+    pub clouds: f32,
+    /// Camera x/y in metres (for cloud UV parallax).
+    pub eye_m: [f32; 2],
+    /// Angular size of one vertical pixel (for cloud mip LOD).
+    pub px_angle: f32,
 }
 
 /// A rough surface's roughness, and glass's (shapes have no key for it).
@@ -573,8 +694,9 @@ const ROUGH: f32 = 0.8;
 const GLASS_ROUGH: f32 = 0.1;
 
 /// One point of a face to linear light (before the exposure). `texel` is its
-/// texture as sampled, `lit` how much of the sun reaches it.
-pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32) -> [f32; 3] {
+/// texture as sampled, `lit` how much of the sun reaches it, `ao` the corner
+/// shadow factor (`1.0` open).
+pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32, ao: f32) -> [f32; 3] {
     let env = l.env;
     let n = face.normal.map(|v| v as f32);
     let tint = [face.color.r as f32 / 255.0, face.color.g as f32 / 255.0, face.color.b as f32 / 255.0];
@@ -599,9 +721,9 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32) -
     let ndl = dot32(n, env.sun_dir).max(0.0);
     // Light from the sky and the ground, from the sunlit ground onto faces
     // that look down or sideways, and more of the sky where the sun does not reach.
-    let mut amb = lerp3(env.ground, env.sky, n[2] * 0.5 + 0.5);
+    let mut amb = sc(lerp3(env.ground, env.sky, n[2] * 0.5 + 0.5), ao);
     let bounce = 0.28 * env.sun_dir[2].max(0.0) * (0.5 - 0.5 * n[2]) * (1.0 - env.night);
-    amb = add(amb, sc(env.sun, bounce));
+    amb = add(amb, sc(env.sun, bounce * ao));
     amb = sc(amb, 1.0 + 0.25 * (1.0 - lit) * (1.0 - env.night));
     // The sun's shine: a power that follows the roughness, with Schlick's Fresnel.
     let rough = if face.glass { GLASS_ROUGH } else { ROUGH };
@@ -632,13 +754,14 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32) -
         let cv2 = cv * cv;
         let fr = 0.04 + 0.96 * cv2 * cv2 * cv;
         let k = glassy * (0.14 + 0.86 * fr) * (1.0 - 0.7 * shine * env.night);
-        c = lerp3(c, reflected(env, r), k);
+        c = lerp3(c, reflected(env, r, l.clouds, l.eye_m, l.px_angle), k);
     }
     if env.night > 0.0 {
         // Pools of light: the light falls off as the square of the distance,
         // inside a window that ends at the lamp's reach, and mostly downward
         // from the lamp's head.
         let p = pos.map(|v| v as f32);
+        let lamp_occ = 0.5 + 0.5 * ao;
         for &i in l.grid.at(p[0], p[1]) {
             let lamp = &l.lamps[i as usize];
             let d = sc([lamp.pos[0] - p[0], lamp.pos[1] - p[1], lamp.pos[2] - p[2]], l.cell);
@@ -651,7 +774,7 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32) -
                 let down = d[2] / dl;
                 let cone = ((down - 0.25) / 0.55).clamp(0.0, 1.0);
                 let facing = (dot32(n, d) / dl).max(0.0);
-                let k = w / (d2 + 1.0) * (0.12 + 0.88 * cone * cone) * facing * env.lamp_gain;
+                let k = w / (d2 + 1.0) * (0.12 + 0.88 * cone * cone) * facing * env.lamp_gain * lamp_occ;
                 for ch in 0..3 {
                     c[ch] += albedo[ch] * lamp.color[ch] * k * env.night;
                 }
@@ -673,6 +796,17 @@ pub fn shade(l: &Light, face: &Face, texel: [f32; 4], pos: [f64; 3], lit: f32) -
     c
 }
 
+/// Display sRGB transfer from linear 0..1 using three square roots (within 0.003 of exact).
+#[inline]
+fn srgb_u8(v: f32) -> u8 {
+    let t = v.clamp(0.0, 1.0);
+    let s1 = t.sqrt();
+    let s2 = s1.sqrt();
+    let s3 = s2.sqrt();
+    let e = (0.585_122_4 * s1 + 0.783_140_3 * s2 - 0.368_262_7 * s3).clamp(0.0, 1.0);
+    (e * 255.0 + 0.5).floor() as u8
+}
+
 /// Linear light, already exposed, to the stored byte: Hill's fit of the ACES
 /// curve with its two matrices, then the display's curve from three square
 /// roots (within 0.003 of the exact one).
@@ -692,14 +826,229 @@ pub fn encode(x: [f32; 3]) -> [u8; 3] {
         -0.10208 * m[0] + 1.10813 * m[1] - 0.00605 * m[2],
         -0.00327 * m[0] - 0.07276 * m[1] + 1.07602 * m[2],
     ];
-    o.map(|v| {
-        let t = v.clamp(0.0, 1.0);
-        let s1 = t.sqrt();
-        let s2 = s1.sqrt();
-        let s3 = s2.sqrt();
-        let e = (0.585_122_4 * s1 + 0.783_140_3 * s2 - 0.368_262_7 * s3).clamp(0.0, 1.0);
-        (e * 255.0 + 0.5).floor() as u8
-    })
+    o.map(srgb_u8)
+}
+
+/// Encode exposed linear light using `curve`: Hill's ACES (`Aces`) or simple
+/// Reinhard `x / (1 + x)` (`Reinhard`).
+pub fn encode_curve(x: [f32; 3], curve: LookCurve) -> [u8; 3] {
+    match curve {
+        LookCurve::Aces => encode(x),
+        LookCurve::Reinhard => x.map(|v| {
+            let v = v.max(0.0);
+            srgb_u8(v / (1.0 + v))
+        }),
+    }
+}
+
+/// Quantize `0..=1` as an 8-bit normalized GPU texture (`R8Unorm`) stores it.
+#[inline]
+pub fn q8(x: f32) -> f32 {
+    (x.clamp(0.0, 1.0) * 255.0 + 0.5).floor() / 255.0
+}
+
+/// Surface tangent frame `(u, v)` for hemisphere AO sampling (E9 `look2.rs`).
+#[inline]
+fn ao_axes(n: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let up = if n[2].abs() > 0.99 { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] };
+    let u = norm([up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]]);
+    let v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    (u, v)
+}
+
+/// Distance along the camera's forward axis in metres (`0.0` for sky/cards).
+#[inline]
+fn along_of(pos: [f64; 3], ref_pt: [f64; 3], fwd: [f32; 3], cell: f32, is_persp: bool) -> f32 {
+    let d = [(pos[0] - ref_pt[0]) as f32, (pos[1] - ref_pt[1]) as f32, (pos[2] - ref_pt[2]) as f32];
+    let raw = dot32(d, fwd) * cell + if is_persp { 0.0 } else { 1000.0 };
+    raw.max(0.01)
+}
+
+/// Half-size corner shadow (12-sample SSAO + 4 x 4 depth-aware bilateral blur,
+/// quantized to 8 bits to match GPU `R8Unorm` targets; E9 `look2.rs`).
+#[inline(never)]
+fn ssao_half(frame: &Frame, width: usize, height: usize, faces: &[u32]) -> (usize, Vec<f32>) {
+    let m = &frame.rows;
+    let toward = unit32(frame.toward);
+    let fwd = [-toward[0], -toward[1], -toward[2]];
+    let is_persp = frame.eye.is_some();
+    let ref_pt = frame.eye.unwrap_or(frame.ref_origin);
+    let cell = frame.look.cell;
+
+    // Full-res distance along view axis (0.0 for sky and flat cards).
+    let mut along = vec![0.0f32; width * height];
+    for y in 0..height {
+        let sy = y as f64 + 0.5;
+        for x in 0..width {
+            let i = y * width + x;
+            let id = faces[i];
+            if id == SKY || id == FLAT {
+                continue;
+            }
+            let face = &frame.faces[id as usize];
+            if let Some(pos) = on_plane(m, x as f64 + 0.5, sy, face.normal, face.d) {
+                along[i] = along_of(pos, ref_pt, fwd, cell, is_persp);
+            }
+        }
+    }
+
+    let hw = width.div_ceil(2);
+    let hh = height.div_ceil(2);
+    let mut raw = vec![1.0f32; hw * hh];
+    let mut small = vec![0.0f32; hw * hh];
+    let inv_cell = 1.0 / cell.max(1e-6);
+
+    for hy in 0..hh {
+        let fy = hy * 2;
+        for hx in 0..hw {
+            let fx = hx * 2;
+            let fi = fy * width + fx;
+            let a = along[fi];
+            small[hy * hw + hx] = a;
+            if a <= 0.0 {
+                continue;
+            }
+            let id = faces[fi];
+            let face = &frame.faces[id as usize];
+            let Some(p) = on_plane(m, fx as f64 + 0.5, fy as f64 + 0.5, face.normal, face.d) else {
+                continue;
+            };
+            let n = face.normal.map(|v| v as f32);
+            let radius_m = AO_RADIUS * (1.0 + a * 0.02);
+            let radius_c = radius_m * inv_cell;
+            let bias_m = 0.03 + a * 0.002;
+            let (u0, v0) = ao_axes(n);
+            let rot = AO_ROT[AO_TILE[(hy % 4) * 4 + (hx % 4)]];
+            let t = add(sc(u0, rot[0]), sc(v0, rot[1]));
+            let b = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]];
+            let mut hidden = 0.0f32;
+            for kk in AO_KERNEL {
+                let off = sc(add(add(sc(t, kk[0]), sc(b, kk[1])), sc(n, kk[2])), radius_c * kk[3]);
+                let s = [p[0] + f64::from(off[0]), p[1] + f64::from(off[1]), p[2] + f64::from(off[2])];
+                let sw = m[3][0] * s[0] + m[3][1] * s[1] + m[3][2] * s[2] + m[3][3];
+                if sw <= 1.0e-4 {
+                    continue;
+                }
+                let qx = ((m[0][0] * s[0] + m[0][1] * s[1] + m[0][2] * s[2] + m[0][3]) / sw).floor();
+                let qy = ((m[1][0] * s[0] + m[1][1] * s[1] + m[1][2] * s[2] + m[1][3]) / sw).floor();
+                if qx < 0.0 || qy < 0.0 || qx >= width as f64 || qy >= height as f64 {
+                    continue;
+                }
+                let sa = along_of(s, ref_pt, fwd, cell, is_persp);
+                let scene = along[qy as usize * width + qx as usize];
+                if scene > 0.0 && scene < sa - bias_m {
+                    hidden += (2.0 - (sa - scene) / radius_m).clamp(0.0, 1.0);
+                }
+            }
+            raw[hy * hw + hx] = q8(1.0 - hidden / AO_SAMPLES as f32);
+        }
+    }
+
+    // 4 x 4 depth-aware bilateral blur over the half-size grid.
+    let mut blurred = vec![1.0f32; hw * hh];
+    for hy in 0..hh {
+        for hx in 0..hw {
+            let i = hy * hw + hx;
+            let a = small[i];
+            if a <= 0.0 {
+                continue;
+            }
+            let (mut sum, mut count) = (0.0f32, 0.0f32);
+            for dy in -1i32..=2 {
+                for dx in -1i32..=2 {
+                    let (xx, yy) = (hx as i32 + dx, hy as i32 + dy);
+                    if xx < 0 || yy < 0 || xx >= hw as i32 || yy >= hh as i32 {
+                        continue;
+                    }
+                    let j = yy as usize * hw + xx as usize;
+                    if (small[j] - a).abs() <= 0.05 * a + 0.1 {
+                        sum += raw[j];
+                        count += 1.0;
+                    }
+                }
+            }
+            blurred[i] = q8(sum / count.max(1.0));
+        }
+    }
+    (hw, blurred)
+}
+
+/// 5-level bloom glow pyramid over exposed linear HDR pixels (E9 `look2.rs`).
+#[inline(never)]
+fn apply_bloom(x: &mut [[f32; 3]], w: usize, h: usize, strength: f32) {
+    if strength <= 0.0 || w == 0 || h == 0 {
+        return;
+    }
+    let bright: Vec<[f32; 3]> = x
+        .iter()
+        .map(|c| {
+            let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+            let k = (l - BLOOM_FROM).max(0.0) / l.max(1.0e-4);
+            sc(*c, k)
+        })
+        .collect();
+    let mut levels: Vec<(Vec<[f32; 3]>, usize, usize)> = Vec::with_capacity(BLOOM_LEVELS);
+    let (mut src, mut sw, mut sh) = (bright, w, h);
+    for _ in 0..BLOOM_LEVELS {
+        let (dw, dh) = ((sw / 2).max(1), (sh / 2).max(1));
+        let d = bloom_down(&src, sw, sh, dw, dh);
+        levels.push((d.clone(), dw, dh));
+        (src, sw, sh) = (d, dw, dh);
+    }
+    let (mut acc, mut aw, mut ah) = levels.pop().expect("a bloom level");
+    while let Some((d, dw, dh)) = levels.pop() {
+        let u = bloom_up(&acc, aw, ah, dw, dh);
+        acc = d.iter().zip(&u).map(|(a, b)| add(*a, *b)).collect();
+        (aw, ah) = (dw, dh);
+    }
+    let full = bloom_up(&acc, aw, ah, w, h);
+    let k = strength / BLOOM_LEVELS as f32;
+    for (c, b) in x.iter_mut().zip(&full) {
+        *c = add(*c, sc(*b, k));
+    }
+}
+
+#[inline(never)]
+fn bloom_down(src: &[[f32; 3]], sw: usize, sh: usize, dw: usize, dh: usize) -> Vec<[f32; 3]> {
+    const WT: [f32; 4] = [0.125, 0.375, 0.375, 0.125];
+    let mut out = Vec::with_capacity(dw * dh);
+    for y in 0..dh {
+        for x in 0..dw {
+            let mut c = [0.0; 3];
+            for (j, wy) in WT.iter().enumerate() {
+                let yy = (2 * y + j).saturating_sub(1).min(sh - 1);
+                for (i, wx) in WT.iter().enumerate() {
+                    let xx = (2 * x + i).saturating_sub(1).min(sw - 1);
+                    c = add(c, sc(src[yy * sw + xx], wx * wy));
+                }
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+#[inline(never)]
+fn bloom_up(src: &[[f32; 3]], sw: usize, sh: usize, dw: usize, dh: usize) -> Vec<[f32; 3]> {
+    let taps = |x: usize, n: usize| -> (usize, usize, f32) {
+        let m = x / 2;
+        if x.is_multiple_of(2) {
+            (m.saturating_sub(1).min(n - 1), m.min(n - 1), 0.75)
+        } else {
+            (m.min(n - 1), (m + 1).min(n - 1), 0.25)
+        }
+    };
+    let mut out = Vec::with_capacity(dw * dh);
+    for y in 0..dh {
+        let (y0, y1, fy) = taps(y, sh);
+        for x in 0..dw {
+            let (x0, x1, fx) = taps(x, sw);
+            let top = add(sc(src[y0 * sw + x0], 1.0 - fx), sc(src[y0 * sw + x1], fx));
+            let bot = add(sc(src[y1 * sw + x0], 1.0 - fx), sc(src[y1 * sw + x1], fx));
+            out.push(add(sc(top, 1.0 - fy), sc(bot, fy)));
+        }
+    }
+    out
 }
 
 /// The look pass: every pixel of `faces` (a face's number, [`SKY`] or
@@ -708,11 +1057,33 @@ pub fn paint(frame: &Frame, width: usize, height: usize, faces: &[u32], rgba: &m
     let shadows = ShadowMap::build(frame);
     let grid = LampGrid::build(&frame.lamps, frame.look.cell);
     let toward = unit32(frame.toward);
-    let light =
-        Light { env: &frame.env, lamps: &frame.lamps, grid: &grid, eye: frame.eye, toward, cell: frame.look.cell };
+    let clouds = frame.look.clouds;
+    let ref_pt = frame.eye.unwrap_or(frame.ref_origin);
+    let eye_m = [(ref_pt[0] as f32) * frame.look.cell, (ref_pt[1] as f32) * frame.look.cell];
+    let px = px_angle(&frame.rows, width as u32, height as u32, frame.eye);
+    let light = Light {
+        env: &frame.env,
+        lamps: &frame.lamps,
+        grid: &grid,
+        eye: frame.eye,
+        toward,
+        cell: frame.look.cell,
+        clouds,
+        eye_m,
+        px_angle: px,
+    };
     let m = &frame.rows;
-    let exposure = frame.env.exposure;
-    let iso_sky = sky(&frame.env, toward.map(|v| -v));
+    let exposure = match frame.look.curve {
+        LookCurve::Aces => frame.env.exposure,
+        LookCurve::Reinhard => 1.0,
+    };
+    let ao_buf = frame.look.ao.then(|| ssao_half(frame, width, height, faces));
+    let iso_dir = toward.map(|v| -v);
+    let iso_sky =
+        if clouds > 0.0 { sky_with_clouds(&frame.env, iso_dir, clouds, eye_m, px) } else { sky(&frame.env, iso_dir) };
+    let use_bloom = frame.look.bloom > 0.0;
+    let mut hdr = if use_bloom { vec![[0.0f32; 3]; width * height] } else { Vec::new() };
+
     for y in 0..height {
         let sy = y as f64 + 0.5;
         for x in 0..width {
@@ -729,7 +1100,12 @@ pub fn paint(frame: &Frame, width: usize, height: usize, faces: &[u32], rgba: &m
                         if dot(d, [m[3][0], m[3][1], m[3][2]]) < 0.0 {
                             d = d.map(|v| -v);
                         }
-                        sky(&frame.env, unit32(d))
+                        let dir = unit32(d);
+                        if clouds > 0.0 {
+                            sky_with_clouds(&frame.env, dir, clouds, eye_m, px)
+                        } else {
+                            sky(&frame.env, dir)
+                        }
                     }
                     None => iso_sky,
                 },
@@ -758,10 +1134,27 @@ pub fn paint(frame: &Frame, width: usize, height: usize, faces: &[u32], rgba: &m
                     let texel = tex::sample(face.texture as usize, u, v, rho2);
                     let n = face.normal.map(|v| v as f32);
                     let lit = shadows.as_ref().map_or(1.0, |s| s.lit(pos, n, frame.env.sun_dir));
-                    shade(&light, face, texel, pos, lit)
+                    let ao = ao_buf.as_ref().map_or(1.0, |(hw, buf)| buf[(y / 2) * hw + (x / 2)]);
+                    shade(&light, face, texel, pos, lit, ao)
                 }
             };
-            let out = encode(sc(linear, exposure));
+            let exposed = sc(linear, exposure);
+            if use_bloom {
+                hdr[i] = exposed;
+            } else {
+                let out = encode_curve(exposed, frame.look.curve);
+                rgba[i * 4..i * 4 + 4].copy_from_slice(&[out[0], out[1], out[2], 255]);
+            }
+        }
+    }
+
+    if use_bloom {
+        apply_bloom(&mut hdr, width, height, frame.look.bloom);
+        for (i, &c) in hdr.iter().enumerate() {
+            if faces[i] == FLAT {
+                continue;
+            }
+            let out = encode_curve(c, frame.look.curve);
             rgba[i * 4..i * 4 + 4].copy_from_slice(&[out[0], out[1], out[2], 255]);
         }
     }
@@ -815,5 +1208,40 @@ mod tests {
         assert_eq!(g.at(100.0, 0.0), &[20]);
         assert!(g.at(50.0, 0.0).is_empty());
         assert!(g.at(-1000.0, 0.0).is_empty());
+    }
+
+    #[test]
+    fn part2_curve_clouds_bloom_and_quantization_follow_their_rules() {
+        // Reinhard vs ACES tone curve.
+        assert_eq!(encode_curve([0.0; 3], LookCurve::Reinhard), [0, 0, 0]);
+        assert_eq!(encode_curve([0.0; 3], LookCurve::Aces), [0, 0, 0]);
+        assert_eq!(encode_curve([0.18; 3], LookCurve::Aces), encode([0.18; 3]));
+        let r_mid = encode_curve([0.18; 3], LookCurve::Reinhard)[0];
+        let a_mid = encode_curve([0.18; 3], LookCurve::Aces)[0];
+        assert!(r_mid > a_mid, "Reinhard lifts midtones compared to unexposed ACES ({r_mid} vs {a_mid})");
+
+        // Cloud deck: off equals sky bit for bit; on changes an upward sky ray.
+        let env = Env::at(14.0);
+        let up = norm([0.3, 0.4, 0.5]);
+        assert_eq!(sky_with_clouds(&env, up, 0.0, [0.0, 0.0], 0.001), sky(&env, up));
+        let with_c = sky_with_clouds(&env, up, 0.7, [100.0, 200.0], 0.001);
+        assert_ne!(with_c, sky(&env, up));
+
+        // Bloom: pixels under 1.0 stay unchanged; a bright pixel (> 1.0) spreads glow to neighbors.
+        let mut dim = vec![[0.4f32, 0.4, 0.4]; 16 * 16];
+        let before = dim.clone();
+        apply_bloom(&mut dim, 16, 16, 0.3);
+        assert_eq!(dim, before);
+
+        let mut bright = vec![[0.0f32; 3]; 16 * 16];
+        bright[8 * 16 + 8] = [6.0, 4.0, 2.0];
+        apply_bloom(&mut bright, 16, 16, 0.3);
+        assert!(bright[8 * 16 + 9][0] > 0.01, "glow should spread to neighbor: {:?}", bright[8 * 16 + 9]);
+        assert!(bright[8 * 16 + 9][0] > bright[8 * 16 + 9][2], "warm tint preserved");
+
+        // 8-bit quantization matches R8Unorm rounding.
+        assert_eq!(q8(0.0), 0.0);
+        assert_eq!(q8(1.0), 1.0);
+        assert_eq!(q8(0.5), 128.0 / 255.0);
     }
 }

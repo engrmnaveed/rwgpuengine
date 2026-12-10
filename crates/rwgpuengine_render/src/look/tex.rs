@@ -14,8 +14,14 @@ pub const SIZE: usize = 512;
 /// The metres one repeat covers, in the order of `schema::TEXTURES`.
 pub const TILE_METRES: [f32; 16] = [1.0, 2.0, 4.0, 4.0, 4.0, 12.8, 2.0, 1.0, 2.0, 1.0, 4.0, 2.0, 2.0, 3.2, 1.0, 4.0];
 
-/// How many textures there are.
+/// How many surface textures there are (matches `schema::TEXTURES`).
 pub const COUNT: usize = TILE_METRES.len();
+
+/// Extra procedural layer index for the sky's cloud deck (ADR 0041, piece N4).
+pub const CLOUDS: usize = COUNT;
+
+/// Total texture layers in the GPU texture array (surface textures + clouds).
+pub const ALL_COUNT: usize = COUNT + 1;
 
 /// Levels of detail: 512 down to 1.
 pub const LEVELS: usize = 10;
@@ -173,6 +179,15 @@ pub fn texel(kind: usize, x: usize, y: usize) -> [u8; 4] {
         14 => grey(if (x / 64).is_multiple_of(2) { 250 } else { 150 }),
         // dirt
         15 => grey(150 + c / 3 + noise(x, y, 128, 99) / 8),
+        // clouds (extra layer CLOUDS = 16, E9's procedural cloud deck at 1,500 m)
+        CLOUDS => {
+            let f = noise(x, y, SIZE / 4, 301) * 8
+                + noise(x, y, SIZE / 8, 302) * 4
+                + noise(x, y, SIZE / 32, 303) * 2
+                + noise(x, y, SIZE / 128, 304);
+            let d = ((f as i32 - 1800).max(0) * 255 / 1400).min(255) as u8;
+            [d, d, d, d]
+        }
         // plain
         _ => grey(255),
     }
@@ -214,11 +229,11 @@ pub fn mips(base: Vec<u8>, size: usize) -> Vec<Vec<u8>> {
     out
 }
 
-/// Texture `kind` and its levels, made once per program the first time it
-/// is asked for.
+/// Texture `kind` (`0..ALL_COUNT`) and its levels, made once per program the
+/// first time it is asked for.
 pub fn levels(kind: usize) -> &'static [Vec<u8>] {
-    static MADE: [OnceLock<Vec<Vec<u8>>>; COUNT] = [const { OnceLock::new() }; COUNT];
-    let kind = kind.min(COUNT - 1);
+    static MADE: [OnceLock<Vec<Vec<u8>>>; ALL_COUNT] = [const { OnceLock::new() }; ALL_COUNT];
+    let kind = kind.min(ALL_COUNT - 1);
     MADE[kind].get_or_init(|| generate(kind))
 }
 
@@ -260,8 +275,13 @@ fn bilinear(level: &[u8], n: usize, u: f32, v: f32) -> [f32; 4] {
 /// detail chosen by how many texels one pixel covers (`rho2`, that number
 /// squared). The GPU samples the same way, by hand.
 pub fn sample(kind: usize, u: f32, v: f32, rho2: f32) -> [f32; 4] {
+    sample_lod(kind, u, v, 0.5 * log2(rho2.max(1.0e-12)))
+}
+
+/// Texture `kind` at (u, v) at explicit mip `lod` (clamped to `0..LEVELS`).
+pub fn sample_lod(kind: usize, u: f32, v: f32, lod: f32) -> [f32; 4] {
     let set = levels(kind);
-    let lod = (0.5 * log2(rho2.max(1.0e-12))).clamp(0.0, (LEVELS - 1) as f32);
+    let lod = lod.clamp(0.0, (LEVELS - 1) as f32);
     let l0 = lod.floor();
     let f = lod - l0;
     let n = l0 as usize;
@@ -280,10 +300,14 @@ mod tests {
     #[test]
     fn there_is_a_texture_for_every_name_and_each_has_its_levels() {
         assert_eq!(COUNT, rwgpuengine_data::schema::TEXTURES.len());
+        assert_eq!(ALL_COUNT, COUNT + 1);
         let brick = generate(1);
         assert_eq!(brick.len(), LEVELS);
         assert_eq!(brick[0].len(), SIZE * SIZE * 4);
         assert_eq!(brick[LEVELS - 1].len(), 4);
+        let cloud = generate(CLOUDS);
+        assert_eq!(cloud.len(), LEVELS);
+        assert_eq!(cloud[0].len(), SIZE * SIZE * 4);
     }
 
     #[test]
@@ -299,6 +323,9 @@ mod tests {
             })
             .collect();
         assert_eq!(hashes, ["7daf24a8cf6c7f60", "40d48e6781dfd750", "52909aa32ed221c0"], "brick, windows, shopfront");
+        let cloud_bytes: Vec<u8> = generate(CLOUDS).concat();
+        let cloud_hash = format!("{:016x}", rwgpuengine_core::hash::fnv1a64(&cloud_bytes));
+        assert_eq!(cloud_hash, "898cd7702450ebe9", "procedural clouds layer");
     }
 
     #[test]

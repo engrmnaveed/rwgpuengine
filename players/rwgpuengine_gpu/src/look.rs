@@ -12,21 +12,40 @@ use rwgpuengine_render::look::{SHADOW_SIZE, tex};
 use crate::pack::{INSTANCE_BYTES, LOOK_BYTES, LookPack, MODEL_INSTANCE_BYTES, MODEL_VERTEX_BYTES};
 use crate::{DEPTH, Growing, buffer};
 
+pub(crate) const ALONG: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+pub(crate) const AO_FMT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+pub(crate) const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
 pub(crate) struct Gpu {
     pub pass: wgpu::RenderPipeline,
+    pub pass_hdr: wgpu::RenderPipeline,
+    pub along: wgpu::RenderPipeline,
+    pub ao_pass: wgpu::RenderPipeline,
+    pub ao_blur: wgpu::RenderPipeline,
+    pub down_first: wgpu::RenderPipeline,
+    pub down: wgpu::RenderPipeline,
+    pub up: wgpu::RenderPipeline,
+    pub final_pass: wgpu::RenderPipeline,
     pub sun_mesh: wgpu::RenderPipeline,
     pub sun_model: wgpu::RenderPipeline,
     layout1: wgpu::BindGroupLayout,
     layout0: wgpu::BindGroupLayout,
+    post_layout: wgpu::BindGroupLayout,
+    pub empty_bind: wgpu::BindGroup,
     uniform: wgpu::Buffer,
     lamps: Growing,
     squares: Growing,
     index: Growing,
     pub bind0: wgpu::BindGroup,
     textures: wgpu::TextureView,
+    pub ao_one: wgpu::TextureView,
     pub sun: wgpu::TextureView,
     /// Was there a sun's map this frame (something casts a shadow)?
     pub shadow: bool,
+    /// Is half-size corner shadow active this frame?
+    pub ao: bool,
+    /// Is 5-level bloom active this frame?
+    pub bloom: bool,
 }
 
 impl Gpu {
@@ -79,6 +98,23 @@ impl Gpu {
                 texture(2, T::Uint, D::D2),
                 texture(3, T::Float { filterable: false }, D::D2Array),
                 texture(4, T::Depth, D::D2),
+                texture(5, T::Float { filterable: false }, D::D2),
+            ],
+        });
+        let empty_layout = device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("look empty"), entries: &[] });
+        let empty_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("look empty"),
+            layout: &empty_layout,
+            entries: &[],
+        });
+        let post_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("look post"),
+            entries: &[
+                texture(0, T::Float { filterable: false }, D::D2),
+                texture(1, T::Float { filterable: false }, D::D2),
+                texture(2, T::Uint, D::D2),
+                texture(3, T::Float { filterable: false }, D::D2),
             ],
         });
         let pass_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -86,36 +122,52 @@ impl Gpu {
             bind_group_layouts: &[Some(&layout0), Some(&layout1)],
             immediate_size: 0,
         });
+        let post_pipe_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout0), Some(&empty_layout), Some(&post_layout)],
+            immediate_size: 0,
+        });
         let sun_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[Some(&layout0)],
             immediate_size: 0,
         });
-        let pass = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("look"),
-            layout: Some(&pass_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_full"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_look"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: crate::COLOR,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let full = |label: &str, pipe_layout: &wgpu::PipelineLayout, entry: &str, format: wgpu::TextureFormat| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(pipe_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_full"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pass = full("look", &pass_layout, "fs_look", crate::COLOR);
+        let pass_hdr = full("look_hdr", &pass_layout, "fs_look_hdr", HDR);
+        let along = full("look_along", &post_pipe_layout, "fs_along", ALONG);
+        let ao_pass = full("look_ao", &post_pipe_layout, "fs_ao", AO_FMT);
+        let ao_blur = full("look_ao_blur", &post_pipe_layout, "fs_ao_blur", AO_FMT);
+        let down_first = full("look_down_first", &post_pipe_layout, "fs_down_first", HDR);
+        let down = full("look_down", &post_pipe_layout, "fs_down", HDR);
+        let up = full("look_up", &post_pipe_layout, "fs_up", HDR);
+        let final_pass = full("look_final", &post_pipe_layout, "fs_final", crate::COLOR);
         let corner = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint8x4, offset: 0, shader_location: 0 }];
         let instance = [
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 1 },
@@ -163,13 +215,14 @@ impl Gpu {
         let sun_mesh = sun("vs_mesh_sun", &mesh_buffers);
         let sun_model = sun("vs_model_sun", &model_buffers);
 
-        // Every texture with every level, the reference's bytes.
+        // Every surface texture plus the procedural cloud layer, with every mip level,
+        // the reference's bytes.
         let array = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("look textures"),
             size: wgpu::Extent3d {
                 width: tex::SIZE as u32,
                 height: tex::SIZE as u32,
-                depth_or_array_layers: tex::COUNT as u32,
+                depth_or_array_layers: tex::ALL_COUNT as u32,
             },
             mip_level_count: tex::LEVELS as u32,
             sample_count: 1,
@@ -178,7 +231,7 @@ impl Gpu {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        for layer in 0..tex::COUNT {
+        for layer in 0..tex::ALL_COUNT {
             for (level, bytes) in tex::levels(layer).iter().enumerate() {
                 let w = (tex::SIZE >> level).max(1) as u32;
                 queue.write_texture(
@@ -198,6 +251,29 @@ impl Gpu {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
         });
+        // 1x1 white fallback texture for AO binding when `ao` is off.
+        let ao_one_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("look ao one"),
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: AO_FMT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &ao_one_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &[255u8],
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(1), rows_per_image: Some(1) },
+            wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+        );
+        let ao_one = ao_one_tex.create_view(&Default::default());
         let sun_map = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("look sun"),
             size: wgpu::Extent3d { width: SHADOW_SIZE as u32, height: SHADOW_SIZE as u32, depth_or_array_layers: 1 },
@@ -215,18 +291,31 @@ impl Gpu {
         let bind0 = bind0(device, &layout0, &uniform, &lamps, &squares, &index);
         Gpu {
             pass,
+            pass_hdr,
+            along,
+            ao_pass,
+            ao_blur,
+            down_first,
+            down,
+            up,
+            final_pass,
             sun_mesh,
             sun_model,
             layout1,
             layout0,
+            post_layout,
+            empty_bind,
             uniform,
             lamps,
             squares,
             index,
             bind0,
             textures,
+            ao_one,
             sun: sun_map.create_view(&Default::default()),
             shadow: false,
+            ao: false,
+            bloom: false,
         }
     }
 
@@ -234,7 +323,7 @@ impl Gpu {
     /// uniform block and the lamps' buffers.
     pub fn memory_bytes(&self) -> u64 {
         let textures: u64 =
-            (0..tex::LEVELS).map(|l| ((tex::SIZE >> l).max(1) as u64).pow(2) * 4).sum::<u64>() * tex::COUNT as u64;
+            (0..tex::LEVELS).map(|l| ((tex::SIZE >> l).max(1) as u64).pow(2) * 4).sum::<u64>() * tex::ALL_COUNT as u64;
         let sun = (SHADOW_SIZE as u64).pow(2) * 4;
         textures
             + sun
@@ -260,16 +349,19 @@ impl Gpu {
             self.bind0 = bind0(device, &self.layout0, &self.uniform, &self.lamps, &self.squares, &self.index);
         }
         self.shadow = pack.shadow.is_some();
+        self.ao = pack.ao;
+        self.bloom = pack.bloom;
     }
 
     /// The textures the look's pass reads: the frame's first pass, its planes
-    /// and materials, the textures made by rule and the sun's map.
+    /// and materials, the textures made by rule, the sun's map, and the AO map.
     pub fn bind1(
         &self,
         device: &wgpu::Device,
         frame: &wgpu::TextureView,
         planes: &wgpu::TextureView,
         materials: &wgpu::TextureView,
+        ao: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
         fn view(binding: u32, v: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
             wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(v) }
@@ -283,7 +375,27 @@ impl Gpu {
                 view(2, materials),
                 view(3, &self.textures),
                 view(4, &self.sun),
+                view(5, ao.unwrap_or(&self.ao_one)),
             ],
+        })
+    }
+
+    /// Bind inputs for a Group 2 post-process pass (along, AO, bloom, final).
+    pub fn bind_post(
+        &self,
+        device: &wgpu::Device,
+        a: &wgpu::TextureView,
+        b: &wgpu::TextureView,
+        mat: &wgpu::TextureView,
+        frame: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        fn view(binding: u32, v: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
+            wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(v) }
+        }
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("look post"),
+            layout: &self.post_layout,
+            entries: &[view(0, a), view(1, b), view(2, mat), view(3, frame)],
         })
     }
 }

@@ -35,13 +35,17 @@ pub struct View {
 }
 
 /// When a looked scene is drawn: the hour it starts at, how fast its day
-/// runs, and how many metres a cell is.
+/// runs, its optional part-2 effects, and how many metres a cell is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LookClock {
     pub hour: f32,
     /// Minutes of the day a step takes (`minutes_per_second / tick_rate`).
     pub minutes_per_step: f64,
     pub cell: f32,
+    pub ao: bool,
+    pub clouds: f32,
+    pub bloom: f32,
+    pub curve: rwgpuengine_data::LookCurve,
 }
 
 impl LookClock {
@@ -74,6 +78,10 @@ impl View {
                 hour: l.hour,
                 minutes_per_step: f64::from(l.minutes_per_second) / f64::from(project.sim.tick_rate.max(1)),
                 cell: scene.cell as f32,
+                ao: l.ao,
+                clouds: l.clouds,
+                bloom: l.bloom,
+                curve: l.curve,
             }),
         }
     }
