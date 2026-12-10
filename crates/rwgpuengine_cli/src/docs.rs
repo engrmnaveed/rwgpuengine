@@ -740,7 +740,12 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
   copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
   `at(id)` (in metres: a free thing's point, or the middle of the cells a thing on cells covers),
-  `heading(id)`, `is_free(id)`, `cell_size()`, `velocity(id)` and `has_body(id)` (a body's), `near(point, distance)` (who is within `distance` metres, to
+  `heading(id)`, `is_free(id)`, `cell_size()`, `velocity(id)` and `has_body(id)` (a body's), `hits()` (new
+  physics collisions above `0.5 m/s` during this step, each with `entity`, `other`, `against`, `speed`; read
+  in `AfterMovement` or `AfterSignals`), `look_hour()` and `look_hour_at(frame)` (the `[look]` clock hour
+  `0.0..24.0`, matching the renderer bit-for-bit), `district()` (`&DistrictWorld`: `lots` with `door`/`zone`/
+  `block`/`facing`, `posts`, `lanes`, `crossings`, `size()`), `traffic()` (`&TrafficWorld`: `cars`, `people`,
+  `audit(&district)`), `near(point, distance)` (who is within `distance` metres, to
   the edge of each one's body, in id order; `None` past the step's limit, E0307), `blocker(cell, id)`,
   `taken(cell)`, `copy_on(cell, prefabs)`, `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`,
   `beside`, `is_road`), `random(n)`.
@@ -751,13 +756,16 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - **What it changes, only through `world`:** `put(id, cell)` (logs `moved`; a free thing goes to the cell's
   middle), `put_at(id, [x, y])` (metres: a free thing there, a thing on cells on the cell the point is in),
   `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn), `drive(id, throttle,
-  steering)` and `walk(id, [vx, vy])` (what a body's driver wants, kept until changed; the physics moves it),
+  steering)`, `walk(id, [vx, vy])` and `set_velocity(id, [vx, vy])` (what a body's driver wants, kept until
+  changed, or instantaneous speed cap/stop after a crash),
+  `follow_camera(center_m, turn_deg, moving)` (moves the session camera to follow an actor; `turn = 225.0 - heading`
+  sits behind an actor facing `heading`, and manual look-around swings back when `moving` is true),
   `set(id, prop, value)` (a prop
   keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
   quarter_turns)`, `spawn(prefab, cell)` (placement rules, as a `spawn` action), `spawn_unchecked(prefab,
   cell)` (no rules: a walker on a road), `emit(id, signal)` (for `[[connect]]`), `say(id, word)` and
   `say_with(id, other, word, detail)` (a `custom` event: `[[expect]] event = "custom", signal = "WORD"`),
-  `play_sound(id, name, volume, pitch)` (one-step sound in the sound list), `loop_sound(id, name, volume, pitch)`
+  `play_sound(name, volume, pitch, entity)` (one-step sound in the sound list), `loop_sound(name, volume, pitch, entity)`
   (looping sound for this step), and `set_music(Option<&str>)` / `music()` (background music track name).
   Prefabs the code spawns are named on the game: `Game::new(..).spawns(&["person"])`.
 - **The road network** is the cells of the prefabs `Game::roads` names, from the cell index: `toward(from,
@@ -810,6 +818,84 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - If something did not happen, the event log says why: a `blocked` event, a `signal` with no connections,
   a `skipped` connection whose `when` condition failed, or a tap that hit a disabled entity. `rwgpu explain`
   with no topic lists everything it can explain.
+
+## Open-world games
+
+An open-world project sets `template = "open-world"` in `rwgpu.toml` (started with `rwgpu new my-city
+--template open-world --code`). Its `Cargo.toml` enables `rwgpuengine = {{ ..., features = ["open-world"] }}`,
+which re-exports `DistrictWorld`, `LotCollider`, `TrafficWorld`, `TrafficAudit`, `ZoneKind` and `Hit` beside
+`Game`, `Phase`, `Step` and `System`. Keep `[display]` at `width = 640`, `height = 360` (16:9 landscape;
+players scale cleanly to 1280 x 720 and 1920 x 1080 while keeping reference PNGs under the 400 KB repo limit)
+and `[sim] tick_rate = 60`.
+
+- **A district from text (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`):**
+  - `[district]` sets `name`, `seed`, `blocks = [nx, ny]` (e.g. `[6, 5]`), `block = [76.8, 57.6]` (metres),
+    `street = 14.0`, `pavement = 3.0`, and `streets = ["Harbour Walk", "Mill Street", ...]`.
+  - Pitch is `[block[0] + street, block[1] + street]` (`[90.8, 71.6]` for 6 x 5 = `544.8 x 358.0 m`, ~620-690
+    buildings). E-W streets run at `y = iy * py`; N-S streets at `x = ix * px`. With `street = 14` and
+    `pavement = 3`, carriageway width is `8 m` (`±4 m`), traffic lanes sit at `±2.0 m` (eastbound `-2.0`,
+    westbound `+2.0`, northbound `+2.0`, southbound `-2.0`), pedestrian pavement strips at `±5.65 m`, and
+    block footprints start `7.0 m` from each street centreline. Park depot vehicles or pedestrians on the
+    kerb strip (`±4.2 m`) or outer border (`y = -7`) so idle traffic never clips them.
+  - `[[zone]]` paints rectangular block ranges (`from = [bx0, by0]`, `to = [bx1, by1]`) in file order; later
+    zones override earlier ones. Valid `kind` values: `"rowhouses"`, `"shops"`, `"offices"`, `"park"`.
+  - Bent roads: declare named `[[point]]`s (`name`, `at = [x, y]`) and connect them with `[[road]]` (`name`,
+    `points = ["a", "b", "c"]`, `width = 8.0`, `pavement = 3.0`). Lots overlapping a bent road clear it
+    automatically.
+  - Every building's street-side door is exposed to game code in `world.district().unwrap().lots`
+    (`lot.door`, `lot.facing`, `lot.block`, `lot.index`, `lot.zone`). Step `0.8 m` outward along `lot.facing`
+    (`0` = `-y`, `1` = `+x`, `2` = `+y`, `3` = `-x`) to place a pickup/delivery beacon on the pavement.
+- **Traffic and pedestrians (`[traffic]`):**
+  - `[traffic]` sets `cars = 120`, `people = 300`, `person_prefab = "walker"`, `green_seconds = 10.0`.
+    Omitting `car_prefab` gives five built-in painted car models with glass, headlights and taillights.
+  - Traffic cars and people live in `TrafficWorld` and obey lanes, gaps and crossing signals automatically.
+    When a player `body` collides with one, the engine hands it over to ADR 0038 physics as a real entity
+    (`traffic_car_N` or `traffic_person_N`), logging a `hit` event; pedestrians cap striker speed to walking
+    pace (`<= 2 m/s`).
+  - Game code can audit invariants at any frame with `world.traffic().unwrap().audit(district)`
+    (`out_of_lane`, `red_light_entries`, `overlapping`, `crossed`, `people_crossed`) and expose the counts as
+    props for a playtest's `[[expect]]`.
+- **The look and day/night clock (`[look]`):**
+  - `[look]` sets `hour = 18.0` (`0..24`), `minutes_per_second = 1.0` (**note:** `1.0` advances 1 game minute
+    per real second = **1 game hour per real minute**, so a 12-hour shift `18:00..06:00` is `43,200` steps at
+    60 Hz), `ao = true`, `clouds = 0.45`, `bloom = 0.25`, `curve = "aces"` (or `"reinhard"`), `light = true`,
+    and optionally `wet = 0.0..1.0`, `reflect = true`.
+  - Read the exact sun/lamp hour in game code via `world.look_hour()` or `world.look_hour_at(world.frame() + 1)`
+    (for the frame being reached at the end of this step).
+- **Models as text, skinned people and cars:**
+  - Every art asset is a `prefabs/<name>.toml` of `[[shape]]` entries (`box`, `roof`, `wedge`, `cylinder`,
+    `cone`, `sphere`, `capsule`, `prism`, `loft`) with `texture` (`"plain"`, `"brick"`, `"plaster"`,
+    `"concrete"`, `"asphalt"`, `"windows"`, `"tiles"`, `"bark"`, `"leaves"`, `"metal"`, `"grass"`, `"pavers"`,
+    `"planks"`, `"shopfront"`, `"stripes"`, `"dirt"`), `glass = true`, and `glow = 0..25`.
+  - Keep a small gap between stacked boxes so no two shapes share a coplanar face (`W0209`). Put
+    `allow = ["W0208", "W0301", "W0303"]` on overhanging furniture (lamp arms, tree canopies) and world-placed
+    prefabs that naturally sit off-screen when the camera moves across a large district.
+  - **Skinned people:** declare hierarchical `[[part]]` bones (`name`, optional `parent`, `pivot = [x, y, z]`)
+    and tag each `[[shape]]` with `part = "..."`. The engine builds a skeleton and animates swinging limbs
+    automatically from walking stride (for both `[traffic]` pedestrians and any walking `body`).
+  - **Bodies and cars:** a walking person has `body = {{ mass = 75 }}` (and `radius = 0.35` on the entity); a
+    car has `body = {{ length = 4.4, width = 1.8, mass = 1200, bounce = 0.15 }}` and
+    `drive = {{ power = 7.5, brake = 14.0, top = 20.0, reverse = 7.0, steer = 24.0, grip = 0.25, drag = 0.25 }}`
+    (`grip` is `0.0..=1.0`, where `1` never slides).
+- **Orientation, steering, follow camera and touch controls:**
+  - In `rwgpuengine`'s ground plane, increasing `heading` rotates clockwise from `+x` toward `+y` (to screen
+    **right** when viewed from behind). Use `steering = axis(down, Action::Right, Action::Left)` for cars and
+    `heading += turn * step_deg` on foot so `Up`/`Down`/`Left`/`Right` match on foot and at the wheel.
+  - Perspective view looks along `225.0 - camera.turn`. Call `world.follow_camera(pos, Some(wrap(225.0 - heading)), moving)`
+    from `AfterSignals` to sit smoothly behind the courier or car; player drag/two-finger twists look around
+    and swing back behind the actor once `moving` is true.
+  - Put HUD panels on `screen_pos` entities with `label = {{ text = "Coins: {{coins}}  {{clock}}" }}` and add an
+    on-screen `screen_pos` button (e.g. `btn_car`) checked via `input.taps.iter().any(|t| t.hit == Some(btn))`
+    so every action is reachable by touch alone.
+- **Sounds, music and playtests:**
+  - Cars with `drive` automatically emit a speed-pitched `"engine"` sound; collisions emit `"hit"`. Game code
+    adds chimes/events with `world.play_sound("deliver", 0.85, 1.25, Some(courier))` and background music with
+    `world.set_music(Some("night_harbour"))`.
+  - Playtests use `[[input]]` (`frame`, `press`, or `hold` with `for = N`, or `tap = [x, y]`), `[[expect]]`
+    (`entity`/`props`/`event`/`other`/`signal`/`at_least`/`sound`/`pitch_min`/`music`), and `[[shot]]`
+    (`frame`, `reference = "tests/refs/<name>.png"`). Run `cargo run -- check .`, `cargo run -- test .
+    --update-refs` (visually inspect every PNG), and `cargo run -- test .` to confirm identical native and
+    wasm32 state hashes.
 
 "##
     );

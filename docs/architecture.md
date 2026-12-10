@@ -42,7 +42,7 @@ pull request that changes the architecture changes this page too.
                 └──────────────────────────────────────────────────────────────┘
  rented         toml_edit (parsing) · png (encode/decode)
  templates      templates/NAME: template.toml + starter/, held inside rwgpu (rwgpuengine_cli::templates)
- games          examples/river_town: a project and a crate (game code), the root workspace's member
+ games          examples/river_town, examples/lantern_quarter: projects and crates (game code), workspace members
  dev tooling    xtask: the gates (ci, gpu) and the budgets (budgets.rs), release builds (dist), benches,
                 the generated docs, the link check and the project view (docs, site); AGENTS.md lists its
                 commands
@@ -98,7 +98,7 @@ web host ([ADR 0025](decisions/0025-rwgpu-export-web.md)).
 | `rwgpuengine` | what a game with code depends on, re-exported: the interface, `main` (natively `main_with`), `web_module!` (the CPU module with the game), `testing` | contain engine logic, depend on the players' half |
 | `rwgpuengine_gpu` (players) | the render list drawn with wgpu: frame, copy to bytes, show on a target | open a window, block, decide what a frame looks like (the reference does) |
 | `rwgpuengine_player` (players) | `rwgpu-player`: the window, the clock, keys, taps and camera gestures, `--headless` and `--screenshot`; the web player (`web`, for wasm32) and its page | have a game rule or a visual feature (the engine and the reference do), load a project its own way |
-| `river_town_player` (players) | River Town's players: `river-town-player`, and the web module with its code (ADR 0034) | hold anything but the game's start |
+| `river_town_player`, `lantern_quarter_player` (players) | Reference games' native and WebGPU players (`river-town-player`, `lantern-quarter-player`, and web modules with their game code; ADR 0034, ADR 0044) | hold anything but the game's start |
 | `gpu_check` (players) | the scenes both renderers draw, the comparison, frame times | be depended on |
 
 ## Data flow of one command
@@ -215,7 +215,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
-| `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` (ADR 0038, ADR 0040) |
+| `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` events and per-step `Hit` list (`Step::hits`, ADR 0038, ADR 0040, ADR 0044) |
 | `district.rs` | whole-district colliders (building lots, kerb posts) and road lane/crossing network (ADR 0039) |
 | `traffic.rs` | O(1) street traffic and pavement pedestrians on the district's road network (ADR 0040) |
 | `sound.rs` | `SoundList` beside the render list: engine sounds from driving bodies, collision `hit` sounds, game-code sounds and music (ADR 0043) |
