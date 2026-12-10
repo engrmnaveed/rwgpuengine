@@ -20,6 +20,10 @@
         "main_scene": {
           "type": "string",
           "description": "Scene used when a command is given no scene. Default: \"scenes/main.toml\"."
+        },
+        "template": {
+          "enum": ["grid-builder", "open-world"],
+          "description": "The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog. Default: \"grid-builder\"."
         }
       },
       "required": ["name"],

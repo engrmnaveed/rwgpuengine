@@ -22,7 +22,8 @@ name = "car-yard"
 path = "src/main.rs"
 
 [dependencies]
-rwgpuengine.workspace = true
+# An open world's game (ADR 0037): its modules carry the physics (and the look).
+rwgpuengine = { workspace = true, features = ["open-world"] }
 
 [lints]
 workspace = true

@@ -1,0 +1,22 @@
+# Playtest: scripted input plus expectations. Run with `rwgpu test`.
+# The day turns to night as the steps go: 6 minutes of the day a second
+# (`[look]`), so 2,400 steps at 60 a second take the street from 17:00 to
+# 21:00. The pictures change; the world does not.
+
+[test]
+doc = "The block from late afternoon into the night: everything stays where it stands."
+scene = "scenes/main.toml"
+frames = 2400
+
+[[expect]]
+entity = "walker"
+at = [24.5, 13.5]
+heading = 250
+
+[[expect]]
+prefab = "lamp"
+count = 3
+
+[[expect]]
+entity = "shop"
+pos = [18, 1]

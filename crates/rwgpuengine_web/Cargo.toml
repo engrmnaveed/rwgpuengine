@@ -17,5 +17,10 @@ rwgpuengine_data.workspace = true
 rwgpuengine_sim.workspace = true
 rwgpuengine_runtime.workspace = true
 
+[features]
+# The open world's module (ADR 0037): the look and the physics built in.
+# Without it, the grid builder's module, which plays no open world.
+open-world = ["rwgpuengine_runtime/look", "rwgpuengine_runtime/physics"]
+
 [lints]
 workspace = true

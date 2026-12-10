@@ -22,5 +22,11 @@ rwgpuengine_cli.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 rwgpuengine_web.workspace = true
 
+[features]
+# A game of the open-world template (ADR 0037): the look and the physics, in
+# its own command and in its web module (whose CPU module otherwise plays
+# only the grid builder's games).
+open-world = ["rwgpuengine_runtime/look", "rwgpuengine_runtime/physics", "rwgpuengine_web/open-world"]
+
 [lints]
 workspace = true

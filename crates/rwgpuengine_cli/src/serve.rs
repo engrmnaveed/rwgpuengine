@@ -63,7 +63,8 @@ pub fn serve(p: &Parsed) -> Outcome {
                 Ok(l) => l,
                 Err(d) => return Outcome::failed(vec![d]),
             };
-            let player = match web::find_player(p) {
+            let template = rwgpuengine_data::load_project(&loc.vfs).0.map_or_else(String::new, |p| p.template);
+            let player = match web::find_player(p, &template) {
                 Ok(player) => player,
                 Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
                 Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),

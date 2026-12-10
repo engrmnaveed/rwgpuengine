@@ -20,7 +20,17 @@
 //!                       of the fixed ones
 //! --web-frames DIR      only compare the web player's frames in DIR with the
 //!                       reference (written by the browser check; no GPU here)
+//! --look-limits S,F,M   the open world's tolerance (ADR 0037): structure
+//!                       pixels apart, pixels more than 8 levels apart per
+//!                       million, mean levels apart in thousandths
+//!                       (default 64,1000,500)
 //! ```
+//!
+//! A scene with a look (an open world's) is held twice: its structure, the
+//! same list drawn without the look, by the rule above with the template's
+//! number of pixels; and its look by the template's tolerance: at most 0.1 %
+//! of pixels more than 8 levels apart in any channel (and so at most that
+//! many off an edge between faces), the mean under half a level.
 //!
 //! wgpu's own variables choose the adapter: `WGPU_BACKEND` (vulkan, metal,
 //! dx12), and here also `WGPU_ADAPTER_NAME` (part of the name) and
@@ -30,6 +40,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod player;
+mod probe;
 mod scenes;
 #[path = "../../../xtask/src/town.rs"]
 mod town;
@@ -66,8 +77,21 @@ fn main() -> ExitCode {
     }
 }
 
+/// The open world's tolerance (ADR 0037, Q21): `[template.open-world.players]`.
+#[derive(Clone, Copy, Debug)]
+pub struct LookLimits {
+    /// Pixels apart in the structure (the list drawn without its look), all on an edge.
+    pub structure: usize,
+    /// Pixels more than 8 levels apart in a channel, per million; and of
+    /// them, those off an edge between faces.
+    pub far_ppm: u64,
+    /// The mean of each pixel's largest channel difference, in thousandths of a level.
+    pub mean_milli: u64,
+}
+
 struct Args {
     max_pixels: usize,
+    look: LookLimits,
     frame_budget_us: u64,
     only: Option<String>,
     pictures: bool,
@@ -90,6 +114,7 @@ fn root() -> PathBuf {
 fn args() -> Result<Args, String> {
     let mut a = Args {
         max_pixels: 24,
+        look: LookLimits { structure: 64, far_ppm: 1_000, mean_milli: 500 },
         frame_budget_us: 4_000,
         only: None,
         pictures: false,
@@ -117,6 +142,18 @@ fn args() -> Result<Args, String> {
             "--no-timing" => a.timing = false,
             "--random" => a.random = value("--random")?.parse().map_err(|e| format!("--random: {e}"))?,
             "--web-frames" => a.web_frames = Some(PathBuf::from(value("--web-frames")?)),
+            "--look-limits" => {
+                let v = value("--look-limits")?;
+                let n: Vec<u64> = v
+                    .split(',')
+                    .map(|w| w.parse::<u64>())
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| format!("--look-limits: {e}"))?;
+                let [structure, far_ppm, mean_milli] = n[..] else {
+                    return Err("--look-limits needs three numbers: S,F,M".into());
+                };
+                a.look = LookLimits { structure: structure as usize, far_ppm, mean_milli };
+            }
             other => return Err(format!("unknown option `{other}` (see the top of players/gpu_check/src/main.rs)")),
         }
     }
@@ -255,6 +292,87 @@ fn compare(seen: &Projected, frame: &Frame, gpu: &[u8]) -> Outcome {
     out
 }
 
+/// How a picture drawn with a look differs from the reference's (ADR 0037).
+#[derive(Default)]
+pub struct LookOutcome {
+    pixels: usize,
+    /// Pixels more than 8 levels apart in some channel, and of them those
+    /// not on an edge between faces of the reference.
+    far: usize,
+    far_inside: usize,
+    /// The sum of each pixel's largest channel difference.
+    sum: u64,
+    /// The largest difference.
+    worst: u8,
+    first: Vec<String>,
+    mask: Vec<u8>,
+}
+
+impl LookOutcome {
+    fn per_million(&self, n: usize) -> u64 {
+        (n as u64 * 1_000_000).div_ceil(self.pixels.max(1) as u64)
+    }
+    pub fn far_ppm(&self) -> u64 {
+        self.per_million(self.far)
+    }
+    pub fn far_inside_ppm(&self) -> u64 {
+        self.per_million(self.far_inside)
+    }
+    pub fn mean_milli(&self) -> u64 {
+        (self.sum * 1000).div_ceil(self.pixels.max(1) as u64)
+    }
+    pub fn ok(&self, l: &LookLimits) -> bool {
+        self.far_ppm() <= l.far_ppm && self.far_inside_ppm() <= l.far_ppm && self.mean_milli() < l.mean_milli
+    }
+    pub fn line(&self) -> String {
+        format!(
+            "look: {} more than 8 apart ({} per million, {} off an edge), mean {:.3}, the most {}",
+            self.far,
+            self.far_ppm(),
+            self.far_inside,
+            self.sum as f64 / self.pixels.max(1) as f64,
+            self.worst
+        )
+    }
+}
+
+/// Is pixel (x, y) on an edge between faces of the reference: does a
+/// neighbor show another owner or another face?
+fn on_face_edge(frame: &Frame, x: usize, y: usize) -> bool {
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let at = |x: usize, y: usize| (frame.owner[y * w + x], frame.faces.get(y * w + x).copied());
+    let me = at(x, y);
+    (y.saturating_sub(1)..(y + 2).min(h)).any(|ny| (x.saturating_sub(1)..(x + 2).min(w)).any(|nx| at(nx, ny) != me))
+}
+
+pub fn look_compare(frame: &Frame, gpu: &[u8]) -> LookOutcome {
+    let w = frame.width as usize;
+    let mut out = LookOutcome { pixels: frame.owner.len(), mask: vec![0; frame.owner.len()], ..LookOutcome::default() };
+    for (i, (want, got)) in frame.rgba.as_chunks::<4>().0.iter().zip(gpu.as_chunks::<4>().0).enumerate() {
+        let d = (0..3).map(|c| want[c].abs_diff(got[c])).max().unwrap_or(0);
+        out.sum += u64::from(d);
+        out.worst = out.worst.max(d);
+        if d <= 8 {
+            continue;
+        }
+        let (x, y) = (i % w, i / w);
+        let edge = on_face_edge(frame, x, y);
+        out.far += 1;
+        out.far_inside += usize::from(!edge);
+        out.mask[i] = 1;
+        if out.first.len() < 8 {
+            let hex = |p: &[u8; 4]| format!("#{:02x}{:02x}{:02x}", p[0], p[1], p[2]);
+            out.first.push(format!(
+                "({x}, {y}): reference {} gpu {}, {d} apart{}",
+                hex(want),
+                hex(got),
+                if edge { "" } else { "; NOT on an edge" }
+            ));
+        }
+    }
+    out
+}
+
 /// The reference picture, the GPU's, and the reference dimmed with every
 /// differing pixel in red.
 fn write_pictures(dir: &Path, name: &str, frame: &Frame, gpu: &[u8], mask: &[u8]) -> Result<(), String> {
@@ -339,6 +457,9 @@ struct Row {
     differing: usize,
     inside: usize,
     ok: bool,
+    /// A scene with a look: its look's numbers (far per million, far off an
+    /// edge per million, mean in thousandths); `differing` is its structure's.
+    look: Option<[u64; 3]>,
 }
 
 /// Compare every scene under `options`. Pictures of failing scenes (or of
@@ -347,6 +468,10 @@ fn check(gpu: &Gpu, options: Options, scenes: &[Scene], a: &Args, loud: bool) ->
     let mut renderer = Renderer::new(&gpu.device, options);
     let mut rows = Vec::new();
     for scene in scenes {
+        if scene.list.look.is_some() {
+            rows.push(check_look(gpu, &mut renderer, scene, a, loud)?);
+            continue;
+        }
         let seen = project(&scene.list);
         let frame = render(&seen);
         let got = gpu_frame(gpu, &mut renderer, &scene.list)?;
@@ -387,9 +512,60 @@ fn check(gpu: &Gpu, options: Options, scenes: &[Scene], a: &Args, loud: bool) ->
                 }
             }
         }
-        rows.push(Row { name: scene.name.clone(), differing: outcome.differing, inside: outcome.inside, ok });
+        rows.push(Row {
+            name: scene.name.clone(),
+            differing: outcome.differing,
+            inside: outcome.inside,
+            ok,
+            look: None,
+        });
     }
     Ok(rows)
+}
+
+/// A scene with a look (ADR 0037): its structure (the list drawn without the
+/// look) by the edge rule with the template's number of pixels, then its
+/// look by the template's tolerance.
+fn check_look(gpu: &Gpu, renderer: &mut Renderer, scene: &Scene, a: &Args, loud: bool) -> Result<Row, String> {
+    let mut flat = scene.list.clone();
+    flat.look = None;
+    let seen = project(&flat);
+    let frame = render(&seen);
+    let got = gpu_frame(gpu, renderer, &flat)?;
+    let structure = compare(&seen, &frame, &got);
+    let lit_seen = project(&scene.list);
+    let lit = render(&lit_seen);
+    let lit_got = gpu_frame(gpu, renderer, &scene.list)?;
+    let look = look_compare(&lit, &lit_got);
+    let ok = structure.inside == 0 && structure.differing <= a.look.structure && look.ok(&a.look);
+    if loud {
+        println!(
+            "{} {:<44} {:>4} x {:<4} {:>6} apart, {:>5} not on an edge; {}",
+            if ok { "ok  " } else { "FAIL" },
+            scene.name,
+            frame.width,
+            frame.height,
+            structure.differing,
+            structure.inside,
+            look.line()
+        );
+        if !ok {
+            for line in structure.first.iter().chain(&look.first) {
+                println!("       {line}");
+            }
+        }
+        if !ok || a.pictures {
+            write_pictures(&a.out, &format!("{} structure", scene.name), &frame, &got, &structure.mask)?;
+            write_pictures(&a.out, &scene.name, &lit, &lit_got, &look.mask)?;
+        }
+    }
+    Ok(Row {
+        name: scene.name.clone(),
+        differing: structure.differing,
+        inside: structure.inside,
+        ok,
+        look: Some([look.far_ppm(), look.far_inside_ppm(), look.mean_milli()]),
+    })
 }
 
 fn run() -> Result<bool, String> {
@@ -408,6 +584,8 @@ fn run() -> Result<bool, String> {
     }
     let gpu = gpu()?;
     println!("adapter: {}", describe(&gpu.info));
+    // The macOS runner's fault (ADR 0037): which kinds of draw this adapter draws right.
+    println!("{}", probe::draws(&gpu.device, &gpu.queue));
     let mut scenes = match a.random {
         0 => scenes::all(&root())?,
         // As many of boxes, tiles and cards, as many of shapes, and as many of models.
@@ -427,7 +605,24 @@ fn run() -> Result<bool, String> {
     println!("\nthe two renderers, scene by scene (limit: {} pixels apart, all of them on an edge)", a.max_pixels);
     let rows = check(&gpu, Options::default(), &scenes, &a, true)?;
     let failed: Vec<&Row> = rows.iter().filter(|r| !r.ok).collect();
-    let worst = rows.iter().map(|r| r.differing).max().unwrap_or(0);
+    let worst = rows.iter().filter(|r| r.look.is_none()).map(|r| r.differing).max().unwrap_or(0);
+    // The open world's scenes: the worst of each of the template's numbers.
+    let looked: Vec<&Row> = rows.iter().filter(|r| r.look.is_some()).collect();
+    let look_worst = |k: usize| looked.iter().filter_map(|r| r.look.map(|l| l[k])).max().unwrap_or(0);
+    let structure_worst = looked.iter().map(|r| r.differing).max().unwrap_or(0);
+    if !looked.is_empty() {
+        println!(
+            "{} scenes with a look: structure at most {structure_worst} apart (limit {}); look at most {} per million \
+             more than 8 apart, {} of them off an edge (limit {}), mean at most {} thousandths (under {})",
+            looked.len(),
+            a.look.structure,
+            look_worst(0),
+            look_worst(1),
+            a.look.far_ppm,
+            look_worst(2),
+            a.look.mean_milli
+        );
+    }
     println!(
         "\n{} scenes, {} failed; the most pixels apart in one scene: {worst}; pixels apart in all: {}",
         rows.len(),
@@ -436,6 +631,14 @@ fn run() -> Result<bool, String> {
     );
     let mut ok = failed.is_empty();
     let mut results = String::new();
+    if !looked.is_empty() && a.random == 0 {
+        results.push_str(&format!(
+            "look_structure_pixels_apart {structure_worst}\nlook_far_ppm {}\nlook_far_inside_ppm {}\nlook_mean_milli {}\n",
+            look_worst(0),
+            look_worst(1),
+            look_worst(2)
+        ));
+    }
     if !ok {
         println!("failed: {}", failed.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", "));
         println!("pictures (reference, gpu, diff) are in {}", a.out.display());
@@ -479,6 +682,25 @@ fn run() -> Result<bool, String> {
              with every instance packed and uploaded again ({n} frames)"
         );
         results.push_str(&format!("river_town_gpu_frame_us {}\n", (still * 1e3).round() as u64));
+    }
+    if a.timing && a.only.is_none() && a.random == 0 {
+        // The open world's reference game at 1920 x 1080, by day and by night (Q30): the street, until the
+        // district (piece E7.5). A budget row, held only on a real GPU; and the GPU memory the renderer holds.
+        println!("\nframe time, the open world's street at 1920 x 1080 (median; the GPU has finished the frame)");
+        let (mut worst, mut memory) = (0.0f64, 0u64);
+        for (hour, list) in scenes::street_lists(&root())? {
+            let mut renderer = Renderer::new(&gpu.device, Options::default());
+            timed(5, 1_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
+            let (still, n) = timed(60, 3_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
+            memory = memory.max(renderer.memory_bytes());
+            println!(
+                "{hour:>6}: {still:>8.3} ms with nothing uploaded ({n} frames); {} bytes of GPU memory",
+                renderer.memory_bytes()
+            );
+            worst = worst.max(still);
+        }
+        results
+            .push_str(&format!("look_gpu_frame_us {}\nlook_gpu_memory_bytes {memory}\n", (worst * 1e3).round() as u64));
     }
     if a.timing && a.only.is_none() && a.random == 0 {
         // A town of shapes (ADR 0029): one mesh for each of its 24 models, an instance a building.

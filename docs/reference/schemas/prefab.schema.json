@@ -392,6 +392,16 @@
           "glass": {
             "type": "boolean",
             "description": "Its material is glass. Drawn as its color until the look's piece. Default: false."
+          },
+          "texture": {
+            "enum": ["plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers", "planks", "shopfront", "stripes", "dirt"],
+            "description": "The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color."
+          },
+          "glow": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 50.0,
+            "description": "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). Default: 0."
           }
         },
         "additionalProperties": false
@@ -547,6 +557,16 @@
                 "glass": {
                   "type": "boolean",
                   "description": "Its material is glass. Drawn as its color until the look's piece. Default: false."
+                },
+                "texture": {
+                  "enum": ["plain", "brick", "plaster", "concrete", "asphalt", "windows", "tiles", "bark", "leaves", "metal", "grass", "pavers", "planks", "shopfront", "stripes", "dirt"],
+                  "description": "The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color."
+                },
+                "glow": {
+                  "type": "number",
+                  "minimum": 0.0,
+                  "maximum": 50.0,
+                  "description": "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). Default: 0."
                 }
               },
               "additionalProperties": false

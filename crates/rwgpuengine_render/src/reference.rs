@@ -67,7 +67,15 @@ struct Tri {
     color: Rgba,
     /// 0 for a face that is not level; else 1 + the instance's layer.
     rank: u8,
+    /// Its face in the look ([`look::Frame::faces`](crate::look)), or
+    /// [`FLAT_FACE`] where there is no look.
+    face: u32,
 }
+
+/// The face buffer's value where the sky shows, and where a card or a
+/// triangle with no face of the look does (its color is kept).
+pub const SKY_FACE: u32 = u32::MAX;
+pub const FLAT_FACE: u32 = u32::MAX - 1;
 
 /// The rank of the part of a card that lies on a floor: above every level
 /// face, so in one plane with a floor the card shows.
@@ -118,8 +126,14 @@ pub struct Projected {
     shapes: Vec<Shape>,
     /// Enabled items in the order they are drawn.
     order: Vec<u32>,
+    /// The first `solid` of `order` hide what is behind them; the look is
+    /// drawn after them, before the see-through items and the 2D layer.
+    solid: usize,
     /// Items before this index are in the world; the rest is the 2D layer.
     world: usize,
+    /// The look of an open world's frame (ADR 0037).
+    #[cfg(feature = "look")]
+    pub look: Option<Box<crate::look::Frame>>,
 }
 
 /// A rendered frame.
@@ -132,6 +146,10 @@ pub struct Frame {
     /// Owner of each pixel: index into [`Projected::items`] + 1, or 0 for
     /// the background.
     pub owner: Vec<u32>,
+    /// With a look: the face each pixel shows ([`SKY_FACE`], [`FLAT_FACE`]
+    /// or a face of the look), for the edges between faces of one owner.
+    /// Empty without a look.
+    pub faces: Vec<u32>,
 }
 
 impl Frame {
@@ -195,7 +213,10 @@ pub fn project(list: &RenderList) -> Projected {
         tris: Vec::with_capacity(list.instances.len() * 6),
         shapes: Vec::new(),
         order: Vec::new(),
+        solid: 0,
         world: 0,
+        #[cfg(feature = "look")]
+        look: list.look.map(|l| Box::new(crate::look::Frame::new(l, *proj.rows(), proj.eye(), proj.toward_eye()))),
     };
     // The faces of every model, once for all of its instances.
     let models: Vec<Baked> = list.models.iter().map(|m| bake(m, &list.light)).collect();
@@ -208,7 +229,10 @@ pub fn project(list: &RenderList) -> Projected {
         if solid_next {
             let inst = &list.instances[i];
             match inst.mesh {
-                Mesh::Model(n) => out.push_model(&proj, &planes, inst, &models[n as usize], &mut scratch),
+                Mesh::Model(n) => {
+                    let shapes = &list.models[n as usize].shapes;
+                    out.push_model(&proj, &planes, inst, &models[n as usize], shapes, &mut scratch)
+                }
                 _ => out.push_instance(&proj, &planes, &list.light, inst, &mut scratch.clip),
             }
             i += 1;
@@ -218,6 +242,12 @@ pub fn project(list: &RenderList) -> Projected {
         }
     }
     out.world = out.items.len();
+    // What casts a shadow and what lights the night: the GPU asks the same functions.
+    #[cfg(feature = "look")]
+    if let Some(frame) = out.look.as_deref_mut() {
+        (frame.corners, frame.polygons) = crate::look::casters(list, &models);
+        frame.lamps = crate::look::lamps(list, &models);
+    }
     for d in &list.overlay {
         out.items.push(Item {
             entity: Some(d.entity),
@@ -235,6 +265,7 @@ pub fn project(list: &RenderList) -> Projected {
     let enabled = |i: &usize| out.items[*i].enabled;
     let mut order: Vec<u32> =
         (0..out.world).filter(enabled).filter(|i| !out.items[*i].translucent).map(|i| i as u32).collect();
+    out.solid = order.len();
     let mut glass: Vec<u32> =
         (0..out.world).filter(enabled).filter(|i| out.items[*i].translucent).map(|i| i as u32).collect();
     glass.sort_by(|a, b| out.items[*b as usize].sort.total_cmp(&out.items[*a as usize].sort));
@@ -265,12 +296,14 @@ impl Projected {
         let start = self.tris.len();
         // Level faces: 1 + the layer, below a card that lies on them.
         let rank = inst.layer.min(RANK_LYING - 2) + 1;
+        let see_through = inst.color.a < 255 || inst.top.a < 255;
         match inst.mesh {
             Mesh::Flat => {
                 let up = [0.0, 0.0, 1.0];
                 if proj.faces_camera(p, up.map(f64::from)) {
                     let quad = [0, 1, 3, 2].map(|i| proj.hom(corner(i), 0));
-                    let face = (shade(inst.top, light.shade(up)), rank, planes.over_pixels(inst.pos[2]));
+                    let look = self.look_face([0.0, 0.0, 1.0], corner(0), inst.top, (inst.texture, 0.0, false));
+                    let face = (shade(inst.top, light.shade(up)), rank, planes.over_pixels(inst.pos[2]), look);
                     self.push_face(proj, &quad, face, clip);
                 }
             }
@@ -286,7 +319,8 @@ impl Projected {
                     // The top is at the two numbers' sum as a scene file would hold it.
                     let height = if n[2] > 0.0 { inst.pos[2] + inst.size[2] } else { inst.pos[2] };
                     let plane = if level { planes.over_pixels(height) } else { None };
-                    let face = (shade(base, light.shade(n)), if level { rank } else { 0 }, plane);
+                    let look = self.look_face(n.map(f64::from), corner(idx[0]), base, (inst.texture, 0.0, false));
+                    let face = (shade(base, light.shade(n)), if level { rank } else { 0 }, plane, look);
                     self.push_face(proj, &idx.map(|i| hom[i]), face, clip);
                 }
             }
@@ -302,7 +336,7 @@ impl Projected {
             enabled: inst.enabled,
             bounds: tri_bounds(tris),
             out_of_range: !proj.inside(&middle) && tris.is_empty(),
-            translucent: inst.color.a < 255 || inst.top.a < 255,
+            translucent: see_through,
             sort,
             kind: Kind::Solid { tris: (start as u32, self.tris.len() as u32) },
         });
@@ -317,6 +351,7 @@ impl Projected {
         planes: &FacePlanes,
         inst: &Instance,
         model: &Baked,
+        shapes: &[rwgpuengine_data::ShapeDef],
         scratch: &mut Scratch,
     ) {
         let base = inst.pos.map(f64::from);
@@ -326,11 +361,13 @@ impl Projected {
             let p = model.points[i as usize];
             [base[0] + p[0] as f64, base[1] + p[1] as f64, base[2] + p[2] as f64]
         };
-        for solid in &model.solids {
+        for (k, solid) in model.solids.iter().enumerate() {
             // Each corner is projected once, so faces meet without gaps.
             scratch.corners.clear();
             scratch.corners.extend(solid.points.clone().map(|i| proj.hom(world(i), 0)));
             let start = self.tris.len();
+            let shape = &shapes[k.min(shapes.len() - 1)];
+            let (texture, glow, glass) = (shape.more().texture, shape.more().glow, shape.more().glass);
             for face in &model.faces[solid.faces.start as usize..solid.faces.end as usize] {
                 let corners = &model.corners[face.corners.start as usize..face.corners.end as usize];
                 if !proj.faces_camera(world(corners[0]), face.normal) {
@@ -341,7 +378,8 @@ impl Projected {
                 // A level face is at the sum of two heights as a scene file would hold it.
                 let plane = face.level.and_then(|h| planes.over_pixels(inst.pos[2] + h));
                 let ranked = if face.level.is_some() { rank } else { 0 };
-                self.push_face(proj, &scratch.face, (face.color, ranked, plane), &mut scratch.clip);
+                let look = self.look_face(face.normal, world(corners[0]), shape.color, (texture, glow, glass));
+                self.push_face(proj, &scratch.face, (face.color, ranked, plane, look), &mut scratch.clip);
             }
             self.items.push(Item {
                 entity: inst.entity,
@@ -355,6 +393,17 @@ impl Projected {
                 kind: Kind::Solid { tris: (start as u32, self.tris.len() as u32) },
             });
         }
+    }
+
+    /// The number of a face in the look, or [`FLAT_FACE`] without one.
+    #[allow(unused_variables)]
+    #[inline]
+    fn look_face(&mut self, normal: [f64; 3], on: [f64; 3], color: Rgba, material: (u8, f32, bool)) -> u32 {
+        #[cfg(feature = "look")]
+        if let Some(frame) = self.look.as_deref_mut() {
+            return frame.face(normal, on, color, material);
+        }
+        FLAT_FACE
     }
 
     /// Add one flat face (its color, rank and plane), cut to the camera's
@@ -392,7 +441,7 @@ impl Projected {
     }
 
     /// Add a convex polygon as a fan of triangles.
-    fn push_fan(&mut self, poly: &[Hom], (color, rank, plane): Face) {
+    fn push_fan(&mut self, poly: &[Hom], (color, rank, plane, face): Face) {
         let at = |h: &Hom| ([to_fixed(h[0] / h[3]), to_fixed(h[1] / h[3])], h[2] / h[3]);
         let (p0, z0) = at(&poly[0]);
         for k in 1..poly.len() - 1 {
@@ -400,8 +449,8 @@ impl Projected {
             let area = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
             match area {
                 0 => {}
-                a if a > 0 => self.tris.push(Tri { p: [p0, p1, p2], z: [z0, z1, z2], plane, color, rank }),
-                _ => self.tris.push(Tri { p: [p0, p2, p1], z: [z0, z2, z1], plane, color, rank }),
+                a if a > 0 => self.tris.push(Tri { p: [p0, p1, p2], z: [z0, z1, z2], plane, color, rank, face }),
+                _ => self.tris.push(Tri { p: [p0, p2, p1], z: [z0, z2, z1], plane, color, rank, face }),
             }
         }
     }
@@ -482,6 +531,14 @@ impl Projected {
         self.world
     }
 
+    /// Is it drawn with a look (an open world's scene, with the look built in)?
+    pub fn looked(&self) -> bool {
+        #[cfg(feature = "look")]
+        return self.look.is_some();
+        #[cfg(not(feature = "look"))]
+        false
+    }
+
     /// Pixel rectangle around everything drawn for `id`.
     pub fn bounds_of(&self, id: EntityId) -> Rect {
         self.items.iter().filter(|i| i.entity == Some(id)).fold(Rect::EMPTY, |acc, i| acc.union(&i.bounds))
@@ -518,8 +575,9 @@ pub fn middle_depth(proj: &Projector, inst: &Instance) -> (Hom, f32) {
     (middle, (middle[2] / middle[3]) as f32)
 }
 
-/// A face's color, its rank and, for a level face, its plane over the pixels.
-type Face = (Rgba, u8, Option<[f64; 3]>);
+/// A face's color, its rank, for a level face its plane over the pixels, and
+/// its face in the look.
+type Face = (Rgba, u8, Option<[f64; 3]>, u32);
 
 /// Buffers `project` uses again for every instance.
 #[derive(Default)]
@@ -651,6 +709,22 @@ fn scan(t: &Tri, clip: Rect, mut f: impl FnMut(i32, i32, i32, Row)) {
     }
 }
 
+/// Call `f(y, x0, x1, depth)` for every row of `clip` in which the triangle
+/// with these corners (pixels and a depth each) covers pixel centers, by the
+/// same rule and snapping as the frame's: the sun's depth map of the look.
+#[cfg(feature = "look")]
+pub(crate) fn scan_depth(corners: [[f64; 3]; 3], clip: Rect, mut f: impl FnMut(i32, i32, i32, &dyn Fn(i32) -> f32)) {
+    let at = |c: [f64; 3]| [to_fixed(c[0]), to_fixed(c[1])];
+    let (mut p, mut z) = (corners.map(at), corners.map(|c| c[2]));
+    let area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
+    if area < 0 {
+        p.swap(1, 2);
+        z.swap(1, 2);
+    }
+    let t = Tri { p, z, plane: None, color: Rgba::WHITE, rank: 0, face: FLAT_FACE };
+    scan(&t, clip, |y, x0, x1, row| f(y, x0, x1, &|x| row.depth(x)));
+}
+
 /// Does a new piece of surface at depth `d` show in front of the one held
 /// at depth `held`?
 ///
@@ -693,6 +767,8 @@ struct Target<'a> {
     rgba: &'a mut [u8],
     held: &'a mut Depths,
     owner: Option<&'a mut [u32]>,
+    /// The face of the look each pixel shows, when there is a look.
+    faces: Option<&'a mut [u32]>,
 }
 
 impl Target<'_> {
@@ -708,7 +784,7 @@ impl Target<'_> {
         x1: i32,
         depth: impl Fn(i32) -> f32,
         rank: u8,
-        color: Rgba,
+        (color, face): (Rgba, u32),
         tag: u32,
         keep: bool,
     ) {
@@ -718,12 +794,16 @@ impl Target<'_> {
         let ranks = &mut self.held.rank[a..b];
         let pixels = self.rgba[a * 4..b * 4].as_chunks_mut::<4>().0;
         let mut owner = self.owner.as_deref_mut().map(|o| &mut o[a..b]);
+        let mut faces = self.faces.as_deref_mut().map(|o| &mut o[a..b]);
         for (k, ((held, held_rank), px)) in depths.iter_mut().zip(ranks).zip(pixels).enumerate() {
             let d = depth(x0 + k as i32);
             if nearer(d, rank, *held, *held_rank) {
                 if keep {
                     *held = d;
                     *held_rank = rank;
+                    if let Some(f) = faces.as_deref_mut() {
+                        f[k] = face;
+                    }
                 }
                 let c = if color.a == 255 { color } else { color.over(Rgba { r: px[0], g: px[1], b: px[2], a: 255 }) };
                 *px = [c.r, c.g, c.b, 255];
@@ -736,27 +816,39 @@ impl Target<'_> {
 }
 
 /// Draw every enabled item. `rgba` must already hold the background and
-/// `held` must be cleared.
-fn draw(p: &Projected, rgba: &mut [u8], held: &mut Depths, owner: Option<&mut [u32]>) {
+/// `held` must be cleared. With a look, `faces` is its face buffer, filled
+/// with [`SKY_FACE`]: the look is drawn after the solid items.
+fn draw(p: &Projected, rgba: &mut [u8], held: &mut Depths, owner: Option<&mut [u32]>, faces: Option<&mut [u32]>) {
+    let mut out = Target { width: p.width as usize, rgba, held, owner, faces };
+    draw_items(p, &p.order[..p.solid], &mut out);
+    #[cfg(feature = "look")]
+    if let (Some(frame), Some(faces)) = (p.look.as_deref(), out.faces.as_deref()) {
+        crate::look::paint(frame, p.width as usize, p.height as usize, faces, out.rgba);
+    }
+    draw_items(p, &p.order[p.solid..], &mut out);
+}
+
+fn draw_items(p: &Projected, order: &[u32], out: &mut Target) {
     let screen = p.screen();
-    let mut out = Target { width: p.width as usize, rgba, held, owner };
-    for &idx in &p.order {
+    for &idx in order {
         let item = &p.items[idx as usize];
         let tag = idx + 1;
         let keep = !item.translucent;
         match &item.kind {
             Kind::Solid { tris } => {
                 for t in &p.tris[tris.0 as usize..tris.1 as usize] {
-                    scan(t, screen, |y, x0, x1, row| out.run(y, x0, x1, |x| row.depth(x), t.rank, t.color, tag, keep));
+                    let face = (t.color, t.face);
+                    scan(t, screen, |y, x0, x1, row| out.run(y, x0, x1, |x| row.depth(x), t.rank, face, tag, keep));
                 }
             }
             Kind::Card { shapes, place, color, lying } => {
+                let face = (*color, FLAT_FACE);
                 for s in &p.shapes[shapes.0 as usize..shapes.1 as usize] {
                     spans(s, s.bbox().intersect(&screen), |y, x0, x1| match lying_row(place, lying, y) {
-                        Some(row) => out.run(y, x0, x1, |x| row.depth(x), RANK_LYING, *color, tag, keep),
+                        Some(row) => out.run(y, x0, x1, |x| row.depth(x), RANK_LYING, face, tag, keep),
                         None => {
                             let d = place.depth(y);
-                            out.run(y, x0, x1, |_| d, 0, *color, tag, keep);
+                            out.run(y, x0, x1, |_| d, 0, face, tag, keep);
                         }
                     });
                 }
@@ -782,8 +874,9 @@ pub fn render(p: &Projected) -> Frame {
     let mut held = Depths::default();
     held.clear(n);
     let mut owner = vec![0u32; n];
-    draw(p, &mut rgba, &mut held, Some(&mut owner));
-    Frame { width: p.width, height: p.height, rgba, owner }
+    let mut faces = if p.looked() { vec![SKY_FACE; n] } else { Vec::new() };
+    draw(p, &mut rgba, &mut held, Some(&mut owner), p.looked().then_some(&mut faces[..]));
+    Frame { width: p.width, height: p.height, rgba, owner, faces }
 }
 
 /// Count, for every item, the pixels it covers, the ones that show it, and
@@ -836,6 +929,7 @@ pub fn coverage(p: &Projected, frame: &Frame) -> Coverage {
 #[derive(Debug, Default)]
 pub struct Painter {
     held: Depths,
+    faces: Vec<u32>,
 }
 
 impl Painter {
@@ -852,7 +946,12 @@ impl Painter {
         rgba.resize(n * 4, 0);
         solid(rgba, [p.background.r, p.background.g, p.background.b, 255]);
         self.held.clear(n);
-        draw(&p, rgba, &mut self.held, None);
+        let looked = p.looked();
+        if looked {
+            self.faces.clear();
+            self.faces.resize(n, SKY_FACE);
+        }
+        draw(&p, rgba, &mut self.held, None, looked.then_some(&mut self.faces[..]));
     }
 }
 
@@ -892,7 +991,7 @@ mod tests {
                 continue;
             }
             let p = if area > 0 { [a, b, c] } else { [a, c, b] };
-            let t = Tri { p, z: [0.25, 0.5, 0.75], plane: None, color: Rgba::WHITE, rank: 0 };
+            let t = Tri { p, z: [0.25, 0.5, 0.75], plane: None, color: Rgba::WHITE, rank: 0, face: FLAT_FACE };
             let mut got = vec![0u8; (43 * 32) as usize];
             scan(&t, clip, |y, x0, x1, row| {
                 assert!(x0 < x1 && clip.x0 <= x0 && x1 <= clip.x1 && (clip.y0..clip.y1).contains(&y));
@@ -921,6 +1020,7 @@ mod tests {
             plane: None,
             color: Rgba::WHITE,
             rank: 0,
+            face: FLAT_FACE,
         };
         let whole = Rect { x0: 0, y0: 0, x1: 40, y1: 32 };
         let mut n = 0;
@@ -943,7 +1043,8 @@ mod tests {
         let count = |tris: [[usize; 3]; 2]| {
             let mut got = vec![0u8; 32 * 24];
             for i in tris {
-                let t = Tri { p: i.map(|k| q[k]), z: [0.0; 3], plane: None, color: Rgba::WHITE, rank: 0 };
+                let t =
+                    Tri { p: i.map(|k| q[k]), z: [0.0; 3], plane: None, color: Rgba::WHITE, rank: 0, face: FLAT_FACE };
                 scan(&t, clip, |y, x0, x1, _| (x0..x1).for_each(|x| got[((y + 2) * 32 + x + 4) as usize] += 1));
             }
             got

@@ -196,7 +196,10 @@ of the step every body goes, then is pushed out of what it overlaps, twice: the 
 order, the two giving way and trading speed by mass. `f64` and exact operations, as free places. A contact
 new since the last step at 0.5 m/s or faster is a `hit` event (a per-actor kind); the contacts of the last
 step are kept for that alone and are not part of the state. Seconds a step: `1 / [sim] tick_rate`
-(`World::step_seconds`). The state hash includes a body only where there is one.
+(`World::step_seconds`). The state hash includes a body only where there is one. Bodies are the open-world
+template's ([ADR 0037](decisions/0037-the-look-and-its-tolerance.md)): `world/physics.rs` is the sim's feature
+`physics`, on in `rwgpu`, the players and the open world's web module and off in the grid builder's, and a
+body in a project of another template is E0105 (`rwgpuengine_data::in_template`).
 
 `world.rs` is the world, how it is built and the order of a step. The rules are in `world/`, one module per
 responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md)):
@@ -411,6 +414,28 @@ the wasm's pixels hash to native `rwgpu shot`'s image hashes. The current finger
 The iso view a scene starts with: `sx = ox + (x − y)·tw/2`, `sy = oy + (x + y)·th/2 − z·zh`. +x is
 down-right, +y down-left, z up. The camera centers the ground by default.
 
+### The look
+
+[ADR 0037](decisions/0037-the-look-and-its-tolerance.md). An open world's scene has a `[look]`; its render
+list then carries the hour (`RenderList::look`, from the scene's clock and the step) and each ground cell its
+terrain's texture. The look is a stage after the structure, in `rwgpuengine_render::look`, behind the crate's
+feature `look` (on in `rwgpu`, the runtime's feature and the players; off in the grid builder's web module):
+
+```text
+ project(list)      as always, and for a looked list: each drawn face's plane, color before light,
+                    texture, glow, glass (look::Frame::faces); what casts a shadow (look::casters);
+                    the lamps, every shape that glows (look::lamps)
+ render / Painter   the solid items, recording each pixel's face beside its owner
+                    → look::paint: per pixel, the point of its face's plane it sees (Cramer's rule on
+                      the projector's rows), the texture made by rule (tex.rs, 16 × 512² with levels),
+                      the sun's map (2048², nine taps), the lamps of its 8 m square, the hour's light
+                      (env.rs), sky, glass, fog, Hill's ACES with the hour's exposure → bytes
+                    → the see-through items and the 2D layer over it
+```
+
+Owners, the frame report and picking do not change with the look. `rwgpu shot`, `[[shot]]`s and reference
+pictures of an open world are drawn with it.
+
 ### The players' renderer
 
 [ADR 0021](decisions/0021-wgpu-renderer-held-to-the-reference.md). `rwgpuengine_gpu::Renderer` draws the
@@ -443,6 +468,11 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
 - **See-through colors** are mixed in the fragment shader with the reference's integer formula, from a copy
   of the picture so far. Things that overlap on the screen take a pass each; things that do not share one.
 - **The 2D layer** is the same shapes with no depth test, in list order.
+- **The look** ([ADR 0037](decisions/0037-the-look-and-its-tolerance.md)): for a looked list the first pass
+  writes beside each pixel's color its face's plane and material (a G-buffer of 28 bytes a pixel); a
+  depth pass draws the sun's map from the same boxes and models by the reference's rows; one pass over
+  the frame (`look.wgsl`) lights each pixel with the reference's formulas, sampling the reference's own
+  texture bytes by hand; the see-through things and the 2D layer follow. Every draw is without indices.
 
 `cargo xtask gpu` draws a fixed set of scenes with both renderers (every frame the example playtests shoot, River
 Town's catalog of buildings among them; a town of 5,000 boxes under five cameras; a scene per rule under iso
@@ -450,7 +480,10 @@ and perspective cameras, one of them every shape at every turn; three copies of 
 200 random scenes, 100 random scenes of shapes and 100 of models (ADR 0036), the same on every run). A pixel that differs must lie on an
 edge of the reference picture, and a scene may have at most `pixels_apart` of them (`budgets.toml`, an
 engine row). There
-is no per-channel tolerance. No GPU picture is ever a reference image: they differ between systems by a
+is no per-channel tolerance, but for a template's look: a scene with a look (the street's frames, and the
+street at seven hours under five cameras) is held by its structure (the list drawn without the look, the
+edge rule with the template's number of pixels) and by its look (the open world's `look_*` rows: at most
+0.1 % of pixels more than 8 levels apart, mean under half a level). No GPU picture is ever a reference image: they differ between systems by a
 few edge pixels, and the CPU reference does not.
 
 ### The native player
@@ -495,9 +528,10 @@ a playtest can make whatever a person did.
 game ([vision](vision.md#templates)), a folder of the repository:
 
 ```text
- templates/grid-builder/
+ templates/grid-builder/    a builder on a grid (River Town)
+ templates/open-world/      a town in metres in the look (the street, until the district)
    template.toml   kind of game, parts of the engine, `budgets` (its table), reference_game
-   starter/        the project `rwgpu new --template grid-builder` writes (`gitignore` becomes .gitignore)
+   starter/        the project `rwgpu new --template NAME` writes (`gitignore` becomes .gitignore)
 
  rwgpu (rwgpuengine_cli::templates)   every template's file and starter, include_str!
    rwgpu templates                    lists them; each file read by rwgpuengine_data::template
@@ -513,7 +547,11 @@ game ([vision](vision.md#templates)), a folder of the repository:
 
 A test in `rwgpuengine_cli` holds the list inside `rwgpu` to the folders; `cargo xtask budgets`,
 `repo-check` and `gpu` read `budgets.toml` and check it against the templates: each names a table, each
-table has a template, each reference game is an example the gate plays.
+table has a template, each reference game is an example the gate plays. A measurement of one template's
+own (its CPU web module: the grid builder's without the look and the physics, the open world's with
+both, `rwgpuengine_web_open_world.wasm` next to `rwgpu`; a game with code's, by its template) is held by
+that template's row only
+(`Measured::add_for`); `rwgpu serve` and `export web` take the CPU module of the project's template.
 
 ## The web player
 
@@ -544,8 +582,8 @@ finds the player for `serve` and for `export web` ([ADR 0025](decisions/0025-rwg
 ```text
  the WebGPU player: index.html, player.js,  ─┐  --web-player, --wasm, RWGPU_WEB_PLAYER, RWGPU_WEB_WASM
    rwgpu_web.js, rwgpu_web_bg.wasm           ├─ name the one place; else web-player next to rwgpu, the
- or the CPU player: index.html, player.js    │  workspace build, then rwgpuengine_web.wasm (E0008: none)
-   (in rwgpu), player.wasm                  ─┤
+ or the CPU player: index.html, player.js    │  workspace build, then the template's CPU module
+   (in rwgpu), player.wasm                  ─┤  (rwgpuengine_web[_open_world].wasm; E0008: none)
  project.json, bundle.txt ── web::game(Vfs) ─┤  the files the engine reads, nothing else
                                              ├──► rwgpu serve PATH      made per request; also bundle-hash.txt,
                                              │                          which the page polls to reload

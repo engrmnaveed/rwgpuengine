@@ -90,6 +90,23 @@
 /// lists (`playtest/expect-unknown-event`, `playtest/all`, `everything`).
 /// The cases under `body/` and `limits/body-box*` came with it, and
 /// `examples/car_yard` (no diagnostic).
+///
+/// The look (piece E7.3, ADR 0037): three pins are newer by two words, the
+/// keys `texture` and `glow` among a `[[shape]]`'s keys in the hint of an
+/// unknown key (`shape/unknown-key-no-hint`, `shape/all`,
+/// `shape/prefab-invalid`); a script compared their records with main's,
+/// those two words taken out: every line is the same byte for byte. A
+/// project's `template`, a scene's `[look]` and a terrain's `texture` print
+/// only where they are written, so every other pin holds. The cases under
+/// `look/` came with it, and `examples/street`, the open-world template's
+/// reference game (no diagnostic).
+///
+/// Bodies are the open-world template's (ADR 0037, with ADR 0038 on main
+/// first): `examples/car_yard` is an open-world project now, and every case
+/// under `body/` and `limits/body-box*` runs in a project of that template.
+/// Their records equal those before line for line but the project's (its
+/// definition prints `template`), a script compared them; `body/grid-builder`
+/// came with it, a body in a project of the grid builder (E0105).
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -97,7 +114,8 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/river_town", "164e1efeaecc40a3"),
     ("examples/tiny_town_stroll", "02a3220af82a6766"),
     ("examples/model_catalog", "871deb9ce8ceb98a"),
-    ("examples/car_yard", "6aa822ba764642c4"),
+    ("examples/car_yard", "d4e5aabc7df08d36"),
+    ("examples/street", "538b03b9b3f593b3"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -429,7 +447,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("shape/turn-wrong", "f3121882131ff2fa"),
     ("shape/color-wrong", "a983e47cbe84694e"),
     ("shape/unknown-key-hint", "0891ed3dca5ab577"),
-    ("shape/unknown-key-no-hint", "6a07c857796d8994"),
+    ("shape/unknown-key-no-hint", "4ea66d2d9fb2a520"),
     ("shape/not-tables", "e23979a947dd498c"),
     ("shape/outside", "833d0de3732471a8"),
     ("shape/outside-allowed", "f77d9472b94fb73c"),
@@ -440,14 +458,14 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("shape/on-screen", "5ef2dcf4875f77a3"),
     ("shape/cells-checked-once", "da9a8dfa33d75531"),
     ("shape/with-block", "d3466d828e326f5a"),
-    ("shape/all", "196f32fd5d7a9557"),
+    ("shape/all", "b5047e9b0ee8a03e"),
     ("shape/prefab", "e9417fb3a483aeb9"),
     ("shape/prefab-warnings", "f077c037b70ade21"),
     ("shape/prefab-warnings-unused", "8c834f1da8e6db39"),
     ("shape/prefab-warnings-allowed", "dbfa0a1a55c7dcd4"),
     ("shape/prefab-warnings-entity-allow", "258f96be6e5dfb5a"),
     ("shape/prefab-see-through", "4340bf59524b5098"),
-    ("shape/prefab-invalid", "772c804c75ee064d"),
+    ("shape/prefab-invalid", "17533f12fd2e62f7"),
     ("shape/prefab-own-footprint", "425535b73d750eab"),
     ("shape/prefab-own-list", "f7eaf743cef6ee70"),
     ("shape/prefab-spawned", "ede6c88cb451020d"),
@@ -556,24 +574,25 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("free/cell-small-too-far", "2ed5a07472bc2e73"),
     ("free/expect", "1c30f2ba199f9a2c"),
     ("free/expect-wrong", "9afe0b89cad972af"),
-    ("body/circle", "95327bc6b20c6518"),
-    ("body/car", "979d414c79d30f39"),
-    ("body/defaults", "bcb9c646e41cde4d"),
-    ("body/drive-defaults", "d4869aba5f6b532a"),
-    ("body/on-cells", "d820cbb2324d3341"),
-    ("body/drive-on-cells", "46c84d3e6ada3347"),
-    ("body/drive-without-body", "7e0de46d82657579"),
-    ("body/one-side", "e25cd6b855f382c7"),
-    ("body/box-and-radius", "235a048ae6a9ab55"),
-    ("body/values-wrong", "c4a02ef4f507e27d"),
-    ("body/unknown-key-hint", "9a95c17e3105bd8a"),
-    ("body/not-a-table", "06ad4277b8acc34e"),
-    ("body/all", "9b8c3c75799d4a4d"),
-    ("body/prefab", "c9606b93491e47b3"),
-    ("body/prefab-on-cells", "557062b059c3632f"),
-    ("body/expect-hit", "5cbed1267e400c82"),
-    ("limits/body-box", "e32c7eeddcc65a06"),
-    ("limits/body-box-exactly", "1dbf4520584a5575"),
+    ("body/circle", "999ead4528b70ccf"),
+    ("body/car", "275728f64f451fe2"),
+    ("body/defaults", "38d1de0a019284ee"),
+    ("body/drive-defaults", "54b7ef6cdd294a79"),
+    ("body/on-cells", "b679ecf39cd8f64c"),
+    ("body/drive-on-cells", "bddf0fb9663eee38"),
+    ("body/drive-without-body", "524bb842f3e72dd4"),
+    ("body/one-side", "daf255a037c9e06e"),
+    ("body/box-and-radius", "d1cd8d7795028e74"),
+    ("body/values-wrong", "ae8609df5790536a"),
+    ("body/unknown-key-hint", "ad137a6dfe73776f"),
+    ("body/not-a-table", "591f0a73124032f9"),
+    ("body/all", "e24cacf6813311c2"),
+    ("body/prefab", "5ece31f6c3bdb798"),
+    ("body/prefab-on-cells", "53e086b6a8f508b2"),
+    ("body/expect-hit", "ef72170cacce2ba3"),
+    ("limits/body-box", "1fface5dac39e7f5"),
+    ("limits/body-box-exactly", "eeaecd4cbf1859ce"),
+    ("body/grid-builder", "ff56398c9900a879"),
     ("everything", "c6ec919df726dec5"),
     ("tests/a-valid-project", "ee60916e978d9580"),
     ("tests/missing-prefab", "63bab07b03a580ed"),
@@ -759,4 +778,13 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("limits/scene-systems", "287562f2f7df8b13"),
     ("limits/scene-systems-exactly", "a2c3a9e3187cac92"),
     ("limits/scene-systems-not-a-list", "a129933abdbccd61"),
+    ("look/open-world", "385ba5204cdf3928"),
+    ("look/lit", "d1d4bacede932654"),
+    ("look/wrong", "bd853a8c01cc2009"),
+    ("look/grid-builder", "af1220014ec0fc89"),
+    ("look/template-unknown", "ae3b3ce7db1c4bbf"),
+    ("look/ground", "d9a3500a876e8d23"),
+    ("look/ground-wrong", "4c4769da1369396d"),
+    ("look/ground-plain", "23204823e6d3f120"),
+    ("look/template-far", "a7fe3ff80b9dd272"),
 ];

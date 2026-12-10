@@ -144,6 +144,27 @@ pub const EVENT_KINDS: &[&str] = &[
 pub const SPRITE_SHAPES: &[&str] = &["circle", "rect", "diamond"];
 /// The solids a `[[shape]]` can be.
 pub const SHAPE_KINDS: &[&str] = &["box", "roof", "wedge", "cylinder", "cone", "sphere", "prism", "capsule", "loft"];
+/// The templates a project can be made from (`templates/`; the CLI's list is held to this one).
+pub const TEMPLATES: &[&str] = &["grid-builder", "open-world"];
+/// The textures made by rule that a shape's `texture` names (the open world's look, ADR 0037).
+pub const TEXTURES: &[&str] = &[
+    "plain",
+    "brick",
+    "plaster",
+    "concrete",
+    "asphalt",
+    "windows",
+    "tiles",
+    "bark",
+    "leaves",
+    "metal",
+    "grass",
+    "pavers",
+    "planks",
+    "shopfront",
+    "stripes",
+    "dirt",
+];
 /// The axes a shape turns about and a part swings about.
 pub const AXES: &[&str] = &["x", "y", "z"];
 /// Which ways a shape is drawn again, reflected across the middle of its footprint.
@@ -160,6 +181,8 @@ pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
 pub const TEMPLATE_PARTS: &[&str] = &[
     "grid",
     "shapes",
+    "free-places",
+    "look",
     "reference-renderer",
     "gpu-renderer",
     "native-player",
@@ -196,6 +219,13 @@ pub static PROJECT: Spec = Spec {
             "rwgpu version the project targets, e.g. \"0.1\". `check` warns (W0205) if the running rwgpu differs.",
         ),
         opt("main_scene", Ty::Path, Some("\"scenes/main.toml\""), "Scene used when a command is given no scene."),
+        opt(
+            "template",
+            Ty::Enum(TEMPLATES),
+            Some("\"grid-builder\""),
+            "The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a \
+             `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog.",
+        ),
     ],
 };
 
@@ -248,6 +278,12 @@ pub static SCENE_FILE: Spec = Spec {
     fields: &[
         opt("scene", Ty::Table(&SCENE), None, "Scene metadata."),
         opt("camera", Ty::Table(&CAMERA), None, "What part of the world is on screen."),
+        opt(
+            "look",
+            Ty::Table(&LOOK),
+            None,
+            "The open world's look (ADR 0037): the time of day, and whether it rained. Only in an `open-world` project.",
+        ),
         opt("ground", Ty::Table(&GROUND), None, "A rectangle of floor cells; also the bounds movers stay inside."),
         opt(
             "terrain",
@@ -352,6 +388,12 @@ pub static GROUND: Spec = Spec {
         ),
         opt("color", Ty::Color, Some("\"#6fa86a\""), "Floor color (without `map`)."),
         opt("alt_color", Ty::Color, None, "Color of every other cell. Default: `color`, slightly darker."),
+        opt(
+            "texture",
+            Ty::Enum(TEXTURES),
+            None,
+            "The texture made by rule the floor's color tints (without `map`), in an open world's look (`[look]`).",
+        ),
     ],
 };
 
@@ -378,6 +420,13 @@ pub static TERRAIN: Spec = Spec {
             Some("true"),
             "Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's \
              `place` can still list it `on`).",
+        ),
+        opt(
+            "texture",
+            Ty::Enum(TEXTURES),
+            None,
+            "The texture made by rule its color tints, in an open world's look (`[look]`): `asphalt` for a road, \
+             `pavers` for a pavement, `grass`.",
         ),
     ],
 };
@@ -790,6 +839,46 @@ pub static SHAPE: Spec = Spec {
              model needs `palettes`.",
         ),
         opt("glass", Ty::Bool, Some("false"), "Its material is glass. Drawn as its color until the look's piece."),
+        opt(
+            "texture",
+            Ty::Enum(TEXTURES),
+            None,
+            "The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, \
+             `asphalt`, ... Elsewhere it is drawn as its color.",
+        ),
+        opt(
+            "glow",
+            Ty::Num { min: 0.0, max: 50.0 },
+            Some("0"),
+            "How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what \
+             is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's \
+             glass of 14 reaches 17 m).",
+        ),
+    ],
+};
+
+pub static LOOK: Spec = Spec {
+    id: "look",
+    title: "[look]",
+    doc: cli_text(
+        "How an open world's scene is lit: textures made by rule, the sun and its shadows, a sky, lamps at night and \
+          fog, for the hour the scene starts at and the pace its day runs. The picture of `rwgpu shot` and of a \
+          playtest's `[[shot]]` is drawn with it; the state of the world does not depend on it.",
+    ),
+    fields: &[
+        opt(
+            "hour",
+            Ty::Num { min: 0.0, max: 24.0 },
+            Some("13"),
+            "The hour the scene starts at: 13 is early afternoon, 22 night.",
+        ),
+        opt(
+            "minutes_per_second",
+            Ty::Num { min: 0.0, max: 1440.0 },
+            Some("0"),
+            "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an \
+             hour a second.",
+        ),
     ],
 };
 
@@ -1451,6 +1540,7 @@ pub static ALL_SPECS: &[&Spec] = &[
     &TILE,
     &BLOCK,
     &SHAPE,
+    &LOOK,
     &GROUP,
     &PART,
     &SPRITE,

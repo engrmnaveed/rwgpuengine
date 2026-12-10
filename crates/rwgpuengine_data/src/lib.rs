@@ -19,7 +19,7 @@ pub mod shapes;
 pub mod template;
 
 pub use defs::*;
-pub use load::{CheckReport, PROJECT_FILE, SceneLoader, Vfs, check_project, load_playtest, load_project};
+pub use load::{CheckReport, PROJECT_FILE, SceneLoader, Vfs, check_project, in_template, load_playtest, load_project};
 
 #[cfg(test)]
 mod corpus;

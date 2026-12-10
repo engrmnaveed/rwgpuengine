@@ -1,0 +1,165 @@
+# A street of a town, from noon into the night (ADR 0037, piece E7.3).
+#
+# A cell is a metre: +x runs along the street, +y across it toward the
+# camera, z is height. The block is cells y 0 to 11, a pavement 12 to 14,
+# the road 16 to 23 (kerbs at 15 and 24), a pavement with trees 25 to 28,
+# grass beyond. The day runs fast, an hour a second, so one playtest sees
+# noon (frame 0), dusk (390) and night (600).
+
+[scene]
+name = "street"
+doc = "A street at noon, turning to night an hour a second: flats, a shop, a town house and a brick block behind a row of lamps; trees across the road; people and a parked car standing free."
+
+[look]
+hour = 12
+minutes_per_second = 60
+
+# From the far pavement, across the road at the block.
+[camera]
+view = "perspective"
+center = [24, 13]
+turn = -45
+zoom = 0.33
+
+[ground]
+map = [
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppppppppppp",
+  "gggggggggggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggggggggggg",
+]
+
+[[terrain]]
+char = "b"
+name = "block"
+color = "#b8b4aa"
+texture = "pavers"
+
+[[terrain]]
+char = "p"
+name = "pavement"
+color = "#c4c0b6"
+texture = "pavers"
+
+[[terrain]]
+char = "k"
+name = "kerb"
+color = "#9a9892"
+texture = "concrete"
+
+[[terrain]]
+char = "r"
+name = "road"
+color = "#5a5c60"
+texture = "asphalt"
+build = false
+
+[[terrain]]
+char = "g"
+name = "grass"
+color = "#6fa86a"
+texture = "grass"
+
+# ---- the block, behind the lamps
+
+# Four floors of flats in the texture `windows` (bays 3.2 m wide and high).
+[[entity]]
+name = "flats"
+pos = [1, 1]
+footprint = [13, 10]
+shape = [
+    { kind = "box", size = [12.8, 9.6, 12.8], color = "#d8b898", texture = "windows" },
+    { kind = "box", at = [0, 0, 12.8], size = [12.8, 9.6, 0.3], color = "#8d8a84", texture = "concrete" },
+]
+
+# A shop under two floors.
+[[entity]]
+name = "shop"
+pos = [15, 1]
+footprint = [10, 10]
+shape = [
+    { kind = "box", size = [9.6, 9.5, 9.6], color = "#e0d8c8", texture = "windows" },
+    { kind = "box", at = [0, 9.5, 0], size = [9.6, 0.1, 3.2], color = "#ffffff", texture = "shopfront" },
+    { kind = "box", at = [0, 0, 9.6], size = [9.6, 9.6, 0.3], color = "#8d8a84", texture = "concrete" },
+]
+
+# The catalog's town house, turned so that its front looks at the street.
+[[entity]]
+name = "house"
+prefab = "house"
+pos = [27, 1]
+turn = 90
+
+# A brick block under a tiled roof.
+[[entity]]
+name = "brick"
+pos = [38, 1]
+footprint = [10, 10]
+shape = [
+    { kind = "box", size = [9.6, 9.6, 6.4], color = "#b0624a", texture = "brick" },
+    { kind = "roof", at = [0, 0, 6.4], size = [9.6, 9.6, 2.6], turn = 90, color = "#7a3a2a", texture = "tiles" },
+]
+
+# ---- the street
+
+[[entity]]
+prefab = "lamp"
+cells = [[6, 13], [18, 13], [30, 13], [42, 13]]
+turn = 90
+
+[[entity]]
+prefab = "tree"
+cells = [[8, 25], [22, 25], [36, 25]]
+
+[[entity]]
+name = "parked"
+prefab = "car"
+at = [33, 21.6]
+heading = 180
+radius = 2.3
+
+[[entity]]
+name = "shopper"
+prefab = "person"
+at = [20.5, 13.6]
+heading = 250
+
+[[entity]]
+name = "stroller"
+prefab = "person"
+at = [12.5, 26.5]
+heading = 30
+
+[[entity]]
+name = "neighbour"
+prefab = "person"
+at = [33.5, 13.8]
+heading = 200

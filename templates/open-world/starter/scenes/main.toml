@@ -1,0 +1,120 @@
+# Starter scene: one block of a town, from late afternoon into the night.
+#
+# A cell is a metre: +x runs along the street, +y across it toward the
+# camera, z is height. Cell [x, y] is the square whose middle is at [x, y].
+# The block is cells y 0 to 11, a pavement 12 to 14, the road 16 to 23
+# (kerbs at 15 and 24), the far pavement 25 to 27.
+
+[scene]
+name = "Starter"
+doc = "One block of a town at five in the afternoon: two buildings, three street lamps and a walker. The day turns to night, an hour every ten seconds."
+
+# The hour the scene starts at and how fast the day runs: 17:00, then 6
+# minutes of the day a second, so the lamps are lit by about 20:00 (frame 1800).
+[look]
+hour = 17
+minutes_per_second = 6
+
+# In perspective, from the far pavement, looking at the block across the road.
+[camera]
+view = "perspective"
+center = [20, 12]
+turn = -45
+zoom = 0.36
+
+[ground]
+map = [
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "pppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppp",
+  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "pppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppp",
+  "pppppppppppppppppppppppppppppppppppppppp",
+]
+
+[[terrain]]
+char = "b"
+name = "block"
+color = "#b8b4aa"
+texture = "pavers"
+
+[[terrain]]
+char = "p"
+name = "pavement"
+color = "#c4c0b6"
+texture = "pavers"
+
+[[terrain]]
+char = "k"
+name = "kerb"
+color = "#9a9892"
+texture = "concrete"
+
+# Nothing is built on the road. A car parks at its near side when the
+# engine has cars (piece E7.4): the cells x 28 to 33, y 20 to 23 are kept
+# clear for it.
+[[terrain]]
+char = "r"
+name = "road"
+color = "#5a5c60"
+texture = "asphalt"
+build = false
+
+# Four floors of flats: one box in the texture `windows`, whose bays are
+# 3.2 m wide and 3.2 m high, under a concrete roof.
+[[entity]]
+name = "flats"
+pos = [2, 1]
+footprint = [13, 10]
+shape = [
+    { kind = "box", size = [12.8, 9.6, 12.8], color = "#d8b898", texture = "windows" },
+    { kind = "box", at = [0, 0, 12.8], size = [12.8, 9.6, 0.3], color = "#8d8a84", texture = "concrete" },
+]
+
+# A shop under two floors: its front's ground floor is a shopfront.
+[[entity]]
+name = "shop"
+pos = [18, 1]
+footprint = [10, 10]
+shape = [
+    { kind = "box", size = [9.6, 9.5, 9.6], color = "#e0d8c8", texture = "windows" },
+    { kind = "box", at = [0, 9.5, 0], size = [9.6, 0.1, 3.2], color = "#ffffff", texture = "shopfront" },
+    { kind = "box", at = [0, 0, 9.6], size = [9.6, 9.6, 0.3], color = "#8d8a84", texture = "concrete" },
+]
+
+# Street lamps on the pavement, their arms over the road.
+[[entity]]
+prefab = "lamp"
+cells = [[6, 13], [20, 13], [34, 13]]
+turn = 90
+
+# A person who stands free, off the grid (`at`, in metres), turned toward
+# the shop. Game code walks a free thing: a project made with
+# `rwgpu new --code` has a system for it.
+[[entity]]
+name = "walker"
+prefab = "walker"
+at = [24.5, 13.5]
+heading = 250

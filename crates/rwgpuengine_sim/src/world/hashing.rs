@@ -57,6 +57,10 @@ impl World {
                                 h.f32(v);
                             }
                         }
+                        // The look's (ADR 0037), only on a shape that has it.
+                        if m.texture != 0 || m.glow != 0.0 {
+                            h.u8(0xA4).u8(m.texture).f32(m.glow);
+                        }
                     }
                 }
             }

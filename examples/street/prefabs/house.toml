@@ -1,0 +1,169 @@
+# A two-floor town house, 8 m wide (y), 9 m deep (x), its front toward +x:
+# the model catalog's house (examples/model_catalog, the study's run A) with
+# the look's textures, its walls of brick under a tiled roof, its plinth of
+# concrete. Its windows' glass shows the sky.
+footprint = [11, 9]
+
+[[shape]]
+kind = "box"
+at = [0.96, 0.46, 0]
+size = [9.08, 8.08, 0.3]
+color = "#8d8a84"
+texture = "concrete"
+
+[[shape]]
+kind = "box"
+at = [1, 0.5, 0]
+size = [9, 8, 6]
+color = "#b0624a"
+texture = "brick"
+
+[[shape]]
+kind = "prism"
+at = [1, 0.5, 6]
+outline = [[0, 0], [9, 0], [4.5, 2.8]]
+depth = 8
+color = "#b0624a"
+texture = "brick"
+
+[[shape]]
+kind = "prism"
+at = [0.6, 0.2, 5.75]
+outline = [[0, 0], [4.9, 3.0501], [9.8, 0], [9.8, 0.1999], [4.9, 3.25], [0, 0.1999]]
+depth = 8.6
+color = "#4b5058"
+texture = "tiles"
+
+[[shape]]
+kind = "box"
+at = [0.96, 0.46, 3]
+size = [9.08, 8.08, 0.12]
+color = "#cfc8b8"
+
+[[shape]]
+kind = "box"
+at = [3.8, 6.8, 7.2]
+size = [0.8, 0.9, 2.6]
+color = "#9a5440"
+
+[[shape]]
+kind = "box"
+at = [3.72, 6.72, 9.8]
+size = [0.96, 1.06, 0.12]
+color = "#8d8a84"
+texture = "concrete"
+
+[[shape]]
+kind = "cylinder"
+at = [4.05, 7.1, 9.92]
+size = [0.3, 0.3, 0.4]
+color = "#b5553a"
+
+[[shape]]
+kind = "box"
+at = [0.94, 1.25, 0.3]
+size = [9.12, 1.3, 2.3]
+color = "#f1eee6"
+
+[[shape]]
+kind = "box"
+at = [0.91, 1.4, 0.3]
+size = [9.18, 1, 2.1]
+color = "#234e3c"
+
+[[shape]]
+kind = "sphere"
+at = [10.08, 2.2, 1.28]
+size = [0.07, 0.08, 0.08]
+color = "#c9a24a"
+
+[[shape]]
+kind = "box"
+at = [10, 1.1, 0]
+size = [0.7, 1.6, 0.15]
+color = "#a9a59c"
+
+[[shape]]
+kind = "box"
+at = [10, 1.2, 0.15]
+size = [0.4, 1.4, 0.15]
+color = "#a9a59c"
+
+[[shape]]
+kind = "box"
+at = [10, 1.1, 2.7]
+size = [0.7, 1.6, 0.08]
+color = "#4b5058"
+texture = "tiles"
+
+[[shape]]
+kind = "box"
+at = [10, 2.65, 2]
+size = [0.12, 0.14, 0.22]
+color = "#ffe2a8"
+
+[[shape]]
+kind = "cylinder"
+at = [5, 4, 3.27]
+size = [1, 1, 8.06]
+angle = 90
+axis = "x"
+color = "#f1eee6"
+
+[[shape]]
+kind = "cylinder"
+at = [5.1, 4.1, 3.25]
+size = [0.8, 0.8, 8.1]
+angle = 90
+axis = "x"
+glass = true
+color = "#27384a"
+
+# The windows of the front and the back: the ground floor's two (the door is
+# the third place), and the upper floor's three.
+[[shape]]
+group = "window_x"
+at = [0.94, 3.82, 0.92]
+repeat = 2
+step = [0, 2.6, 0]
+
+[[shape]]
+group = "window_x"
+at = [0.94, 1.22, 3.72]
+repeat = 3
+step = [0, 2.6, 0]
+
+# The windows of the two sides, two on each floor.
+[[shape]]
+group = "window_y"
+at = [2.62, 0.44, 0.92]
+repeat = 2
+step = [4.4, 0, 0]
+
+[[shape]]
+group = "window_y"
+at = [2.62, 0.44, 3.72]
+repeat = 2
+step = [4.4, 0, 0]
+
+# A window through the house along x: frame, glass, mullion, transom, sill.
+[[group]]
+name = "window_x"
+shape = [
+    { kind = "box", size = [9.12, 1.36, 1.66], color = "#f1eee6" },
+    { kind = "box", at = [-0.02, 0.08, 0.08], size = [9.16, 1.2, 1.5], color = "#27384a", glass = true },
+    { kind = "box", at = [-0.04, 0.65, 0.08], size = [9.2, 0.06, 1.5], color = "#f1eee6" },
+    { kind = "box", at = [-0.03, 0.1, 0.8], size = [9.18, 1.16, 0.06], color = "#f1eee6" },
+    { kind = "box", at = [-0.12, -0.07, -0.1], size = [9.36, 1.5, 0.1], color = "#cfc8b8" },
+]
+
+# The same along y.
+[[group]]
+name = "window_y"
+shape = [
+    { kind = "box", size = [1.36, 8.12, 1.66], color = "#f1eee6" },
+    { kind = "box", at = [0.08, -0.02, 0.08], size = [1.2, 8.16, 1.5], color = "#27384a", glass = true },
+    { kind = "box", at = [0.65, -0.04, 0.08], size = [0.06, 8.2, 1.5], color = "#f1eee6" },
+    { kind = "box", at = [0.1, -0.03, 0.8], size = [1.16, 8.18, 0.06], color = "#f1eee6" },
+    { kind = "box", at = [-0.07, -0.12, -0.1], size = [1.5, 8.36, 0.1], color = "#cfc8b8" },
+]

@@ -222,6 +222,16 @@ does not change; nothing animates them yet). `glass = true` marks a material as 
 color. `examples/model_catalog` in the engine's repository has a car, a house, a tree, a lamp and a person
 written this way.
 
+**The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
+"open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early
+afternoon, 22 night) and `minutes_per_second` (how fast the day runs; 60 makes an hour a second). The
+picture is then drawn with textures made by rule, the sun and its shadows, a sky, fog, and at night lamps
+and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixteen (`windows`, `shopfront`,
+`asphalt`, `pavers`, `tiles`, ...; `rwgpu explain shape` lists them) and its `color` tints it; `glow = 14` on
+a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow; `glass = true` shows
+the sky. The look is only the picture: the world, its state and its playtests do not depend on it, and a
+`[[shot]]` pins the picture the look gives at that frame's hour.
+
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of
 the cells it covers, and the footprint turns with it: `footprint = [2, 3]` covers 3 cells along x and 2 along
@@ -717,7 +727,8 @@ each at a named place of the step. The project is then also a Rust crate, in the
   comparisons, which give the same bits everywhere. Run `cargo clippy`.
 - **Unit tests** build a small world from text and call one system (`testing::call`; a system that reads
   input: `testing::call_with(&system, &mut s.world, &testing::tap_on(id))`, or `tap_ground(cell)`; a seed:
-  `[scene] seed = N` in the test's scene):
+  `[scene] seed = N` in the test's scene; an open world's bodies or `[look]`:
+  `TestWorld::new(scene).template("open-world")`):
 
 ```rust
 // src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`

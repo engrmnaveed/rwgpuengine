@@ -60,7 +60,7 @@ impl Action {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ProjectDef {
     pub name: String,
     pub engine: Option<String>,
@@ -68,6 +68,40 @@ pub struct ProjectDef {
     pub display: DisplayDef,
     pub iso: IsoDef,
     pub sim: SimDef,
+    /// The template it is made from (`[project] template`).
+    pub template: String,
+}
+
+impl ProjectDef {
+    /// Is it an open world, whose scenes may have a `[look]` (ADR 0037)?
+    pub fn open_world(&self) -> bool {
+        self.template == "open-world"
+    }
+}
+
+/// As derived, with `template` only where it is not the grid builder: the
+/// loader's oracle pins hash this text.
+impl std::fmt::Debug for ProjectDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ProjectDef");
+        d.field("name", &self.name).field("engine", &self.engine).field("main_scene", &self.main_scene);
+        d.field("display", &self.display).field("iso", &self.iso).field("sim", &self.sim);
+        if self.template != schema::TEMPLATES[0] {
+            d.field("template", &self.template);
+        }
+        d.finish()
+    }
+}
+
+/// A scene's `[look]` (ADR 0037).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LookDef {
+    /// The hour the scene starts at, 0 to 24.
+    pub hour: f32,
+    /// Minutes of the day a second of steps takes.
+    pub minutes_per_second: f32,
+    /// Where the table is written.
+    pub span: Span,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -108,6 +142,8 @@ pub struct SceneDef {
     pub systems_span: Span,
     /// Metres a cell (`[scene] cell`; 1 when not written).
     pub cell: f64,
+    /// The open world's look (`[look]`, ADR 0037).
+    pub look: Option<LookDef>,
 }
 
 /// As derived, with `systems` only where there are some: the loader's oracle
@@ -130,6 +166,9 @@ impl std::fmt::Debug for SceneDef {
         }
         if self.cell != 1.0 {
             d.field("cell", &self.cell);
+        }
+        if let Some(look) = &self.look {
+            d.field("look", look);
         }
         d.finish()
     }
@@ -199,7 +238,7 @@ pub struct GroundDef {
 }
 
 /// A kind of ground cell (`[[terrain]]`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct TerrainDef {
     pub ch: char,
     pub name: String,
@@ -207,12 +246,34 @@ pub struct TerrainDef {
     pub alt_color: Rgba,
     /// Spawned entities can be placed on it.
     pub build: bool,
+    /// The texture its color tints in the open world's look (a place in
+    /// `schema::TEXTURES`; 0 is plain).
+    pub texture: u8,
+}
+
+/// As derived, with `texture` only where it is set: the loader's oracle pins
+/// hash this text.
+impl std::fmt::Debug for TerrainDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("TerrainDef");
+        d.field("ch", &self.ch).field("name", &self.name).field("color", &self.color);
+        d.field("alt_color", &self.alt_color).field("build", &self.build);
+        if self.texture != 0 {
+            d.field("texture", &self.texture);
+        }
+        d.finish()
+    }
+}
+
+/// The place of a texture's name in `schema::TEXTURES` (0, plain, when none is written).
+pub(crate) fn texture_of(name: Option<String>) -> u8 {
+    name.and_then(|t| schema::TEXTURES.iter().position(|n| *n == t)).unwrap_or(0) as u8
 }
 
 impl GroundDef {
     /// Plain ground of one buildable terrain.
     pub fn plain(size: [i32; 2], color: Rgba, alt_color: Rgba) -> GroundDef {
-        let terrain = TerrainDef { ch: '.', name: "ground".into(), color, alt_color, build: true };
+        let terrain = TerrainDef { ch: '.', name: "ground".into(), color, alt_color, build: true, texture: 0 };
         let n = (size[0].max(0) as usize) * (size[1].max(0) as usize);
         GroundDef { size, terrains: vec![terrain], cells: vec![0; n], has_map: false }
     }
@@ -621,7 +682,7 @@ pub struct PartLink {
 
 /// What a shape has beyond ADR 0029's five keys (ADR 0036). Points are in
 /// fractions of the shape's box, as its corners are.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct ShapeMore {
     /// Degrees about `axis`, through the middle of its box, from the second
     /// axis toward the third (z: from +x toward +y, as `turn` goes).
@@ -640,6 +701,29 @@ pub struct ShapeMore {
     pub glass: bool,
     /// Its part first, then the part that one hangs from, up to the body.
     pub parts: Vec<PartLink>,
+    /// The open world's look (ADR 0037): the texture made by rule its color
+    /// tints (a place in `schema::TEXTURES`; 0 is plain), and how brightly it
+    /// shines at night.
+    pub texture: u8,
+    pub glow: f32,
+}
+
+/// As derived before the look (ADR 0036's pins hash this text), with
+/// `texture` and `glow` only where a shape has them.
+impl std::fmt::Debug for ShapeMore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ShapeMore");
+        d.field("angle", &self.angle).field("axis", &self.axis).field("top", &self.top);
+        d.field("outline", &self.outline).field("sections", &self.sections).field("mirror", &self.mirror);
+        d.field("glass", &self.glass).field("parts", &self.parts);
+        if self.texture != 0 {
+            d.field("texture", &self.texture);
+        }
+        if self.glow != 0.0 {
+            d.field("glow", &self.glow);
+        }
+        d.finish()
+    }
 }
 
 impl ShapeDef {
@@ -654,6 +738,8 @@ impl ShapeDef {
             mirror: 0,
             glass: false,
             parts: Vec::new(),
+            texture: 0,
+            glow: 0.0,
         };
         self.more.as_deref().unwrap_or(&NONE)
     }
@@ -1306,7 +1392,14 @@ pub(crate) fn decode_project(root: &Table) -> ProjectDef {
             z_height: i.int("z_height") as i32,
         },
         sim: SimDef { tick_rate: s.int("tick_rate") as u32, seed: s.int("seed") as u64 },
+        template: p.str("template"),
     }
+}
+
+/// A scene's `[look]`, from its table.
+pub(crate) fn decode_look(t: &Table, span: Span) -> LookDef {
+    let f = Fields::new(t, &schema::LOOK);
+    LookDef { hour: f.num("hour") as f32, minutes_per_second: f.num("minutes_per_second") as f32, span }
 }
 
 pub(crate) fn decode_camera(t: Option<&Table>) -> CameraDef {
@@ -1325,7 +1418,9 @@ pub(crate) fn decode_camera(t: Option<&Table>) -> CameraDef {
 pub(crate) fn decode_plain_ground(t: &Table) -> GroundDef {
     let g = Fields::new(t, &schema::GROUND);
     let color = g.color("color");
-    GroundDef::plain(g.cell("size"), color, g.opt_color("alt_color").unwrap_or(color.scale(9, 10)))
+    let mut ground = GroundDef::plain(g.cell("size"), color, g.opt_color("alt_color").unwrap_or(color.scale(9, 10)));
+    ground.terrains[0].texture = texture_of(g.opt_str("texture"));
+    ground
 }
 
 pub(crate) fn decode_terrain(t: &Table) -> TerrainDef {
@@ -1338,6 +1433,7 @@ pub(crate) fn decode_terrain(t: &Table) -> TerrainDef {
         color,
         alt_color: f.opt_color("alt_color").unwrap_or(color.scale(9, 10)),
         build: f.bool("build"),
+        texture: texture_of(f.opt_str("texture")),
     }
 }
 

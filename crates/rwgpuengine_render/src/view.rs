@@ -29,6 +29,27 @@ pub struct View {
     /// than a pixel so that whole cells land on whole pixels in the scene's
     /// starting view.
     pub pivot: [f32; 2],
+    /// The open world's look (`[look]`, ADR 0037): `None` draws as the grid
+    /// builder always has.
+    pub look: Option<LookClock>,
+}
+
+/// When a looked scene is drawn: the hour it starts at, how fast its day
+/// runs, and how many metres a cell is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LookClock {
+    pub hour: f32,
+    /// Minutes of the day a step takes (`minutes_per_second / tick_rate`).
+    pub minutes_per_step: f64,
+    pub cell: f32,
+}
+
+impl LookClock {
+    /// The hour at step `frame`, 0 to 24.
+    pub fn hour_at(&self, frame: u64) -> f32 {
+        let h = f64::from(self.hour) + frame as f64 * self.minutes_per_step / 60.0;
+        (h - (h / 24.0).floor() * 24.0) as f32
+    }
 }
 
 impl View {
@@ -49,6 +70,11 @@ impl View {
             tile_h: iso.tile_height,
             z_h: iso.z_height,
             pivot: [ox + (center[0] - center[1]) * half_w, oy + (center[0] + center[1]) * half_h],
+            look: scene.look.map(|l| LookClock {
+                hour: l.hour,
+                minutes_per_step: f64::from(l.minutes_per_second) / f64::from(project.sim.tick_rate.max(1)),
+                cell: scene.cell as f32,
+            }),
         }
     }
 }

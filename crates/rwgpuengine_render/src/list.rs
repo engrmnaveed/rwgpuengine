@@ -86,6 +86,20 @@ pub struct Instance {
     pub layer: u8,
     /// Position in the drawing order: 0 for the ground, then one per entity.
     pub seq: u32,
+    /// The texture made by rule its colors tint in the look (a place in
+    /// `schema::TEXTURES`; 0 is plain): a ground cell's terrain's. A model's
+    /// shapes have their own.
+    pub texture: u8,
+}
+
+/// The look a frame is drawn with (ADR 0037): only in an open world's scene
+/// with a `[look]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    /// The hour of the day, 0 to 24.
+    pub hour: f32,
+    /// Metres a cell: textures repeat and lamps reach in metres.
+    pub cell: f32,
 }
 
 /// What a [`Card`] shows.
@@ -137,6 +151,8 @@ pub struct RenderList {
     /// The models the instances are of: each shape list in each footprint
     /// and turn it is drawn in, once, in the order first drawn.
     pub models: Vec<Model>,
+    /// The look, or `None`: drawn as the grid builder always has.
+    pub look: Option<Look>,
 }
 
 impl RenderList {
@@ -178,7 +194,8 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
         for y in 0..g.size[1] {
             for x in 0..g.size[0] {
                 let Some(t) = g.terrain_at([x, y]) else { continue };
-                let color = if (x + y) % 2 == 0 { t.color } else { t.alt_color };
+                // The grid builder's checkerboard; a looked ground is its texture.
+                let color = if (x + y) % 2 == 0 || view.look.is_some() { t.color } else { t.alt_color };
                 instances.push(Instance {
                     entity: None,
                     part: Part::Ground,
@@ -191,6 +208,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
                     top: color,
                     layer: 0,
                     seq: 0,
+                    texture: t.texture,
                 });
             }
         }
@@ -229,6 +247,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
                 top,
                 layer,
                 seq,
+                texture: 0,
             });
         };
         if let Some(t) = &e.tile {
@@ -279,6 +298,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
         cards,
         overlay: draw::overlay(world, include_disabled),
         models,
+        look: view.look.map(|l| Look { hour: l.hour_at(world.frame), cell: l.cell }),
     }
 }
 
@@ -322,6 +342,7 @@ fn free_thing(
             top: Rgba::WHITE,
             layer: 0,
             seq,
+            texture: 0,
         });
         top = z + height;
     }

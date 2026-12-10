@@ -92,6 +92,14 @@ pub static ROWS: &[Row] = &[
     row("players", "web_download_bytes", Home::Template, Gate::Gpu, false),
     row("players", "river_town_gpu_frame_us", Home::Template, Gate::Gpu, true),
     row("players", "river_town_folder_bytes", Home::Template, Gate::Gpu, false),
+    // The open world's (ADR 0037): its reference frame on the CPU, its GPU
+    // frame and memory, and the tolerance its GPU look is held to.
+    row("time", "look_frame_ms", Home::Template, Gate::Ci, true),
+    row("players", "look_gpu_frame_us", Home::Template, Gate::Gpu, true),
+    row("players", "look_gpu_memory_bytes", Home::Template, Gate::Gpu, false),
+    row("players", "look_structure_pixels_apart", Home::Template, Gate::Gpu, false),
+    row("players", "look_far_ppm", Home::Template, Gate::Gpu, false),
+    row("players", "look_mean_milli", Home::Template, Gate::Gpu, false),
 ];
 
 /// The row `name` (`section.key`). Every name xtask uses is declared.
@@ -293,6 +301,9 @@ struct Value {
     /// False where this machine cannot measure it fairly (a software
     /// adapter's frame time): printed, not held.
     held: bool,
+    /// A measurement of one template's own (its web module): held by that
+    /// template's row only.
+    only: Option<String>,
 }
 
 impl Measured {
@@ -302,13 +313,21 @@ impl Measured {
 
     /// A second measurement held to row `name`'s limit, shown as `label`.
     pub fn add_as(&mut self, name: &str, label: &str, value: i64) {
-        self.values.push(Value { row: row_named(name), label: label.to_string(), attempts: vec![value], held: true });
+        let row = row_named(name);
+        self.values.push(Value { row, label: label.to_string(), attempts: vec![value], held: true, only: None });
+    }
+
+    /// A measurement of `template`'s own, held by its row only.
+    pub fn add_for(&mut self, template: &str, name: &str, value: i64) {
+        let row = row_named(name);
+        let only = Some(template.to_string());
+        self.values.push(Value { row, label: row.name(), attempts: vec![value], held: true, only });
     }
 
     /// A time row and its attempts, as [`timed`] made them.
     pub fn add_attempts(&mut self, name: &str, attempts: Vec<i64>) {
         let row = row_named(name);
-        self.values.push(Value { row, label: row.name(), attempts, held: true });
+        self.values.push(Value { row, label: row.name(), attempts, held: true, only: None });
     }
 
     /// The rows `gate` measures that are not here: a row declared and never
@@ -320,7 +339,7 @@ impl Measured {
     /// A measurement printed beside its limits and not held to them.
     pub fn add_printed(&mut self, name: &str, value: i64) {
         let row = row_named(name);
-        self.values.push(Value { row, label: row.name(), attempts: vec![value], held: false });
+        self.values.push(Value { row, label: row.name(), attempts: vec![value], held: false, only: None });
     }
 }
 
@@ -354,9 +373,10 @@ pub fn report(b: &Budgets, m: &Measured) -> Vec<Line> {
     let mut whos: Vec<Option<&str>> = vec![None];
     whos.extend(b.templates().map(Some));
     for who in whos {
-        for Value { row: r, label, attempts, held } in &m.values {
+        for Value { row: r, label, attempts, held, only } in &m.values {
             let measured = attempts.iter().copied().min().unwrap_or(0);
-            for (holder, limit) in b.holders(r).into_iter().filter(|(h, _)| *h == who) {
+            let mine = |h: &Option<&str>| only.as_deref().is_none_or(|t| *h == Some(t));
+            for (holder, limit) in b.holders(r).into_iter().filter(|(h, _)| *h == who && mine(h)) {
                 let status = if !held {
                     Status::Printed
                 } else if limit == 0 && !r.zero_holds {
@@ -378,8 +398,9 @@ pub fn report(b: &Budgets, m: &Measured) -> Vec<Line> {
         }
     }
     // A template's measurement that no template holds is shown, not judged.
-    for Value { row: r, label, attempts, .. } in &m.values {
-        if r.home == Home::Template && b.holders(r).is_empty() {
+    for Value { row: r, label, attempts, only, .. } in &m.values {
+        let held_by = |h: &Option<&str>| only.as_deref().is_none_or(|t| *h == Some(t));
+        if r.home == Home::Template && !b.holders(r).iter().any(|(h, _)| held_by(h)) {
             let measured = attempts.iter().copied().min().unwrap_or(0);
             lines.push(Line {
                 who: "-".into(),
@@ -493,7 +514,7 @@ mod tests {
     #[test]
     fn the_repositorys_budgets_read_and_agree_with_its_templates() {
         let b = budgets(REAL, 1).unwrap();
-        assert_eq!(b.templates().collect::<Vec<_>>(), ["grid-builder"]);
+        assert_eq!(b.templates().collect::<Vec<_>>(), ["grid-builder", "open-world"]);
         assert_eq!(b.engine("cli.binary_bytes"), 3_000_000);
         assert_eq!(b.tightest("time.sim_step_us"), Some(2_000));
         assert_eq!(b.tightest("tablet.startup_ms"), None, "0 is not enforced yet");
@@ -518,8 +539,12 @@ mod tests {
              smoke_chain_ms = 9_000\n"
         );
         let b = budgets(&text, 1).unwrap();
-        let both = [template("grid-builder", "grid-builder"), template("tiny-test", "tiny-test")];
-        assert!(b.check_templates(&both).is_empty());
+        let both = [
+            template("grid-builder", "grid-builder"),
+            template("open-world", "open-world"),
+            template("tiny-test", "tiny-test"),
+        ];
+        assert!(b.check_templates(&both).is_empty(), "{:#?}", b.check_templates(&both));
 
         // At the grid builder's limits: it passes; the second template is over
         // on its two smaller rows; its larger one and its missing ones are not.
@@ -542,15 +567,35 @@ mod tests {
         assert_eq!(lines.len(), 3, "the engine's row once, the smoke chain once per template that holds it");
     }
 
+    /// Each template's web module is its own (ADR 0037): measured for one
+    /// template, held by that template's row and no other's.
+    #[test]
+    fn a_templates_own_measurement_is_held_by_its_row_only() {
+        let b = budgets(REAL, 1).unwrap();
+        let mut m = Measured::default();
+        m.add_for("grid-builder", "web.wasm_bytes", 790_000);
+        m.add_for("open-world", "web.wasm_bytes", 900_000);
+        let lines = report(&b, &m);
+        let seen: Vec<(&str, i64, i64)> = lines.iter().map(|l| (l.who.as_str(), l.measured, l.limit)).collect();
+        assert_eq!(seen, [("grid-builder", 790_000, 800_000), ("open-world", 900_000, 1_000_000)]);
+        assert!(over(&lines).is_empty());
+        let mut m = Measured::default();
+        m.add_for("grid-builder", "web.wasm_bytes", 900_000);
+        assert_eq!(over(&report(&b, &m)), ["grid-builder web.wasm_bytes"]);
+    }
+
     #[test]
     fn templates_and_tables_must_agree() {
         let text = format!("{REAL}\n[template.orphan.web]\nwasm_bytes = 1\n");
         let b = budgets(&text, 1).unwrap();
-        let problems = b.check_templates(&[template("grid-builder", "grid-builder"), template("lost", "nowhere")]);
+        let open = template("open-world", "open-world");
+        let problems =
+            b.check_templates(&[template("grid-builder", "grid-builder"), open.clone(), template("lost", "nowhere")]);
         assert_eq!(problems.len(), 2, "{problems:#?}");
         assert!(problems[0].contains("templates/lost/template.toml") && problems[0].contains("[template.nowhere]"));
         assert!(problems[1].contains("[template.orphan] is named by no template"));
-        let twice = b.check_templates(&[template("grid-builder", "grid-builder"), template("copy", "grid-builder")]);
+        let twice =
+            b.check_templates(&[template("grid-builder", "grid-builder"), open, template("copy", "grid-builder")]);
         assert!(twice.iter().any(|p| p.contains("named by grid-builder and copy")), "{twice:#?}");
     }
 

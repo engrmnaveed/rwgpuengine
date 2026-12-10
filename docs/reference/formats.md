@@ -27,6 +27,7 @@ Project identity.
 | `name` | string | **required** | Project name. |
 | `engine` | string | — | rwgpu version the project targets, e.g. "0.1". `check` warns (W0205) if the running rwgpu differs. |
 | `main_scene` | path | `"scenes/main.toml"` | Scene used when a command is given no scene. |
+| `template` | grid-builder \| open-world | `"grid-builder"` | The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog. |
 
 ### `[display]`
 
@@ -70,6 +71,7 @@ A level: ground, entities and the connections between their signals.
 |---|---|---|---|
 | `scene` | table: scene.scene | — | Scene metadata. |
 | `camera` | table: scene.camera | — | What part of the world is on screen. |
+| `look` | table: look | — | The open world's look (ADR 0037): the time of day, and whether it rained. Only in an `open-world` project. |
 | `ground` | table: scene.ground | — | A rectangle of floor cells; also the bounds movers stay inside. |
 | `terrain` | [[terrain]] | — | Kinds of ground used by `[ground] map`, one `[[terrain]]` table each (grass, water, ...). |
 | `entity` | [[entity]] | — | Things in the world, one `[[entity]]` table each. |
@@ -109,6 +111,7 @@ Floor cells from [0, 0] to [size_x - 1, size_y - 1], drawn as a checkerboard. Gi
 | `map` | ["...", ...] | — | Rows of terrain characters, all the same length: row y, character x is cell [x, y]. Every character must be declared by a `[[terrain]]` `char`. |
 | `color` | color | `"#6fa86a"` | Floor color (without `map`). |
 | `alt_color` | color | — | Color of every other cell. Default: `color`, slightly darker. |
+| `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule the floor's color tints (without `map`), in an open world's look (`[look]`). |
 
 ### `[[terrain]]`
 
@@ -121,6 +124,7 @@ A kind of ground for `[ground] map`: its character, look, and whether things can
 | `color` | color | `"#6fa86a"` | Cell color. |
 | `alt_color` | color | — | Color of every other cell (checkerboard). Default: `color`, slightly darker. |
 | `build` | bool | `true` | Spawned entities can be placed on it. false for water, rock, roads you must keep clear (a prefab's `place` can still list it `on`). |
+| `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule its color tints, in an open world's look (`[look]`): `asphalt` for a road, `pavers` for a pavement, `grass`. |
 
 ### `entity`
 
@@ -296,6 +300,8 @@ One solid of an entity's shape list: a `kind` that fills the box from `at` to `a
 | `part` | name | — | The `[[part]]` it belongs to: it turns with that part in a pose. Without one it is the body's. |
 | `paint` | integer 0–31 | — | Take its color from each copy's palette: the color in this place of the list (0 is the first). The model needs `palettes`. |
 | `glass` | bool | `false` | Its material is glass. Drawn as its color until the look's piece. |
+| `texture` | plain \| brick \| plaster \| concrete \| asphalt \| windows \| tiles \| bark \| leaves \| metal \| grass \| pavers \| planks \| shopfront \| stripes \| dirt | — | The texture made by rule its color tints, in an open world's look (`[look]`): `brick`, `windows`, `asphalt`, ... Elsewhere it is drawn as its color. |
+| `glow` | number 0–50 | `0` | How brightly it shines at night in an open world's look: a lamp's glass, a lit sign. It also lights what is around it at night, from the middle of its box, as far as 1.2 metres a step of glow (a lamp's glass of 14 reaches 17 m). |
 
 ### `sprite`
 
@@ -599,6 +605,16 @@ does not change; nothing animates them yet). `glass = true` marks a material as 
 color. `examples/model_catalog` in the engine's repository has a car, a house, a tree, a lamp and a person
 written this way.
 
+**The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
+"open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early
+afternoon, 22 night) and `minutes_per_second` (how fast the day runs; 60 makes an hour a second). The
+picture is then drawn with textures made by rule, the sun and its shadows, a sky, fog, and at night lamps
+and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixteen (`windows`, `shopfront`,
+`asphalt`, `pavers`, `tiles`, ...; `rwgpu explain shape` lists them) and its `color` tints it; `glow = 14` on
+a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow; `glass = true` shows
+the sky. The look is only the picture: the world, its state and its playtests do not depend on it, and a
+`[[shot]]` pins the picture the look gives at that frame's hour.
+
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of
 the cells it covers, and the footprint turns with it: `footprint = [2, 3]` covers 3 cells along x and 2 along
@@ -757,7 +773,7 @@ What the template is for, what it uses, what it is held to and what proves it. T
 | `name` | name | **required** | The template's name: its folder's name, as `rwgpu new --template` takes it. |
 | `kind` | string | **required** | The kind of game, in a few words. |
 | `about` | string | — | What games it is for and how they look, in a sentence or two. |
-| `parts` | [grid \| shapes \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
+| `parts` | [grid \| shapes \| free-places \| look \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
 | `budgets` | name | **required** | Its table in the engine's budgets.toml, [template.NAME]. |
 | `reference_game` | string | **required** | The example of the engine's repository that proves it. |
 

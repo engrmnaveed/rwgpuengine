@@ -18,7 +18,7 @@ use rwgpuengine_data::Vfs;
 use rwgpuengine_render::{project, render};
 use rwgpuengine_runtime::{Session, SessionConfig};
 
-use crate::{Args, compare, write_pictures};
+use crate::{Args, compare, look_compare, write_pictures};
 
 /// Compare every picture listed in `dir/frames.txt`. Prints a line per
 /// picture; returns (pictures, the most pixels apart in one, all green).
@@ -55,23 +55,31 @@ pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), 
             ));
         }
         let outcome = compare(&seen, &reference, &got);
-        let good = outcome.inside == 0 && outcome.differing <= a.max_pixels;
-        println!(
-            "{} {:<46} frame {:>4}  {:>3} apart, {} not on an edge",
-            if good { "ok  " } else { "FAIL" },
-            label,
-            frame,
-            outcome.differing,
-            outcome.inside
-        );
+        // A frame with a look is held by the template's tolerance (ADR 0037).
+        let look = (!reference.faces.is_empty()).then(|| look_compare(&reference, &got));
+        let good = match &look {
+            Some(l) => l.ok(&a.look),
+            None => outcome.inside == 0 && outcome.differing <= a.max_pixels,
+        };
+        let apart = match &look {
+            Some(l) => l.line(),
+            None => format!("{:>3} apart, {} not on an edge", outcome.differing, outcome.inside),
+        };
+        println!("{} {:<46} frame {:>4}  {apart}", if good { "ok  " } else { "FAIL" }, label, frame);
         if !good || a.pictures {
-            for l in &outcome.first {
+            let (first, mask) = match &look {
+                Some(l) => (l.first.clone(), l.mask.clone()),
+                None => (outcome.first.clone(), outcome.mask.clone()),
+            };
+            for l in &first {
                 println!("       {l}");
             }
-            write_pictures(&a.out, &format!("web_{label}"), &reference, &got, &outcome.mask)?;
+            write_pictures(&a.out, &format!("web_{label}"), &reference, &got, &mask)?;
         }
         count += 1;
-        worst = worst.max(outcome.differing);
+        if look.is_none() {
+            worst = worst.max(outcome.differing);
+        }
         ok &= good;
     }
     if count == 0 {

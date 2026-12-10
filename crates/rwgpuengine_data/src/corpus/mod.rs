@@ -51,6 +51,7 @@ mod free;
 mod generated;
 mod inputs;
 mod limits;
+mod look;
 mod models;
 mod pins;
 mod place;
@@ -63,6 +64,7 @@ use free::*;
 use generated::*;
 use inputs::*;
 use limits::*;
+use look::*;
 use models::*;
 use pins::*;
 use place::*;
@@ -171,7 +173,7 @@ fn record_hash(record: &str) -> String {
 
 fn examples() -> Vec<Case> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "car_yard"]
+    ["coin_vault", "iso_garden", "tiny_town", "river_town", "tiny_town_stroll", "model_catalog", "car_yard", "street"]
         .iter()
         .map(|name| {
             let vfs = Vfs::from_dir(&root.join(name)).unwrap_or_else(|e| panic!("examples/{name}: {e}"));
@@ -228,6 +230,7 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(model_cases());
     v.extend(place_cases());
     v.extend(free_cases());
+    v.extend(look_cases());
     v.extend(body_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());

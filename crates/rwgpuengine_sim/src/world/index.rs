@@ -420,6 +420,7 @@ impl Index {
     /// (both included) and stops a body, a blocker on cells (solid, pushable or
     /// an actor) or another body, except `except`; each once, in id order,
     /// into `out`. The caller measures each (ADR 0038).
+    #[cfg(feature = "physics")]
     pub fn obstacles(&self, lo: [i32; 2], hi: [i32; 2], except: EntityId, out: &mut Vec<EntityId>) {
         out.clear();
         for y in lo[1]..=hi[1] {

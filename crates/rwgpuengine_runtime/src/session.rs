@@ -159,6 +159,25 @@ impl Session {
             return Err(diags);
         };
         diags.extend(std::mem::take(&mut loader.diags));
+        let outside = rwgpuengine_data::in_template(vfs, &project, &scene);
+        if !outside.is_empty() {
+            diags.extend(outside);
+            return Err(diags);
+        }
+        // A program built without the open world's parts (the grid builder's
+        // web module) does not play an open world: it would draw it without
+        // the look and leave its bodies still.
+        #[cfg(not(all(feature = "look", feature = "physics")))]
+        if project.open_world() {
+            diags.push(
+                Diagnostic::new(
+                    &codes::UNKNOWN_TEMPLATE,
+                    "this program was built without the open-world template's parts (the look, the physics)",
+                )
+                .hint("an open world plays in `rwgpu`, the players, or the open world's web module, rwgpuengine_web_open_world.wasm"),
+            );
+            return Err(diags);
+        }
         // The game's code: the systems the scene names, and what they spawn.
         let found = attach_game(&mut loader, &mut scene, &mut game, vfs);
         let failed = found.iter().any(Diagnostic::is_error);
