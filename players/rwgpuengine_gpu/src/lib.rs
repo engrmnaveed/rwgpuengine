@@ -262,14 +262,12 @@ struct Target {
 }
 
 struct AoTargets {
-    along: wgpu::TextureView,
     raw: wgpu::TextureView,
     blur: wgpu::TextureView,
     bytes: u64,
 }
 
-struct BloomTargets {
-    hdr: wgpu::TextureView,
+struct BloomPyramid {
     down: [wgpu::TextureView; 5],
     up: [wgpu::TextureView; 4],
     bytes: u64,
@@ -279,13 +277,27 @@ struct LookTarget {
     planes: wgpu::TextureView,
     materials: wgpu::TextureView,
     base_bytes: u64,
+    /// Shared view-axis distance (`R32Float`, allocated when AO or SSR is active).
+    along: Option<(wgpu::TextureView, u64)>,
     ao: Option<AoTargets>,
-    bloom: Option<BloomTargets>,
+    /// Exposed linear HDR target (`Rgba16Float`, allocated when bloom or SSR is active).
+    hdr_a: Option<(wgpu::TextureView, u64)>,
+    /// Post-SSR HDR target (`Rgba16Float`, allocated only when both SSR and bloom are active).
+    hdr_b: Option<(wgpu::TextureView, u64)>,
+    /// Half-res SSR target (`Rgba16Float`, allocated only when half-res SSR is active).
+    ssr_half: Option<(wgpu::TextureView, u64)>,
+    bloom: Option<BloomPyramid>,
 }
 
 impl LookTarget {
     fn memory_bytes(&self) -> u64 {
-        self.base_bytes + self.ao.as_ref().map_or(0, |a| a.bytes) + self.bloom.as_ref().map_or(0, |b| b.bytes)
+        self.base_bytes
+            + self.along.as_ref().map_or(0, |(_, b)| *b)
+            + self.ao.as_ref().map_or(0, |a| a.bytes)
+            + self.hdr_a.as_ref().map_or(0, |(_, b)| *b)
+            + self.hdr_b.as_ref().map_or(0, |(_, b)| *b)
+            + self.ssr_half.as_ref().map_or(0, |(_, b)| *b)
+            + self.bloom.as_ref().map_or(0, |b| b.bytes)
     }
 }
 
@@ -305,29 +317,57 @@ fn tex_2d(device: &wgpu::Device, width: u32, height: u32, format: wgpu::TextureF
 }
 
 impl Target {
-    /// The look's first pass's textures (plus optional AO and bloom targets) at the frame's size.
-    fn look(&mut self, device: &wgpu::Device, need_ao: bool, need_bloom: bool) -> &LookTarget {
+    /// The look's first pass's textures (plus lazily allocated AO, SSR and bloom targets)
+    /// at the frame's size.
+    fn look(
+        &mut self,
+        device: &wgpu::Device,
+        need_ao: bool,
+        need_bloom: bool,
+        need_reflect: bool,
+        reflect_half: bool,
+    ) -> &LookTarget {
         let (w, h) = (self.width.max(1), self.height.max(1));
+        let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
         let t = self.look.get_or_insert_with(|| LookTarget {
             planes: tex_2d(device, w, h, PLANE),
             materials: tex_2d(device, w, h, MATERIAL),
             base_bytes: u64::from(w) * u64::from(h) * (16 + 8),
+            along: None,
             ao: None,
+            hdr_a: None,
+            hdr_b: None,
+            ssr_half: None,
             bloom: None,
         });
+        if need_ao || need_reflect {
+            t.along.get_or_insert_with(|| (tex_2d(device, w, h, look::ALONG), u64::from(w) * u64::from(h) * 4));
+        } else {
+            t.along = None;
+        }
         if need_ao {
-            t.ao.get_or_insert_with(|| {
-                let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
-                let bytes = u64::from(w) * u64::from(h) * 4 + u64::from(hw) * u64::from(hh) * 2;
-                AoTargets {
-                    along: tex_2d(device, w, h, look::ALONG),
-                    raw: tex_2d(device, hw, hh, look::AO_FMT),
-                    blur: tex_2d(device, hw, hh, look::AO_FMT),
-                    bytes,
-                }
+            t.ao.get_or_insert_with(|| AoTargets {
+                raw: tex_2d(device, hw, hh, look::AO_FMT),
+                blur: tex_2d(device, hw, hh, look::AO_FMT),
+                bytes: u64::from(hw) * u64::from(hh) * 2,
             });
         } else {
             t.ao = None;
+        }
+        if need_bloom || need_reflect {
+            t.hdr_a.get_or_insert_with(|| (tex_2d(device, w, h, look::HDR), u64::from(w) * u64::from(h) * 8));
+        } else {
+            t.hdr_a = None;
+        }
+        if need_reflect && need_bloom {
+            t.hdr_b.get_or_insert_with(|| (tex_2d(device, w, h, look::HDR), u64::from(w) * u64::from(h) * 8));
+        } else {
+            t.hdr_b = None;
+        }
+        if need_reflect && reflect_half {
+            t.ssr_half.get_or_insert_with(|| (tex_2d(device, hw, hh, look::HDR), u64::from(hw) * u64::from(hh) * 8));
+        } else {
+            t.ssr_half = None;
         }
         if need_bloom {
             t.bloom.get_or_insert_with(|| {
@@ -342,8 +382,7 @@ impl Target {
                 let up = std::array::from_fn(|k| tex_2d(device, dims[k].0, dims[k].1, look::HDR));
                 let down_px: u64 = dims.iter().map(|(dw, dh)| u64::from(*dw) * u64::from(*dh)).sum();
                 let up_px: u64 = dims[..4].iter().map(|(dw, dh)| u64::from(*dw) * u64::from(*dh)).sum();
-                let bytes = (u64::from(w) * u64::from(h) + down_px + up_px) * 8;
-                BloomTargets { hdr: tex_2d(device, w, h, look::HDR), down, up, bytes }
+                BloomPyramid { down, up, bytes: (down_px + up_px) * 8 }
             });
         } else {
             t.bloom = None;
@@ -885,7 +924,13 @@ impl Renderer {
         let looked = pack::look(list, &view, origin, &meshes.baked);
         if let Some(pack) = &looked {
             self.look.get_or_insert_with(|| look::Gpu::new(device, queue)).write(device, queue, pack);
-            self.target.as_mut().expect("made above").look(device, pack.ao, pack.bloom);
+            self.target.as_mut().expect("made above").look(
+                device,
+                pack.ao,
+                pack.bloom,
+                pack.reflect,
+                pack.reflect_half,
+            );
         }
 
         // Streamed district chunks: drop out-of-range buffers, upload only unseen ids.
@@ -1151,19 +1196,18 @@ impl Renderer {
             }
             stats.passes += 1;
             drop(pass);
-            // The look's pass (with optional half-size AO and 5-level bloom): every
-            // pixel lit from what the first pass left.
+            // The look's pass (with optional half-size AO, SSR reflections and
+            // 5-level bloom): every pixel lit from what the first pass left.
             if let (Some(t), Some(gpu)) = (g, look_gpu) {
                 copy_to_prev(&mut encoder);
                 let prev = target.prev.create_view(&Default::default());
-                let post = |encoder: &mut wgpu::CommandEncoder,
-                            stats: &mut Stats,
-                            label: &str,
-                            pipe: &wgpu::RenderPipeline,
-                            dst: &wgpu::TextureView,
-                            a: &wgpu::TextureView,
-                            b: &wgpu::TextureView| {
-                    let bind = gpu.bind_post(device, a, b, &t.materials, &prev);
+                let full_pass = |encoder: &mut wgpu::CommandEncoder,
+                                 stats: &mut Stats,
+                                 label: &str,
+                                 pipe: &wgpu::RenderPipeline,
+                                 dst: &wgpu::TextureView,
+                                 g1: &wgpu::BindGroup,
+                                 g2: Option<&wgpu::BindGroup>| {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some(label),
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1182,73 +1226,110 @@ impl Renderer {
                     });
                     pass.set_pipeline(pipe);
                     pass.set_bind_group(0, &gpu.bind0, &[]);
-                    pass.set_bind_group(1, &gpu.empty_bind, &[]);
-                    pass.set_bind_group(2, &bind, &[]);
+                    pass.set_bind_group(1, g1, &[]);
+                    if let Some(b2) = g2 {
+                        pass.set_bind_group(2, b2, &[]);
+                    }
                     pass.draw(0..3, 0..1);
                     stats.draws += 1;
                     stats.passes += 1;
                 };
-                if gpu.ao
-                    && let Some(ao) = &t.ao
-                {
-                    post(&mut encoder, &mut stats, "look_along", &gpu.along, &ao.along, &t.planes, &gpu.ao_one);
-                    post(&mut encoder, &mut stats, "look_ao", &gpu.ao_pass, &ao.raw, &t.planes, &ao.along);
-                    post(&mut encoder, &mut stats, "look_ao_blur", &gpu.ao_blur, &ao.blur, &ao.raw, &ao.along);
+                let post = |encoder: &mut wgpu::CommandEncoder,
+                            stats: &mut Stats,
+                            label: &str,
+                            pipe: &wgpu::RenderPipeline,
+                            dst: &wgpu::TextureView,
+                            a: &wgpu::TextureView,
+                            b: &wgpu::TextureView| {
+                    let bind = gpu.bind_post(device, a, b, &t.materials, &prev);
+                    full_pass(encoder, stats, label, pipe, dst, &gpu.empty_bind, Some(&bind));
+                };
+                if let Some((along_view, _)) = &t.along {
+                    post(&mut encoder, &mut stats, "look_along", &gpu.along, along_view, &t.planes, &gpu.ao_one);
+                    if gpu.ao
+                        && let Some(ao) = &t.ao
+                    {
+                        post(&mut encoder, &mut stats, "look_ao", &gpu.ao_pass, &ao.raw, &t.planes, along_view);
+                        post(&mut encoder, &mut stats, "look_ao_blur", &gpu.ao_blur, &ao.blur, &ao.raw, along_view);
+                    }
                 }
                 let ao_view = t.ao.as_ref().filter(|_| gpu.ao).map(|a| &a.blur);
                 let bind1 = gpu.bind1(device, &prev, &t.planes, &t.materials, ao_view);
-                if gpu.bloom
-                    && let Some(bl) = &t.bloom
-                {
+                if let Some((hdr_a, _)) = &t.hdr_a {
+                    full_pass(&mut encoder, &mut stats, "look_hdr", &gpu.pass_hdr, hdr_a, &bind1, None);
+                    let run_bloom = |encoder: &mut wgpu::CommandEncoder,
+                                     stats: &mut Stats,
+                                     src: &wgpu::TextureView,
+                                     bl: &BloomPyramid| {
+                        post(encoder, stats, "look_down_0", &gpu.down_first, &bl.down[0], src, &gpu.ao_one);
+                        for k in 1..5 {
+                            post(encoder, stats, "look_down", &gpu.down, &bl.down[k], &bl.down[k - 1], &gpu.ao_one);
+                        }
+                        for k in (0..4).rev() {
+                            let lower = if k == 3 { &bl.down[4] } else { &bl.up[k + 1] };
+                            post(encoder, stats, "look_up", &gpu.up, &bl.up[k], &bl.down[k], lower);
+                        }
+                        post(encoder, stats, "look_final", &gpu.final_pass, &target.color_view, src, &bl.up[0]);
+                    };
+                    if gpu.reflect
+                        && let Some((along_view, _)) = &t.along
                     {
-                        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                            label: Some("look_hdr"),
-                            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &bl.hdr,
-                                depth_slice: None,
-                                resolve_target: None,
-                                ops: wgpu::Operations {
-                                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                                    store: wgpu::StoreOp::Store,
-                                },
-                            })],
-                            depth_stencil_attachment: None,
-                            timestamp_writes: None,
-                            occlusion_query_set: None,
-                            multiview_mask: None,
-                        });
-                        pass.set_pipeline(&gpu.pass_hdr);
-                        pass.set_bind_group(0, &gpu.bind0, &[]);
-                        pass.set_bind_group(1, &bind1, &[]);
-                        pass.draw(0..3, 0..1);
-                        stats.draws += 1;
-                        stats.passes += 1;
+                        let ssr_bind = gpu.bind_post(device, hdr_a, along_view, &t.materials, &prev);
+                        if gpu.reflect_half
+                            && let Some((ssr_half, _)) = &t.ssr_half
+                        {
+                            full_pass(
+                                &mut encoder,
+                                &mut stats,
+                                "look_ssr_half",
+                                &gpu.ssr_half,
+                                ssr_half,
+                                &bind1,
+                                Some(&ssr_bind),
+                            );
+                            if gpu.bloom
+                                && let (Some((hdr_b, _)), Some(bl)) = (&t.hdr_b, &t.bloom)
+                            {
+                                post(
+                                    &mut encoder,
+                                    &mut stats,
+                                    "look_ssr_compose",
+                                    &gpu.ssr_compose,
+                                    hdr_b,
+                                    hdr_a,
+                                    ssr_half,
+                                );
+                                run_bloom(&mut encoder, &mut stats, hdr_b, bl);
+                            } else {
+                                post(
+                                    &mut encoder,
+                                    &mut stats,
+                                    "look_ssr_compose_final",
+                                    &gpu.ssr_compose_final,
+                                    &target.color_view,
+                                    hdr_a,
+                                    ssr_half,
+                                );
+                            }
+                        } else if gpu.bloom
+                            && let (Some((hdr_b, _)), Some(bl)) = (&t.hdr_b, &t.bloom)
+                        {
+                            full_pass(&mut encoder, &mut stats, "look_ssr", &gpu.ssr, hdr_b, &bind1, Some(&ssr_bind));
+                            run_bloom(&mut encoder, &mut stats, hdr_b, bl);
+                        } else {
+                            full_pass(
+                                &mut encoder,
+                                &mut stats,
+                                "look_ssr_final",
+                                &gpu.ssr_final,
+                                &target.color_view,
+                                &bind1,
+                                Some(&ssr_bind),
+                            );
+                        }
+                    } else if let Some(bl) = &t.bloom {
+                        run_bloom(&mut encoder, &mut stats, hdr_a, bl);
                     }
-                    post(&mut encoder, &mut stats, "look_down_0", &gpu.down_first, &bl.down[0], &bl.hdr, &gpu.ao_one);
-                    for k in 1..5 {
-                        post(
-                            &mut encoder,
-                            &mut stats,
-                            "look_down",
-                            &gpu.down,
-                            &bl.down[k],
-                            &bl.down[k - 1],
-                            &gpu.ao_one,
-                        );
-                    }
-                    for k in (0..4).rev() {
-                        let lower = if k == 3 { &bl.down[4] } else { &bl.up[k + 1] };
-                        post(&mut encoder, &mut stats, "look_up", &gpu.up, &bl.up[k], &bl.down[k], lower);
-                    }
-                    post(
-                        &mut encoder,
-                        &mut stats,
-                        "look_final",
-                        &gpu.final_pass,
-                        &target.color_view,
-                        &bl.hdr,
-                        &bl.up[0],
-                    );
                 } else {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some("look"),

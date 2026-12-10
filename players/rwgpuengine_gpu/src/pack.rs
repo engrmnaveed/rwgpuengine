@@ -449,6 +449,8 @@ pub(crate) struct LookPack {
     pub shadow: Option<[[f32; 4]; 3]>,
     pub ao: bool,
     pub bloom: bool,
+    pub reflect: bool,
+    pub reflect_half: bool,
 }
 
 pub(crate) fn look(
@@ -505,12 +507,16 @@ pub(crate) fn look(
     let lamps = lamps(list, baked);
     let grid = LampGrid::build(&lamps, look.cell);
     f32s(&mut u, &[grid.origin[0], grid.origin[1], grid.square, 0.0]);
-    let flags: u32 = u32::from(look.ao) | (u32::from(look.curve == LookCurve::Reinhard) << 1);
+    let flags: u32 = u32::from(look.ao)
+        | (u32::from(look.curve == LookCurve::Reinhard) << 1)
+        | (u32::from(look.reflect) << 2)
+        | (u32::from(look.light) << 3)
+        | (u32::from(look.reflect_half) << 4);
     for v in [grid.nx, grid.ny, lamps.len() as u32, flags] {
         u.extend_from_slice(&v.to_le_bytes());
     }
     let px = px_angle(view.proj.rows(), list.view.width, list.view.height, eye);
-    f32s(&mut u, &[look.clouds, look.bloom, px, 0.0]);
+    f32s(&mut u, &[look.clouds, look.bloom, px, look.wet]);
     debug_assert_eq!(u.len(), LOOK_BYTES);
     let mut lamp_bytes = Vec::with_capacity(lamps.len() * 32);
     for lamp in &lamps {
@@ -523,7 +529,17 @@ pub(crate) fn look(
         squares.extend_from_slice(&len.to_le_bytes());
     }
     let index = grid.index.iter().flat_map(|i| i.to_le_bytes()).collect();
-    Some(LookPack { uniform: u, lamps: lamp_bytes, squares, index, shadow: rows, ao: look.ao, bloom: look.bloom > 0.0 })
+    Some(LookPack {
+        uniform: u,
+        lamps: lamp_bytes,
+        squares,
+        index,
+        shadow: rows,
+        ao: look.ao,
+        bloom: look.bloom > 0.0,
+        reflect: look.reflect,
+        reflect_half: look.reflect_half,
+    })
 }
 
 /// The 40 pixels of each glyph as bits: bit `row * 5 + col`.

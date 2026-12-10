@@ -32,9 +32,9 @@ struct Look {
     shadow_k: vec4<f32>,
     // The lamps' grid: its corner (x, y), the side of a square; squares across, down, lamps, flags.
     grid: vec4<f32>,
-    // x: nx, y: ny, z: lamp count, w: flags (bit 0 = ao, bit 1 = reinhard curve)
+    // x: nx, y: ny, z: lamp count, w: flags (bit 0 = ao, bit 1 = reinhard, bit 2 = reflect, bit 3 = light, bit 4 = reflect_half)
     grid_n: vec4<u32>,
-    // Part-2 parameters: x = clouds, y = bloom, z = px_angle, w = reserved
+    // Part-2/3 parameters: x = clouds, y = bloom, z = px_angle, w = wet
     part2: vec4<f32>,
 }
 
@@ -324,9 +324,45 @@ fn reflected(r: vec3<f32>) -> vec3<f32> {
 }
 
 fn haze(v: vec3<f32>) -> vec3<f32> {
+    if (L.grid_n.w & 8u) == 0u {
+        return L.horizon.xyz;
+    }
     let toward = max(-dot(v, L.sun_dir.xyz), 0.0);
     let t2 = toward * toward;
     return L.horizon.xyz + L.sun.xyz * (0.06 * t2 * t2 * (1.0 - L.sky.w));
+}
+
+fn hash_u32(x: u32, y: u32, seed: u32) -> u32 {
+    var h = (x * 0x9E3779B1u) ^ (y * 0x85EBCA77u) ^ (seed * 0xC2B2AE3Du);
+    h = h ^ (h >> 15u);
+    h = h * 0x2C1B3C6Du;
+    h = h ^ (h >> 12u);
+    h = h * 0x297A2D39u;
+    return h ^ (h >> 15u);
+}
+
+fn noise2(fx: f32, fy: f32, seed: u32) -> f32 {
+    let ix = floor(fx);
+    let iy = floor(fy);
+    let tx = fx - ix;
+    let ty = fy - iy;
+    let sx = tx * tx * (3.0 - 2.0 * tx);
+    let sy = ty * ty * (3.0 - 2.0 * ty);
+    let a0 = u32(i32(ix));
+    let a1 = u32(i32(ix + 1.0));
+    let b0 = u32(i32(iy));
+    let b1 = u32(i32(iy + 1.0));
+    let h00 = f32(hash_u32(a0, b0, seed) & 1023u) / 1023.0;
+    let h10 = f32(hash_u32(a1, b0, seed) & 1023u) / 1023.0;
+    let h01 = f32(hash_u32(a0, b1, seed) & 1023u) / 1023.0;
+    let h11 = f32(hash_u32(a1, b1, seed) & 1023u) / 1023.0;
+    let top = h00 + (h10 - h00) * sx;
+    let bot = h01 + (h11 - h01) * sx;
+    return top + (bot - top) * sy;
+}
+
+fn puddles(x_m: f32, y_m: f32) -> f32 {
+    return noise2(x_m / 2.5, y_m / 2.5, 733u);
 }
 
 // The lamps that may reach a point (`LampGrid::at`): (first, count) in `lamp_index`.
@@ -346,8 +382,9 @@ struct Face {
     glass: bool,
 }
 
-// `look::shade`: one point of a face to linear light, before the exposure.
-fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, ao: f32) -> vec3<f32> {
+// `look::shade_kr`: one point of a face to linear light (`.rgb`) and deferred
+// reflection weight (`.a`, nonzero only when `reflect` is enabled).
+fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, ao: f32) -> vec4<f32> {
     let n = face.n;
     let night = L.sky.w;
     let tint = face.color.rgb;
@@ -359,7 +396,17 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, a
     }
     let dim = 1.0 - shine * (1.0 - night) * 0.8;
     let base = texel.rgb * (tint + (vec3<f32>(1.0) - tint) * own) * dim;
-    let albedo = base * base;
+    var albedo = base * base;
+    let pos_m = pos * L.origin.w;
+    var wet = 0.0;
+    if L.part2.w > 0.0 && n.z > 0.9 && pos_m.z < 0.4 {
+        wet = L.part2.w;
+    }
+    var pud = 0.0;
+    if wet > 0.0 {
+        pud = ease(0.5, 0.7, puddles(pos_m.x, pos_m.y));
+        albedo = albedo * (1.0 - 0.5 * wet);
+    }
     var v = L.toward.xyz;
     var dist = 0.0;
     if L.eye.w == 1.0 {
@@ -371,12 +418,17 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, a
     let sun_dir = L.sun_dir.xyz;
     let ndl = max(dot(n, sun_dir), 0.0);
     var amb = lerp3(L.ground.xyz, L.sky.xyz, n.z * 0.5 + 0.5) * ao;
-    let bounce = 0.28 * max(sun_dir.z, 0.0) * (0.5 - 0.5 * n.z) * (1.0 - night);
-    amb = amb + L.sun.xyz * (bounce * ao);
-    amb = amb * (1.0 + 0.25 * (1.0 - lit) * (1.0 - night));
+    if (L.grid_n.w & 8u) != 0u {
+        let bounce = 0.28 * max(sun_dir.z, 0.0) * (0.5 - 0.5 * n.z) * (1.0 - night);
+        amb = amb + L.sun.xyz * (bounce * ao);
+        amb = amb * (1.0 + 0.25 * (1.0 - lit) * (1.0 - night));
+    }
     var rough = ROUGH;
     if face.glass {
         rough = GLASS_ROUGH;
+    }
+    if wet > 0.0 {
+        rough = max(rough * (1.0 - wet * (0.6 + 0.4 * pud)), 0.04);
     }
     let half = unit(sun_dir + v);
     let s = max(dot(n, half), 0.0);
@@ -397,14 +449,21 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, a
     let fres = 0.04 + 0.96 * vh2 * vh2 * vh;
     let spec = (e + 2.0) / 8.0 * sp * fres * ndl * lit;
     var c = albedo * (L.sun.xyz * ndl * lit + amb) + L.sun.xyz * spec;
-    if glassy > 0.0 {
+    var kr = 0.0;
+    if glassy > 0.0 || wet > 0.0 {
         let nv = dot(n, v);
         let r = n * (2.0 * nv) + v * -1.0;
         let cv = max(1.0 - max(nv, 0.0), 0.0);
         let cv2 = cv * cv;
         let frg = 0.04 + 0.96 * cv2 * cv2 * cv;
-        let k = glassy * (0.14 + 0.86 * frg) * (1.0 - 0.7 * shine * night);
-        c = lerp3(c, reflected(r), k);
+        let k_glass = glassy * (0.14 + 0.86 * frg) * (1.0 - 0.7 * shine * night);
+        let k_wet = wet * (0.06 + 0.46 * pud) * (0.25 + 0.75 * frg);
+        let k = max(k_glass, k_wet);
+        if (L.grid_n.w & 4u) != 0u {
+            kr = k;
+        } else {
+            c = lerp3(c, reflected(r), k);
+        }
     }
     if night > 0.0 {
         let span = lamps_at(pos.x, pos.y);
@@ -423,6 +482,15 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, a
                 let facing = max(dot(n, d) / dl, 0.0);
                 let k = w / (d2 + 1.0) * (0.12 + 0.88 * cone * cone) * facing * L.horizon.w * lamp_occ;
                 c = c + albedo * lamp.color.xyz * k * night;
+                if wet > 0.0 {
+                    let hl = unit(d * (1.0 / dl) + v);
+                    var sp2 = max(dot(n, hl), 0.0);
+                    for (var ii = 0; ii < 7; ii++) {
+                        sp2 = sp2 * sp2;
+                    }
+                    let wet_shine = sp2 * (1.5 + 4.5 * pud) * wet * w * (0.12 + 0.88 * cone * cone) * night * L.horizon.w * 0.35 / (d2 + 6.0);
+                    c = c + lamp.color.xyz * wet_shine;
+                }
             }
         }
     }
@@ -434,7 +502,7 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, a
         let hz = haze(v);
         c = hz + (c - hz) * keep;
     }
-    return c;
+    return vec4<f32>(c, kr);
 }
 
 fn srgb_255(v: vec3<f32>) -> vec3<f32> {
@@ -467,7 +535,7 @@ fn encode_curve(x: vec3<f32>) -> vec3<f32> {
     return srgb_255(o);
 }
 
-// Compute exposed linear light for pixel `px` (`.a = 0.0` for FLAT cards).
+// Compute exposed linear light for pixel `px` and deferred reflectance `kr` in `.a`.
 fn shade_exposed(at: vec4<f32>, px: vec2<i32>) -> vec4<f32> {
     let m = textureLoad(materials, px, 0).xy;
     let kind = (m.y >> 9u) & 3u;
@@ -476,7 +544,7 @@ fn shade_exposed(at: vec4<f32>, px: vec2<i32>) -> vec4<f32> {
     }
     let sx = at.x;
     let sy = at.y;
-    var lin: vec3<f32>;
+    var res: vec4<f32>;
     if kind == 0u {
         if L.eye.w == 1.0 {
             let r0 = L.rows[0];
@@ -486,9 +554,9 @@ fn shade_exposed(at: vec4<f32>, px: vec2<i32>) -> vec4<f32> {
             if dot(d, r3.xyz) < 0.0 {
                 d = -d;
             }
-            lin = sky(unit(d));
+            res = vec4<f32>(sky(unit(d)), 0.0);
         } else {
-            lin = sky(-L.toward.xyz);
+            res = vec4<f32>(sky(-L.toward.xyz), 0.0);
         }
     } else {
         let plane = textureLoad(planes, px, 0);
@@ -515,18 +583,19 @@ fn shade_exposed(at: vec4<f32>, px: vec2<i32>) -> vec4<f32> {
         if (L.grid_n.w & 1u) != 0u {
             ao = textureLoad(ao_map, px / 2, 0).r;
         }
-        lin = shade(face, texel, q, pos, sun_lit(q, n), ao);
+        res = shade(face, texel, q, pos, sun_lit(q, n), ao);
     }
-    return vec4<f32>(lin * L.ground.w, 1.0);
+    return vec4<f32>(res.rgb * L.ground.w, res.a);
 }
 
 @fragment
 fn fs_look(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let px = vec2<i32>(floor(at.xy));
-    let exposed = shade_exposed(at, px);
-    if exposed.a == 0.0 {
+    let m = textureLoad(materials, px, 0).xy;
+    if ((m.y >> 9u) & 3u) == 2u {
         return textureLoad(frame, px, 0);
     }
+    let exposed = shade_exposed(at, px);
     return vec4<f32>(encode_curve(exposed.rgb) / 255.0, 1.0);
 }
 
@@ -719,5 +788,203 @@ fn fs_final(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     }
     let x = textureLoad(post_a, px, 0).rgb
         + up_from(vec2<i32>(textureDimensions(post_b)), px) * (L.part2.y / 5.0);
+    return vec4<f32>(encode_curve(x) / 255.0, 1.0);
+}
+
+// ---------------------------------------------------------------------------
+// Screen-space reflections (ADR 0042, piece N5) — Group 1 + Group 2.
+// Group 1 holds frame, planes, materials, textures (for clouds);
+// Group 2 holds post_a = hdr_a (.rgb = exposed light, .a = kr), post_b = along (or ssr_half).
+
+fn ssr_probe(q: vec3<f32>, r: vec3<f32>, t_m: f32) -> vec4<f32> {
+    let inv_cell = 1.0 / max(L.origin.w, 1.0e-6);
+    let s = q + r * (t_m * inv_cell);
+    let sp = vec4<f32>(s, 1.0);
+    let sw = dot(L.rows[3], sp);
+    if sw <= 1.0e-4 {
+        return vec4<f32>(-1.0, 0.0, 0.0, 0.0);
+    }
+    let w = L.toward.w;
+    let h = L.sun_dir.w;
+    let qx = floor(dot(L.rows[0], sp) / sw);
+    let qy = floor(dot(L.rows[1], sp) / sw);
+    if qx < 0.0 || qy < 0.0 || qx >= w || qy >= h {
+        return vec4<f32>(-1.0, 0.0, 0.0, 0.0);
+    }
+    let ix = i32(qx);
+    let iy = i32(qy);
+    let ex = abs(((f32(ix) + 0.5) / w) * 2.0 - 1.0);
+    let ey = abs(((f32(iy) + 0.5) / h) * 2.0 - 1.0);
+    let sa = along_of(s);
+    let scene = textureLoad(post_b, vec2<i32>(ix, iy), 0).r;
+    return vec4<f32>(qy * w + qx, sa, max(ex, ey), scene);
+}
+
+fn ssr_behind(sa: f32, scene: f32, t_m: f32) -> bool {
+    return scene > 0.0 && sa > scene + 0.02 && sa - scene < max(t_m * 0.08, 0.4);
+}
+
+// Trace one SSR ray at full-resolution pixel `px`, returning fogged exposed reflection.
+fn ssr_trace(px: vec2<i32>) -> vec3<f32> {
+    let plane = textureLoad(planes, px, 0);
+    let n = plane.xyz;
+    let q = on_plane(f32(px.x) + 0.5, f32(px.y) + 0.5, n, plane.w);
+    var v = L.toward.xyz;
+    var dist = 0.0;
+    if L.eye.w == 1.0 {
+        let to = L.eye.xyz - q;
+        let l = sqrt(dot(to, to));
+        v = to / l;
+        dist = l * L.origin.w;
+    }
+    let nv = dot(n, v);
+    let r = n * (2.0 * nv) - v;
+    let ex = L.ground.w;
+    var refl = reflected(r) * ex;
+    let w_u = u32(L.toward.w);
+    var prev = 0.0;
+    var t = 0.25;
+    for (var step = 0; step < 40; step++) {
+        let pr = ssr_probe(q, r, t);
+        if pr.x < 0.0 {
+            break;
+        }
+        if ssr_behind(pr.y, pr.w, t) {
+            var lo = prev;
+            var hi = t;
+            for (var b = 0; b < 4; b++) {
+                let mid = (lo + hi) * 0.5;
+                let pm = ssr_probe(q, r, mid);
+                if pm.x >= 0.0 && ssr_behind(pm.y, pm.w, mid) {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            let ph = ssr_probe(q, r, hi);
+            if ph.x >= 0.0 {
+                let idx = u32(ph.x);
+                let hpx = vec2<i32>(i32(idx % w_u), i32(idx / w_u));
+                let hm = textureLoad(materials, hpx, 0).xy;
+                if ((hm.y >> 9u) & 3u) != 2u {
+                    let hit = textureLoad(post_a, hpx, 0).rgb;
+                    refl = lerp3(refl, hit, 1.0 - ease(0.85, 1.0, ph.z));
+                }
+            }
+            break;
+        }
+        prev = t;
+        t = t * 1.15 + 0.05;
+    }
+    if L.eye.w == 1.0 {
+        let fo = dist * L.sun.w;
+        let keep = 1.0 / (1.0 + fo * fo * 3.0);
+        let hz = haze(v) * ex;
+        refl = hz + (refl - hz) * keep;
+    }
+    return refl;
+}
+
+// Full-res SSR -> Rgba16Float (feeds bloom pyramid).
+@fragment
+fn fs_ssr(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let base = textureLoad(post_a, px, 0);
+    let k = base.a;
+    if k <= 0.0 {
+        return vec4<f32>(base.rgb, 1.0);
+    }
+    let m = textureLoad(materials, px, 0).xy;
+    if ((m.y >> 9u) & 3u) != 1u {
+        return vec4<f32>(base.rgb, 1.0);
+    }
+    let refl = ssr_trace(px);
+    return vec4<f32>(base.rgb * (1.0 - k) + refl * k, 1.0);
+}
+
+// Full-res SSR + tone map directly -> Rgba8Unorm (when bloom is off, saves one 16F target).
+@fragment
+fn fs_ssr_final(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let m = textureLoad(materials, px, 0).xy;
+    let kind = (m.y >> 9u) & 3u;
+    if kind == 2u {
+        return textureLoad(frame, px, 0);
+    }
+    let base = textureLoad(post_a, px, 0);
+    let k = base.a;
+    var x = base.rgb;
+    if k > 0.0 && kind == 1u {
+        let refl = ssr_trace(px);
+        x = base.rgb * (1.0 - k) + refl * k;
+    }
+    return vec4<f32>(encode_curve(x) / 255.0, 1.0);
+}
+
+// Half-res SSR -> Rgba16Float (half size): picks the first reflective pixel in each 2x2 tile.
+@fragment
+fn fs_ssr_half(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let hxy = vec2<i32>(floor(at.xy));
+    let w = i32(L.toward.w);
+    let h = i32(L.sun_dir.w);
+    var found = false;
+    var best_px = hxy * 2;
+    for (var dy = 0; dy < 2; dy++) {
+        let fy = hxy.y * 2 + dy;
+        if found || fy >= h {
+            continue;
+        }
+        for (var dx = 0; dx < 2; dx++) {
+            let fx = hxy.x * 2 + dx;
+            if found || fx >= w {
+                continue;
+            }
+            let p = vec2<i32>(fx, fy);
+            if textureLoad(post_a, p, 0).a > 0.0 {
+                found = true;
+                best_px = p;
+            }
+        }
+    }
+    if !found {
+        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    }
+    let m = textureLoad(materials, best_px, 0).xy;
+    if ((m.y >> 9u) & 3u) != 1u {
+        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    }
+    return vec4<f32>(ssr_trace(best_px), 1.0);
+}
+
+// Compose half-res SSR onto full-res HDR -> Rgba16Float (feeds bloom).
+// post_a = hdr_a, post_b = ssr_half.
+@fragment
+fn fs_ssr_compose(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let base = textureLoad(post_a, px, 0);
+    let k = base.a;
+    if k <= 0.0 {
+        return vec4<f32>(base.rgb, 1.0);
+    }
+    let refl = textureLoad(post_b, px / 2, 0).rgb;
+    return vec4<f32>(base.rgb * (1.0 - k) + refl * k, 1.0);
+}
+
+// Compose half-res SSR + tone map -> Rgba8Unorm (when bloom is off).
+// post_a = hdr_a, post_b = ssr_half, post_mat = materials, post_frame = prev.
+@fragment
+fn fs_ssr_compose_final(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let m = textureLoad(post_mat, px, 0).xy;
+    if ((m.y >> 9u) & 3u) == 2u {
+        return textureLoad(post_frame, px, 0);
+    }
+    let base = textureLoad(post_a, px, 0);
+    let k = base.a;
+    var x = base.rgb;
+    if k > 0.0 {
+        let refl = textureLoad(post_b, px / 2, 0).rgb;
+        x = base.rgb * (1.0 - k) + refl * k;
+    }
     return vec4<f32>(encode_curve(x) / 255.0, 1.0);
 }

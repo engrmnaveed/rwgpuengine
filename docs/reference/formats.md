@@ -106,6 +106,9 @@ How an open world's scene is lit: textures made by rule, the sun and its shadows
 | `clouds` | number 0–1 | `0` | Procedural cloud layer at 1,500 m (0 turns clouds off; 0.55 is a broken-cloud sky). Default: 0. |
 | `bloom` | number 0–2 | `0` | Glow around bright lights above exposed luminance 1.0 (five halvings and back; 0 turns bloom off; 0.28 is the open-world study's strength). Default: 0. |
 | `curve` | aces \| reinhard | `"aces"` | Tone curve for bright light: `aces` (Hill's ACES fit with the hour's exposure) or `reinhard` (`x / (1 + x)` without exposure). Default: `aces`. |
+| `wet` | number 0–1 | `0` | Wet ground after rain (0 is dry; 1 darkens ground-level surfaces, adds procedural puddles and sharp night lamp reflections in them). Default: 0. |
+| `reflect` | bool | `false` | Screen-space reflections of the street from the frame in glass and wet ground (40 growing steps and four halvings, falling back to the sky and clouds). Default: false. |
+| `light` | bool | `true` | Shadow-filling light by rule: ground bounce onto walls, extra sky in sun shadows, and sun-ward haze tint. Default: true. |
 
 ### `[camera]`
 
@@ -692,14 +695,17 @@ written this way.
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
 "open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early
 afternoon, 22 night), `minutes_per_second` (how fast the day runs; 60 makes an hour a second), and optional
-part-2 keys `ao = true` (half-size corner shadow), `clouds = 0.55` (0..1 procedural cloud deck in sky and
-upward reflections), `bloom = 0.28` (0..2 glow halo around bright lights and windows), and `curve = "aces"`
-(or `"reinhard"`). The picture is then drawn with textures made by rule, the sun and its shadows, a sky, fog,
-and at night lamps and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixteen
+switches `ao = true` (half-size corner shadow), `clouds = 0.55` (0..1 procedural cloud deck in sky and
+upward reflections), `bloom = 0.28` (0..2 glow halo around bright lights and windows), `curve = "aces"` (or
+`"reinhard"`), `wet = 1` (0..1 wet streets with procedural puddles and night lamp puddle gleam), `reflect = true`
+(screen-space reflections of the street in glass and wet ground), and `light = true` (shadow-filling ground
+bounce and sun-ward haze). The picture is then drawn with textures made by rule, the sun and its shadows, a sky,
+fog, and at night lamps and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixteen
 (`windows`, `shopfront`, `asphalt`, `pavers`, `tiles`, ...; `rwgpu explain shape` lists them) and its `color`
 tints it; `glow = 14` on a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow;
-`glass = true` shows the sky. The look is only the picture: the world, its state and its playtests do not depend
-on it, and a `[[shot]]` pins the picture the look gives at that frame's hour.
+`glass = true` shows the sky (or street reflections when `reflect = true`). The look is only the picture: the
+world, its state and its playtests do not depend on it, and a `[[shot]]` pins the picture the look gives at that
+frame's hour.
 
 **Districts (an open world).** A scene in an `open-world` project can describe a district of city blocks with
 `[district]` (`blocks = [cols, rows]`, `block = [w, h]`, `street`, `pavement`, `seed`, optional `repeat` for

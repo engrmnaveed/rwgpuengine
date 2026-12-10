@@ -113,7 +113,7 @@ impl LookCurve {
     }
 }
 
-/// A scene's `[look]` (ADR 0037, ADR 0041).
+/// A scene's `[look]` (ADR 0037, ADR 0041, ADR 0042).
 #[derive(Clone, Copy, PartialEq)]
 pub struct LookDef {
     /// The hour the scene starts at, 0 to 24.
@@ -128,13 +128,19 @@ pub struct LookDef {
     pub bloom: f32,
     /// Display tone curve for bright light.
     pub curve: LookCurve,
+    /// Wet ground after rain (0 = dry, 0..=1).
+    pub wet: f32,
+    /// Screen-space reflections of the street in glass and wet ground.
+    pub reflect: bool,
+    /// Shadow-filling light (ground bounce, sky boost in shadow, sun-ward haze).
+    pub light: bool,
     /// Where the table is written.
     pub span: Span,
 }
 
 impl std::fmt::Debug for LookDef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // Print new part-2 fields only when non-default so earlier corpus pins hold unchanged.
+        // Print part-2 and part-3 fields only when non-default so earlier corpus pins hold unchanged.
         let mut d = f.debug_struct("LookDef");
         d.field("hour", &self.hour).field("minutes_per_second", &self.minutes_per_second);
         if self.ao {
@@ -148,6 +154,15 @@ impl std::fmt::Debug for LookDef {
         }
         if self.curve != LookCurve::Aces {
             d.field("curve", &self.curve);
+        }
+        if self.wet != 0.0 {
+            d.field("wet", &self.wet);
+        }
+        if self.reflect {
+            d.field("reflect", &self.reflect);
+        }
+        if !self.light {
+            d.field("light", &self.light);
         }
         d.field("span", &self.span).finish()
     }
@@ -1615,6 +1630,9 @@ pub(crate) fn decode_look(t: &Table, span: Span) -> LookDef {
         clouds: f.num("clouds") as f32,
         bloom: f.num("bloom") as f32,
         curve: f.opt_str("curve").and_then(|s| LookCurve::parse(&s)).unwrap_or(LookCurve::Aces),
+        wet: f.num("wet") as f32,
+        reflect: f.bool("reflect"),
+        light: f.bool("light"),
         span,
     }
 }

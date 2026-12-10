@@ -26,7 +26,7 @@ pub const ALL_COUNT: usize = COUNT + 1;
 /// Levels of detail: 512 down to 1.
 pub const LEVELS: usize = 10;
 
-fn hash(x: u32, y: u32, seed: u32) -> u32 {
+pub(crate) fn hash(x: u32, y: u32, seed: u32) -> u32 {
     let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
     h ^= h >> 15;
     h = h.wrapping_mul(0x2C1B_3C6D);

@@ -1163,5 +1163,157 @@ fn look_parts_bench(gpu: &Gpu) -> Result<bool, String> {
         peak_mem as f64 / (1024.0 * 1024.0),
         if ok { "PASS" } else { "CHECK" }
     );
-    Ok(ok)
+
+    struct N5Case {
+        label: &'static str,
+        hour: f32,
+        ao: bool,
+        clouds: f32,
+        bloom: f32,
+        wet: f32,
+        reflect: bool,
+        reflect_half: bool,
+        light: bool,
+    }
+    println!("\n=== N5 Look Part 3 Benchmark (6x5 district, 1920 x 1080) ===");
+    println!("{:<36} {:>9} {:>9} {:>7}", "variant", "frame ms", "GPU MB", "passes");
+    let n5_variants = [
+        N5Case {
+            label: "noon: baseline (light=true)",
+            hour: 14.0,
+            ao: false,
+            clouds: 0.0,
+            bloom: 0.0,
+            wet: 0.0,
+            reflect: false,
+            reflect_half: false,
+            light: true,
+        },
+        N5Case {
+            label: "noon: light=false",
+            hour: 14.0,
+            ao: false,
+            clouds: 0.0,
+            bloom: 0.0,
+            wet: 0.0,
+            reflect: false,
+            reflect_half: false,
+            light: false,
+        },
+        N5Case {
+            label: "night: dry N4 (ao+clouds+bloom)",
+            hour: 22.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.28,
+            wet: 0.0,
+            reflect: false,
+            reflect_half: false,
+            light: true,
+        },
+        N5Case {
+            label: "night: wet=1 (no SSR)",
+            hour: 22.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.28,
+            wet: 1.0,
+            reflect: false,
+            reflect_half: false,
+            light: true,
+        },
+        N5Case {
+            label: "night: wet=1 + SSR full (no bloom)",
+            hour: 22.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.0,
+            wet: 1.0,
+            reflect: true,
+            reflect_half: false,
+            light: true,
+        },
+        N5Case {
+            label: "night: wet=1 + SSR full + bloom",
+            hour: 22.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.28,
+            wet: 1.0,
+            reflect: true,
+            reflect_half: false,
+            light: true,
+        },
+        N5Case {
+            label: "night: wet=1 + SSR half + bloom",
+            hour: 22.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.28,
+            wet: 1.0,
+            reflect: true,
+            reflect_half: true,
+            light: true,
+        },
+        N5Case {
+            label: "day: wet=1 + SSR full + bloom",
+            hour: 14.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.28,
+            wet: 1.0,
+            reflect: true,
+            reflect_half: false,
+            light: true,
+        },
+        N5Case {
+            label: "day: wet=1 + SSR half + bloom",
+            hour: 14.0,
+            ao: true,
+            clouds: 0.55,
+            bloom: 0.28,
+            wet: 1.0,
+            reflect: true,
+            reflect_half: true,
+            light: true,
+        },
+    ];
+    let mut wet_night_full = 0.0f64;
+    let mut wet_night_half = 0.0f64;
+    let mut peak_n5_mem = 0u64;
+    for c in &n5_variants {
+        let label = c.label;
+        let (hour, ao, clouds, bloom, wet, reflect, reflect_half, light) =
+            (c.hour, c.ao, c.clouds, c.bloom, c.wet, c.reflect, c.reflect_half, c.light);
+        let mut list = base.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+            l.ao = ao;
+            l.clouds = clouds;
+            l.bloom = bloom;
+            l.wet = wet;
+            l.reflect = reflect;
+            l.reflect_half = reflect_half;
+            l.light = light;
+        }
+        let mut r = Renderer::new(&gpu.device, Options::default());
+        timed(5, 1_000.0, || draw_and_wait(gpu, &mut r, &list));
+        let (ms, _n) = timed(60, 3_000.0, || draw_and_wait(gpu, &mut r, &list));
+        let mem = r.memory_bytes();
+        peak_n5_mem = peak_n5_mem.max(mem);
+        if label == "night: wet=1 + SSR full + bloom" {
+            wet_night_full = ms;
+        }
+        if label == "night: wet=1 + SSR half + bloom" {
+            wet_night_half = ms;
+        }
+        println!("{label:<36} {:>9.3} {:>9.2} {:>7}", ms, mem as f64 / (1024.0 * 1024.0), r.stats().passes);
+    }
+    let n5_ok = wet_night_full <= 5.0 && wet_night_half <= 4.0 && peak_n5_mem <= 400 * 1024 * 1024;
+    println!(
+        "\nN5 wet night 1080p: full-res SSR {wet_night_full:.3} ms (limit 5.0 ms) | half-res SSR {wet_night_half:.3} ms (limit 4.0 ms) | peak GPU mem {:.2} MB (limit 400 MB) -> {}",
+        peak_n5_mem as f64 / (1024.0 * 1024.0),
+        if n5_ok { "PASS" } else { "CHECK" }
+    );
+    Ok(ok && n5_ok)
 }

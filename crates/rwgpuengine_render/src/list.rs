@@ -93,8 +93,8 @@ pub struct Instance {
     pub texture: u8,
 }
 
-/// The look a frame is drawn with (ADR 0037, ADR 0041): only in an open
-/// world's scene with a `[look]`.
+/// The look a frame is drawn with (ADR 0037, ADR 0041, ADR 0042): only in an
+/// open world's scene with a `[look]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     /// The hour of the day, 0 to 24.
@@ -109,6 +109,14 @@ pub struct Look {
     pub bloom: f32,
     /// Tone curve (`Aces` or `Reinhard`).
     pub curve: rwgpuengine_data::LookCurve,
+    /// Wet ground after rain (`0` = dry, `0..=1`).
+    pub wet: f32,
+    /// Screen-space reflections of the street in glass and wet ground.
+    pub reflect: bool,
+    /// Trace screen-space reflections at half resolution (measurement / comparison mode).
+    pub reflect_half: bool,
+    /// Shadow-filling light (ground bounce, sky boost in shadow, sun-ward haze).
+    pub light: bool,
 }
 
 /// What a [`Card`] shows.
@@ -368,6 +376,10 @@ fn build_inner(
             clouds: l.clouds,
             bloom: l.bloom,
             curve: l.curve,
+            wet: l.wet,
+            reflect: l.reflect,
+            reflect_half: false,
+            light: l.light,
         }),
     }
 }

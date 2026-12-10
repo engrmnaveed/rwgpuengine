@@ -1,0 +1,68 @@
+# Lantern Quarter wet dusk into wet night (ADR 0042, piece N5): wet streets
+# with procedural puddles, screen-space reflections (SSR), corner shadow (AO),
+# clouds, bloom, and live traffic from 18:30 to 22:00.
+
+[scene]
+name = "wet_night"
+doc = "Lantern Quarter crossing after rain with puddles, screen-space reflections, AO, clouds and bloom from wet dusk into wet night."
+
+[look]
+hour = 18.5
+minutes_per_second = 300
+ao = true
+clouds = 0.55
+bloom = 0.28
+curve = "aces"
+wet = 1.0
+reflect = true
+light = true
+
+[camera]
+view = "perspective"
+center = [181.6, 143.2]
+turn = 25
+zoom = 0.55
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Quay Road",
+  "Lantern Street",
+  "Harbour Walk",
+  "Mill Lane",
+  "Clock Row",
+  "Bell Avenue",
+]
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 2]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [3, 2]
+to = [3, 2]
+
+[traffic]
+cars = 120
+people = 300
+green_seconds = 10.0
+speed = 9.0
+walk_speed = 1.4
+seed = 19
