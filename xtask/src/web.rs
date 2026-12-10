@@ -6,8 +6,10 @@
 //! module) and the page in `players/rwgpuengine_player/web/`. The build puts
 //! the four files `rwgpu serve` serves into `target/web-player/`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use std::time::Instant;
 
 use rwgpuengine_cli::web::WEB_PLAYER_FILES;
@@ -846,7 +848,17 @@ fn paused_link(
     Ok(())
 }
 
+/// Deterministic reference image hash of `(command, example, test, frames)`,
+/// cached across `RWGPU_BROWSER_RUNS` and across `serve` / `export` base paths
+/// so the browser check verifies every run without recomputing the same CPU
+/// shot 9 times in a row.
+static SHOT_CACHE: Mutex<BTreeMap<(PathBuf, String, String, String), String>> = Mutex::new(BTreeMap::new());
+
 fn shot_hash(rwgpu: &Path, want: &Expected) -> Result<String> {
+    let key = (rwgpu.to_path_buf(), want.example.to_string(), want.test.clone(), want.frames.clone());
+    if let Some(hit) = SHOT_CACHE.lock().expect("shot cache").get(&key).cloned() {
+        return Ok(hit);
+    }
     let png = root().join("target/web-check/shot.png");
     let out = Command::new(rwgpu)
         .args(["shot", "--input", &want.test, "--frame", &want.frames, "--out"])
@@ -856,7 +868,13 @@ fn shot_hash(rwgpu: &Path, want: &Expected) -> Result<String> {
         .output()
         .map_err(|e| format!("rwgpu shot: {e}"))?;
     let j = Json::parse(&String::from_utf8_lossy(&out.stdout)).map_err(|e| format!("rwgpu shot: {e}"))?;
-    j.get("image_hash").and_then(Json::as_str).map(str::to_string).ok_or(format!("rwgpu shot: {}", j.to_compact()))
+    let hash = j
+        .get("image_hash")
+        .and_then(Json::as_str)
+        .map(str::to_string)
+        .ok_or(format!("rwgpu shot: {}", j.to_compact()))?;
+    SHOT_CACHE.lock().expect("shot cache").insert(key, hash.clone());
+    Ok(hash)
 }
 
 #[cfg(test)]
