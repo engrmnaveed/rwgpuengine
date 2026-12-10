@@ -1,0 +1,125 @@
+# The courier: the starter's person in a depot jacket, with a parcel bag on
+# the back, 1.75 m tall, facing +x at heading 0. Stands free (`at`) and is
+# walked by game code (`world.walk`); its legs swing with its stride.
+footprint = [1, 1]
+# A body the physics walks (ADR 0038): stopped by walls, lamps, trees, cars and the edge.
+radius = 0.35
+body = { mass = 75, bounce = 0.1 }
+props = { in_car = false, aim = 270.0 }
+allow = ["W0301", "W0303"]
+# Shirt, trousers, skin and hair: each copy is painted with one of these.
+palettes = [["#e07a1f", "#1f2a44", "#d9a47e", "#2a1c12"]]
+
+[[shape]]
+kind = "cylinder"
+at = [0.41, 0.32, 0.86]
+size = [0.18, 0.36, 0.18]
+paint = 1
+
+[[shape]]
+kind = "cylinder"
+at = [0.385, 0.305, 1]
+size = [0.23, 0.39, 0.42]
+paint = 0
+
+[[shape]]
+kind = "sphere"
+at = [0.385, 0.265, 1.29]
+size = [0.23, 0.47, 0.2]
+paint = 0
+
+[[shape]]
+kind = "cylinder"
+at = [0.45, 0.45, 1.45]
+size = [0.1, 0.1, 0.1]
+paint = 2
+
+[[shape]]
+kind = "sphere"
+at = [0.4, 0.41, 1.51]
+size = [0.21, 0.18, 0.235]
+paint = 2
+
+[[shape]]
+kind = "sphere"
+at = [0.385, 0.403, 1.61]
+size = [0.2, 0.194, 0.145]
+paint = 3
+
+[[shape]]
+kind = "sphere"
+at = [0.588, 0.525, 1.635]
+size = [0.02, 0.022, 0.022]
+color = "#1c1a18"
+
+[[shape]]
+kind = "sphere"
+at = [0.588, 0.453, 1.635]
+size = [0.02, 0.022, 0.022]
+color = "#1c1a18"
+
+[[shape]]
+kind = "box"
+at = [0.598, 0.488, 1.595]
+size = [0.025, 0.024, 0.04]
+paint = 2
+
+[[shape]]
+kind = "box"
+at = [0.2, 0.36, 1.0]
+size = [0.17, 0.28, 0.34]
+color = "#b8843c"
+texture = "planks"
+
+[[shape]]
+group = "leg"
+at = [0.415, 0.52, 0.48]
+part = "leg_l"
+
+[[shape]]
+group = "leg"
+at = [0.415, 0.32, 0.48]
+part = "leg_r"
+
+[[shape]]
+group = "arm"
+at = [0.445, 0.7, 1.32]
+part = "arm_l"
+
+[[shape]]
+group = "arm"
+at = [0.445, 0.19, 1.32]
+part = "arm_r"
+
+[[group]]
+name = "leg"
+shape = [
+    { kind = "cylinder", at = [0, 0, 0], size = [0.17, 0.16, 0.46], paint = 1 },
+    { kind = "cylinder", at = [0.02, 0.02, -0.42], size = [0.13, 0.125, 0.44], paint = 1 },
+    { kind = "box", at = [-0.005, 0.015, -0.48], size = [0.27, 0.115, 0.085], color = "#3a2a20" },
+]
+
+[[group]]
+name = "arm"
+shape = [
+    { kind = "sphere", at = [0, 0, 0], size = [0.11, 0.11, 0.11], paint = 0 },
+    { kind = "cylinder", at = [0.005, 0.005, -0.2], size = [0.1, 0.1, 0.26], paint = 0 },
+    { kind = "cylinder", at = [0.013, 0.013, -0.47], size = [0.084, 0.084, 0.28], paint = 2 },
+    { kind = "sphere", at = [0.01, 0.028, -0.565], size = [0.09, 0.055, 0.11], paint = 2 },
+]
+
+[[part]]
+name = "leg_l"
+pivot = [0.5, 0.6, 0.92]
+
+[[part]]
+name = "leg_r"
+pivot = [0.5, 0.4, 0.92]
+
+[[part]]
+name = "arm_l"
+pivot = [0.5, 0.755, 1.375]
+
+[[part]]
+name = "arm_r"
+pivot = [0.5, 0.245, 1.375]

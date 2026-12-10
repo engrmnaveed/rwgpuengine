@@ -1,0 +1,81 @@
+# The courier's small car, 3.8 by 1.7 m, its nose toward +x at heading 0,
+# with a lantern on its roof that glows at night. Driven by game code
+# (`world.drive`): the arrows speed it up, brake, reverse and steer it.
+footprint = [4, 2]
+body = { length = 3.8, width = 1.7, mass = 1000, bounce = 0.15 }
+drive = { power = 6.5, brake = 12.0, top = 16.0, reverse = 5.0, steer = 26.0, grip = 0.3, drag = 0.25 }
+props = { stun_until = 0 }
+allow = ["W0301", "W0303"]
+
+# The lower body, the bonnet and the boot.
+[[shape]]
+kind = "box"
+at = [0.1, 0.15, 0.28]
+size = [3.8, 1.7, 0.55]
+color = "#2f7d74"
+texture = "metal"
+
+# The cabin: glass all round under a roof.
+[[shape]]
+kind = "box"
+at = [1.0, 0.24, 0.83]
+size = [1.95, 1.52, 0.52]
+color = "#9fb8c4"
+glass = true
+
+[[shape]]
+kind = "box"
+at = [0.95, 0.2, 1.35]
+size = [2.05, 1.6, 0.08]
+color = "#27665f"
+texture = "metal"
+
+# A bumper at each end.
+[[shape]]
+kind = "box"
+at = [0.04, 0.22, 0.3]
+size = [0.08, 1.56, 0.22]
+color = "#202326"
+mirror = "x"
+
+# Four wheels: cylinders turned about x.
+[[shape]]
+kind = "cylinder"
+at = [0.55, 0.12, 0.05]
+size = [0.62, 0.62, 0.24]
+angle = 90
+axis = "x"
+color = "#1a1a1c"
+mirror = "xy"
+
+# Headlights at the nose, tail lights at the back.
+[[shape]]
+kind = "box"
+at = [3.9, 0.3, 0.6]
+size = [0.06, 0.3, 0.14]
+color = "#fff4d6"
+glow = 6
+mirror = "y"
+
+[[shape]]
+kind = "box"
+at = [0.04, 0.3, 0.62]
+size = [0.05, 0.26, 0.12]
+color = "#d01818"
+glow = 3
+mirror = "y"
+
+# The lantern on the roof: a post and a glowing glass.
+[[shape]]
+kind = "cylinder"
+at = [1.9, 0.94, 1.43]
+size = [0.12, 0.12, 0.18]
+color = "#2b2b2b"
+texture = "metal"
+
+[[shape]]
+kind = "sphere"
+at = [1.78, 0.82, 1.6]
+size = [0.36, 0.36, 0.36]
+color = "#ffcf6a"
+glow = 10

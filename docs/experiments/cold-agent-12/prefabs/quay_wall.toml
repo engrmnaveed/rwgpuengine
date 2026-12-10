@@ -1,0 +1,23 @@
+# The quay's edge: a low stone wall along the water, with bollards. Solid:
+# nobody walks or drives into the harbour.
+footprint = [545, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.1, 0.1, 0]
+size = [60.4, 0.8, 0.7]
+repeat = 9
+step = [60.5, 0, 0]
+color = "#8c8679"
+texture = "concrete"
+
+[[shape]]
+kind = "cylinder"
+at = [6, 0.3, 0.7]
+size = [0.4, 0.4, 0.35]
+color = "#2b2f33"
+texture = "metal"
+repeat = 45
+step = [12, 0, 0]

@@ -1,0 +1,120 @@
+# On foot: the courier walks at a walking pace in any direction (turn with
+# left and right, forward with up, back with down) and is stopped by the
+# car, a lamp, a wall and the quay's edge.
+
+[test]
+doc = "On foot: walk into the car, then north over Quay Road into a lamp post and the wall of a row house, then a step back, a half turn and south to the quay wall."
+scene = "scenes/main.toml"
+frames = 2100
+
+# Turn to face west (a quarter turn at 2.5 degrees a step), walk into the car.
+[[input]]
+frame = 10
+hold = "left"
+for = 36
+
+[[input]]
+frame = 50
+hold = "up"
+for = 60
+
+# Turn north and walk over Quay Road to the lamp post and the wall.
+[[input]]
+frame = 120
+hold = "right"
+for = 36
+
+[[input]]
+frame = 160
+hold = "up"
+for = 800
+
+# A few steps back (down walks backward), turn about (a half turn), and
+# walk south over Quay Road again to the quay wall.
+[[input]]
+frame = 970
+hold = "down"
+for = 60
+
+[[input]]
+frame = 1040
+hold = "right"
+for = 72
+
+[[input]]
+frame = 1120
+hold = "up"
+for = 880
+
+[[expect]]
+frame = 90
+event = "custom"
+entity = "courier"
+signal = "bumps_car"
+at_most = 0
+
+[[expect]]
+frame = 91
+event = "hit"
+entity = "courier"
+other = "car"
+at_least = 1
+
+[[expect]]
+frame = 91
+entity = "courier"
+at = [259.1987596872622, 447.5]
+heading = 180
+
+[[expect]]
+frame = 765
+event = "custom"
+entity = "courier"
+signal = "bumps_lamp"
+at_most = 0
+
+[[expect]]
+frame = 766
+event = "custom"
+entity = "courier"
+signal = "bumps_lamp"
+at_least = 1
+
+[[expect]]
+frame = 848
+event = "custom"
+entity = "courier"
+signal = "bumps_wall"
+at_least = 1
+
+# Stopped by the wall: its face is at y = 422.6, the courier 0.35 m round.
+[[expect]]
+frame = 848
+entity = "courier"
+at = [259.5167458417867, 422.95000000000005]
+
+[[expect]]
+frame = 1913
+event = "hit"
+entity = "courier"
+other = "quay_wall"
+at_most = 0
+
+[[expect]]
+frame = 1914
+event = "hit"
+entity = "courier"
+other = "quay_wall"
+at_least = 1
+
+# Against the quay wall, the quarter's southern edge.
+[[expect]]
+entity = "courier"
+at = [259.5167458418113, 453.1476012461059]
+heading = 90
+props = { aim = 90.0, in_car = false }
+
+# Walking into things costs nothing.
+[[expect]]
+entity = "shift"
+props = { repairs = 0, crashes = 0, coins = 40 }

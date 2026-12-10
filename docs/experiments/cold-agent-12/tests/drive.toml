@@ -1,0 +1,126 @@
+# At the wheel: beside the car, Space (confirm) gets in; the arrows speed it
+# up, brake, steer and reverse it; Space gets out only when it stands still.
+
+[test]
+doc = "Drive: get in at the depot, drive north out of the yard onto Quay Road, steer east along it, brake, try to get out while still rolling, stop, reverse a little, stop and get out."
+scene = "scenes/main.toml"
+frames = 700
+
+[[input]]
+frame = 5
+press = "confirm"
+
+[[input]]
+frame = 10
+hold = "up"
+for = 150
+
+[[input]]
+frame = 95
+hold = "right"
+for = 40
+
+[[input]]
+frame = 160
+hold = "down"
+for = 54
+
+[[input]]
+frame = 175
+press = "confirm"
+
+[[input]]
+frame = 300
+hold = "down"
+for = 30
+
+[[input]]
+frame = 340
+hold = "up"
+for = 16
+
+[[input]]
+frame = 420
+press = "confirm"
+
+[[expect]]
+frame = 5
+event = "custom"
+entity = "courier"
+signal = "gets_in"
+at_most = 0
+
+[[expect]]
+frame = 6
+event = "custom"
+entity = "courier"
+signal = "gets_in"
+at_least = 1
+
+[[expect]]
+frame = 100
+entity = "courier"
+enabled = false
+
+[[expect]]
+frame = 6
+entity = "hint"
+text = "           At the wheel: Space or CAR to get out"
+
+# The engine sounds higher the faster the car goes.
+[[expect]]
+frame = 150
+sound = "engine"
+entity = "car"
+pitch_min = 1.4
+
+# Steered right, from north to east, on Quay Road's quay side.
+[[expect]]
+frame = 175
+entity = "car"
+at = [267.77686667598243, 436.8355019633888]
+heading = -1.4301509253522662
+
+# Space while still rolling: not yet.
+[[expect]]
+frame = 176
+entity = "hint"
+text = "                  Stop the car to get out"
+
+[[expect]]
+frame = 300
+entity = "courier"
+enabled = false
+
+# Backed up a little, braked to a stop.
+[[expect]]
+frame = 356
+entity = "car"
+at = [267.3672962185458, 436.84572728017986]
+
+[[expect]]
+frame = 420
+entity = "car"
+at = [267.3672962185458, 436.84572728017986]
+
+# Out on the car's left side, beside it.
+[[expect]]
+frame = 421
+event = "custom"
+entity = "courier"
+signal = "gets_out"
+at_least = 1
+
+[[expect]]
+frame = 421
+entity = "courier"
+enabled = true
+at = [267.3273630176186, 435.2462256892261]
+
+[[expect]]
+entity = "shift"
+props = { repairs = 0, crashes = 0, coins = 40 }
+
+[[shot]]
+frame = 150
+reference = "tests/refs/drive_1802_quay_road.png"

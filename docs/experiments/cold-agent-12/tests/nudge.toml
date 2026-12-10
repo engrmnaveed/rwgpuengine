@@ -1,0 +1,224 @@
+# Written by the autopilot in src/autopilot.rs (`cargo test --lib write_playtests -- --ignored`):
+# the keys a player pressed, step by step, and what the night came to.
+
+[test]
+doc = "On foot along the pavement: a person in the courier's way is nudged, steps aside and says so; nobody pays, and they go on their way."
+scene = "scenes/main.toml"
+frames = 9294
+
+[[expect]]
+frame = 9143
+event = "custom"
+signal = "steps_aside"
+at_most = 0
+
+[[expect]]
+frame = 9144
+event = "custom"
+signal = "steps_aside"
+at_least = 1
+
+[[expect]]
+frame = 9144
+sound = "excuse_me"
+
+[[expect]]
+frame = 9144
+entity = "hint"
+text = "           \"Careful there!\" - someone steps aside"
+
+[[expect]]
+event = "custom"
+signal = "goes_on"
+at_least = 1
+
+[[expect]]
+entity = "shift"
+props = { nudges = 1, repairs = 0, crashes = 0, coins = 40 }
+
+# ---- the keys ----
+
+[[input]]
+frame = 1
+hold = "right"
+for = 10
+
+[[input]]
+frame = 7
+hold = "up"
+for = 342
+
+[[input]]
+frame = 272
+hold = "right"
+for = 1
+
+[[input]]
+frame = 325
+hold = "left"
+for = 1
+
+[[input]]
+frame = 349
+hold = "left"
+for = 8
+
+[[input]]
+frame = 500
+hold = "right"
+for = 41
+
+[[input]]
+frame = 501
+hold = "up"
+for = 40
+
+[[input]]
+frame = 541
+hold = "left"
+for = 44
+
+[[input]]
+frame = 692
+hold = "right"
+for = 41
+
+[[input]]
+frame = 693
+hold = "up"
+for = 40
+
+[[input]]
+frame = 733
+hold = "left"
+for = 44
+
+[[input]]
+frame = 788
+hold = "up"
+for = 1916
+
+[[input]]
+frame = 1077
+hold = "right"
+for = 1
+
+[[input]]
+frame = 1095
+hold = "right"
+for = 2
+
+[[input]]
+frame = 1112
+hold = "right"
+for = 1
+
+[[input]]
+frame = 2702
+hold = "left"
+for = 1
+
+[[input]]
+frame = 2704
+hold = "left"
+for = 32
+
+[[input]]
+frame = 2732
+hold = "up"
+for = 1967
+
+[[input]]
+frame = 2747
+hold = "left"
+for = 1
+
+[[input]]
+frame = 2780
+hold = "left"
+for = 1
+
+[[input]]
+frame = 2846
+hold = "left"
+for = 1
+
+[[input]]
+frame = 4699
+hold = "right"
+for = 26
+
+[[input]]
+frame = 4850
+hold = "right"
+for = 41
+
+[[input]]
+frame = 4851
+hold = "up"
+for = 40
+
+[[input]]
+frame = 4891
+hold = "left"
+for = 68
+
+[[input]]
+frame = 4955
+hold = "up"
+for = 2653
+
+[[input]]
+frame = 5009
+hold = "left"
+for = 1
+
+[[input]]
+frame = 5071
+hold = "right"
+for = 1
+
+[[input]]
+frame = 5222
+hold = "left"
+for = 1
+
+[[input]]
+frame = 5284
+hold = "right"
+for = 1
+
+[[input]]
+frame = 5424
+hold = "left"
+for = 1
+
+[[input]]
+frame = 5474
+hold = "right"
+for = 2
+
+[[input]]
+frame = 7608
+hold = "right"
+for = 33
+
+[[input]]
+frame = 7692
+hold = "up"
+for = 1602
+
+[[input]]
+frame = 7704
+hold = "right"
+for = 1
+
+[[input]]
+frame = 7736
+hold = "right"
+for = 1
+
+[[input]]
+frame = 7802
+hold = "right"
+for = 1

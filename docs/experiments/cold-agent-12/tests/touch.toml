@@ -1,0 +1,110 @@
+# By touch alone: the on-screen pad and the CAR button do everything the
+# keys do. ^ and v start and stop going forward or back, < and > turn, CAR
+# gets in and out. A twist of two fingers looks around; the camera swings
+# back behind the courier once she moves.
+
+[test]
+doc = "Touch only: CAR to get in, ^ to drive, > to steer, v to brake, v again to coast, CAR to get out; a camera twist looks aside, ^ walks and the camera swings back behind."
+scene = "scenes/main.toml"
+frames = 480
+
+[[input]]
+frame = 5
+tap = [599, 322]
+
+[[input]]
+frame = 20
+tap = [53, 274]
+
+[[input]]
+frame = 70
+tap = [81, 309]
+
+[[input]]
+frame = 95
+tap = [81, 309]
+
+[[input]]
+frame = 130
+tap = [51, 343]
+
+[[input]]
+frame = 172
+tap = [51, 343]
+
+[[input]]
+frame = 200
+tap = [599, 322]
+
+[[input]]
+frame = 240
+camera = { turn = 90 }
+
+[[input]]
+frame = 300
+tap = [53, 274]
+
+[[input]]
+frame = 450
+tap = [53, 274]
+
+[[expect]]
+frame = 6
+event = "custom"
+entity = "courier"
+signal = "gets_in"
+at_least = 1
+
+[[expect]]
+frame = 21
+entity = "shift"
+props = { touch_go = 1 }
+
+# > steered the car right, from north toward east.
+[[expect]]
+frame = 172
+entity = "car"
+heading = -15.998238615284034
+
+# v braked it to a stop; v again: no more braking.
+[[expect]]
+frame = 173
+entity = "shift"
+props = { touch_go = 0 }
+
+[[expect]]
+frame = 200
+entity = "car"
+at = [265.33786942370193, 439.56746914828875]
+
+[[expect]]
+frame = 201
+event = "custom"
+entity = "courier"
+signal = "gets_out"
+at_least = 1
+
+[[expect]]
+frame = 201
+entity = "courier"
+at = [264.89689693631703, 438.0294368777009]
+
+# ^ walks on, ^ again stops.
+[[expect]]
+frame = 420
+entity = "shift"
+props = { touch_go = 1 }
+
+[[expect]]
+entity = "courier"
+at = [270.18388101278373, 436.51359448378895]
+
+# A twist of two fingers looks aside while she stands...
+[[shot]]
+frame = 260
+reference = "tests/refs/touch_look_aside.png"
+
+# ...and the camera swings back behind her once she walks.
+[[shot]]
+frame = 420
+reference = "tests/refs/touch_swung_back.png"

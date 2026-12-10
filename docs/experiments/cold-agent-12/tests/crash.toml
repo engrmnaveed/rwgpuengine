@@ -1,0 +1,75 @@
+# A crash: the car driven flat out north from the yard, over Quay Road and
+# into the wall of a row house. The repair is paid at once, more at speed,
+# and the car stands still a moment whatever the keys say.
+
+[test]
+doc = "Crash: drive flat out over Quay Road into a row house's wall; pay the repair; the car stands still for a moment though the throttle is held."
+scene = "scenes/main.toml"
+frames = 420
+
+[[input]]
+frame = 5
+press = "confirm"
+
+[[input]]
+frame = 10
+hold = "up"
+for = 400
+
+[[expect]]
+frame = 187
+event = "custom"
+entity = "car"
+signal = "crash"
+at_most = 0
+
+[[expect]]
+frame = 188
+event = "custom"
+entity = "car"
+signal = "crash"
+at_least = 1
+
+[[expect]]
+frame = 188
+event = "hit"
+entity = "car"
+at_least = 1
+
+[[expect]]
+frame = 188
+sound = "hit"
+entity = "car"
+
+[[expect]]
+frame = 188
+entity = "hint"
+text = "            Crash into a wall! Repairs: 4 coins"
+
+# Paid at once: 1 coin and 1 more for every 4 m/s (13.6 m/s).
+[[expect]]
+frame = 188
+entity = "shift"
+props = { coins = 36, repairs = 4, crashes = 1 }
+
+[[expect]]
+frame = 188
+entity = "hud_coins"
+text = "Coins: 36\n18:03"
+
+# Standing still against the wall for a moment (90 steps), the throttle held.
+[[expect]]
+frame = 190
+entity = "car"
+at = [257.99, 424.50000000000006]
+props = { stun_until = 277 }
+
+[[expect]]
+frame = 276
+entity = "car"
+at = [257.99, 424.50000000000006]
+
+# Only one crash: leaning on the wall after it costs nothing more.
+[[expect]]
+entity = "shift"
+props = { coins = 36, repairs = 4, crashes = 1 }

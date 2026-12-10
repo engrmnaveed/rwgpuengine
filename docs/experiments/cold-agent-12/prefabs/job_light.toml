@@ -1,0 +1,25 @@
+# The soft light over the door the job names: a warm disc on the pavement
+# and a lantern above it. Game code puts it at the door (`world.put_at`).
+footprint = [2, 2]
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "cylinder"
+at = [0.2, 0.2, 0]
+size = [1.6, 1.6, 0.03]
+color = "#ffd36b"
+glow = 4
+
+[[shape]]
+kind = "cylinder"
+at = [0.97, 0.97, 0.03]
+size = [0.06, 0.06, 2.4]
+color = "#3a3226"
+texture = "metal"
+
+[[shape]]
+kind = "sphere"
+at = [0.78, 0.78, 2.4]
+size = [0.44, 0.44, 0.44]
+color = "#ffe3a0"
+glow = 12

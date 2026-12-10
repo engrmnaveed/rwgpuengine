@@ -1,0 +1,53 @@
+# The depot: the courier's shed on the quay, 16 by 9 m, its roller door and
+# its sign toward the street (-y). Where the shift starts and ends.
+footprint = [16, 9]
+solid = true
+allow = ["W0301", "W0303"]
+
+# Brick walls under a pitched roof (its ridge along x).
+[[shape]]
+kind = "box"
+at = [0.2, 0.2, 0]
+size = [15.6, 8.6, 4.6]
+color = "#9b5a43"
+texture = "brick"
+
+[[shape]]
+kind = "roof"
+at = [0, 0, 4.6]
+size = [16, 9, 2.2]
+color = "#4b5358"
+texture = "metal"
+
+# Two roller doors and a small office door, on the street side.
+[[shape]]
+kind = "box"
+at = [2.0, 0.12, 0]
+size = [4.0, 0.1, 3.4]
+color = "#c9c2b0"
+texture = "stripes"
+repeat = 2
+step = [5.0, 0, 0]
+
+[[shape]]
+kind = "box"
+at = [12.6, 0.12, 0]
+size = [1.2, 0.1, 2.3]
+color = "#3b2a1e"
+texture = "planks"
+
+# The sign over the doors, lit at night.
+[[shape]]
+kind = "box"
+at = [3.0, 0.05, 3.7]
+size = [8.0, 0.1, 0.7]
+color = "#ffb347"
+glow = 8
+
+# A lamp over the office door.
+[[shape]]
+kind = "sphere"
+at = [12.95, 0.0, 2.55]
+size = [0.3, 0.16, 0.3]
+color = "#fff1c4"
+glow = 10
