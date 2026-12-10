@@ -215,8 +215,9 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
-| `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, `hit` (ADR 0038) |
+| `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` (ADR 0038, ADR 0040) |
 | `district.rs` | whole-district colliders (building lots, kerb posts) and road lane/crossing network (ADR 0039) |
+| `traffic.rs` | O(1) street traffic and pavement pedestrians on the district's road network (ADR 0040) |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -265,14 +266,16 @@ panics where they differ.
    `pushable` pushes it one cell if the cell beyond is free (ADR 0012).
 4. **patrols** — step toward the next path cell every `step_frames`.
 5. **wanderers** — one RNG draw each, in entity order.
-6. **bodies** — every enabled body goes (a car answers its throttle and steering, any other body goes
+6. **traffic** — on a district scene with `[traffic]`, cars advance along lanes in front-to-back order (stopping for the car ahead and red lights) and pedestrians walk along pavements, within `TRAFFIC_UPDATES_PER_STEP` ([ADR 0040](decisions/0040-traffic-and-people-on-the-road-network.md)).
+7. **bodies** — every enabled body goes (a car answers its throttle and steering, any other body goes
    toward the velocity game code wants), then is pushed out of what it overlaps, twice: blockers on cells,
+   district lots/posts, traffic cars/pedestrians (handing struck traffic over to real `Body` entities),
    the ground's edge, other bodies ([ADR 0038](decisions/0038-owned-physics-on-the-ground-plane.md); "The
    world" below).
-7. **game code `AfterMovement`**.
-8. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
+8. **game code `AfterMovement`**.
+9. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
    `on_exit`.
-9. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
+10. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
    connection first checks its `when` conditions against the current state, once (logging `skipped` for each
    action if one fails), then applies its actions in order: `enable`/`disable`/`toggle`, `add`/`set` on a
    prop, or `spawn`; a refused spawn stops the rest of its `actions` list (ADR 0015). A spawn with a `cost`
@@ -289,7 +292,7 @@ panics where they differ.
    ... }]` and `missing` test. After every spawn, enable,
    disable or toggle (and once before dispatch, for game code), `counts` props are brought up to date:
    each change logs `counted` and makes its owner emit `changed` (ADR 0014).
-10. **game code `AfterSignals`** — a signal it emits is dispatched in the next step.
+11. **game code `AfterSignals`** — a signal it emits is dispatched in the next step.
 
 Then the step's `omitted` events are written (below) and `frame += 1`. Frame N is the state after N steps;
 input scheduled at frame N is applied by step N.
@@ -310,6 +313,7 @@ A game file must not be able to make one step do unbounded work, or the world gr
 | road cells game code's road searches reach per step | 200,000 | E0306 |
 | cells game code's questions "who is near" look at per step | 250,000 | E0307 |
 | contacts the bodies test per step | 500,000 | E0308 |
+| traffic cars and pedestrians updated per step | 50,000 | E0309 |
 
 A step that reaches one stops there (`World::cut_step`): the signals still queued are dropped and an `error`
 event says what was cut off. The last three stop only their own work: the road network and `near` answer

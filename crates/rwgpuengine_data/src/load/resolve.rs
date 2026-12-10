@@ -24,7 +24,9 @@ use super::ground;
 use super::order::{ActionStep, At, ConnectStep, Diags, EntityStep};
 use super::parse::Parsed;
 use super::scene::SceneLoader;
-use crate::defs::{self, ActionDef, ConnectAction, ConnectDef, ConnectFrom, DistrictDef, EntityDef, GroundDef, Origin};
+use crate::defs::{
+    self, ActionDef, ConnectAction, ConnectDef, ConnectFrom, DistrictDef, EntityDef, GroundDef, Origin, TrafficDef,
+};
 use crate::node::{Node, Table};
 use crate::schema::{self, Fields};
 
@@ -32,6 +34,7 @@ use crate::schema::{self, Fields};
 pub(crate) struct Resolved<'p> {
     pub ground: Option<GroundDef>,
     pub district: Option<Arc<DistrictDef>>,
+    pub traffic: Option<TrafficDef>,
     /// Every entity, in file order: one per [[entity]] table, or one per
     /// cell of its `cells`.
     pub entities: Vec<EntityDef>,
@@ -242,6 +245,12 @@ pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut 
     };
     #[cfg(not(feature = "district"))]
     let district = None;
+    #[cfg(feature = "district")]
+    let mut traffic_templates: Vec<EntityDef> = Vec::new();
+    #[cfg(feature = "district")]
+    let traffic = district::traffic(loader, root, src, district.is_some(), out, &mut traffic_templates);
+    #[cfg(not(feature = "district"))]
+    let traffic = None;
     let (entities, tables, over_limit) = entities(loader, parsed, out);
     let mut index: BTreeMap<String, usize> = BTreeMap::new();
     for (i, e) in entities.iter().enumerate() {
@@ -272,9 +281,16 @@ pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut 
             touching.insert(name.clone());
         }
     }
+    #[cfg(feature = "district")]
+    for def in traffic_templates {
+        if !templates.defs.iter().any(|e| e.prefab == def.prefab) {
+            templates.defs.push(def);
+        }
+    }
     Resolved {
         ground,
         district,
+        traffic,
         entities,
         tables,
         index,

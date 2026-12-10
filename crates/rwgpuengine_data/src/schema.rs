@@ -314,6 +314,13 @@ pub static SCENE_FILE: Spec = Spec {
             None,
             "Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`.",
         ),
+        opt(
+            "traffic",
+            Ty::Table(&TRAFFIC),
+            None,
+            "Moving cars and pedestrians on the `[district]` road network (ADR 0040): lanes, crossing signals, and \
+             physics handover near bodies. Only in an `open-world` project with `[district]`.",
+        ),
         opt("ground", Ty::Table(&GROUND), None, "A rectangle of floor cells; also the bounds movers stay inside."),
         opt(
             "terrain",
@@ -1002,6 +1009,62 @@ pub static ROAD: Spec = Spec {
     ],
 };
 
+pub static TRAFFIC: Spec = Spec {
+    id: "traffic",
+    title: "[traffic]",
+    doc: cli_text(
+        "Cars on the road lanes and pedestrians on the pavements of a `[district]` (ADR 0040). Cars keep their \
+          lanes and wait at red lights; people walk pavements and wait at crossings. Near a physics body (such as \
+          the player's car), hitting a traffic car or person hands it over to the physics on the ground plane.",
+    ),
+    fields: &[
+        opt(
+            "cars",
+            Ty::Int { min: 0, max: 1_000_000 },
+            Some("0"),
+            "Number of traffic cars on the lanes (at most 20000).",
+        ),
+        opt(
+            "people",
+            Ty::Int { min: 0, max: 1_000_000 },
+            Some("0"),
+            "Number of pedestrians on the pavements (at most 50000).",
+        ),
+        opt("car_prefab", Ty::Name, None, "Optional prefab (`prefabs/<name>.toml`) drawn for traffic cars."),
+        opt("person_prefab", Ty::Name, None, "Optional prefab (`prefabs/<name>.toml`) drawn for pedestrians."),
+        opt(
+            "green_seconds",
+            Ty::Num { min: 2.0, max: 120.0 },
+            Some("20"),
+            "Seconds each crossing signal phase stays green.",
+        ),
+        opt(
+            "speed",
+            Ty::Num { min: 2.0, max: 30.0 },
+            Some("12"),
+            "Target cruise speed of traffic cars in metres per second.",
+        ),
+        opt(
+            "walk_speed",
+            Ty::Num { min: 0.5, max: 4.0 },
+            Some("1.3"),
+            "Base walking speed of pedestrians in metres per second.",
+        ),
+        opt(
+            "near_radius",
+            Ty::Num { min: 10.0, max: 200.0 },
+            Some("45"),
+            "Metres around bodies where traffic enters collision broad-phase.",
+        ),
+        opt(
+            "seed",
+            Ty::Int { min: 0, max: i64::MAX },
+            None,
+            "Optional seed for traffic placement and route choices (default: district seed).",
+        ),
+    ],
+};
+
 pub static GROUP: Spec = Spec {
     id: "group",
     title: "[[group]]",
@@ -1661,6 +1724,7 @@ pub static ALL_SPECS: &[&Spec] = &[
     &ZONE,
     &POINT,
     &ROAD,
+    &TRAFFIC,
     &ENTITY,
     &CONNECT,
     &ACTION,

@@ -13,8 +13,9 @@ use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
 use rwgpuengine_core::limits;
 use rwgpuengine_core::text::did_you_mean_in;
 
-use super::order::Sink;
-use crate::defs::{DistrictDef, PointDef, RoadDef, ZoneDef, ZoneKind};
+use super::order::{At, Diags, Sink};
+use super::scene::SceneLoader;
+use crate::defs::{DistrictDef, EntityDef, PointDef, RoadDef, TrafficDef, ZoneDef, ZoneKind};
 use crate::node::Table;
 use crate::schema::{self, Fields};
 
@@ -301,4 +302,93 @@ pub(crate) fn district(root: &Table, src: &SourceFile, default_name: &str, out: 
     }
 
     Some(Arc::new(def))
+}
+
+/// Decode and validate `[traffic]` (ADR 0040): requires `[district]`, bounds
+/// `cars` and `people` by [`limits::TRAFFIC_CARS`] / [`limits::TRAFFIC_PEOPLE`],
+/// and resolves optional `car_prefab` / `person_prefab` into `templates`.
+pub(crate) fn traffic(
+    loader: &mut SceneLoader,
+    root: &Table,
+    src: &SourceFile,
+    has_district: bool,
+    out: &mut Diags,
+    extra_templates: &mut Vec<EntityDef>,
+) -> Option<TrafficDef> {
+    let t = root.table("traffic")?;
+    let tspan = root.value_span("traffic", Span::default());
+    if !has_district {
+        out.at(At::District).push(
+            Diagnostic::new(&codes::INVALID_VALUE, "[traffic] requires a [district] table in the same scene")
+                .at(src, tspan)
+                .hint("add a `[district]` table with `blocks = [cols, rows]`, or remove [traffic]"),
+        );
+        return None;
+    }
+    let f = Fields::new(t, &schema::TRAFFIC);
+    let mut ok = true;
+    let raw_cars = f.int("cars").max(0) as u64;
+    if raw_cars > limits::TRAFFIC_CARS.value {
+        out.at(At::District).push(
+            Diagnostic::new(
+                &codes::TOO_LARGE,
+                format!("[traffic] has {raw_cars} cars, more than one scene can have ({})", limits::TRAFFIC_CARS.value),
+            )
+            .at(src, t.value_span("cars", tspan))
+            .hint(format!("keep `cars` at most {}", limits::TRAFFIC_CARS.value)),
+        );
+        ok = false;
+    }
+    let raw_people = f.int("people").max(0) as u64;
+    if raw_people > limits::TRAFFIC_PEOPLE.value {
+        out.at(At::District).push(
+            Diagnostic::new(
+                &codes::TOO_LARGE,
+                format!(
+                    "[traffic] has {raw_people} people, more than one scene can have ({})",
+                    limits::TRAFFIC_PEOPLE.value
+                ),
+            )
+            .at(src, t.value_span("people", tspan))
+            .hint(format!("keep `people` at most {}", limits::TRAFFIC_PEOPLE.value)),
+        );
+        ok = false;
+    }
+    let car_prefab = f.opt_str("car_prefab");
+    if let Some(name) = &car_prefab {
+        let pspan = t.value_span("car_prefab", tspan);
+        if let Some(def) = loader.prefab_def(name, src, pspan, out, At::District) {
+            if !extra_templates.iter().any(|e| e.prefab.as_deref() == Some(name.as_str())) {
+                extra_templates.push(def);
+            }
+        } else {
+            ok = false;
+        }
+    }
+    let person_prefab = f.opt_str("person_prefab");
+    if let Some(name) = &person_prefab {
+        let pspan = t.value_span("person_prefab", tspan);
+        if let Some(def) = loader.prefab_def(name, src, pspan, out, At::District) {
+            if !extra_templates.iter().any(|e| e.prefab.as_deref() == Some(name.as_str())) {
+                extra_templates.push(def);
+            }
+        } else {
+            ok = false;
+        }
+    }
+    if !ok {
+        return None;
+    }
+    Some(TrafficDef {
+        cars: raw_cars as u32,
+        people: raw_people as u32,
+        car_prefab,
+        person_prefab,
+        green_seconds: f.num("green_seconds"),
+        speed: f.num("speed"),
+        walk_speed: f.num("walk_speed"),
+        near_radius: f.num("near_radius"),
+        seed: f.opt_int("seed").map(|s| s.max(0) as u64),
+        span: tspan,
+    })
 }

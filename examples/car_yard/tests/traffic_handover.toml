@@ -1,0 +1,30 @@
+# Player's car drives down a district street into a traffic car, triggering
+# handover from lane traffic to ADR 0038 physics (ADR 0040, piece N3).
+
+[test]
+doc = "Up held on a district street: the player's car catches up with a traffic car, knocks it off its lane into physics and logs the hit."
+scene = "scenes/traffic.toml"
+frames = 240
+
+[[input]]
+frame = 1
+hold = "up"
+for = 180
+
+[[expect]]
+frame = 40
+event = "hit"
+other = "car"
+at_most = 0
+
+[[expect]]
+frame = 42
+event = "hit"
+other = "car"
+at_least = 1
+
+[[expect]]
+frame = 240
+event = "hit"
+entity = "car"
+at_least = 1

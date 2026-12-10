@@ -44,6 +44,8 @@ mod roads;
 mod scan;
 mod signals;
 mod taps;
+#[cfg(feature = "district")]
+pub mod traffic;
 mod triggers;
 mod wiring;
 
@@ -166,6 +168,9 @@ pub struct World {
     /// The whole district (colliders and road lanes), when the scene has `[district]` (ADR 0039).
     #[cfg(feature = "district")]
     pub district: Option<Arc<district::DistrictWorld>>,
+    /// Street traffic and pedestrians on the district's road network (ADR 0040).
+    #[cfg(feature = "district")]
+    pub traffic: Option<traffic::TrafficWorld>,
     /// The scene's `[[connect]]` tables, in file order ([`World::connections`]).
     /// Shared, so that dispatching a signal does not copy them.
     connections: Rc<[Connection]>,
@@ -220,11 +225,51 @@ impl World {
             }
             entities.push(make_entity(id, def, lists.place(def), scene.cell));
         }
-        let template_shapes = scene.templates.iter().map(|def| lists.place(def)).collect();
+        let template_shapes: Vec<Option<u32>> = scene.templates.iter().map(|def| lists.place(def)).collect();
         let connections = wiring::resolve(scene, &names);
         let templates = scene.templates.clone();
         let template_place = templates.iter().map(|t| placement::Placing::of(t, scene.ground.as_ref())).collect();
         let bounds = scene.ground.as_ref().map(|g| g.size);
+        #[cfg(feature = "district")]
+        let district = scene.district.as_ref().map(|d| Arc::new(district::DistrictWorld::build(d.clone())));
+        #[cfg_attr(not(feature = "district"), allow(unused_mut))]
+        let mut shapes = lists.lists;
+        #[cfg(feature = "district")]
+        let traffic = match (&district, &scene.traffic) {
+            (Some(dw), Some(tdef)) => {
+                let mut resolve_shapes =
+                    |prefab: Option<&str>, fallback: fn() -> Vec<Arc<[ShapeDef]>>, default_fp: [i32; 2]| {
+                        if let Some(name) = prefab
+                            && let Some(ti) = templates.iter().position(|t| t.prefab.as_deref() == Some(name))
+                            && let Some(si) = template_shapes[ti]
+                        {
+                            return (vec![si], templates[ti].footprint);
+                        }
+                        let mut out = Vec::new();
+                        for list in fallback() {
+                            let idx = shapes.len() as u32;
+                            shapes.push(list);
+                            out.push(idx);
+                        }
+                        (out, default_fp)
+                    };
+                let (car_shapes, car_fp) =
+                    resolve_shapes(tdef.car_prefab.as_deref(), traffic::default_car_shapes, [5, 5]);
+                let (person_shapes, person_fp) =
+                    resolve_shapes(tdef.person_prefab.as_deref(), traffic::default_person_shapes, [1, 1]);
+                Some(traffic::TrafficWorld::build(
+                    tdef.clone(),
+                    dw,
+                    60,
+                    seed,
+                    car_shapes,
+                    car_fp,
+                    person_shapes,
+                    person_fp,
+                ))
+            }
+            _ => None,
+        };
         let mut world = World {
             frame: 0,
             seed,
@@ -242,11 +287,13 @@ impl World {
             bounds,
             ground: scene.ground.clone(),
             #[cfg(feature = "district")]
-            district: scene.district.as_ref().map(|d| Arc::new(district::DistrictWorld::build(d.clone()))),
+            district,
+            #[cfg(feature = "district")]
+            traffic,
             connections: connections.into(),
             events: EventLog::default(),
             templates,
-            shapes: lists.lists,
+            shapes,
             template_shapes,
             template_place,
             pending: VecDeque::new(),
@@ -313,7 +360,12 @@ impl World {
     /// Steps of `1 / rate` seconds (`[sim] tick_rate`): what the physics
     /// multiplies speeds by. The session sets it from the project.
     pub fn set_tick_rate(&mut self, rate: u32) {
-        self.step_seconds = 1.0 / f64::from(rate.max(1));
+        let hz = rate.max(1);
+        self.step_seconds = 1.0 / f64::from(hz);
+        #[cfg(feature = "district")]
+        if let Some(t) = self.traffic.as_mut() {
+            t.green_frames = ((t.def.green_seconds * f64::from(hz)).round() as u64).max(1);
+        }
     }
 
     /// Say that game code runs in this scene (`Game::start`). It changes only
@@ -521,6 +573,10 @@ impl World {
         self.run_movers(input);
         self.run_patrols();
         self.run_wanders();
+        // Traffic on the district's road network (ADR 0040), before physics bodies so
+        // nearby traffic meets bodies in the same step and hands over on contact.
+        #[cfg(feature = "district")]
+        self.run_traffic();
         // Bodies (ADR 0038): a program without the physics plays no body
         // (`rwgpuengine_data::in_template` keeps them in open worlds).
         #[cfg(feature = "physics")]

@@ -51,6 +51,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0306](#e0306) | `road-limit` | The road searches of one frame went too far |
 | [E0307](#e0307) | `near-limit` | The questions about what is near looked at too many cells |
 | [E0308](#e0308) | `contact-limit` | The bodies tested too many contacts in one frame |
+| [E0309](#e0309) | `traffic-limit` | Traffic exceeded the per-step update limit |
 | [W0301](#w0301) | `offscreen` | Entity is drawn entirely off-screen |
 | [W0302](#w0302) | `occluded` | Sprite is mostly hidden |
 | [W0303](#w0303) | `clipped` | Entity is partly off-screen |
@@ -367,7 +368,8 @@ The message says which limit and by how much:
   in one of them;
 - a district of more than 16384 blocks (`blocks` x by y), or of more than 256
   `[[zone]]`, `[[point]]` or `[[road]]` tables, points in a road, or street
-  names.
+  names;
+- a `[traffic]` table of more than 20000 cars or more than 50000 people.
 
 The limits keep `rwgpu check`, loading and the first step of a game short
 whatever a file says. A project over one is refused where it goes over,
@@ -643,6 +645,17 @@ frame. An `error` event says where it stopped.
 
 Fix: fewer bodies in one place, smaller bodies, or larger cells (`[scene]
 cell`, metres a cell). `rwgpu explain limits` lists every limit.
+
+## E0309
+
+**Traffic exceeded the per-step update limit** (`traffic-limit`, error)
+
+The street traffic simulation (ADR 0040) updated more than 50000 traffic
+cars and pedestrians in one step. The remaining agents wait until the next
+step, and an `error` event says where it stopped.
+
+Fix: use fewer cars and people in `[traffic]`. `rwgpu explain limits` lists
+every limit.
 
 ## W0301
 

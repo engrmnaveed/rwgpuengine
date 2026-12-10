@@ -198,7 +198,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
     }
     #[cfg(not(feature = "district"))]
     {
-        build_inner(world, view, camera, include_disabled, Vec::new())
+        build_inner(world, view, camera, include_disabled, Vec::new(), [0.0; 3])
     }
 }
 
@@ -212,20 +212,21 @@ pub fn build_with_stream(
     include_disabled: bool,
     stream: Option<&mut crate::district::DistrictStream>,
 ) -> RenderList {
-    let chunks = if world.district.is_some() {
+    let (chunks, eye) = if world.district.is_some() {
         let proj = Projector::new(view, camera);
         let eye = proj.eye().unwrap_or([f64::from(camera.center[0]), f64::from(camera.center[1]), 0.0]);
-        match stream {
+        let chunks = match stream {
             Some(s) => s.stream(world, eye, &Light::DEFAULT),
             None => crate::district::DistrictStream::default().stream(world, eye, &Light::DEFAULT),
-        }
+        };
+        (chunks, eye)
     } else {
         if let Some(s) = stream {
             s.stream(world, [0.0; 3], &Light::DEFAULT);
         }
-        Vec::new()
+        (Vec::new(), [0.0; 3])
     };
-    build_inner(world, view, camera, include_disabled, chunks)
+    build_inner(world, view, camera, include_disabled, chunks, eye)
 }
 
 fn build_inner(
@@ -234,8 +235,9 @@ fn build_inner(
     camera: &Camera,
     include_disabled: bool,
     chunks: Vec<ChunkRef>,
+    eye: [f64; 3],
 ) -> RenderList {
-    let _ = Projector::new; // used when feature = "district" is enabled
+    let _ = (Projector::new, eye); // used when feature = "district" is enabled
     let mut instances = Vec::new();
     let mut cards = Vec::new();
     if let Some(g) = &world.ground {
@@ -338,6 +340,10 @@ fn build_inner(
         let anchor = [x + (fw - 1) as f32 / 2.0, y + (fh - 1) as f32 / 2.0, top];
         cards_of(e, cell, anchor, seq, &mut cards);
     }
+    #[cfg(feature = "district")]
+    if world.traffic.is_some() {
+        traffic_things(world, eye, &mut seq, &mut instances, &mut models, &mut free_models);
+    }
     RenderList {
         view: *view,
         camera: *camera,
@@ -396,6 +402,218 @@ fn free_thing(
         top = z + height;
     }
     cards_of(e, cell, [x, y, top], seq, cards);
+}
+
+#[cfg(feature = "district")]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn push_traffic_model(
+    key: (u32, [i32; 2], u64),
+    shapes: &Arc<[rwgpuengine_data::ShapeDef]>,
+    footprint: [i32; 2],
+    heading: f64,
+    x: f32,
+    y: f32,
+    z: f32,
+    half: f32,
+    seq: &mut u32,
+    instances: &mut Vec<Instance>,
+    models: &mut Vec<Model>,
+    free_models: &mut FreeModels,
+) {
+    let slot = *free_models.entry(key).or_insert_with(|| {
+        models.push(Model { shapes: shapes.clone(), footprint, turn: 0, heading: Some(heading), pose: None });
+        models.len() - 1
+    });
+    let height = models[slot].height();
+    *seq += 1;
+    instances.push(Instance {
+        entity: None,
+        part: Part::Shape(shapes[0].kind),
+        cell: [x.round() as i32, y.round() as i32],
+        enabled: true,
+        mesh: Mesh::Model(slot as u32),
+        pos: [x - half, y - half, z],
+        size: [2.0 * half, 2.0 * half, height],
+        color: Rgba::WHITE,
+        top: Rgba::WHITE,
+        layer: 0,
+        seq: *seq,
+        texture: 0,
+    });
+}
+
+/// Active street traffic cars, pedestrians and live crossing signals (ADR 0040).
+/// Culled to the camera's draw bands (`260 m` cars, `160 m` people, `90 m` signals)
+/// and instanced via `free_models` so grid traffic shares ~20 baked models.
+#[cfg(feature = "district")]
+#[inline(never)]
+fn traffic_things(
+    world: &World,
+    eye: [f64; 3],
+    seq: &mut u32,
+    instances: &mut Vec<Instance>,
+    models: &mut Vec<Model>,
+    free_models: &mut FreeModels,
+) {
+    let (Some(dw), Some(traffic)) = (world.district.as_deref(), world.traffic.as_ref()) else { return };
+    let cell = world.cell.max(1e-6);
+
+    // 1. Active traffic cars within the Full band (260 m).
+    let car_reach2 = 260.0 * 260.0;
+    let car_fp = traffic.car_footprint;
+    let car_half = crate::model::free_half(car_fp) as f32;
+    for car in &traffic.cars {
+        if car.handed_over.is_some() {
+            continue;
+        }
+        let lane = &dw.lanes[car.lane as usize];
+        let p = lane.point_at(car.s);
+        let (dx, dy) = (p[0] - eye[0], p[1] - eye[1]);
+        if dx * dx + dy * dy > car_reach2 {
+            continue;
+        }
+        let n = traffic.car_shapes[usize::from(car.palette) % traffic.car_shapes.len()];
+        let Some(shapes) = world.shapes.get(n as usize) else { continue };
+        push_traffic_model(
+            (n, car_fp, lane.heading.to_bits()),
+            shapes,
+            car_fp,
+            lane.heading,
+            (p[0] / cell) as f32,
+            (p[1] / cell) as f32,
+            0.0,
+            car_half,
+            seq,
+            instances,
+            models,
+            free_models,
+        );
+    }
+
+    // 2. Active pedestrians on pavements within 160 m.
+    let person_reach2 = 160.0 * 160.0;
+    let person_fp = traffic.person_footprint;
+    let person_half = crate::model::free_half(person_fp) as f32;
+    let kerb_z = (rwgpuengine_data::district::KERB / cell) as f32;
+    for person in &traffic.people {
+        if person.handed_over.is_some() {
+            continue;
+        }
+        let lane = &dw.lanes[person.lane as usize];
+        let p = lane.pavement_point_at(person.s);
+        let (dx, dy) = (p[0] - eye[0], p[1] - eye[1]);
+        if dx * dx + dy * dy > person_reach2 {
+            continue;
+        }
+        let n = traffic.person_shapes[usize::from(person.palette) % traffic.person_shapes.len()];
+        let Some(shapes) = world.shapes.get(n as usize) else { continue };
+        push_traffic_model(
+            (n, person_fp, lane.heading.to_bits()),
+            shapes,
+            person_fp,
+            lane.heading,
+            (p[0] / cell) as f32,
+            (p[1] / cell) as f32,
+            kerb_z,
+            person_half,
+            seq,
+            instances,
+            models,
+            free_models,
+        );
+    }
+
+    // 3. Dynamic glowing traffic signal lenses on Band::Near blocks (matching Crossing::green).
+    let def = &dw.def;
+    let [nx, ny] = def.blocks;
+    let [px, py] = def.pitch();
+    let [bw, bh] = def.block;
+    let pav = def.pavement;
+    let near_r = rwgpuengine_data::template::OPEN_WORLD_BANDS[0];
+    let bx0 = (((eye[0] - near_r) / px).floor() as i64).clamp(0, i64::from(nx)) as u32;
+    let bx1 = (((eye[0] + near_r) / px).floor() as i64 + 1).clamp(0, i64::from(nx)) as u32;
+    let by0 = (((eye[1] - near_r) / py).floor() as i64).clamp(0, i64::from(ny)) as u32;
+    let by1 = (((eye[1] + near_r) / py).floor() as i64 + 1).clamp(0, i64::from(ny)) as u32;
+    let sig_fp = [1, 1];
+    let sig_half = crate::model::free_half(sig_fp) as f32;
+    let mut red_shapes: Option<Arc<[rwgpuengine_data::ShapeDef]>> = None;
+    let mut green_shapes: Option<Arc<[rwgpuengine_data::ShapeDef]>> = None;
+    for by in by0..by1 {
+        for bx in bx0..bx1 {
+            let blo = [f64::from(bx) * px, f64::from(by) * py];
+            let bhi = [blo[0] + px, blo[1] + py];
+            if rwgpuengine_data::district::band_for(eye, blo, bhi, rwgpuengine_data::template::OPEN_WORLD_BANDS)
+                != Some(rwgpuengine_data::district::Band::Near)
+            {
+                continue;
+            }
+            let lo = def.block_lo(bx, by);
+            let (x0, y0, x1, y1) = (lo[0] - pav, lo[1] - pav, lo[0] + bw + pav, lo[1] + bh + pav);
+            let corners: [([f64; 2], f64, u32, u8); 4] = [
+                ([x0, y0], 0.0, by * (nx + 1) + bx, 0),
+                ([x1, y0], 90.0, by * (nx + 1) + (bx + 1), 1),
+                ([x1, y1], 180.0, (by + 1) * (nx + 1) + (bx + 1), 0),
+                ([x0, y1], 270.0, (by + 1) * (nx + 1) + bx, 1),
+            ];
+            for (at, yaw, cid, phase) in corners {
+                let Some(crossing) = dw.crossings.get(cid as usize) else { continue };
+                let is_green = crossing.green(world.frame, traffic.green_frames, phase);
+                let (s, c) = rwgpuengine_core::math::sin_cos_deg64(yaw);
+                // Local (0.40, 0.57) sits 1 cm proud of the signal head's -x face.
+                let wx = at[0] + 0.40 * c - 0.57 * s;
+                let wy = at[1] + 0.40 * s + 0.57 * c;
+                let key_id = if is_green { u32::MAX } else { u32::MAX - 1 };
+                let shapes = if is_green {
+                    green_shapes.get_or_insert_with(|| signal_lens_shapes(true))
+                } else {
+                    red_shapes.get_or_insert_with(|| signal_lens_shapes(false))
+                };
+                push_traffic_model(
+                    (key_id, sig_fp, yaw.to_bits()),
+                    shapes,
+                    sig_fp,
+                    yaw,
+                    (wx / cell) as f32,
+                    (wy / cell) as f32,
+                    kerb_z,
+                    sig_half,
+                    seq,
+                    instances,
+                    models,
+                    free_models,
+                );
+            }
+        }
+    }
+}
+
+#[cfg(feature = "district")]
+#[inline(never)]
+fn signal_lens_shapes(green: bool) -> Arc<[rwgpuengine_data::ShapeDef]> {
+    let red_c = Rgba::parse_hex(if green { "#3a1210" } else { "#ff2a1a" }).unwrap();
+    let green_c = Rgba::parse_hex(if green { "#20ff6a" } else { "#0c3a1c" }).unwrap();
+    let mk = |z: f32, color: Rgba, glow: f32| rwgpuengine_data::ShapeDef {
+        kind: rwgpuengine_data::ShapeKind::Box,
+        at: [0.47, 0.42, z],
+        size: [0.04, 0.16, 0.16],
+        color,
+        turn: 0,
+        source: 0,
+        more: Some(Arc::new(rwgpuengine_data::ShapeMore {
+            angle: 0.0,
+            axis: rwgpuengine_data::Axis::Z,
+            top: 0.0,
+            outline: Vec::new(),
+            sections: Vec::new(),
+            mirror: 0,
+            glass: false,
+            parts: Vec::new(),
+            texture: 0,
+            glow,
+        })),
+    };
+    Arc::from(vec![mk(3.92, red_c, if green { 0.0 } else { 5.0 }), mk(3.42, green_c, if green { 5.0 } else { 0.0 })])
 }
 
 /// An entity's sprite and label, standing at `anchor`.

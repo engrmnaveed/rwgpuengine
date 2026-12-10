@@ -165,6 +165,18 @@ pub const CONTACT_TESTS_PER_STEP: Limit = Limit {
     ),
 };
 
+/// Traffic cars and pedestrians updated in one step (ADR 0040).
+pub const TRAFFIC_UPDATES_PER_STEP: Limit = Limit {
+    name: "traffic updates per step",
+    value: 50_000,
+    applies: Applies::Step,
+    code: Some(&codes::TRAFFIC_LIMIT),
+    doc: crate::cli_text(
+        "Traffic cars and pedestrians updated in one step. Past it, the rest of the step's traffic updates \
+          stop with an `error` event.",
+    ),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -432,6 +444,28 @@ pub const DISTRICT_TABLES: Limit = Limit {
     ),
 };
 
+/// Traffic cars declared in `[traffic]` (ADR 0040).
+pub const TRAFFIC_CARS: Limit = Limit {
+    name: "traffic cars in a scene",
+    value: 20_000,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Cars declared in `[traffic] cars`. A scene with more is refused at load before building the traffic.",
+    ),
+};
+
+/// Traffic pedestrians declared in `[traffic]` (ADR 0040).
+pub const TRAFFIC_PEOPLE: Limit = Limit {
+    name: "traffic people in a scene",
+    value: 50_000,
+    applies: Applies::Load,
+    code: Some(&codes::TOO_LARGE),
+    doc: crate::cli_text(
+        "Pedestrians declared in `[traffic] people`. A scene with more is refused at load before building the traffic.",
+    ),
+};
+
 /// "Did you mean" hints for unknown names in one file; past them, a hint
 /// says where the names are (decided by the owner on 2026-11-28, ADR 0028).
 pub const HINTS_PER_FILE: Limit = Limit {
@@ -467,6 +501,8 @@ pub const ALL: &[&Limit] = &[
     &PLACE_RULES,
     &DISTRICT_BLOCKS,
     &DISTRICT_TABLES,
+    &TRAFFIC_CARS,
+    &TRAFFIC_PEOPLE,
     &HINTS_PER_FILE,
     &SIGNALS_PER_STEP,
     &ACTIONS_PER_STEP,
@@ -476,6 +512,7 @@ pub const ALL: &[&Limit] = &[
     &ROAD_CELLS_PER_STEP,
     &NEAR_CELLS_PER_STEP,
     &CONTACT_TESTS_PER_STEP,
+    &TRAFFIC_UPDATES_PER_STEP,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

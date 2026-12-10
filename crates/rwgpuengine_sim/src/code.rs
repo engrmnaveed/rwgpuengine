@@ -325,6 +325,12 @@ impl<'w> Step<'w> {
         self.world.district.as_deref()
     }
 
+    /// The scene's `[traffic]` state (cars, pedestrians, counters), if any.
+    #[cfg(feature = "district")]
+    pub fn traffic(&self) -> Option<&crate::TrafficWorld> {
+        self.world.traffic.as_ref()
+    }
+
     // ---- props
 
     pub fn prop(&self, id: EntityId, name: &str) -> Option<&PropValue> {

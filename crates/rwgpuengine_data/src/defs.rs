@@ -259,6 +259,21 @@ pub struct SimDef {
     pub seed: u64,
 }
 
+/// Traffic and pedestrians on a district's road network (`[traffic]`, ADR 0040).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrafficDef {
+    pub cars: u32,
+    pub people: u32,
+    pub car_prefab: Option<String>,
+    pub person_prefab: Option<String>,
+    pub green_seconds: f64,
+    pub speed: f64,
+    pub walk_speed: f64,
+    pub near_radius: f64,
+    pub seed: Option<u64>,
+    pub span: Span,
+}
+
 #[derive(Clone)]
 pub struct SceneDef {
     pub path: String,
@@ -281,6 +296,8 @@ pub struct SceneDef {
     pub look: Option<LookDef>,
     /// The open world's district plan (`[district]`, ADR 0039).
     pub district: Option<Arc<DistrictDef>>,
+    /// Street traffic and pedestrians on `[district]` (`[traffic]`, ADR 0040).
+    pub traffic: Option<TrafficDef>,
 }
 
 /// As derived, with `systems` only where there are some: the loader's oracle
@@ -309,6 +326,9 @@ impl std::fmt::Debug for SceneDef {
         }
         if let Some(district) = &self.district {
             d.field("district", district);
+        }
+        if let Some(traffic) = &self.traffic {
+            d.field("traffic", traffic);
         }
         d.finish()
     }

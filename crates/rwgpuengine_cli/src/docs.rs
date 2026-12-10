@@ -73,9 +73,9 @@ pub fn formats_body(h: &str) -> String {
         h,
         "Scenes: scenes/*.toml",
         "A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), \
-         `[look]` and `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables, in an `open-world` \
-         project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file \
-         order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.",
+         `[look]`, `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables) and `[traffic]` (in an \
+         `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, \
+         ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.",
         &[
             &schema::SCENE_FILE,
             &schema::SCENE,
@@ -87,6 +87,7 @@ pub fn formats_body(h: &str) -> String {
             &schema::ZONE,
             &schema::POINT,
             &schema::ROAD,
+            &schema::TRAFFIC,
             &schema::ENTITY,
             &schema::CONNECT,
             &schema::ACTION,
@@ -249,6 +250,15 @@ there. Rendering streams block and road chunks by distance in three bands from `
 lamps; full with roofs, awnings and benches; bare with simplified massing) and drops chunks behind the camera.
 `rwgpu check` warns (`W0210`) if two buildings share a face plane. `examples/district` shows a 6 x 5 district
 from a roof.
+
+**Traffic and pedestrians (an open world).** A district scene can add `[traffic]` (`cars`, `people`, optional
+`car_prefab`, `person_prefab`, `green_seconds`, `speed`, `walk_speed`, `seed`). Cars move in lane order along
+the district's road network and wait at red lights or blocked crossings without running full physics (O(1) per
+car); pedestrians walk along the right-hand pavement strip and cross on green. When a physics body (such as the
+player's car) hits a traffic car or nudges a pedestrian, that actor leaves its lane, becomes a real physics body
+(`traffic_car_N` / `traffic_person_N`) and logs a `hit` event; nudging a pedestrian also slows the car to walking
+pace (2 m/s). Per-step updates are bounded by `TRAFFIC_UPDATES_PER_STEP` (`E0309`). `examples/district` (`streets`
+playtest) and `examples/car_yard` (`traffic_handover` playtest) demonstrate street traffic and handover.
 
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
 toward +y, as a camera turned as far shows the world: 0, 90, 180 or 270. Its shapes turn about the middle of

@@ -1,0 +1,47 @@
+# A district street where the player's car drives into oncoming street traffic
+# and hands the struck car over to ADR 0038 physics (ADR 0040, piece N3).
+
+[scene]
+name = "District traffic"
+doc = "The driven car on a district street with 80 traffic cars and 120 pedestrians; colliding hands a traffic car over to physics."
+systems = ["drive"]
+
+[camera]
+view = "perspective"
+center = [132.0, 71.6]
+turn = 18
+zoom = 0.55
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [4, 4]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [3, 3]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [2, 2]
+
+[traffic]
+cars = 80
+people = 120
+green_seconds = 10.0
+speed = 9.0
+walk_speed = 1.4
+seed = 19
+
+# Placed on the eastbound lane of y = 71.6 (y = 71.6 - 2.0 = 69.6), heading west (-x)
+# ahead of oncoming eastbound traffic so the player drives into a traffic car at speed.
+[[entity]]
+name = "car"
+prefab = "car"
+at = [180.0, 69.6]
+heading = 180
