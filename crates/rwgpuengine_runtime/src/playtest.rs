@@ -135,6 +135,40 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
         format!("see what happened: `{cmd}`")
     };
 
+    if exp.camera_center.is_some() || exp.camera_turn.is_some() {
+        let tol = exp.camera_tol.unwrap_or(1.0);
+        let cam = &session.camera;
+        let mut problems = Vec::new();
+        if let Some(want) = exp.camera_center {
+            let dx = f64::from(cam.center[0]) - want[0];
+            let dy = f64::from(cam.center[1]) - want[1];
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist > tol {
+                problems.push(format!(
+                    "camera_center = [{}, {}] +/- {tol} (found [{:.3}, {:.3}], dist {dist:.3})",
+                    want[0], want[1], cam.center[0], cam.center[1]
+                ));
+            }
+        }
+        if let Some(want) = exp.camera_turn {
+            let mut diff = (f64::from(cam.turn) - want).rem_euclid(360.0);
+            if diff > 180.0 {
+                diff = 360.0 - diff;
+            }
+            if diff > tol {
+                problems.push(format!("camera_turn = {want} +/- {tol} (found {:.3}, diff {diff:.3})", cam.turn));
+            }
+        }
+        if problems.is_empty() {
+            return None;
+        }
+        return Some(
+            Diagnostic::new(&codes::EXPECT_FAILED, format!("expected {} at frame {frame}", problems.join(", ")))
+                .at(&def.src, exp.span)
+                .hint(format!("see camera: `rwgpu inspect --input {} --frame {frame}`", def.path)),
+        );
+    }
+
     if exp.sound.is_some() || exp.music.is_some() {
         let sl = session.sound_list();
         if let Some(want_music) = &exp.music {
@@ -349,6 +383,44 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
             Some(actual) if actual.same(v) => {}
             Some(actual) => problems.push(format!("props.{k} = {} (found {})", v.literal(), actual.literal())),
             None => problems.push(format!("props.{k} = {} (not set)", v.literal())),
+        }
+    }
+    for (k, v) in &exp.props_at_least {
+        let Some(want) = v.as_num() else { continue };
+        match e.props.get(k) {
+            Some(actual) => match actual.as_num() {
+                Some(got) if got >= want => {}
+                _ => problems.push(format!("props.{k} >= {} (found {})", v.literal(), actual.literal())),
+            },
+            None => problems.push(format!("props.{k} >= {} (not set)", v.literal())),
+        }
+    }
+    for (k, v) in &exp.props_at_most {
+        let Some(want) = v.as_num() else { continue };
+        match e.props.get(k) {
+            Some(actual) => match actual.as_num() {
+                Some(got) if got <= want => {}
+                _ => problems.push(format!("props.{k} <= {} (found {})", v.literal(), actual.literal())),
+            },
+            None => problems.push(format!("props.{k} <= {} (not set)", v.literal())),
+        }
+    }
+    if exp.speed_min.is_some() || exp.speed_max.is_some() {
+        match &e.body {
+            Some(b) => {
+                let speed = (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt();
+                if let Some(lo) = exp.speed_min
+                    && speed < lo
+                {
+                    problems.push(format!("speed >= {lo} (found {speed:.3})"));
+                }
+                if let Some(hi) = exp.speed_max
+                    && speed > hi
+                {
+                    problems.push(format!("speed <= {hi} (found {speed:.3})"));
+                }
+            }
+            None => problems.push("speed (it has no body)".to_string()),
         }
     }
     if let Some(want) = &exp.text {

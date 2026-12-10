@@ -159,6 +159,32 @@
             },
             "description": "Expected values of these props (others are ignored)."
           },
+          "props_at_least": {
+            "type": "object",
+            "additionalProperties": {
+              "type": ["boolean", "integer", "number", "string"]
+            },
+            "description": "Lower bounds on numeric props of `entity` (each actual value must be at least the bound)."
+          },
+          "props_at_most": {
+            "type": "object",
+            "additionalProperties": {
+              "type": ["boolean", "integer", "number", "string"]
+            },
+            "description": "Upper bounds on numeric props of `entity` (each actual value must be at most the bound)."
+          },
+          "speed_min": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1000000.0,
+            "description": "Minimum ground speed of `entity`'s body in m/s."
+          },
+          "speed_max": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1000000.0,
+            "description": "Maximum ground speed of `entity`'s body in m/s."
+          },
           "text": {
             "type": "string",
             "description": "Expected label text as shown, with placeholders filled in (`\"Coins: 3/3\"`)."
@@ -239,6 +265,25 @@
           "music": {
             "type": "string",
             "description": "Check the active background music track in the sound list at `frame` (empty string `\"\"` asserts none)."
+          },
+          "camera_center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Expected camera center `[x, y]` in world units at `frame` (within `camera_tol`, default 1.0)."
+          },
+          "camera_turn": {
+            "type": "number",
+            "description": "Expected camera turn angle in degrees at `frame` (wrapped mod 360, within `camera_tol`, default 1.0)."
+          },
+          "camera_tol": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 10000.0,
+            "description": "Tolerance for `camera_center` (world units) and `camera_turn` (degrees). Default: 1.0."
           }
         },
         "additionalProperties": false

@@ -863,4 +863,8 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("sound/bounds-without-sound", "f42eb8a5b3f7b6d7"),
     ("sound/inverted-bounds", "4799f23c60ac80ac"),
     ("sound/conflict", "9a227e1dbc55d6d5"),
+    // Body speed, camera, and numeric prop-bound expectations:
+    ("expect/speed-camera-props-valid", "c80e5ae2ad6f3ee0"),
+    ("expect/speed-and-props-invalid", "5ed7c923b0a584ad"),
+    ("expect/camera-invalid", "6e0313d05cb58e66"),
 ];

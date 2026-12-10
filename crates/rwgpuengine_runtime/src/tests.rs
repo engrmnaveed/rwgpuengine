@@ -559,3 +559,122 @@ fn open_world_session_without_features_fails_with_e0010() {
         err[0].hint
     );
 }
+
+#[cfg(feature = "physics")]
+#[test]
+fn playtest_expects_check_body_speed_camera_and_numeric_prop_bounds() {
+    use rwgpuengine_data::Action;
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct Driver;
+    impl System for Driver {
+        const NAME: &'static str = "driver";
+        const RUNS: Phase = Phase::AfterInput;
+
+        fn step(&self, world: &mut Step) {
+            let Some(car) = world.find("car") else { return };
+            let throttle = if world.input().down.contains(Action::Up) { 1.0 } else { 0.0 };
+            world.drive(car, throttle, 0.0);
+            if throttle > 0.0 {
+                let c = world.int(car, "coins").unwrap_or(0) + 1;
+                world.set(car, "coins", c);
+            }
+        }
+    }
+
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"t\"\ntemplate = \"open-world\"\n");
+    vfs.insert(
+        "scenes/main.toml",
+        r#"
+[scene]
+name = "yard"
+systems = ["driver"]
+
+[camera]
+view = "perspective"
+center = [10, 10]
+turn = 359
+
+[ground]
+size = [40, 40]
+
+[[entity]]
+name = "car"
+at = [10, 10]
+heading = 0
+body = { length = 4.0, width = 1.8, mass = 1200 }
+drive = { power = 8, brake = 10, top = 16, reverse = 4, steer = 30, grip = 0.8, drag = 0.2 }
+props = { coins = 10, score = 2.5 }
+"#,
+    );
+    vfs.insert(
+        "tests/pass.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 60
+
+[[input]]
+frame = 0
+hold = "up"
+for = 50
+
+[[input]]
+frame = 10
+camera = { pan = [5, -2], turn = 2 }
+
+[[expect]]
+frame = 0
+entity = "car"
+speed_max = 0.01
+
+[[expect]]
+frame = 50
+entity = "car"
+speed_min = 3.0
+speed_max = 16.0
+props_at_least = { coins = 50, score = 2.0 }
+props_at_most = { coins = 70, score = 3 }
+
+[[expect]]
+frame = 60
+camera_center = [15, 8]
+camera_turn = 1
+camera_tol = 0.5
+"#,
+    );
+    vfs.insert(
+        "tests/fail.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 20
+
+[[expect]]
+frame = 10
+entity = "car"
+speed_min = 5.0
+props_at_least = { coins = 99 }
+props_at_most = { score = 1.0 }
+
+[[expect]]
+frame = 20
+camera_center = [0, 0]
+camera_turn = 90
+camera_tol = 0.5
+"#,
+    );
+
+    let pass = run_playtest(&vfs, "tests/pass.toml", Game::new("t").system(Driver)).unwrap();
+    assert!(pass.failures.is_empty(), "{:#?}", pass.failures);
+    assert_eq!(pass.expects_checked, 3);
+
+    let fail = run_playtest(&vfs, "tests/fail.toml", Game::new("t").system(Driver)).unwrap();
+    assert_eq!(fail.failures.len(), 2, "{:#?}", fail.failures);
+    assert!(fail.failures[0].message.contains("speed >= 5"));
+    assert!(fail.failures[0].message.contains("props.coins >= 99"));
+    assert!(fail.failures[0].message.contains("props.score <= 1"));
+    assert!(fail.failures[1].message.contains("camera_center"));
+    assert!(fail.failures[1].message.contains("camera_turn"));
+}
