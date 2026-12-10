@@ -229,6 +229,38 @@ drive = {}
 }
 
 #[test]
+fn walking_into_own_car_does_not_charge_repairs() {
+    let scene = r#"
+[scene]
+name = "walk_to_car"
+systems = ["controls", "repairs"]
+
+[ground]
+size = [20, 20]
+
+[[entity]]
+name = "courier"
+at = [5.0, 5.0]
+heading = 0.0
+radius = 0.35
+body = { mass = 75 }
+props = { coins = 40, in_car = false, stall = 0, repairs_paid = 0, nudges = 0, shift_done = false, hint = "" }
+
+[[entity]]
+name = "courier_car"
+at = [8.5, 5.0]
+heading = 0.0
+body = { length = 4.4, width = 1.8, mass = 1200 }
+drive = {}
+"#;
+    let mut s = TestWorld::new(scene).template("open-world").start(game());
+    let courier = s.world.find("courier").unwrap();
+    hold(&mut s, &[Action::Up], 45);
+    assert_eq!(s.world.get(courier).unwrap().props.get("coins"), Some(&rwgpuengine::PropValue::Int(40)));
+    assert_eq!(s.world.get(courier).unwrap().props.get("repairs_paid"), Some(&rwgpuengine::PropValue::Int(0)));
+}
+
+#[test]
 fn system_names_match_scene_contract() {
     let g = game();
     let names: Vec<&str> = g.systems().into_iter().map(|(n, _)| n).collect();
