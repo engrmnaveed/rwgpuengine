@@ -272,7 +272,7 @@ pub static COMMANDS: &[Command] = &[
             "rwgpu shot",
             "rwgpu shot --input tests/walkthrough.toml --report",
             "rwgpu shot --frame 120 --out a.png --json",
-            "rwgpu shot --pose leg_l=30,leg_r=-30,arm_l=-20",
+            "rwgpu shot --pose thigh_l=30,thigh_r=-30,arm_l=-20",
         ],
     },
     Command {

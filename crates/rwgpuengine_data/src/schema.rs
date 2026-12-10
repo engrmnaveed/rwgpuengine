@@ -1129,12 +1129,23 @@ pub static GROUP: Spec = Spec {
     ],
 };
 
+/// `[[part]]` names driven by the procedural walk and idle poses (ADR 0043).
+/// `"body"` is always the implicit root bone (bone 0); up to 15 named parts
+/// (16 bones total, `limits::SKELETON_BONES`) form a skinned skeleton when
+/// linked with `parent`.
+pub const WALK_PARTS: &[&str] = &[
+    "spine", "head", "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r", "arm_l", "fore_l", "arm_r", "fore_r",
+];
+
 pub static PART: Spec = Spec {
     id: "part",
     title: "[[part]]",
     doc: cli_text(
-        "A part of a model that turns in a pose (`rwgpu shot --pose`): the shapes that name it turn about its \
-          `pivot`, and so does every part that hangs from it.",
+        "A part of a model that turns in a pose (`rwgpu shot --pose`) or walks when skinned: the shapes that name it \
+          turn about its `pivot`, and so does every part that hangs from it. In an `open-world` project, parts linked \
+          with `parent` form a skinned skeleton of at most 16 bones (`body` plus up to 15 parts). Procedural walk and \
+          idle poses swing twelve part names under the implicit root `body`: `spine`, `head`, `thigh_l`, `shin_l`, \
+          `foot_l`, `thigh_r`, `shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r`.",
     ),
     fields: &[
         req("name", Ty::Name, "Its name, as a shape's `part` and a pose say it."),

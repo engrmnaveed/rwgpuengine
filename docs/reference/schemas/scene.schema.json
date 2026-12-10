@@ -1052,7 +1052,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "A part of a model that turns in a pose (`rwgpu shot --pose`): the shapes that name it turn about its `pivot`, and so does every part that hangs from it.",
+              "description": "A part of a model that turns in a pose (`rwgpu shot --pose`) or walks when skinned: the shapes that name it turn about its `pivot`, and so does every part that hangs from it. In an `open-world` project, parts linked with `parent` form a skinned skeleton of at most 16 bones (`body` plus up to 15 parts). Procedural walk and idle poses swing twelve part names under the implicit root `body`: `spine`, `head`, `thigh_l`, `shin_l`, `foot_l`, `thigh_r`, `shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r`.",
               "properties": {
                 "name": {
                   "type": "string",

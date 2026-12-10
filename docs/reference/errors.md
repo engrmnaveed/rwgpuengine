@@ -43,6 +43,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0212](#e0212) | `unknown-part` | A shape or a pose names a part its model does not have |
 | [E0213](#e0213) | `unknown-point` | A road names a point the scene does not define |
 | [W0210](#w0210) | `buildings-in-one-plane` | Two buildings have a face in the same plane |
+| [W0211](#w0211) | `no-walk-parts` | Walking model has no parts the walk pose knows |
 | [E0301](#e0301) | `signal-limit` | Too many signals in one frame |
 | [E0302](#e0302) | `action-limit` | Too many actions in one frame |
 | [E0303](#e0303) | `count-limit` | Too many count changes in one frame |
@@ -537,6 +538,24 @@ shows there, so the CPU reference and the GPU renderer agree only by luck
 
 Fix: leave a small gap between neighbouring lots or move the overhanging roof,
 cap or parapet back inside its own lot so the two faces do not share a plane.
+
+## W0211
+
+**Walking model has no parts the walk pose knows** (`no-walk-parts`, warning)
+
+A model made to walk (a `[traffic]` `person_prefab`, an entity with a numeric
+`walk_phase` prop, or a free walking `body` without `drive`) defines `[[part]]`
+bones, but none of its part names has a procedural walk role, so its limbs do
+not swing when it walks (ADR 0043).
+
+The walk and idle poses swing these twelve `[[part]]` names under the implicit
+root `body`: `spine`, `head`, `thigh_l`, `shin_l`, `foot_l`, `thigh_r`,
+`shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r` (connected with
+`parent`, at most 16 bones total including `body`).
+
+Fix: name the walking limbs with those part names and connect them with
+`parent`, or add `allow = ["W0211"]` if the parts are only for explicit
+`--pose` shots.
 
 ## E0301
 

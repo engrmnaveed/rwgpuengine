@@ -256,6 +256,17 @@ pub(crate) fn rules(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, ou
             let w = shape::Written { src, list: None, span: t.key_span("footprint", span), allow: &def.allow };
             shape::inside(shapes, def.footprint, &w, &mut push);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let walks = matches!(def.prop("walk_phase"), Some(defs::PropValue::Float(_) | defs::PropValue::Int(_)))
+                || (def.at.is_some() && def.body.is_some() && def.drive.is_none());
+            if walks
+                && !def.allow.iter().any(|a| a.eq_ignore_ascii_case(codes::NO_WALK_PARTS.code))
+                && shape::lacks_walk_roles(shapes)
+            {
+                out.push(shape::no_walk_parts_diag(&who, src, span));
+            }
+        }
     }
     if let Some(label) = &def.label {
         let at = t.table("label").map_or(span, |l| l.value_span("text", t.value_span("label", span)));

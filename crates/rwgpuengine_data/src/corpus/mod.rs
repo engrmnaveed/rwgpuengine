@@ -264,7 +264,7 @@ pub(crate) fn cases() -> Vec<Case> {
 const LOADER_CODES: &[&str] = &[
     "E0001", "E0002", "E0101", "E0102", "E0103", "E0104", "E0105", "E0201", "E0202", "E0203", "E0204", "E0205",
     "E0206", "E0207", "E0208", "E0209", "E0213", "W0201", "W0202", "W0203", "W0204", "W0205", "W0206", "W0207",
-    "W0208", "W0209", "W0210",
+    "W0208", "W0209", "W0210", "W0211",
 ];
 
 /// A case's record, and the codes of its check and of each playtest loaded

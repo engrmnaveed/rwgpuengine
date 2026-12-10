@@ -138,8 +138,10 @@
 /// Lantern Quarter (piece N7, ADR 0044): `examples/lantern_quarter` joins the
 /// example projects pinned by the corpus.
 ///
-/// Skeleton bone limit (piece N8): `model/skeleton-16` (16 bones, ok) and
-/// `model/skeleton-17` (17 bones, E0209); all earlier pins hold.
+/// Skeleton bone limit and walk part roles (piece N8): `model/skeleton-16`
+/// (16 bones, ok), `model/skeleton-17` (17 bones, E0209), and `model/walk-*`
+/// (W0211 alone, with another code, allowed, on `[traffic] person_prefab`, and
+/// clean with named walk parts); all earlier pins hold.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -548,6 +550,11 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("model/prefab-missing-names", "d002ea2b653b47fe"),
     ("model/skeleton-16", "4cd4afc91c40a268"),
     ("model/skeleton-17", "0835ef6b7697e0e7"),
+    ("model/walk-no-roles", "948fda04e73b0ddc"),
+    ("model/walk-with-roles", "e68d2ea56742c3f3"),
+    ("model/walk-no-roles-with-other", "646c6dc9124e15f3"),
+    ("model/walk-no-roles-allowed", "2131e7fe7121061c"),
+    ("model/walk-traffic-no-roles", "736540a3582c9566"),
     ("place/ok", "4472f83dcd7e3cef"),
     ("place/list", "0d25e6f0bc81c6f5"),
     ("place/sections", "bd4a692a9493a35a"),

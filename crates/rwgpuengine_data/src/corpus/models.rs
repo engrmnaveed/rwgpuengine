@@ -83,6 +83,36 @@ pub(super) fn model_cases() -> Vec<Case> {
     v.push(case("model/prefab-missing-names", with(&[("prefabs/doll.toml", &missing), ("scenes/main.toml", &scene)])));
     v.push(case("model/skeleton-16", scene_with(&skeleton_entity(15))));
     v.push(case("model/skeleton-17", scene_with(&skeleton_entity(16))));
+    let walk_bad = "[[entity]]\nname = \"walker\"\nat = [2.0, 2.0]\nradius = 0.35\nbody = { mass = 75 }\nshape = [{ kind = \"box\", at = [0.3, 0.3, 0.5], size = [0.4, 0.4, 0.5] }, { kind = \"box\", at = [0.3, 0.3, 0], size = [0.15, 0.15, 0.5], part = \"leg_l\" }, { kind = \"box\", at = [0.3, 0.3, 0], size = [0.15, 0.15, 0.25], part = \"lower_l\" }]\n\n[[entity.part]]\nname = \"leg_l\"\npivot = [0.4, 0.4, 0.5]\n\n[[entity.part]]\nname = \"lower_l\"\nparent = \"leg_l\"\npivot = [0.4, 0.4, 0.25]\n";
+    let open_test = "[test]\nscene = \"scenes/main.toml\"\nframes = 1\n";
+    let open_scene = |extra: &str| {
+        with(&[
+            (
+                "rwgpu.toml",
+                "[project]\nname = \"corpus\"\nengine = \"0.1\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n",
+            ),
+            ("scenes/main.toml", &format!("[ground]\nsize = [8, 8]\n\n{extra}")),
+            ("tests/base.toml", open_test),
+        ])
+    };
+    v.push(case("model/walk-no-roles", open_scene(walk_bad)));
+    let walk_good = walk_bad.replace("\"leg_l\"", "\"thigh_l\"").replace("\"lower_l\"", "\"shin_l\"");
+    v.push(case("model/walk-with-roles", open_scene(&walk_good)));
+    let walk_with_other = "[[entity]]\nname = \"walker\"\npos = [1, 1]\nprops = { walk_phase = 0.0 }\nshape = [{ kind = \"box\", at = [-0.2, 0.3, 0.0], size = [0.4, 0.4, 0.5], part = \"leg_l\" }]\n\n[[entity.part]]\nname = \"leg_l\"\npivot = [0.4, 0.4, 0.5]\n";
+    v.push(case("model/walk-no-roles-with-other", scene_with(walk_with_other)));
+    let walk_allowed = walk_bad.replace("body = { mass = 75 }\n", "body = { mass = 75 }\nallow = [\"W0211\"]\n");
+    v.push(case("model/walk-no-roles-allowed", open_scene(&walk_allowed)));
+    let traffic_walker = "footprint = [1, 1]\n\n[[shape]]\nkind = \"box\"\nat = [0.3, 0.3, 0.0]\nsize = [0.2, 0.2, 0.5]\npart = \"leg_l\"\n\n[[part]]\nname = \"leg_l\"\npivot = [0.4, 0.4, 0.5]\n";
+    let traffic_scene = "[district]\nblocks = [1, 1]\n\n[[zone]]\nkind = \"rowhouses\"\nfrom = [0, 0]\nto = [0, 0]\n\n[traffic]\ncars = 1\npeople = 2\nperson_prefab = \"walker\"\n";
+    v.push(case(
+        "model/walk-traffic-no-roles",
+        with(&[
+            ("rwgpu.toml", "[project]\nname = \"corpus\"\nengine = \"0.1\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n"),
+            ("prefabs/walker.toml", traffic_walker),
+            ("scenes/main.toml", traffic_scene),
+            ("tests/base.toml", open_test),
+        ]),
+    ));
     v
 }
 
