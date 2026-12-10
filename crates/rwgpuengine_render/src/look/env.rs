@@ -107,12 +107,31 @@ fn mix(a: &Env, b: &Env, t: f32) -> Env {
 }
 
 impl Env {
-    /// The light at `hour` (0 to 24). The sun rises at 6 and sets at 18,
-    /// highest at noon (about 58 degrees); the day's light holds while it is
-    /// above a third of its height, dusk's at the horizon, and night's from
-    /// a quarter below it.
+    /// The light at `hour` (0 to 24) with the default schedule (sunrise at 6,
+    /// sunset at 18).
     pub fn at(hour: f32) -> Env {
-        let a = (f64::from(hour) - 6.0) * 15.0;
+        Self::at_schedule(hour, 6.0, 18.0)
+    }
+
+    /// The light at `hour` (0 to 24) when the sun rises at `sunrise` and sets
+    /// at `sunset` (`0 <= sunrise < sunset <= 24`). Identical bit-for-bit to
+    /// [`Env::at`] when `(sunrise, sunset) == (6, 18)`.
+    pub fn at_schedule(hour: f32, sunrise: f32, sunset: f32) -> Env {
+        let a = if (sunrise - 6.0).abs() < 1e-6 && (sunset - 18.0).abs() < 1e-6 {
+            (f64::from(hour) - 6.0) * 15.0
+        } else {
+            let sr = f64::from(sunrise).clamp(0.0, 23.99);
+            let ss = f64::from(sunset).clamp(sr + 0.01, 24.0);
+            let h = f64::from(hour).rem_euclid(24.0);
+            let day = ss - sr;
+            let night = 24.0 - day;
+            if h >= sr && h <= ss {
+                ((h - sr) / day) * 180.0
+            } else {
+                let since_ss = (h - ss).rem_euclid(24.0);
+                180.0 + (since_ss / night) * 180.0
+            }
+        };
         let (sin, cos) = sin_cos_deg64(a);
         // Up, along the sky's arc; east to west on the ground.
         let high = sin * 0.85;
@@ -156,6 +175,28 @@ mod tests {
             assert!((l - 1.0).abs() < 1.0e-5);
             assert!((e.night - last.night).abs() < 0.03, "minute {k}");
             assert!((0..3).all(|c| (e.sun[c] - last.sun[c]).abs() < 0.06), "minute {k}");
+            last = e;
+        }
+    }
+
+    #[test]
+    fn custom_sunrise_and_sunset_move_horizon_and_stay_smooth() {
+        // Default schedule matches Env::at bit-for-bit.
+        for h in [0.0f32, 6.0, 12.0, 18.0, 20.5, 23.0] {
+            assert_eq!(Env::at(h), Env::at_schedule(h, 6.0, 18.0));
+        }
+        // With sunset at 20:00, 18:00 is still daylight/late afternoon, 20:00 is horizon dusk, and 02:00 is full night.
+        let at_18 = Env::at_schedule(18.0, 6.0, 20.0);
+        let at_20 = Env::at_schedule(20.0, 6.0, 20.0);
+        let at_02 = Env::at_schedule(2.0, 6.0, 20.0);
+        assert_eq!(at_18.night, 0.0, "18:00 with 20:00 sunset should still be daylight");
+        assert!((at_20.night - DUSK.night).abs() < 1e-6, "20:00 should be exact sunset dusk: {}", at_20.night);
+        assert_eq!(at_02.night, 1.0, "02:00 should be dark night");
+        // Smooth across all 24 hours.
+        let mut last = Env::at_schedule(0.0, 6.0, 20.0);
+        for k in 1..=24 * 60 {
+            let e = Env::at_schedule(k as f32 / 60.0, 6.0, 20.0);
+            assert!((e.night - last.night).abs() < 0.03, "minute {k}");
             last = e;
         }
     }

@@ -920,6 +920,18 @@ pub static LOOK: Spec = Spec {
              hour a second.",
         ),
         opt(
+            "sunrise",
+            Ty::Num { min: 0.0, max: 24.0 },
+            Some("6"),
+            "Hour of sunrise (0 to 24, earlier than `sunset`). Default: 6.",
+        ),
+        opt(
+            "sunset",
+            Ty::Num { min: 0.0, max: 24.0 },
+            Some("18"),
+            "Hour of sunset (0 to 24, later than `sunrise`). Default: 18.",
+        ),
+        opt(
             "ao",
             Ty::Bool,
             Some("false"),

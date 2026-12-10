@@ -1133,6 +1133,16 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
         }
         out.push(Scene { name: format!("district: street at {hour} h"), list, source: None });
     }
+    // Custom sun schedule (sunset at 20:00: golden dusk at 20:00, deep twilight at 20:30).
+    for (tag, hour) in [("sunset 20h at 20:00", 20.0f32), ("sunset 20h at 20:30", 20.5f32)] {
+        let mut list = street.clone();
+        if let Some(l) = list.look.as_mut() {
+            l.hour = hour;
+            l.sunrise = 6.0;
+            l.sunset = 20.0;
+        }
+        out.push(Scene { name: format!("district: {tag}"), list, source: None });
+    }
     // Custom perspective tilt & distance (over-the-shoulder low tilt and steep wide follow).
     for (tag, tilt, dist) in [("shoulder 22deg 11m", 22.0f32, 11.0f32), ("steep 48deg 24m", 48.0, 24.0)] {
         let mut list = street.clone();

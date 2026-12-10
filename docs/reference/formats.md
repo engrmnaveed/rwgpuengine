@@ -102,6 +102,8 @@ How an open world's scene is lit: textures made by rule, the sun and its shadows
 |---|---|---|---|
 | `hour` | number 0–24 | `13` | The hour the scene starts at: 13 is early afternoon, 22 night. |
 | `minutes_per_second` | number 0–1440 | `0` | Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. |
+| `sunrise` | number 0–24 | `6` | Hour of sunrise (0 to 24, earlier than `sunset`). Default: 6. |
+| `sunset` | number 0–24 | `18` | Hour of sunset (0 to 24, later than `sunrise`). Default: 18. |
 | `ao` | bool | `false` | Half-size corner shadow (12-sample ambient occlusion and bilateral blur at half resolution, quantized to 8 bits). Default: false. |
 | `clouds` | number 0–1 | `0` | Procedural cloud layer at 1,500 m (0 turns clouds off; 0.55 is a broken-cloud sky). Default: 0. |
 | `bloom` | number 0–2 | `0` | Glow around bright lights above exposed luminance 1.0 (five halvings and back; 0 turns bloom off; 0.28 is the open-world study's strength). Default: 0. |

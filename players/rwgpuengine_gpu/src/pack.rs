@@ -521,7 +521,7 @@ pub(crate) fn look(
     use rwgpuengine_render::LookCurve;
     use rwgpuengine_render::look::{Env, LampGrid, lamps, px_angle, shadow_rows};
     let look = list.look?;
-    let env = Env::at(look.hour);
+    let env = Env::at_schedule(look.hour, look.sunrise, look.sunset);
     let o = origin.map(f64::from);
     let from_origin =
         |r: &[f64; 4]| [r[0] as f32, r[1] as f32, r[2] as f32, (r[3] + r[0] * o[0] + r[1] * o[1] + r[2] * o[2]) as f32];

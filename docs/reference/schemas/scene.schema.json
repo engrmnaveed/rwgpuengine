@@ -99,6 +99,18 @@
           "maximum": 1440.0,
           "description": "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. Default: 0."
         },
+        "sunrise": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 24.0,
+          "description": "Hour of sunrise (0 to 24, earlier than `sunset`). Default: 6. Default: 6."
+        },
+        "sunset": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 24.0,
+          "description": "Hour of sunset (0 to 24, later than `sunrise`). Default: 18. Default: 18."
+        },
         "ao": {
           "type": "boolean",
           "description": "Half-size corner shadow (12-sample ambient occlusion and bilateral blur at half resolution, quantized to 8 bits). Default: false. Default: false."
