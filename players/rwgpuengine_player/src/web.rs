@@ -613,26 +613,25 @@ pub fn set_end(frame: u32) {
     with(|w| set_end_in(w, frame));
 }
 
-/// Play to `frame` as fast as the steps go, with no live input, drawing
-/// each frame whose list changed as the page would: what `rwgpu-player
-/// --headless` does natively. The last frame is shown.
+/// Play to `frame` as fast as the steps go, with no live input, then draw and
+/// show the final frame. Intermediate synchronous steps are never painted by a
+/// browser until this call returns, so drawing once at the end avoids painting
+/// hundreds of unseen frames in scenes with a running clock or live traffic.
 #[wasm_bindgen]
 pub fn replay(frame: u32) -> u32 {
     with(|w| {
         set_end_in(w, frame);
         let watch = Watch::start();
         let idle = LiveInput::default();
-        w.dirty = true;
-        let mut flags = w.after(&watch);
-        while w.play.as_ref().is_some_and(|p| !p.finished()) {
-            if let Some(p) = w.play.as_mut() {
-                p.step(&idle);
+        if frame > 0 {
+            while w.play.as_ref().is_some_and(|p| !p.finished()) {
+                if let Some(p) = w.play.as_mut() {
+                    p.step(&idle);
+                }
             }
-            w.dirty = true;
-            // A lost device does not end it: the CPU path takes over.
-            flags |= w.after(&watch);
         }
-        flags
+        w.dirty = true;
+        w.after(&watch)
     })
 }
 
