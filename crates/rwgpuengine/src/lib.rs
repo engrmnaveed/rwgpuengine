@@ -163,6 +163,23 @@ pub mod testing {
                 }
             }
         }
+
+        /// Load a playtest TOML script (such as one emitted by [`Recorder::to_playtest_toml`]
+        /// targeting `"scenes/test.toml"`) against this test world.
+        ///
+        /// # Panics
+        /// With every diagnostic, when the world or playtest does not load.
+        pub fn start_playtest(mut self, playtest_toml: &str, game: Game) -> Session {
+            self.vfs.insert("tests/_recorded.toml", playtest_toml);
+            let cfg = SessionConfig { script: Some("tests/_recorded.toml".into()), ..SessionConfig::default() };
+            match Session::load(&self.vfs, &cfg, game) {
+                Ok(s) => s,
+                Err(diags) => {
+                    let text: Vec<String> = diags.iter().map(|d| d.render_human()).collect();
+                    panic!("the test playtest does not load:\n{}", text.join("\n"))
+                }
+            }
+        }
     }
 
     /// Call one system once on `world`, as the step would at its phase, with

@@ -43,6 +43,8 @@ at_least = 1
 frame = 460
 entity = "courier"
 props = { jobs_done = 1, coins = 58, earned = 18, repairs_paid = 0 }
+props_at_least = { coins = 50, earned = 15 }
+props_at_most = { repairs_paid = 0 }
 
 [[expect]]
 frame = 460

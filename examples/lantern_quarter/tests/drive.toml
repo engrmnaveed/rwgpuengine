@@ -57,6 +57,29 @@ entity = "courier_car"
 pitch_min = 1.2
 
 [[expect]]
+frame = 230
+entity = "courier_car"
+speed_min = 15.0
+speed_max = 20.0
+
+[[expect]]
+frame = 230
+camera_center = [265.0, -4.2]
+camera_turn = 225.0
+camera_tol = 1.0
+
+[[expect]]
+frame = 340
+entity = "courier_car"
+speed_max = 0.5
+
+[[expect]]
+frame = 340
+camera_center = [272.5, 8.6]
+camera_turn = 126.7
+camera_tol = 1.5
+
+[[expect]]
 frame = 520
 entity = "courier"
 props = { coins = 20, repairs_paid = 20 }
