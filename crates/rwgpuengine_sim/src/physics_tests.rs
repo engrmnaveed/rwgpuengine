@@ -324,3 +324,46 @@ body = { mass = 75 }
     // Zero edge hits occurred.
     assert!(hits(&w, north).is_empty() && hits(&w, west).is_empty() && hits(&w, walker).is_empty());
 }
+
+#[test]
+fn body_pushing_a_wall_reports_zero_speed() {
+    let mut w = world(
+        r#"
+[ground]
+size = [20, 12]
+
+[[entity]]
+name = "wall"
+pos = [12, 0]
+footprint = [1, 12]
+solid = true
+block = {}
+
+[[entity]]
+name = "car"
+at = [9.2, 4.0]
+heading = 0
+body = { length = 4.4, width = 1.8, mass = 1200, bounce = 0.25 }
+drive = { power = 8, brake = 12, top = 18, reverse = 6, steer = 30, grip = 0.85, drag = 0.25 }
+
+[[entity]]
+name = "walker"
+at = [11.1, 8.0]
+radius = 0.35
+body = { mass = 75, bounce = 0.2 }
+"#,
+    );
+    let car = w.find("car").unwrap();
+    let walker = w.find("walker").unwrap();
+    w.wish_by_code(car, [1.0, 0.0], true);
+    w.wish_by_code(walker, [4.0, 0.0], false);
+    // Let initial impact settle into resting contact against the wall.
+    steps(&mut w, 120);
+    for step in 0..60 {
+        steps(&mut w, 1);
+        let cb = w.get(car).unwrap().body.as_ref().unwrap();
+        let wb = w.get(walker).unwrap().body.as_ref().unwrap();
+        assert_eq!(cb.speed(), 0.0, "step {step}: car pushing wall must report 0 m/s, got {:?}", cb.moved_velocity);
+        assert_eq!(wb.speed(), 0.0, "step {step}: walker pushing wall must report 0 m/s, got {:?}", wb.moved_velocity);
+    }
+}

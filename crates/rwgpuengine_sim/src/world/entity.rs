@@ -63,14 +63,25 @@ pub struct Body {
     pub def: BodyDef,
     /// It drives like a car: how it answers its throttle and steering.
     pub drive: Option<DriveDef>,
-    /// Metres a second, on the ground plane.
+    /// Metres a second, on the ground plane (the physics solver's momentum).
     pub velocity: [f64; 2],
+    /// Actual resolved movement velocity `(at_after - at_before) / dt` from the
+    /// last physics step (or set by `set_velocity`): `0` when blocked against a
+    /// wall. Returned by [`Step::velocity`] and [`Body::speed`].
+    pub moved_velocity: [f64; 2],
     /// What its driver wants, until game code says otherwise. With `drive`:
     /// `[throttle, steering]`, each -1 to 1. Without: the velocity to reach.
     pub wish: [f64; 2],
     /// Accumulated horizontal distance walked in metres (drives skinned limb
     /// swing for walkers; derived render-only accumulator, not hashed).
     pub stride: f64,
+}
+
+impl Body {
+    /// Actual ground speed in metres a second from the last step (`0` when pushing a wall).
+    pub fn speed(&self) -> f64 {
+        (self.moved_velocity[0] * self.moved_velocity[0] + self.moved_velocity[1] * self.moved_velocity[1]).sqrt()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -282,10 +293,16 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, ce
         // A box reaches half its diagonal: the index and `near` take that.
         radius: def.body.map_or(radius, |b| b.reach(radius)),
     });
-    let body = def
-        .body
-        .filter(|_| free.is_some())
-        .map(|b| Box::new(Body { def: b, drive: def.drive, velocity: [0.0, 0.0], wish: [0.0, 0.0], stride: 0.0 }));
+    let body = def.body.filter(|_| free.is_some()).map(|b| {
+        Box::new(Body {
+            def: b,
+            drive: def.drive,
+            velocity: [0.0, 0.0],
+            moved_velocity: [0.0, 0.0],
+            wish: [0.0, 0.0],
+            stride: 0.0,
+        })
+    });
     Entity {
         id,
         name: def.name.clone(),

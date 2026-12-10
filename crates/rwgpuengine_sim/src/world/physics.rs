@@ -214,6 +214,8 @@ impl World {
     /// out of what it overlaps (the module's documentation says how).
     pub(super) fn run_bodies(&mut self) {
         let ids = self.enabled_with(Kind::Body);
+        let starts: Vec<[f64; 2]> =
+            ids.iter().map(|&id| self.entities[id as usize].free.map_or([0.0, 0.0], |f| [f.at[0], f.at[1]])).collect();
         self.contacts_now.clear();
         self.contacts_pass = 0;
         for &id in &ids {
@@ -234,6 +236,16 @@ impl World {
         }
         std::mem::swap(&mut self.contacts, &mut self.contacts_now);
         self.contacts_split = first_pass.min(self.contacts.len());
+        let dt = self.step_seconds;
+        if dt > 0.0 {
+            let inv_dt = 1.0 / dt;
+            for (&id, start) in ids.iter().zip(starts.iter()) {
+                let e = &mut self.entities.0[id as usize];
+                if let (Some(f), Some(b)) = (e.free.as_ref(), e.body.as_mut()) {
+                    b.moved_velocity = [(f.at[0] - start[0]) * inv_dt, (f.at[1] - start[1]) * inv_dt];
+                }
+            }
+        }
     }
 
     /// Body `id` answers its driver, then moves its velocity for one step.
@@ -733,6 +745,7 @@ impl World {
                 def: body_def,
                 drive: Some(drive_def),
                 velocity: [lane.dir[0] * v, lane.dir[1] * v],
+                moved_velocity: [lane.dir[0] * v, lane.dir[1] * v],
                 wish: [0.0, 0.0],
                 stride: 0.0,
             },
@@ -788,6 +801,7 @@ impl World {
                 def: body_def,
                 drive: None,
                 velocity: [lane.dir[0] * v, lane.dir[1] * v],
+                moved_velocity: [lane.dir[0] * v, lane.dir[1] * v],
                 wish: [0.0, 0.0],
                 stride: walk_phase,
             },

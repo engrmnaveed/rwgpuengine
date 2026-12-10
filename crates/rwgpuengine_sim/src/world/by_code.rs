@@ -72,7 +72,9 @@ impl World {
     /// Non-finite values become 0. Returns false if `id` is not a body.
     pub fn set_velocity(&mut self, id: EntityId, velocity: [f64; 2]) -> bool {
         let Some(b) = self.entities.0.get_mut(id as usize).and_then(|e| e.body.as_mut()) else { return false };
-        b.velocity = velocity.map(|v| if v.is_finite() { v } else { 0.0 });
+        let v = velocity.map(|v| if v.is_finite() { v } else { 0.0 });
+        b.velocity = v;
+        b.moved_velocity = v;
         true
     }
 

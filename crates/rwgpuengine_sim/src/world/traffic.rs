@@ -453,6 +453,7 @@ impl World {
             e.enabled = false;
             if let Some(b) = e.body.as_mut() {
                 b.velocity = [0.0, 0.0];
+                b.moved_velocity = [0.0, 0.0];
                 b.wish = [0.0, 0.0];
             }
         }
@@ -527,11 +528,7 @@ impl World {
             let Some(eid) = c.handed_over else { continue };
             let Some((at, heading, spd)) = self.entities.get(eid as usize).and_then(|e| {
                 let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
-                Some((
-                    [f.at[0], f.at[1]],
-                    f.heading,
-                    (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt(),
-                ))
+                Some(([f.at[0], f.at[1]], f.heading, b.speed()))
             }) else {
                 continue;
             };
@@ -593,11 +590,7 @@ impl World {
             let Some(eid) = p.handed_over else { continue };
             let Some((at, spd, stride)) = self.entities.get(eid as usize).and_then(|e| {
                 let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
-                Some((
-                    [f.at[0], f.at[1]],
-                    (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt(),
-                    b.stride,
-                ))
+                Some(([f.at[0], f.at[1]], b.speed(), b.stride))
             }) else {
                 continue;
             };

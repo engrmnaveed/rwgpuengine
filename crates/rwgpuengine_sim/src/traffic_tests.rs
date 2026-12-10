@@ -493,3 +493,162 @@ fn handed_over_car_and_person_return_to_clear_lanes() {
     assert_eq!(audit2.out_of_lane, 0);
     assert_eq!(audit2.overlapping, 0);
 }
+
+fn run_parked_and_handover_traffic_for(total_frames: u64) {
+    // Place the player's car ahead of traffic_car_0 (head-on) on a 6x5 district with 120 cars and 300 people.
+    let probe = load_world(&traffic_scene([6, 5], 120, 300, ""), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let target_car = probe.traffic.as_ref().unwrap().cars[0];
+    let lane = &dw.lanes[target_car.lane as usize];
+    let ahead_s = (target_car.s + 10.0).min(lane.length - 4.0);
+    let p_car = lane.point_at(ahead_s);
+
+    // Pick a pedestrian with a clear 6 m run-up and place a second helper body (`nudger`) to knock them aside,
+    // then park `player_car` squarely on an active traffic lane for the entire remaining run.
+    let target_person = probe
+        .traffic
+        .as_ref()
+        .unwrap()
+        .people
+        .iter()
+        .copied()
+        .find(|p| {
+            let l = &dw.lanes[p.lane as usize];
+            if p.s < 12.0 || p.s + 12.0 > l.length || p.lane == target_car.lane {
+                return false;
+            }
+            let start = l.pavement_point_at(p.s + 6.0);
+            let mid = l.pavement_point_at(p.s + 3.0);
+            dw.posts.iter().all(|post| {
+                (post.at[0] - start[0]).hypot(post.at[1] - start[1]) > 2.5
+                    && (post.at[0] - mid[0]).hypot(post.at[1] - mid[1]) > 2.5
+            }) && dw.lots.iter().all(|lot| {
+                !(start[0] >= lot.lo[0] - 1.5
+                    && start[0] <= lot.hi[0] + 1.5
+                    && start[1] >= lot.lo[1] - 1.5
+                    && start[1] <= lot.hi[1] + 1.5)
+            })
+        })
+        .expect("pedestrian with clear run-up");
+    let plane = &dw.lanes[target_person.lane as usize];
+    let p_nudger = plane.pavement_point_at(target_person.s + 6.0);
+
+    let extra = format!(
+        r##"
+[[entity]]
+name = "player_car"
+prefab = "player_car"
+at = [{cx:.3}, {cy:.3}]
+heading = {ch:.3}
+
+[[entity]]
+name = "nudger"
+prefab = "player_car"
+at = [{nx:.3}, {ny:.3}]
+heading = {nh:.3}
+"##,
+        cx = p_car[0],
+        cy = p_car[1],
+        ch = (lane.heading + 180.0) % 360.0,
+        nx = p_nudger[0],
+        ny = p_nudger[1],
+        nh = (plane.heading + 180.0) % 360.0,
+    );
+
+    let mut world = load_world(&traffic_scene([6, 5], 120, 300, &extra), 7);
+    let empty = InputFrame::default();
+    let player_id = world.find("player_car").unwrap();
+    let nudger_id = world.find("nudger").unwrap();
+
+    // Drive player_car into traffic_car_0 and nudger into target_person until both hand over.
+    let (mut car_eid, mut person_eid) = (None, None);
+    let mut car_done = false;
+    let mut person_done = false;
+    for _ in 0..180 {
+        world.wish_by_code(player_id, [if car_done { 0.0 } else { 1.0 }, 0.0], true);
+        world.wish_by_code(nudger_id, [if person_done { -1.0 } else { 1.0 }, 0.0], true);
+        world.tick(&empty, &mut NoSystems);
+        let t = world.traffic.as_ref().unwrap();
+        if !car_done && let Some(eid) = t.cars[target_car.id as usize].handed_over {
+            car_eid = Some(eid);
+            car_done = true;
+        }
+        if !person_done && let Some(eid) = t.people[target_person.id as usize].handed_over {
+            person_eid = Some(eid);
+            person_done = true;
+        }
+        if car_done && person_done {
+            break;
+        }
+    }
+    let car_eid = car_eid.expect("traffic_car_0 should hand over");
+    let person_eid = person_eid.expect("target_person should hand over");
+
+    // Disable nudger (leaving only player_car parked squarely in the active lane) and let player_car stop.
+    world.enable_by_code(nudger_id, false, "test");
+    world.wish_by_code(player_id, [0.0, 0.0], true);
+
+    // Wait 480 frames for player_car to stop and both handed-over actors to return, then run the remaining hour.
+    for _ in 0..480 {
+        world.tick(&empty, &mut NoSystems);
+    }
+    let t_mid = world.traffic.as_ref().unwrap();
+    assert!(t_mid.cars[target_car.id as usize].handed_over.is_none(), "knocked-out car must return to lane");
+    assert!(
+        t_mid.people[target_person.id as usize].handed_over.is_none(),
+        "knocked-out person must return to pavement"
+    );
+    assert!(!world.get(car_eid).unwrap().enabled, "returned car physics body must be disabled");
+    assert!(!world.get(person_eid).unwrap().enabled, "returned person physics body must be disabled");
+    let handovers_after_return = t_mid.stats.handovers;
+
+    let remaining = total_frames.saturating_sub(world.frame);
+    for f in 0..remaining {
+        world.tick(&empty, &mut NoSystems);
+        if f % 3_600 == 3_599 || f + 1 == remaining {
+            let dw = world.district.as_ref().unwrap();
+            let audit = world.traffic.as_ref().unwrap().audit(dw);
+            assert_eq!(audit.out_of_lane, 0, "frame {}: out_of_lane", world.frame);
+            assert_eq!(audit.overlapping, 0, "frame {}: overlapping", world.frame);
+            assert_eq!(audit.red_light_entries, 0, "frame {}: red_light_entries", world.frame);
+        }
+    }
+    let dw = world.district.as_ref().unwrap();
+    let t = world.traffic.as_ref().unwrap();
+    assert!(t.cars.iter().all(|c| c.handed_over.is_none()), "no cars left detached after parked-car run");
+    assert!(t.people.iter().all(|p| p.handed_over.is_none()), "no people left detached after parked-car run");
+    assert_eq!(
+        t.stats.handovers, handovers_after_return,
+        "parked player_car must not be rear-ended during the remaining run"
+    );
+    let audit = t.audit(dw);
+    assert_eq!(audit.out_of_lane, 0);
+    assert_eq!(audit.overlapping, 0);
+    assert_eq!(audit.red_light_entries, 0);
+    if total_frames >= 216_000 {
+        assert!(audit.crossed > 5_000, "1h run should keep steady crossings, got {}", audit.crossed);
+        assert!(
+            audit.people_crossed > 5_000,
+            "1h run should keep steady people crossings, got {}",
+            audit.people_crossed
+        );
+        eprintln!(
+            "1h parked+handover audit ({total_frames} frames): crossed={} people_crossed={} handovers={} out_of_lane=0 overlapping=0 red_light=0 hash={:016x}",
+            audit.crossed,
+            audit.people_crossed,
+            t.stats.handovers,
+            world.state_hash()
+        );
+    }
+}
+
+#[test]
+fn traffic_parked_car_and_returned_handovers_stay_clean() {
+    run_parked_and_handover_traffic_for(if cfg!(debug_assertions) { 7_200 } else { 216_000 });
+}
+
+#[test]
+#[ignore = "full 1-hour (216,000 frames) run with parked car and handovers — run in --release for N14 gate"]
+fn one_hour_traffic_with_parked_car_and_handovers() {
+    run_parked_and_handover_traffic_for(216_000);
+}

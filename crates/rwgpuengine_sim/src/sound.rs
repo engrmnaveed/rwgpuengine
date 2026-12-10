@@ -87,7 +87,7 @@ pub fn build(world: &World) -> SoundList {
         }
         let (Some(f), Some(b)) = (&e.free, &e.body) else { continue };
         let Some(d) = &b.drive else { continue };
-        let speed = (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt();
+        let speed = b.speed();
         let top = d.top.max(1.0);
         let frac = (speed / top).clamp(0.0, 1.5);
         let pitch = (0.75 + 1.25 * frac) as f32;
