@@ -1,5 +1,6 @@
-# Publishes Tiny Town with GitHub Pages from this repository (ADR 0025). The
-# owner decided it on 2026-11-26, for when step 4 is done.
+# Publishes Tiny Town and Lantern Quarter with GitHub Pages from this repository
+# (ADR 0025, Q39). The owner approved Tiny Town on 2026-11-26 and Lantern Quarter
+# (after E7.9 passed) on 2026-12-10.
 #
 # Manual only: it runs when someone presses "Run workflow" on this workflow in
 # the Actions tab. No push and no pull request starts it, so merging this file
@@ -7,14 +8,18 @@
 #
 # Before the first run, Pages is switched on for the repository:
 # Settings -> Pages -> Build and deployment -> Source: "GitHub Actions". The
-# page is then https://engrmnaveed.github.io/rwgpuengine/, and it is public.
+# pages are then https://engrmnaveed.github.io/rwgpuengine/ (Tiny Town) and
+# https://engrmnaveed.github.io/rwgpuengine/lantern-quarter/ (Lantern Quarter),
+# linked to each other and public.
 #
-# What is published: only the folder `cargo xtask pages` writes and proves,
-# the six files `rwgpu export web examples/tiny_town` makes with the WebGPU
-# player (index.html, player.js, rwgpu_web.js, rwgpu_web_bg.wasm, project.json,
-# bundle.txt). The page draws with WebGPU where the browser has it and with
-# the CPU reference renderer where not. The bundle holds Tiny Town's TOML
-# files, which the repository already shows.
+# What is published: only the folder `cargo xtask pages` writes and proves —
+# Tiny Town at the site root (`rwgpu export web examples/tiny_town`) and Lantern
+# Quarter beside it in `lantern-quarter/` (`lantern-quarter export web
+# examples/lantern_quarter` with `lantern_quarter_player`), each with its six
+# WebGPU player files (index.html, player.js, rwgpu_web.js, rwgpu_web_bg.wasm,
+# project.json, bundle.txt). Both pages draw with WebGPU where the browser has
+# it and with the CPU reference renderer where not. The bundles hold each game's
+# TOML files, which the repository already shows.
 name: pages
 
 on:
@@ -47,16 +52,16 @@ jobs:
       # The proof runs the page in the runner's Chrome, driven by Node.
       - name: Node version
         run: node --version
-      # Everything built through `cargo xtask dist` (the rwgpu command, both web
-      # players, no path of the runner in them: ADR 0023; the first run
-      # installs the pinned wasm-bindgen tool into target/tools). Then Tiny Town
-      # exported into target/pages by the release rwgpu with the WebGPU player
-      # next to it, and that folder proved before anything is published: the
-      # same bytes as a second export, no path of the runner in any file, and in
-      # a headless Chrome, from a plain static host under the path Pages serves
-      # it at and then at a site's root, every playtest at the state of
-      # `rwgpu test` on WebGPU (each frame held to the reference picture) and on
-      # the CPU path (the canvas holding the reference's pixels).
+      # Everything built through `cargo xtask dist` plus Lantern Quarter's release
+      # command and WebGPU player (no path of the runner in any artifact: ADR 0023;
+      # the first run installs the pinned wasm-bindgen tool into players/target-tools).
+      # Tiny Town is exported into target/pages and Lantern Quarter into
+      # target/pages/lantern-quarter with mutual relative links, and both folders
+      # are proved before anything is published: byte-identical second exports,
+      # no path of the runner in any file, and in headless Chrome from a plain
+      # static host under /rwgpuengine/ (and /rwgpuengine/lantern-quarter/) and
+      # at / (and /lantern-quarter/), every playtest at the engine's state on
+      # WebGPU (held to the reference picture) and on the CPU path.
       - name: cargo xtask pages
         env:
           BASE: /${{ github.event.repository.name }}/

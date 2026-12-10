@@ -193,6 +193,13 @@ runs the workflow; no other session runs it or changes the repository's settings
   the proof measured (788,618 bytes in all) and `application/wasm` for the module. Checked from outside in a
   headless Chrome: the page draws on WebGPU, replays `tests/turn_and_build.toml` to the state
   `5775c67554808f1a`, and shows the town; with `?renderer=cpu` it reaches the same state on the CPU path.
+- **Lantern Quarter added beside Tiny Town (Q39, piece N11, 2026-12-10).** After E7.9 passed, `cargo xtask pages`
+  exports Tiny Town at `<out>/` (`https://engrmnaveed.github.io/rwgpuengine/`) and Lantern Quarter beside it at
+  `<out>/lantern-quarter/` (`https://engrmnaveed.github.io/rwgpuengine/lantern-quarter/`, built with
+  `lantern_quarter_player`'s WebGPU web player and `lantern-quarter` release CLI), injecting mutual relative
+  header links (`lantern-quarter/` and `../`) after checking byte-identical second exports. Both folders are
+  checked for local paths and proved in headless Chrome on WebGPU and CPU under `/rwgpuengine/` (and
+  `/rwgpuengine/lantern-quarter/`) and under `/` (and `/lantern-quarter/`).
 - **Limit:** Pages caches files for about 10 minutes, so for a while after a new run a visitor can get the new
   page with the old module.
 

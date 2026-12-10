@@ -32,7 +32,7 @@
 // every request that was not answered from the folder and every file of the
 // folder that nothing asked for.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { gzipSync, inflateSync } from 'node:zlib';
 import { host } from '../../../web/static-host.mjs';
@@ -544,7 +544,9 @@ async function main() {
         // The folder's sizes by part, plain and gzip -9: the player's files, then the game's.
         const sizes = { player: { bytes: 0, gzip: 0 }, game: { bytes: 0, gzip: 0 } };
         for (const f of readdirSync(server.folder)) {
-          const bytes = readFileSync(join(server.folder, f));
+          const p = join(server.folder, f);
+          if (!statSync(p).isFile()) continue;
+          const bytes = readFileSync(p);
           const part = sizes[WEB_FILES.includes(f) ? 'player' : 'game'];
           part.bytes += bytes.length;
           part.gzip += gzipSync(bytes, { level: 9 }).length;

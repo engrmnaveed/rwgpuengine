@@ -25,7 +25,8 @@ export async function host(folder, base, { wasmType = 'application/wasm' } = {})
     const path = decodeURIComponent(new URL(req.url, 'http://host').pathname);
     let status = 404, type = 'text/plain', body = Buffer.from('not found');
     if (path.startsWith(base)) {
-      const rel = path.slice(base.length) || 'index.html';
+      let rel = path.slice(base.length) || 'index.html';
+      if (rel.endsWith('/')) rel += 'index.html';
       const file = join(folder, rel);
       if (!rel.split('/').includes('..') && existsSync(file) && statSync(file).isFile()) {
         status = 200; type = types[extname(file)] ?? 'application/octet-stream'; body = readFileSync(file);
@@ -43,7 +44,7 @@ export async function host(folder, base, { wasmType = 'application/wasm' } = {})
     answered,
     unused: () => {
       const asked = new Set(answered.filter((a) => a.status === 200).map((a) => a.path.slice(base.length) || 'index.html'));
-      return readdirSync(folder).sort().filter((f) => !asked.has(f));
+      return readdirSync(folder).sort().filter((f) => statSync(join(folder, f)).isFile() && !asked.has(f));
     },
     close: () => { server.closeAllConnections?.(); return new Promise((ok) => server.close(ok)); },
   };
