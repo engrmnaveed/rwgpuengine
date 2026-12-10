@@ -134,6 +134,9 @@
 /// `examples/car_yard` adds `tests/sound.toml`, and `examples/district` adds
 /// `prefabs/walker.toml`, `scenes/walk.toml` and `tests/walk.toml`. The cases
 /// under `sound/` came with it.
+///
+/// Lantern Quarter (piece N7, ADR 0044): `examples/lantern_quarter` joins the
+/// example projects pinned by the corpus.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -144,6 +147,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/car_yard", "46a324d2f627f957"),
     ("examples/street", "538b03b9b3f593b3"),
     ("examples/district", "316e7915b72c928c"),
+    ("examples/lantern_quarter", "b0809f7a9063ddf6"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

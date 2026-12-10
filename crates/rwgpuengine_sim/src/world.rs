@@ -71,6 +71,36 @@ pub type EntityId = u32;
 /// ([`limits::SIGNALS_PER_STEP`]; the engine's limits are all there).
 pub const SIGNAL_LIMIT: usize = limits::SIGNALS_PER_STEP.value as usize;
 
+/// One new physics collision above `HIT_SPEED` during the current step,
+/// readable by game code via [`Step::hits`](crate::code::Step::hits).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hit {
+    /// The moving body involved.
+    pub entity: EntityId,
+    /// The other scene entity hit, if any (`None` for district buildings, posts or edge).
+    pub other: Option<EntityId>,
+    /// What category was hit (`"thing"`, `"body"`, `"edge"`, `"building"`, `"lamp"`, `"tree"`).
+    pub against: &'static str,
+    /// Impact speed into the contact, in metres a second.
+    pub speed: f64,
+}
+
+/// Camera follow target requested by game code for this step (applied by
+/// `Session::step`, derived and not part of the state hash).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CameraFollow {
+    /// Ground point `[x, y]` in world units (cells).
+    pub center: [f32; 2],
+    /// Desired camera turn in degrees (0..360), if following heading.
+    pub turn: Option<f32>,
+    /// True when the followed actor moved or steered this step (swings
+    /// manual look-around back behind the actor).
+    pub moving: bool,
+}
+
+/// Cap on `World::step_hits` recorded per step so nothing unbounded can grow.
+const MAX_STEP_HITS: usize = 256;
+
 /// A limit of [`limits`] that a running world reached.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LimitHit {
@@ -138,6 +168,10 @@ pub struct World {
     /// Seconds a step takes (`1 / [sim] tick_rate`; 1/60 unless the session
     /// says): what the physics multiplies speeds by (ADR 0038).
     pub step_seconds: f64,
+    /// Fixed ticks per second (`[sim] tick_rate`; 60 by default).
+    tick_rate: u32,
+    /// `[look]` clock `(start_hour, minutes_per_second)` when the scene has `[look]`.
+    look_clock: Option<(f64, f64)>,
     /// What the physics asked the index for, kept so that a step allocates
     /// it once.
     // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
@@ -214,6 +248,10 @@ pub struct World {
     drivers: Vec<EntityId>,
     /// One-shot and game-code sounds queued during the latest step (not hashed).
     step_sounds: Vec<crate::sound::SoundItem>,
+    /// New physics collisions above `HIT_SPEED` recorded during the latest step (not hashed).
+    step_hits: Vec<Hit>,
+    /// Camera follow target requested by game code for this step (not hashed).
+    camera_follow: Option<CameraFollow>,
     /// Active background music track name, if any (hashed only when `Some`).
     music: Option<String>,
 }
@@ -283,6 +321,8 @@ impl World {
             index: Index::build(&entities, bounds, scene.cell),
             cell: scene.cell,
             step_seconds: 1.0 / 60.0,
+            tick_rate: 60,
+            look_clock: scene.look.map(|l| (f64::from(l.hour), f64::from(l.minutes_per_second))),
             near_buffer: Vec::new(),
             contacts: Vec::new(),
             contacts_split: 0,
@@ -314,6 +354,8 @@ impl World {
             check: false,
             drivers: Vec::new(),
             step_sounds: Vec::new(),
+            step_hits: Vec::new(),
+            camera_follow: None,
             music: None,
         };
         for e in &world.entities {
@@ -370,6 +412,40 @@ impl World {
 
     pub(crate) fn step_sounds(&self) -> &[crate::sound::SoundItem] {
         &self.step_sounds
+    }
+
+    /// New physics collisions above `HIT_SPEED` recorded during the current step.
+    pub fn step_hits(&self) -> &[Hit] {
+        &self.step_hits
+    }
+
+    #[cfg_attr(not(feature = "physics"), allow(dead_code))]
+    pub(super) fn push_hit(&mut self, entity: EntityId, other: Option<EntityId>, against: &'static str, speed: f64) {
+        if self.step_hits.len() < MAX_STEP_HITS {
+            self.step_hits.push(Hit { entity, other, against, speed });
+        }
+    }
+
+    /// Current hour of the day (`0.0..24.0`) from the scene's `[look]` clock,
+    /// matching `LookClock::hour_at` bit-for-bit.
+    pub fn look_hour(&self) -> Option<f64> {
+        self.look_hour_at(self.frame)
+    }
+
+    /// Hour of the day (`0.0..24.0`) from the scene's `[look]` clock at `frame`.
+    pub fn look_hour_at(&self, frame: u64) -> Option<f64> {
+        let (start_hour, mps) = self.look_clock?;
+        let h = start_hour + frame as f64 * (mps / f64::from(self.tick_rate.max(1))) / 60.0;
+        Some(h - (h / 24.0).floor() * 24.0)
+    }
+
+    /// Camera follow target requested by game code during the latest step.
+    pub fn camera_follow(&self) -> Option<CameraFollow> {
+        self.camera_follow
+    }
+
+    pub(crate) fn set_camera_follow(&mut self, follow: CameraFollow) {
+        self.camera_follow = Some(follow);
     }
 
     pub fn music(&self) -> Option<&str> {
@@ -431,6 +507,7 @@ impl World {
     /// multiplies speeds by. The session sets it from the project.
     pub fn set_tick_rate(&mut self, rate: u32) {
         let hz = rate.max(1);
+        self.tick_rate = hz;
         self.step_seconds = 1.0 / f64::from(hz);
         #[cfg(feature = "district")]
         if let Some(t) = self.traffic.as_mut() {
@@ -639,6 +716,8 @@ impl World {
     pub fn tick(&mut self, input: &InputFrame, systems: &mut dyn Systems) {
         self.work = Work::default();
         self.step_sounds.clear();
+        self.step_hits.clear();
+        self.camera_follow = None;
         self.apply_input(input);
         systems.run(Phase::AfterInput, self, input);
         self.run_movers(input);

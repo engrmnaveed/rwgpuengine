@@ -522,6 +522,7 @@ name = "gpu_check"
 version = "0.1.0"
 dependencies = [
  "car_yard",
+ "lantern_quarter",
  "river_town",
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -657,6 +658,22 @@ checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
 dependencies = [
  "cfg-if",
  "futures-util",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "lantern_quarter"
+version = "0.1.0"
+dependencies = [
+ "rwgpuengine",
+]
+
+[[package]]
+name = "lantern_quarter_player"
+version = "0.1.0"
+dependencies = [
+ "lantern_quarter",
+ "rwgpuengine_player",
  "wasm-bindgen",
 ]
 

@@ -189,6 +189,7 @@ fn examples() -> Vec<Case> {
         "car_yard",
         "street",
         "district",
+        "lantern_quarter",
     ]
     .iter()
     .map(|name| {

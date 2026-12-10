@@ -24,7 +24,9 @@ pub use sound::{SoundItem, SoundList};
 pub use world::district::{Crossing, DistrictWorld, Lane, LotCollider, PostCollider};
 #[cfg(feature = "district")]
 pub use world::traffic::{TrafficAudit, TrafficCar, TrafficPerson, TrafficStats, TrafficWorld};
-pub use world::{Condition, Connection, Entity, EntityId, LimitHit, NoSystems, Refusal, Systems, Way, World};
+pub use world::{
+    CameraFollow, Condition, Connection, Entity, EntityId, Hit, LimitHit, NoSystems, Refusal, Systems, Way, World,
+};
 
 /// Rebuild probe for `cargo xtask budgets`: changing this env var makes
 /// cargo recompile this crate (and its dependents) exactly as an edit would,

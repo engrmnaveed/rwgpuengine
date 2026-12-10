@@ -67,6 +67,15 @@ impl World {
         self.wish_by_code(id, velocity, false)
     }
 
+    /// Set body `id`'s instantaneous velocity in metres a second (e.g. to stop
+    /// a crashed car or cap a car to walking pace while nudging a pedestrian).
+    /// Non-finite values become 0. Returns false if `id` is not a body.
+    pub fn set_velocity(&mut self, id: EntityId, velocity: [f64; 2]) -> bool {
+        let Some(b) = self.entities.0.get_mut(id as usize).and_then(|e| e.body.as_mut()) else { return false };
+        b.velocity = velocity.map(|v| if v.is_finite() { v } else { 0.0 });
+        true
+    }
+
     /// Game code sets what body `id`'s driver wants (ADR 0038): with `drive`,
     /// `[throttle, steering]`, each held to -1 to 1; without, the velocity to
     /// reach in metres a second. Not a number counts as 0. False for a thing

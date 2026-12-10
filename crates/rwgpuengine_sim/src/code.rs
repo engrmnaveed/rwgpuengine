@@ -25,7 +25,7 @@ use rwgpuengine_data::PropValue;
 
 use crate::events::EventKind;
 use crate::input::InputFrame;
-use crate::world::{Entity, EntityId, Refusal, Systems, Way, World};
+use crate::world::{CameraFollow, Entity, EntityId, Hit, Refusal, Systems, Way, World};
 
 /// A named place in the fixed order of the step (docs/architecture.md#the-step).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -475,6 +475,39 @@ impl<'w> Step<'w> {
     /// Its velocity in metres a second: a body's; 0 for anything else.
     pub fn velocity(&self, id: EntityId) -> [f64; 2] {
         self.entity(id).body.as_ref().map_or([0.0, 0.0], |b| b.velocity)
+    }
+
+    /// Set body `id`'s instantaneous velocity in metres a second.
+    pub fn set_velocity(&mut self, id: EntityId, velocity: [f64; 2]) -> bool {
+        self.world.set_velocity(id, velocity)
+    }
+
+    /// New physics collisions above `HIT_SPEED` during this step (read in
+    /// [`Phase::AfterMovement`] or [`Phase::AfterSignals`]).
+    pub fn hits(&self) -> &[Hit] {
+        self.world.step_hits()
+    }
+
+    /// Current hour of the day (`0.0..24.0`) from the scene's `[look]` clock,
+    /// matching the renderer's sun/lamp hour bit-for-bit.
+    pub fn look_hour(&self) -> Option<f64> {
+        self.world.look_hour()
+    }
+
+    /// Hour of the day (`0.0..24.0`) from the scene's `[look]` clock at `frame`.
+    pub fn look_hour_at(&self, frame: u64) -> Option<f64> {
+        self.world.look_hour_at(frame)
+    }
+
+    /// Ask the session camera to follow `center_m` (world metres) and, optionally,
+    /// settle to `turn_deg` (camera turn degrees; `225.0 - heading` sits behind an
+    /// actor facing `heading`). When `moving` is true, any manual drag look-around
+    /// swings smoothly back behind the actor.
+    pub fn follow_camera(&mut self, center_m: [f64; 2], turn_deg: Option<f64>, moving: bool) {
+        let s = self.world.cell;
+        let center = [(center_m[0] / s) as f32, (center_m[1] / s) as f32];
+        let turn = turn_deg.filter(|t| t.is_finite()).map(|t| t as f32);
+        self.world.set_camera_follow(CameraFollow { center, turn, moving });
     }
 
     /// Does the physics move it (a free thing with `body`)?

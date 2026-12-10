@@ -1,0 +1,57 @@
+# Lantern Quarter playtest 1: walk from the depot to a door two blocks away;
+# a building wall stops the courier and the event log names it; dusk shot.
+
+[test]
+doc = "Walk on foot from the depot yard, meet a building wall (logged by name), then walk two blocks north to a street door at dusk."
+scene = "scenes/quarter.toml"
+frames = 2850
+
+# Turn north (heading 0 -> 90) and walk across Harbour Walk into block (2,0)'s south wall.
+[[input]]
+frame = 0
+hold = "right"
+for = 30
+
+[[input]]
+frame = 30
+hold = "up"
+for = 180
+
+# Turn east along Harbour Walk pavement (heading 90 -> 0) and walk to the avenue corner.
+[[input]]
+frame = 210
+hold = "left"
+for = 30
+
+[[input]]
+frame = 240
+hold = "up"
+for = 660
+
+# Turn north up the west pavement of the avenue (heading 0 -> 90) and walk two full blocks past Mill Street to Lantern Street.
+[[input]]
+frame = 900
+hold = "right"
+for = 30
+
+[[input]]
+frame = 930
+hold = "up"
+for = 1900
+
+# A wall stopped the courier and the event log recorded the hit.
+[[expect]]
+frame = 210
+event = "hit"
+entity = "courier"
+at_least = 1
+
+[[expect]]
+frame = 210
+entity = "courier"
+props = { hint = "The door is on the street side" }
+
+# Reference picture at dusk after walking two blocks from the depot.
+[[shot]]
+frame = 2850
+reference = "tests/refs/lq_walk.png"

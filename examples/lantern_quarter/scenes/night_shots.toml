@@ -1,0 +1,103 @@
+# Lantern Quarter — fixed street-level camera across dusk, evening and late night
+# for `tests/night.toml` (18:00 at frame 0, 20:30 at frame 60, 02:00 at frame 192).
+
+[scene]
+name = "night_shots"
+doc = "Fixed street camera on Lantern Quarter from 18:00 dusk through 20:30 evening to 02:00 night."
+systems = ["clock", "hud"]
+
+[look]
+hour = 18.0
+minutes_per_second = 150.0
+ao = true
+clouds = 0.45
+bloom = 0.25
+curve = "aces"
+light = true
+
+[camera]
+view = "perspective"
+center = [272.4, 71.6]
+turn = 145.0
+zoom = 0.40
+
+[district]
+name = "Lantern Quarter"
+seed = 7
+blocks = [6, 5]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Harbour Walk",
+  "Mill Street",
+  "Lantern Street",
+  "Clock Row",
+  "Bell Avenue",
+  "Quay Road",
+]
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [5, 4]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 3]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [1, 2]
+to = [1, 2]
+
+[[point]]
+name = "west_quay"
+at = [20, 286]
+
+[[point]]
+name = "harbour_bend"
+at = [260, 316]
+
+[[point]]
+name = "east_quay"
+at = [520, 276]
+
+[[road]]
+name = "Quay Road"
+points = ["west_quay", "harbour_bend", "east_quay"]
+width = 8.0
+pavement = 3.0
+
+[traffic]
+cars = 120
+people = 300
+person_prefab = "walker"
+green_seconds = 10.0
+
+[[entity]]
+name = "courier"
+prefab = "courier"
+at = [267.2, 66.0]
+heading = 90.0
+radius = 0.35
+props = { coins = 40, in_car = false, stall = 0, job_index = 0, job_stage = 0, job_start = 0, job_pay = 18, jobs_done = 0, earned = 0, repairs_paid = 0, nudges = 0, shift_done = false, bakery_open = false, fixed_camera = true, clock = "18:00", job_text = "Parcel for the bakery, Mill Street", job_sub = "2 blocks north - pays 18", hint = "Harbour lamps light at sunset" }
+
+[[entity]]
+name = "courier_car"
+prefab = "courier_car"
+at = [276.4, 57.0]
+heading = 90.0
+
+[[entity]]
+name = "hud_top_left"
+screen_pos = [10, 10]
+sprite = { shape = "rect", color = "#101620bb", size = [164, 24] }
+label = { text = "Coins: {coins}  {clock}", scale = 1, offset = [8, 8], color = "#f8f0d8" }
+props = { coins = 40, clock = "18:00" }

@@ -347,6 +347,7 @@ impl World {
     /// in checking builds; ADR 0026, ADR 0039). Returns `false` if the step
     /// reached `CONTACT_TESTS_PER_STEP`.
     #[cfg(feature = "district")]
+    #[inline(never)]
     fn collide_district(&mut self, id: EntityId) -> bool {
         let Some(district) = self.district.clone() else { return true };
         let cell = self.cell;
@@ -454,7 +455,15 @@ impl World {
     }
 
     #[cfg(feature = "district")]
-    fn push_off_static(&mut self, id: EntityId, key_lo: u32, n: [f64; 2], depth: f64, against: &str, what: &str) {
+    fn push_off_static(
+        &mut self,
+        id: EntityId,
+        key_lo: u32,
+        n: [f64; 2],
+        depth: f64,
+        against: &'static str,
+        what: &str,
+    ) {
         let e = &mut self.entities.0[id as usize];
         let (Some(f), Some(b)) = (e.free.as_ref(), e.body.as_mut()) else { return };
         let at = [f.at[0] + n[0] * depth, f.at[1] + n[1] * depth, f.at[2]];
@@ -476,6 +485,7 @@ impl World {
         if seen || speed < HIT_SPEED {
             return;
         }
+        self.push_hit(id, None, against, speed);
         let vol = (speed / 12.0).clamp(0.2, 1.0) as f32;
         let pitch = (0.85 + 0.3 * (speed / 15.0).min(1.0)) as f32;
         self.push_sound("hit", vol, pitch, Some(id), false);
@@ -493,6 +503,7 @@ impl World {
     /// or person leaves its lane and is handed over as a real ADR 0038 `Body`
     /// entity, trading momentum via `push_pair`.
     #[cfg(feature = "district")]
+    #[inline(never)]
     fn collide_traffic(&mut self, id: EntityId) -> bool {
         let (Some(district), true) = (self.district.clone(), self.traffic.is_some()) else {
             return true;
@@ -618,6 +629,7 @@ impl World {
 
     /// Hand traffic car `car_id` over from its lane to ADR 0038 physics on contact with `striker`.
     #[cfg(feature = "district")]
+    #[inline(never)]
     fn handover_traffic_car(
         &mut self,
         striker: EntityId,
@@ -674,7 +686,7 @@ impl World {
             screen_pos: None,
             props: std::collections::BTreeMap::new(),
             counts: Vec::new(),
-            allow: Vec::new(),
+            allow: vec!["W0301".into(), "W0303".into()],
             shapes: Some(shape_idx),
             free: Some(super::Free { at: [pos[0], pos[1], 0.0], heading: lane.heading, radius: 0.25 }),
             body: Some(Box::new(super::Body {
@@ -706,6 +718,7 @@ impl World {
     /// Per Lantern Quarter L2, nobody is hurt: the person is gently nudged aside and a car
     /// touching them slows to walking pace.
     #[cfg(feature = "district")]
+    #[inline(never)]
     fn handover_traffic_person(
         &mut self,
         striker: EntityId,
@@ -754,7 +767,7 @@ impl World {
             screen_pos: None,
             props: std::collections::BTreeMap::new(),
             counts: Vec::new(),
-            allow: Vec::new(),
+            allow: vec!["W0301".into(), "W0303".into()],
             shapes: Some(shape_idx),
             free: Some(super::Free {
                 at: [pos[0], pos[1], z],
@@ -915,6 +928,7 @@ impl World {
         if !new || speed < HIT_SPEED {
             return;
         }
+        self.push_hit(id, other, against.word(), speed);
         let vol = (speed / 12.0).clamp(0.2, 1.0) as f32;
         let pitch = (0.85 + 0.3 * (speed / 15.0).min(1.0)) as f32;
         self.push_sound("hit", vol, pitch, Some(id), false);

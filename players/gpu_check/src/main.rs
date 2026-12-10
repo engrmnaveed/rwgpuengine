@@ -62,6 +62,7 @@ pub fn game_for(example: &str) -> rwgpuengine_runtime::Game {
         "river_town" => river_town::game(),
         "tiny_town_stroll" => tiny_town_stroll::game(),
         "car_yard" => car_yard::game(),
+        "lantern_quarter" => lantern_quarter::game(),
         _ => rwgpuengine_runtime::Game::data_only(),
     }
 }
@@ -702,11 +703,12 @@ fn run() -> Result<bool, String> {
         results.push_str(&format!("river_town_gpu_frame_us {}\n", (still * 1e3).round() as u64));
     }
     if a.timing && a.only.is_none() && a.random == 0 {
-        // The open world's reference game at 1920 x 1080, by day and by night (Q30): the street, until the
-        // district (piece E7.5). A budget row, held only on a real GPU; and the GPU memory the renderer holds.
-        println!("\nframe time, the open world's street at 1920 x 1080 (median; the GPU has finished the frame)");
+        // The open world's reference game (Lantern Quarter, ADR 0044) at 1920 x 1080, by day and by
+        // night (Q30): 6x5 district, 120 cars, 300 skinned people, courier & car. Held on a real GPU
+        // only; plus the GPU memory the renderer holds.
+        println!("\nframe time, Lantern Quarter at 1920 x 1080 (median; the GPU has finished the frame)");
         let (mut worst, mut memory) = (0.0f64, 0u64);
-        for (hour, list) in scenes::street_lists(&root())? {
+        for (hour, list) in scenes::lantern_quarter_lists(&root())? {
             let mut renderer = Renderer::new(&gpu.device, Options::default());
             timed(5, 1_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
             let (still, n) = timed(60, 3_000.0, || draw_and_wait(&gpu, &mut renderer, &list));

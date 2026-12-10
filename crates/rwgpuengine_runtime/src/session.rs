@@ -105,6 +105,9 @@ pub struct Session {
     /// Persistent streaming chunk cache for a scene's `[district]` (ADR 0039).
     #[cfg(feature = "district")]
     stream: std::cell::RefCell<rwgpuengine_render::DistrictStream>,
+    /// Manual look-around turn offset (degrees) from player gestures; swings
+    /// back toward 0 when a followed actor moves (`Step::follow_camera`).
+    camera_look_offset: f32,
 }
 
 impl std::fmt::Debug for Session {
@@ -212,6 +215,7 @@ impl Session {
             game,
             #[cfg(feature = "district")]
             stream: std::cell::RefCell::new(rwgpuengine_render::DistrictStream::default()),
+            camera_look_offset: 0.0,
         })
     }
 
@@ -261,6 +265,25 @@ impl Session {
             taps: resolved,
         };
         self.world.tick(&input, &mut self.game);
+        if let Some(follow) = self.world.camera_follow() {
+            self.camera.center = self.camera_bound.clamp(follow.center);
+            if let Some(target_turn) = follow.turn {
+                if follow.moving && self.camera_look_offset != 0.0 {
+                    let decay = 3.0_f32;
+                    if self.camera_look_offset.abs() <= decay {
+                        self.camera_look_offset = 0.0;
+                    } else if self.camera_look_offset > 0.0 {
+                        self.camera_look_offset -= decay;
+                    } else {
+                        self.camera_look_offset += decay;
+                    }
+                }
+                let desired = wrap_deg_f32(target_turn + self.camera_look_offset);
+                let diff = wrap_signed_f32(desired - self.camera.turn);
+                let step = if self.world.frame <= 1 { diff } else { diff.clamp(-4.0, 4.0) };
+                self.camera.turn = wrap_deg_f32(self.camera.turn + step);
+            }
+        }
     }
 
     /// Name what the event log writes in full from now on (ADR 0027): each
@@ -349,6 +372,9 @@ impl Session {
     /// the edge.
     pub fn move_camera(&mut self, m: &CameraMove) {
         self.camera.apply_within(m, &self.camera_bound);
+        if m.turn.is_finite() && m.turn != 0.0 {
+            self.camera_look_offset = wrap_signed_f32(self.camera_look_offset + m.turn);
+        }
     }
 
     /// The screen pixel a world point is drawn at now, or `None` if it is
@@ -678,4 +704,19 @@ pub struct InspectOptions {
 fn screen_json(list: &Projected, id: u32) -> Json {
     let r = list.bounds_of(id);
     if r.is_empty() { Json::Null } else { Json::from(r.xywh()) }
+}
+
+fn wrap_deg_f32(d: f32) -> f32 {
+    if !d.is_finite() {
+        return 0.0;
+    }
+    let w = d - (d / 360.0).floor() * 360.0;
+    if (0.0..360.0).contains(&w) { w } else { 0.0 }
+}
+
+fn wrap_signed_f32(d: f32) -> f32 {
+    if !d.is_finite() {
+        return 0.0;
+    }
+    d - 360.0 * ((d + 180.0) / 360.0).floor()
 }

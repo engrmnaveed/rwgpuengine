@@ -1,0 +1,13 @@
+# Lantern Quarter playtest 5: one full game hour (3,600 steps) of live traffic
+# with zero input: every car in its lane, zero red-light entries, zero overlaps,
+# and crossing counts within the expected range.
+
+[test]
+doc = "One game hour of streets with 120 cars and 300 pedestrians: zero lane, red-light or overlap violations and steady crossings."
+scene = "scenes/quarter.toml"
+frames = 3600
+
+[[expect]]
+frame = 3600
+entity = "courier"
+props = { clock = "19:00", traffic_out_of_lane = 0, traffic_red_lights = 0, traffic_overlaps = 0, traffic_crossings_ok = true }
