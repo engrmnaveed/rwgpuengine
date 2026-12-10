@@ -135,5 +135,15 @@ pub(super) fn district_cases() -> Vec<Case> {
                 "[scene]\nname = \"layered\"\n\n[district]\nname = \"Harbour\"\nblocks = [2, 1]\nblock = [20.0, 20.0]\nstreet = 14.0\npavement = 3.0\nstreets = [\"North Wall\", \"Quay Road\", \"West Gate\", \"Mid Lane\", \"East Pier\"]\n\n[ground]\nsize = [80, 60]\n",
             ),
         ),
+        case(
+            "district/empty-lot",
+            open(&format!("{TINY}\n[[lot]]\nname = \"depot\"\nblock = [0, 0]\nindex = 1\nempty = true\n")),
+        ),
+        case(
+            "district/empty-lot-bad",
+            open(&format!(
+                "{TINY}\n[[lot]]\nname = \"depot\"\nblock = [5, 0]\nindex = 0\n\n[[lot]]\nname = \"far\"\nblock = [0, 0]\nindex = 999\n\n[[lot]]\nname = \"a\"\nblock = [0, 0]\nindex = 1\n\n[[lot]]\nname = \"a\"\nblock = [0, 0]\nindex = 2\n\n[[lot]]\nname = \"b\"\nblock = [0, 0]\nindex = 1\n"
+            )),
+        ),
     ]
 }

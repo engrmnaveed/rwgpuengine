@@ -21,7 +21,7 @@ pub use events::{EVENT_DOCS, Event, EventDoc, EventKind, EventLog, Watch, events
 pub use input::{ActionSet, InputFrame, Tap};
 pub use sound::{SoundItem, SoundList};
 #[cfg(feature = "district")]
-pub use world::district::{Crossing, DistrictWorld, Lane, LotCollider, PostCollider};
+pub use world::district::{Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider};
 #[cfg(feature = "district")]
 pub use world::traffic::{TrafficAudit, TrafficCar, TrafficPerson, TrafficStats, TrafficWorld};
 pub use world::{

@@ -583,6 +583,9 @@ pub fn build_block_chunk(
     // Buildings: each lot gets its own owner group (starting at 2).
     let lots = lots_of_block(def, bx, by, bent_roads);
     for lot in &lots {
+        if lot.empty {
+            continue;
+        }
         b.group = (2 + lot.index as usize).min(u16::MAX as usize) as u16;
         let solids = building_solids(lot, band);
         for s in &solids {

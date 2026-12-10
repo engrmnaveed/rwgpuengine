@@ -76,6 +76,7 @@ A level: ground, entities and the connections between their signals.
 | `zone` | [[zone]] | — | Which blocks carry which kind of building (`rowhouses`, `shops`, `offices`, `park`), in a scene with `[district]`. A later zone wins where two overlap. |
 | `point` | [[point]] | — | Named ground points in metres (`at = [x, y]`) that `[[road]]` lines pass through, in a scene with `[district]`. |
 | `road` | [[road]] | — | Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`. |
+| `lot` | [[lot]] | — | Named lots of a `[district]` reserved for the game's own prefabs or yard (left empty when `empty = true`). |
 | `traffic` | table: traffic | — | Moving cars and pedestrians on the `[district]` road network (ADR 0040): lanes, crossing signals, and physics handover near bodies. Only in an `open-world` project with `[district]`. |
 | `ground` | table: scene.ground | — | A rectangle of floor cells; also the bounds movers stay inside. |
 | `terrain` | [[terrain]] | — | Kinds of ground used by `[ground] map`, one `[[terrain]]` table each (grass, water, ...). |

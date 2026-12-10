@@ -174,3 +174,82 @@ drive = {}
     }
     assert_eq!(a.state_hash(), b.state_hash());
 }
+
+#[test]
+fn named_empty_lot_leaves_space_for_game_and_preserves_neighbors() {
+    let base = r#"
+[scene]
+name = "quarter"
+
+[district]
+name = "Quarter"
+seed = 7
+blocks = [2, 2]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+"#;
+    let full = load_world(base);
+    let dw_full = full.district.as_ref().expect("district built");
+    assert!(dw_full.empty_lots.is_empty());
+    let target = dw_full.lots.iter().find(|l| l.block == [0, 0] && l.index == 1).expect("block [0, 0] lot 1 exists");
+
+    let with_depot = format!(
+        r#"{base}
+[[lot]]
+name = "depot"
+block = [0, 0]
+index = 1
+empty = true
+
+[[entity]]
+name = "car"
+at = [{:.3}, {:.3}]
+heading = 90
+body = {{ length = 4.4, width = 1.8, mass = 1200 }}
+drive = {{}}
+"#,
+        target.mid[0],
+        target.lo[1] - 4.0,
+    );
+    let mut world = load_world(&with_depot);
+    let dw = world.district.as_ref().expect("district with empty lot");
+    assert_eq!(dw.lots.len() + 1, dw_full.lots.len());
+    assert!(dw.lots.iter().all(|l| !(l.block == [0, 0] && l.index == 1)));
+    // Every remaining lot keeps its exact footprint, door, and floors.
+    let mut full_rest = dw_full.lots.iter().filter(|l| !(l.block == [0, 0] && l.index == 1));
+    for lot in &dw.lots {
+        let orig = full_rest.next().expect("same count");
+        assert_eq!(lot.block, orig.block);
+        assert_eq!(lot.index, orig.index);
+        assert_eq!(lot.lo, orig.lo);
+        assert_eq!(lot.hi, orig.hi);
+        assert_eq!(lot.door, orig.door);
+        assert_eq!(lot.floors, orig.floors);
+    }
+    let depot = dw.empty_lot("depot").expect("depot empty lot recorded");
+    assert_eq!(depot.block, [0, 0]);
+    assert_eq!(depot.index, 1);
+    assert_eq!(depot.lo, target.lo);
+    assert_eq!(depot.hi, target.hi);
+    assert_eq!(depot.door, target.door);
+
+    let depot_lo_y = depot.lo[1];
+
+    // JSON dump exposes `empty_lots`.
+    let json = crate::dump::district_json(&world);
+    let empty_arr = json.get("empty_lots").and_then(|v| v.as_array()).expect("empty_lots in json");
+    assert_eq!(empty_arr.len(), 1);
+    assert_eq!(empty_arr[0].get("name").and_then(|v| v.as_str()), Some("depot"));
+
+    // A car can drive straight across the empty lot's south boundary with no building hit.
+    let car_id = world.find("car").expect("car exists");
+    assert!(world.wish_by_code(car_id, [1.0, 0.0], true));
+    for _ in 0..90 {
+        world.tick(&InputFrame::default(), &mut NoSystems);
+    }
+    let hit_seen = world.events.all().iter().any(|e| e.kind == EventKind::Hit && e.entity == Some(car_id));
+    assert!(!hit_seen, "car should drive into empty lot without hitting removed building");
+    let pos = world.get(car_id).unwrap().free.as_ref().unwrap().at;
+    assert!(pos[1] > depot_lo_y + 2.0, "car must enter the empty lot (y={}, lot lo y={depot_lo_y})", pos[1],);
+}

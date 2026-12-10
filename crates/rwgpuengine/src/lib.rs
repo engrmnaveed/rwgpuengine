@@ -54,8 +54,8 @@ pub use rwgpuengine_sim::{
 };
 #[cfg(feature = "open-world")]
 pub use rwgpuengine_sim::{
-    Crossing, DistrictWorld, Lane, LotCollider, PostCollider, TrafficAudit, TrafficCar, TrafficPerson, TrafficStats,
-    TrafficWorld,
+    Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider, TrafficAudit, TrafficCar, TrafficPerson,
+    TrafficStats, TrafficWorld,
 };
 
 /// The game's own command: the engine's whole command line (`rwgpu`) with

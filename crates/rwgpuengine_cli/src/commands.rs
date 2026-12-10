@@ -828,6 +828,23 @@ fn format_district(o: &mut Outcome, dist: &Json, full: bool) {
             o.line(format!("  {rname:?} width={w} m ({pts} points)"));
         }
     }
+    if let Some(empty_lots) = dist.get("empty_lots").and_then(Json::as_array)
+        && !empty_lots.is_empty()
+    {
+        o.line(format!("empty lots ({}):", empty_lots.len()));
+        for l in empty_lots {
+            let lname = l.get("name").and_then(Json::as_str).unwrap_or("");
+            let blk = pair_i(l.get("block"));
+            let idx = l.get("index").and_then(Json::as_i64).unwrap_or(0);
+            let door = pair_f(l.get("door"));
+            let lo = pair_f(l.get("lo"));
+            let hi = pair_f(l.get("hi"));
+            o.line(format!(
+                "  {lname:?} block [{},{}] idx {idx} door [{:.2}, {:.2}] rect [{:.1}..{:.1}, {:.1}..{:.1}]",
+                blk[0], blk[1], door[0], door[1], lo[0], hi[0], lo[1], hi[1]
+            ));
+        }
+    }
     if !full {
         let (mut row, mut shop, mut off, mut park) = (0usize, 0usize, 0usize, 0usize);
         for l in lots {

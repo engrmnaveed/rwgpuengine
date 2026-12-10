@@ -358,7 +358,7 @@ pub fn district_json(world: &World) -> Json {
                     .with("out", Json::Arr(c.out.iter().map(|&id| Json::from(id)).collect()))
             })
             .collect();
-        Json::object()
+        let mut out = Json::object()
             .with("name", def.name.as_str())
             .with("seed", def.seed)
             .with("blocks", pair_u(def.blocks))
@@ -369,10 +369,25 @@ pub fn district_json(world: &World) -> Json {
             .with("size", pair_f(size))
             .with("streets", streets)
             .with("roads", roads)
-            .with("lots", lots)
-            .with("posts", posts)
-            .with("lanes", lanes)
-            .with("crossings", crossings)
+            .with("lots", lots);
+        if !d.empty_lots.is_empty() {
+            let empty: Vec<Json> = d
+                .empty_lots
+                .iter()
+                .map(|l| {
+                    Json::object()
+                        .with("name", l.name.as_str())
+                        .with("block", pair_u(l.block))
+                        .with("index", l.index)
+                        .with("facing", u32::from(l.facing))
+                        .with("door", pair_f(l.door))
+                        .with("lo", pair_f(l.lo))
+                        .with("hi", pair_f(l.hi))
+                })
+                .collect();
+            out.set("empty_lots", empty);
+        }
+        out.with("posts", posts).with("lanes", lanes).with("crossings", crossings)
     }
 }
 

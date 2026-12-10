@@ -169,6 +169,8 @@ pub struct Lot {
     pub facing: u8,
     pub floors: u8,
     pub seed: u32,
+    /// True when reserved empty by a `[[lot]]` table for game-owned prefabs.
+    pub empty: bool,
 }
 
 impl Lot {
@@ -269,9 +271,10 @@ pub fn lots_of_block(def: &DistrictDef, bx: u32, by: u32, bent_roads: &[RoadSegm
             let wide = if gap > 0 && n > bays.0 { n - gap } else { n };
             let fl = (floors.0 + rng.below(floors.1 - floors.0 + 1)) as u8;
             let seed = rng.next_u32();
+            let idx = out.len() as u32;
             let lot = Lot {
                 block: [bx, by],
-                index: out.len() as u32,
+                index: idx,
                 zone,
                 lo: corner,
                 width: f64::from(wide) * BAY,
@@ -279,6 +282,7 @@ pub fn lots_of_block(def: &DistrictDef, bx: u32, by: u32, bent_roads: &[RoadSegm
                 facing,
                 floors: fl,
                 seed,
+                empty: def.empty_lot_name([bx, by], idx).is_some(),
             };
             let (rlo, rhi) = lot.footprint_rect();
             let blocked = bent_roads.iter().any(|seg| seg.hits_rect(rlo, rhi, 0.5));
@@ -1037,6 +1041,9 @@ pub fn corner_turrets(def: &DistrictDef, bx: u32, by: u32, lots: &[Lot]) -> Vec<
         (lo[0] + bw - 2.6, lo[1] + bh - 2.6),
     ] {
         let Some(lot) = lots.iter().find(|l| {
+            if l.empty {
+                return false;
+            }
             let (rlo, rhi) = l.footprint_rect();
             cx >= rlo[0] && cx <= rhi[0] && cy >= rlo[1] && cy <= rhi[1]
         }) else {
@@ -1500,6 +1507,9 @@ mod coplanar {
                 for band in [Band::Near, Band::Full, Band::Bare] {
                     let mut faces = Vec::new();
                     for lot in &lots {
+                        if lot.empty {
+                            continue;
+                        }
                         let solids = building_solids(lot, band);
                         for s in &solids {
                             solid_world_faces(lot.index, s, &|p| lot.world_point(p), &mut faces);
@@ -1667,6 +1677,9 @@ mod coplanar {
                             let lots = lots_of_block(def, bx, by, &bent);
                             let mut out = Vec::new();
                             for lot in &lots {
+                                if lot.empty {
+                                    continue;
+                                }
                                 // Offset district building IDs away from entity IDs.
                                 let id = 0x8000_0000u32 | lot.index;
                                 for s in building_solids(lot, Band::Near) {
@@ -1731,6 +1744,7 @@ mod tests {
                 PointDef { name: "east".into(), at: [520.0, 250.0] },
             ],
             roads: vec![RoadDef { name: "Quay Road".into(), points: vec![0, 1, 2], width: 8.0, pavement: 3.0 }],
+            lots: Vec::new(),
             span: Span::default(),
         }
     }

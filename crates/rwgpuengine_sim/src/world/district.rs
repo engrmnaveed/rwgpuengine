@@ -38,6 +38,20 @@ impl LotCollider {
     }
 }
 
+/// One named lot reserved empty for game-owned prefabs or yard furniture (`[[lot]]`).
+#[derive(Clone, Debug)]
+pub struct EmptyLot {
+    pub name: String,
+    pub lo: [f64; 2],
+    pub hi: [f64; 2],
+    pub mid: [f64; 2],
+    pub half: [f64; 2],
+    pub door: [f64; 2],
+    pub block: [u32; 2],
+    pub index: u32,
+    pub facing: u8,
+}
+
 /// One street lamp or tree trunk collider in world metres.
 #[derive(Clone, Copy, Debug)]
 pub struct PostCollider {
@@ -110,6 +124,8 @@ pub struct DistrictWorld {
     pub def: Arc<DistrictDef>,
     pub bent_roads: Vec<RoadSegment>,
     pub lots: Vec<LotCollider>,
+    /// Named lots left empty by `[[lot]]` for game-owned prefabs (no building collider).
+    pub empty_lots: Vec<EmptyLot>,
     pub posts: Vec<PostCollider>,
     /// Per block `by * blocks[0] + bx`: slice in `lots`.
     block_lots: Vec<Range<u32>>,
@@ -129,6 +145,7 @@ impl DistrictWorld {
         let [nx, ny] = def.blocks;
         let total_blocks = (nx as usize) * (ny as usize);
         let mut lots = Vec::with_capacity(total_blocks * 24);
+        let mut empty_lots = Vec::new();
         let mut posts = Vec::with_capacity(total_blocks * 16);
         let mut block_lots = Vec::with_capacity(total_blocks);
         let mut block_posts = Vec::with_capacity(total_blocks);
@@ -138,11 +155,29 @@ impl DistrictWorld {
                 let l_start = lots.len() as u32;
                 for lot in lots_of_block(&def, bx, by, &bent_roads) {
                     let (lo, hi) = lot.footprint_rect();
+                    let mid = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5];
+                    let half = [(hi[0] - lo[0]) * 0.5, (hi[1] - lo[1]) * 0.5];
+                    if lot.empty {
+                        if let Some(name) = def.empty_lot_name(lot.block, lot.index) {
+                            empty_lots.push(EmptyLot {
+                                name: name.to_string(),
+                                lo,
+                                hi,
+                                mid,
+                                half,
+                                door: lot.door_point(),
+                                block: lot.block,
+                                index: lot.index,
+                                facing: lot.facing,
+                            });
+                        }
+                        continue;
+                    }
                     lots.push(LotCollider {
                         lo,
                         hi,
-                        mid: [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5],
-                        half: [(hi[0] - lo[0]) * 0.5, (hi[1] - lo[1]) * 0.5],
+                        mid,
+                        half,
                         door: lot.door_point(),
                         block: lot.block,
                         index: lot.index,
@@ -185,7 +220,24 @@ impl DistrictWorld {
             }
         }
         let hash = def.hash();
-        DistrictWorld { def, bent_roads, lots, posts, block_lots, block_posts, block_lanes, lanes, crossings, hash }
+        DistrictWorld {
+            def,
+            bent_roads,
+            lots,
+            empty_lots,
+            posts,
+            block_lots,
+            block_posts,
+            block_lanes,
+            lanes,
+            crossings,
+            hash,
+        }
+    }
+
+    /// Look up a named game-owned empty lot (`[[lot]] empty = true`).
+    pub fn empty_lot(&self, name: &str) -> Option<&EmptyLot> {
+        self.empty_lots.iter().find(|l| l.name == name)
     }
 
     /// World size `[width, height]` in metres.
