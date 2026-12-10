@@ -505,6 +505,15 @@ async function main() {
           run.playtests.push(row);
           log(`  ${test}: frame ${r.frame}, state ${r.state}, ${r.path}${row.error ? ': ' + row.error : ''}`);
         }
+        if (name === 'car_yard' && path === paths[0]) {
+          const a = JSON.parse(await tab.evaluate(`JSON.stringify(window.rwgpu.audioProbe('tests/into_the_wall.toml', 300))`));
+          result.audio = a;
+          const hits = (a.oneShots || []).filter((s) => s.name === 'hit').length;
+          log(`  audio: supported=${a.supported}, voices=${a.activeVoices}, pitch=${(a.minPitch ?? 0).toFixed(2)}..${(a.maxPitch ?? 0).toFixed(2)}, hits=${hits}`);
+          if (!a.supported || a.activeVoices < 1 || !(a.maxPitch > a.minPitch + 0.25) || hits < 1) {
+            throw new Error(`car_yard Web Audio check failed: ${JSON.stringify(a)}`);
+          }
+        }
         if (touching && name === 'tiny_town' && path === paths[0]) {
           result.touch = await touchCheck(b, server.url + QUERY[path]);
           for (const c of result.touch.checks) log(`  touch: ${c.ok ? 'ok' : 'FAILED'}: ${c.name}${c.ok ? '' : ': ' + c.detail}`);

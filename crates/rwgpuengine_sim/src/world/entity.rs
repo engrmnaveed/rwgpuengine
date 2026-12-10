@@ -68,6 +68,9 @@ pub struct Body {
     /// What its driver wants, until game code says otherwise. With `drive`:
     /// `[throttle, steering]`, each -1 to 1. Without: the velocity to reach.
     pub wish: [f64; 2],
+    /// Accumulated horizontal distance walked in metres (drives skinned limb
+    /// swing for walkers; derived render-only accumulator, not hashed).
+    pub stride: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -282,7 +285,7 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, ce
     let body = def
         .body
         .filter(|_| free.is_some())
-        .map(|b| Box::new(Body { def: b, drive: def.drive, velocity: [0.0, 0.0], wish: [0.0, 0.0] }));
+        .map(|b| Box::new(Body { def: b, drive: def.drive, velocity: [0.0, 0.0], wish: [0.0, 0.0], stride: 0.0 }));
     Entity {
         id,
         name: def.name.clone(),

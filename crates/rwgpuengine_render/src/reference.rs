@@ -241,7 +241,21 @@ pub fn project(list: &RenderList) -> Projected {
             match inst.mesh {
                 Mesh::Model(n) => {
                     let shapes = &list.models[n as usize].shapes;
-                    out.push_model(&proj, &planes, inst, &models[n as usize], shapes, &mut scratch)
+                    #[cfg(feature = "look")]
+                    if inst.skin_base != u32::MAX {
+                        out.push_skinned_model(
+                            &proj,
+                            inst,
+                            &models[n as usize],
+                            shapes,
+                            &list.skin_bones[inst.skin_base as usize..],
+                            &mut scratch,
+                        );
+                    } else {
+                        out.push_model(&proj, &planes, inst, &models[n as usize], shapes, &mut scratch);
+                    }
+                    #[cfg(not(feature = "look"))]
+                    out.push_model(&proj, &planes, inst, &models[n as usize], shapes, &mut scratch);
                 }
                 _ => out.push_instance(&proj, &planes, &list.light, inst, &mut scratch.clip),
             }
@@ -400,6 +414,78 @@ impl Projected {
                 let ranked = if face.level.is_some() { rank } else { 0 };
                 let look = self.look_face(face.normal, world(corners[0]), shape.color, (texture, glow, glass));
                 self.push_face(proj, &scratch.face, (face.color, ranked, plane, look), &mut scratch.clip);
+            }
+            self.items.push(Item {
+                entity: inst.entity,
+                part: Part::Shape(solid.kind),
+                cell: inst.cell,
+                enabled: inst.enabled,
+                bounds: tri_bounds(&self.tris[start..]),
+                out_of_range: !in_range && self.tris.len() == start,
+                translucent: false,
+                sort: 0.0,
+                kind: Kind::Solid { tris: (start as u32, self.tris.len() as u32) },
+            });
+        }
+    }
+
+    /// Add an instance of a skinned model: deform each corner through its two
+    /// bones before projection (ADR 0043). Never called for unskinned models.
+    #[cfg(feature = "look")]
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn push_skinned_model(
+        &mut self,
+        proj: &Projector,
+        inst: &Instance,
+        model: &Baked,
+        shapes: &[rwgpuengine_data::ShapeDef],
+        bones: &[crate::skin::BoneMat],
+        scratch: &mut Scratch,
+    ) {
+        let base = inst.pos.map(f64::from);
+        let in_range = proj.inside(&middle_depth(proj, inst).0);
+        let mut world_pts: Vec<[f64; 3]> = Vec::new();
+        for (k, solid) in model.solids.iter().enumerate() {
+            world_pts.clear();
+            scratch.corners.clear();
+            for i in solid.points.clone() {
+                let q = crate::skin::skin_point(bones, model.skin[i as usize], model.points[i as usize]);
+                let w = [base[0] + f64::from(q[0]), base[1] + f64::from(q[1]), base[2] + f64::from(q[2])];
+                world_pts.push(w);
+                scratch.corners.push(proj.hom(w, 0));
+            }
+            let start = self.tris.len();
+            let shape = &shapes[k.min(shapes.len() - 1)];
+            let (texture, glow, glass) = (shape.more().texture, shape.more().glow, shape.more().glass);
+            for face in &model.faces[solid.faces.start as usize..solid.faces.end as usize] {
+                let corners = &model.corners[face.corners.start as usize..face.corners.end as usize];
+                if corners.len() < 3 {
+                    continue;
+                }
+                let i0 = (corners[0] - solid.points.start) as usize;
+                let w0 = world_pts[i0];
+                let h0 = scratch.corners[i0];
+                for m in 1..corners.len() - 1 {
+                    let i1 = (corners[m] - solid.points.start) as usize;
+                    let i2 = (corners[m + 1] - solid.points.start) as usize;
+                    let (w1, w2) = (world_pts[i1], world_pts[i2]);
+                    let e1 = [w1[0] - w0[0], w1[1] - w0[1], w1[2] - w0[2]];
+                    let e2 = [w2[0] - w0[0], w2[1] - w0[1], w2[2] - w0[2]];
+                    let n =
+                        [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+                    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                    if len <= 1e-12 || !len.is_finite() {
+                        continue;
+                    }
+                    let normal = [n[0] / len, n[1] / len, n[2] / len];
+                    if !proj.faces_camera(w0, normal) {
+                        continue;
+                    }
+                    let look = self.look_face(normal, w0, shape.color, (texture, glow, glass));
+                    let tri = [h0, scratch.corners[i1], scratch.corners[i2]];
+                    self.push_face(proj, &tri, (face.color, 0, None, look), &mut scratch.clip);
+                }
             }
             self.items.push(Item {
                 entity: inst.entity,

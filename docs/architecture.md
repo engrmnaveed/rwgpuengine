@@ -218,6 +218,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` (ADR 0038, ADR 0040) |
 | `district.rs` | whole-district colliders (building lots, kerb posts) and road lane/crossing network (ADR 0039) |
 | `traffic.rs` | O(1) street traffic and pavement pedestrians on the district's road network (ADR 0040) |
+| `sound.rs` | `SoundList` beside the render list: engine sounds from driving bodies, collision `hit` sounds, game-code sounds and music (ADR 0043) |
 | `hashing.rs` | the state hash |
 
 ### The cell index
@@ -405,6 +406,19 @@ the wasm's pixels hash to native `rwgpu shot`'s image hashes. The current finger
   computes no face and no color. The reference bakes the models of a frame and draws each shape as an item of its own: a level
   face in its plane with the rank of a box's top, every other face by its corners' depth. The frame report
   lists an entity's shapes with the pixels each drew and shows, and a tap on any of them hits the entity.
+- **Skinned models** ([ADR 0043](decisions/0043-skinned-people-and-the-sound-list.md)): behind `#[cfg(feature = "look")]`
+  (`skin.rs`), any model whose `[[part]]` hierarchy has a `parent` chain (`parts.len() >= 2`) builds a deterministic
+  skeleton of up to 16 bones, bakes once at rest per palette with two-bone joint weights (12 cm blend radius,
+  packed into `Baked::skin`), and poses per instance into `RenderList::skin_bones` (3 × 4 affine matrices with
+  heading composed at root bone 0). Walking pedestrians (`[traffic]` people and free entities with `walk_phase` or
+  `Body::stride`) swing their limbs smoothly; both `reference.rs` (`push_skinned_model`) and `rwgpuengine_gpu`
+  (`vs_model_skinned`, `vs_model_sun_skinned`) evaluate the same linear-blend skinning and animated sun shadows.
+- **The sound list** ([ADR 0043](decisions/0043-skinned-people-and-the-sound-list.md)): `rwgpuengine_sim::sound::build`
+  builds a deterministic `SoundList` (`sounds` up to 64 items with `name`, `volume`, `pitch`, world `at`, `entity`,
+  `looping`, plus optional `music`) from driving bodies (`World::drivers`), new `hit` contacts, and game-code calls
+  (`Step::play_sound`, `loop_sound`, `set_music`). `Session::sound_list()`, `rwgpu inspect --sounds`, and playtest
+  `[[expect]] sound`/`music` read it; both web players (`web/player.js`, `players/rwgpuengine_player/web/player.js`)
+  synthesize it live via Web Audio with zero crate dependencies.
 - `Painter` gives the same pixels without owners, for players, through `rwgpuengine_runtime::Presenter`,
   which repaints only when the render list changed. Tests hold the two pixel-identical on every frame of
   every example playtest.

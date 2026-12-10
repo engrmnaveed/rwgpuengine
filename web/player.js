@@ -33,6 +33,78 @@ let lastEventFrame = 0;
 let bundleHash = '';
 let stepMs = 1000 / 60;
 
+// Zero-crate Web Audio engine driven by the simulation's sound list (ADR 0043).
+const AudioCtor = (typeof AudioContext !== 'undefined' && AudioContext) || (typeof webkitAudioContext !== 'undefined' && webkitAudioContext) || null;
+const audio = { ctx: null, loops: new Map(), music: null, musicName: null, synced: 0 };
+function unlockAudio() {
+  if (!AudioCtor) return null;
+  if (!audio.ctx) {
+    try { audio.ctx = new AudioCtor(); } catch (_) { return null; }
+  }
+  if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+  return audio.ctx;
+}
+function stopAudio() {
+  for (const v of audio.loops.values()) { try { v.osc.stop(); } catch (_) {} }
+  audio.loops.clear();
+  if (audio.music) { try { audio.music.osc.stop(); } catch (_) {} audio.music = null; audio.musicName = null; }
+}
+function playOneShot(c, s) {
+  const now = c.currentTime;
+  const osc = c.createOscillator(), g = c.createGain();
+  const hit = s.name === 'hit' || s.name === 'crash';
+  osc.type = hit ? 'triangle' : 'sine';
+  osc.frequency.setValueAtTime((hit ? 115 : 440) * (s.pitch || 1), now);
+  osc.frequency.exponentialRampToValueAtTime((hit ? 42 : 660) * (s.pitch || 1), now + (hit ? 0.14 : 0.16));
+  g.gain.setValueAtTime(Math.max(0.001, (s.volume || 0.4) * 0.22), now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+  osc.connect(g).connect(c.destination);
+  osc.start(now); osc.stop(now + 0.19);
+}
+function syncAudio() {
+  if (!w || !w.rwgpu_sounds) return;
+  w.rwgpu_sounds();
+  let list;
+  try { list = JSON.parse(out() || '{}'); } catch (_) { return; }
+  audio.synced += 1;
+  const c = audio.ctx;
+  if (!c || paused) { if (paused) stopAudio(); return; }
+  const seen = new Set();
+  for (const s of list.sounds || []) {
+    if (!s.looping) { playOneShot(c, s); continue; }
+    const key = `${s.name}:${s.entity_id ?? s.entity ?? ''}`;
+    seen.add(key);
+    let v = audio.loops.get(key);
+    if (!v) {
+      const osc = c.createOscillator(), filt = c.createBiquadFilter(), g = c.createGain();
+      osc.type = 'sawtooth'; filt.type = 'lowpass'; filt.frequency.value = 340;
+      g.gain.value = 0.0001;
+      osc.connect(filt).connect(g).connect(c.destination);
+      osc.start();
+      v = { osc, filt, g };
+      audio.loops.set(key, v);
+    }
+    const now = c.currentTime;
+    v.osc.frequency.setTargetAtTime(55 * (s.pitch || 1), now, 0.03);
+    v.filt.frequency.setTargetAtTime(220 + 260 * (s.pitch || 1), now, 0.03);
+    v.g.gain.setTargetAtTime((s.volume || 0.2) * 0.12, now, 0.03);
+  }
+  for (const [k, v] of audio.loops) {
+    if (!seen.has(k)) { try { v.osc.stop(); } catch (_) {} audio.loops.delete(k); }
+  }
+  const m = list.music || null;
+  if (m !== audio.musicName) {
+    if (audio.music) { try { audio.music.osc.stop(); } catch (_) {} audio.music = null; }
+    audio.musicName = m;
+    if (m) {
+      const osc = c.createOscillator(), g = c.createGain();
+      osc.type = 'triangle'; osc.frequency.value = 110; g.gain.value = 0.035;
+      osc.connect(g).connect(c.destination); osc.start();
+      audio.music = { osc, g };
+    }
+  }
+}
+
 function withStr(s, fn) {
   const bytes = enc.encode(s);
   const ptr = w.rwgpu_alloc(bytes.length);
@@ -121,10 +193,12 @@ function draw() {
     while (list.children.length > 200) list.lastChild.remove();
     lastEventFrame = events[events.length - 1].frame + 1;
   }
+  syncAudio();
 }
 
 function setPaused(p) {
   paused = p;
+  if (paused) stopAudio();
   $('play').textContent = paused ? 'Play' : 'Pause';
 }
 
@@ -183,6 +257,7 @@ async function main() {
   $('restart').onclick = () => restart(false);
 
   addEventListener('keydown', (e) => {
+    unlockAudio();
     const a = KEYS[e.code];
     if (!a || e.target.tagName === 'SELECT') return;
     e.preventDefault();
@@ -206,7 +281,7 @@ async function main() {
     const r = canvas.getBoundingClientRect();
     return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
   };
-  canvas.addEventListener('pointerdown', (e) => { start0 = toFrame(e); });
+  canvas.addEventListener('pointerdown', (e) => { unlockAudio(); start0 = toFrame(e); });
   canvas.addEventListener('pointerup', (e) => {
     if (!start0) return;
     const [x0, y0] = start0, [x1, y1] = toFrame(e);

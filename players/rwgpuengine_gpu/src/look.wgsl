@@ -48,6 +48,7 @@ struct Lamp {
 @group(0) @binding(1) var<storage, read> lamps: array<Lamp>;
 @group(0) @binding(2) var<storage, read> squares: array<vec2<u32>>;
 @group(0) @binding(3) var<storage, read> lamp_index: array<u32>;
+@group(0) @binding(4) var<storage, read> sun_bones: array<vec4<f32>>;
 
 // Group 1: main look pass inputs.
 @group(1) @binding(0) var frame: texture_2d<f32>;
@@ -133,6 +134,28 @@ fn vs_mesh_sun(@location(0) corner: vec4<u32>, @location(1) pos: vec3<f32>, @loc
 @vertex
 fn vs_model_sun(@location(0) p: vec3<f32>, @location(3) at: vec3<f32>) -> @builtin(position) vec4<f32> {
     return to_map((at - L.origin.xyz) + p);
+}
+
+fn sun_bone(k: u32, v: vec3<f32>) -> vec3<f32> {
+    let r0 = sun_bones[k];
+    let r1 = sun_bones[k + 1u];
+    let r2 = sun_bones[k + 2u];
+    return vec3<f32>(dot(r0.xyz, v) + r0.w, dot(r1.xyz, v) + r1.w, dot(r2.xyz, v) + r2.w);
+}
+
+@vertex
+fn vs_model_sun_skinned(
+    @location(0) p: vec3<f32>,
+    @location(2) extra: vec4<u32>,
+    @location(3) at: vec3<f32>,
+    @location(4) first: u32,
+) -> @builtin(position) vec4<f32> {
+    let b0 = (first + extra.x) * 3u;
+    let b1 = (first + extra.y) * 3u;
+    let w1 = f32(extra.z | (extra.w << 8u)) / 65535.0;
+    let q0 = sun_bone(b0, p);
+    let q = select(q0 * (1.0 - w1) + sun_bone(b1, p) * w1, q0, w1 == 0.0);
+    return to_map((at - L.origin.xyz) + q);
 }
 
 // ---------------------------------------------------------------------------

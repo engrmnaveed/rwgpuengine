@@ -35,6 +35,113 @@ let finished = null;      // resolves a real-time replay of the checks
 const page = { path: null, adapter: '', fallback: '', firstFrameMs: null, error: null };
 window.rwgpu = page;
 
+// Zero-crate Web Audio engine driven by the simulation's sound list (ADR 0043).
+const AudioCtor = window.AudioContext || window.webkitAudioContext || null;
+const audio = {
+  ctx: null,
+  loops: new Map(),
+  music: null,
+  musicName: null,
+  syncCount: 0,
+  oneShots: [],
+  minPitch: null,
+  maxPitch: null,
+  lastList: { sounds: [] },
+};
+function ensureAudio(tryResume) {
+  if (!AudioCtor) return null;
+  if (!audio.ctx) {
+    try { audio.ctx = new AudioCtor(); } catch (_) { return null; }
+  }
+  if (tryResume && audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+  return audio.ctx;
+}
+function stopAudio() {
+  for (const v of audio.loops.values()) { try { v.osc.stop(); } catch (_) {} }
+  audio.loops.clear();
+  if (audio.music) { try { audio.music.osc.stop(); } catch (_) {} audio.music = null; audio.musicName = null; }
+}
+function playOneShot(c, s) {
+  const now = c.currentTime;
+  const osc = c.createOscillator(), g = c.createGain();
+  const hit = s.name === 'hit' || s.name === 'crash';
+  osc.type = hit ? 'triangle' : 'sine';
+  osc.frequency.setValueAtTime((hit ? 115 : 440) * (s.pitch || 1), now);
+  osc.frequency.exponentialRampToValueAtTime((hit ? 42 : 660) * (s.pitch || 1), now + (hit ? 0.14 : 0.16));
+  g.gain.setValueAtTime(Math.max(0.001, (s.volume || 0.4) * 0.22), now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+  osc.connect(g).connect(c.destination);
+  osc.start(now); osc.stop(now + 0.19);
+}
+function syncAudio(forceActive = false) {
+  if (!started) return null;
+  let list;
+  try { list = JSON.parse(rw.sounds() || '{"sounds":[]}'); } catch (_) { return null; }
+  audio.lastList = list;
+  audio.syncCount += 1;
+  const sounds = list.sounds || [];
+  const active = forceActive || !paused;
+  const c = active ? ensureAudio(false) : audio.ctx;
+  if (!active) { stopAudio(); return list; }
+  const seen = new Set();
+  for (const s of sounds) {
+    if (typeof s.pitch === 'number') {
+      if (audio.minPitch === null || s.pitch < audio.minPitch) audio.minPitch = s.pitch;
+      if (audio.maxPitch === null || s.pitch > audio.maxPitch) audio.maxPitch = s.pitch;
+    }
+    if (!s.looping) {
+      audio.oneShots.push({ name: s.name, volume: s.volume, pitch: s.pitch, entity: s.entity ?? null });
+      if (audio.oneShots.length > 64) audio.oneShots.shift();
+      if (c) playOneShot(c, s);
+      continue;
+    }
+    const key = `${s.name}:${s.entity_id ?? s.entity ?? ''}`;
+    seen.add(key);
+    if (c) {
+      let v = audio.loops.get(key);
+      if (!v) {
+        const osc = c.createOscillator(), filt = c.createBiquadFilter(), g = c.createGain();
+        osc.type = 'sawtooth'; filt.type = 'lowpass'; filt.frequency.value = 340;
+        g.gain.value = 0.0001;
+        osc.connect(filt).connect(g).connect(c.destination);
+        osc.start();
+        v = { osc, filt, g };
+        audio.loops.set(key, v);
+      }
+      const now = c.currentTime;
+      v.osc.frequency.setTargetAtTime(55 * (s.pitch || 1), now, 0.03);
+      v.filt.frequency.setTargetAtTime(220 + 260 * (s.pitch || 1), now, 0.03);
+      v.g.gain.setTargetAtTime((s.volume || 0.2) * 0.12, now, 0.03);
+    }
+  }
+  for (const [k, v] of audio.loops) {
+    if (!seen.has(k)) { try { v.osc.stop(); } catch (_) {} audio.loops.delete(k); }
+  }
+  const m = list.music || null;
+  if (m !== audio.musicName) {
+    if (audio.music) { try { audio.music.osc.stop(); } catch (_) {} audio.music = null; }
+    audio.musicName = m;
+    if (m && c) {
+      const osc = c.createOscillator(), g = c.createGain();
+      osc.type = 'triangle'; osc.frequency.value = 110; g.gain.value = 0.035;
+      osc.connect(g).connect(c.destination); osc.start();
+      audio.music = { osc, g };
+    }
+  }
+  return list;
+}
+page.audioState = () => ({
+  supported: !!AudioCtor,
+  state: audio.ctx ? audio.ctx.state : 'none',
+  activeVoices: audio.loops.size,
+  syncCount: audio.syncCount,
+  minPitch: audio.minPitch,
+  maxPitch: audio.maxPitch,
+  oneShots: audio.oneShots.slice(),
+  music: audio.musicName,
+  lastList: audio.lastList,
+});
+
 function showProblems(text) {
   const box = $('errors');
   const lines = [];
@@ -165,6 +272,7 @@ function start() {
 function setPaused(p) {
   if (paused && !p) rw.resume();
   paused = p;
+  if (paused) stopAudio();
   $('play').textContent = paused ? 'Play' : 'Pause';
 }
 
@@ -199,6 +307,7 @@ function at(e) {
 function stepped(flags) {
   handle(flags);
   status();
+  syncAudio();
 }
 
 // The camera moved while the game is paused: draw it without stepping.
@@ -214,6 +323,7 @@ function wire(c) {
     c.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   }
   c.addEventListener('pointerdown', (e) => {
+    ensureAudio(true);
     e.preventDefault();
     c.setPointerCapture(e.pointerId);
     rw.shift(e.shiftKey);
@@ -278,6 +388,33 @@ page.picture = async () => {
 };
 
 page.stats = () => JSON.parse(rw.stats());
+
+// For the audio check (`cargo xtask gpu`, ADR 0043): step a playtest frame by
+// frame, driving Web Audio from the live sound list, and return audio telemetry.
+page.audioProbe = (input, maxFrames = 300) => {
+  $('input').value = input;
+  stopAudio();
+  audio.syncCount = 0;
+  audio.oneShots = [];
+  audio.minPitch = null;
+  audio.maxPitch = null;
+  if (!start()) throw new Error(rw.out());
+  ensureAudio(true);
+  const total = Math.min(rw.script_frames() || maxFrames, maxFrames);
+  syncAudio(true);
+  const pitches = [];
+  for (let i = 0; i < total; i++) {
+    rw.step_once();
+    const list = syncAudio(true);
+    if (i === 0 || i === 40 || i === 100 || i === total - 1) {
+      const eng = (list && list.sounds || []).find((s) => s.name === 'engine');
+      if (eng) pitches.push({ frame: rw.frame(), pitch: eng.pitch, volume: eng.volume });
+    }
+  }
+  const st = page.audioState();
+  stopAudio();
+  return { ...st, pitches, frames: rw.frame() };
+};
 
 // Play a playtest to `at`, lose the GPU device as a browser can, and play on
 // to the end: the CPU reference renderer takes over and the game goes on.
@@ -376,6 +513,7 @@ async function main() {
 
   const typing = (e) => ['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName);
   addEventListener('keydown', (e) => {
+    ensureAudio(true);
     if (typing(e)) return;
     rw.shift(e.shiftKey);
     if (rw.key(e.code, true, e.repeat)) { e.preventDefault(); redraw(); }

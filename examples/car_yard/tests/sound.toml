@@ -1,0 +1,56 @@
+[test]
+doc = "Sound list check (ADR 0043): the car's engine pitch rises as it accelerates along +x, and hitting the east wall triggers a one-shot `hit` sound with the car as source."
+scene = "scenes/yard.toml"
+frames = 170
+
+[[input]]
+frame = 1
+hold = "up"
+for = 165
+
+# Frame 0: car stands still — idle engine pitch (~0.75) and low idle volume (~0.18).
+[[expect]]
+frame = 0
+sound = "engine"
+entity = "car"
+pitch_min = 0.70
+pitch_max = 0.80
+volume_min = 0.10
+volume_max = 0.30
+
+# Frame 0: no hit sound yet.
+[[expect]]
+frame = 0
+sound = "hit"
+count = 0
+
+# Frame 40: accelerating — pitch has risen clearly above idle (~0.92).
+[[expect]]
+frame = 40
+sound = "engine"
+entity = "car"
+pitch_min = 0.85
+pitch_max = 1.05
+
+# Frame 140: high speed before the wall — pitch has risen further (~1.27).
+[[expect]]
+frame = 140
+sound = "engine"
+entity = "car"
+pitch_min = 1.15
+pitch_max = 1.45
+volume_min = 0.45
+
+# Frame 154: step 153 hit east_wall at 12.7 m/s — one-shot `hit` sound emitted for `car`.
+[[expect]]
+frame = 154
+sound = "hit"
+entity = "car"
+volume_min = 0.75
+pitch_min = 0.90
+
+# Frame 155: one-shot `hit` cleared on the next step.
+[[expect]]
+frame = 155
+sound = "hit"
+count = 0

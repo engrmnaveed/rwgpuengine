@@ -34,6 +34,8 @@ struct Globals {
 // Iso: the pixel column of every corner of every instance of a model, in
 // 1/256 of a pixel, computed and snapped as the reference does (`vs_model`).
 @group(0) @binding(1) var<storage, read> columns: array<i32>;
+// Skinned models (ADR 0043): per-instance bone transforms (3 vec4 rows per bone).
+@group(0) @binding(2) var<storage, read> bones: array<vec4<f32>>;
 // The picture so far, for see-through colors (the `_x` fragment shaders).
 @group(1) @binding(0) var prev: texture_2d<f32>;
 
@@ -221,6 +223,72 @@ fn vs_model(v: ModelIn) -> MeshOut {
     o.look_n = vec4<f32>(v.normal, dot(v.normal, world));
     let glow = v.material.z | (v.material.w << 8u);
     o.look_m = vec2<u32>(pack_rgba(v.base), v.material.x | (v.material.y << 8u) | (1u << 9u) | (glow << 16u));
+    return o;
+}
+
+// Skinned models (ADR 0043): two-bone vertex skinning from `bones` storage buffer.
+// Unskinned models never run this stage.
+struct SkinnedOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) @interpolate(flat, either) color: vec4<u32>,
+    @location(1) depth: f32,
+    @location(2) world_pos: vec3<f32>,
+    @location(3) normal: vec3<f32>,
+    @location(4) @interpolate(flat, either) look_m: vec2<u32>,
+}
+
+fn skin_bone(k: u32, v: vec3<f32>, t: f32) -> vec3<f32> {
+    let r0 = bones[k];
+    let r1 = bones[k + 1u];
+    let r2 = bones[k + 2u];
+    return vec3<f32>(dot(r0.xyz, v) + r0.w * t, dot(r1.xyz, v) + r1.w * t, dot(r2.xyz, v) + r2.w * t);
+}
+
+fn skin_vec(base: u32, extra: vec4<u32>, v: vec3<f32>, t: f32) -> vec3<f32> {
+    let b0 = (base + extra.x) * 3u;
+    let b1 = (base + extra.y) * 3u;
+    let w1 = f32(extra.z | (extra.w << 8u)) / 65535.0;
+    let q0 = skin_bone(b0, v, t);
+    if w1 == 0.0 {
+        return q0;
+    }
+    return q0 * (1.0 - w1) + skin_bone(b1, v, t) * w1;
+}
+
+@vertex
+fn vs_model_skinned(v: ModelIn) -> SkinnedOut {
+    let q = skin_vec(v.first, v.extra, v.pos, 1.0);
+    let world = (v.at - g.origin.xyz) + q;
+    let nm_raw = skin_vec(v.first, v.extra, v.normal, 0.0);
+    let nm_len = sqrt(dot(nm_raw, nm_raw));
+    let nm = select(vec3<f32>(0.0, 0.0, 1.0), nm_raw / nm_len, nm_len > 1e-12);
+    var o: SkinnedOut;
+    o.clip = g.clip * vec4<f32>(world, 1.0);
+    if (g.flags.x & ISO_COLUMNS) != 0u {
+        let col = (o.clip.x + 1.0) / g.frame.x;
+        o.clip.x = floor(col * 256.0 + 0.5) / 256.0 * g.frame.x - 1.0;
+        let row = (1.0 - o.clip.y) / g.frame.y;
+        o.clip.y = 1.0 - floor(row * 256.0 + 0.5) / 256.0 * g.frame.y;
+    }
+    o.color = v.color;
+    o.depth = dot(g.zrow, vec4<f32>(world, 1.0));
+    o.world_pos = world;
+    o.normal = nm;
+    let glow = v.material.z | (v.material.w << 8u);
+    o.look_m = vec2<u32>(pack_rgba(v.base), v.material.x | (v.material.y << 8u) | (1u << 9u) | (glow << 16u));
+    return o;
+}
+
+@fragment
+fn fs_skinned(i: SkinnedOut) -> @location(0) vec4<f32> {
+    return rgba(i.color);
+}
+
+@fragment
+fn fs_skinned_iso(i: SkinnedOut) -> DepthOut {
+    var o: DepthOut;
+    o.color = rgba(i.color);
+    o.depth = held(i.depth);
     return o;
 }
 
@@ -504,6 +572,29 @@ fn fs_level_g(i: MeshOut) -> GDepthOut {
     o.plane = i.look_n;
     o.material = i.look_m;
     o.depth = bitcast<f32>(level_bits(i.clip.xy, i.plane.x) + 2u * i.rank);
+    return o;
+}
+
+@fragment
+fn fs_skinned_g(i: SkinnedOut) -> GOut {
+    let n_len = sqrt(dot(i.normal, i.normal));
+    let n = select(vec3<f32>(0.0, 0.0, 1.0), i.normal / n_len, n_len > 1e-12);
+    var o: GOut;
+    o.color = rgba(i.color);
+    o.plane = vec4<f32>(n, dot(n, i.world_pos));
+    o.material = i.look_m;
+    return o;
+}
+
+@fragment
+fn fs_skinned_iso_g(i: SkinnedOut) -> GDepthOut {
+    let n_len = sqrt(dot(i.normal, i.normal));
+    let n = select(vec3<f32>(0.0, 0.0, 1.0), i.normal / n_len, n_len > 1e-12);
+    var o: GDepthOut;
+    o.color = rgba(i.color);
+    o.plane = vec4<f32>(n, dot(n, i.world_pos));
+    o.material = i.look_m;
+    o.depth = held(i.depth);
     return o;
 }
 

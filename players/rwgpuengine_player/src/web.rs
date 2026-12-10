@@ -834,6 +834,15 @@ pub fn events(since: u32) -> String {
     })
 }
 
+/// The current step's sound list (`{"sounds":[...],"music":...}`), as JSON (ADR 0043).
+#[wasm_bindgen]
+pub fn sounds() -> String {
+    with(|w| {
+        let Some(p) = &w.play else { return "{\"sounds\":[]}".into() };
+        p.session().sound_list().to_json().to_compact()
+    })
+}
+
 /// What the player did: the path, the adapter, frames drawn and what they
 /// took, as JSON.
 #[wasm_bindgen]

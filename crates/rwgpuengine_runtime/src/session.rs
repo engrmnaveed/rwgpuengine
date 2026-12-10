@@ -375,6 +375,11 @@ impl Session {
         list
     }
 
+    /// The sound list beside the render list for the current step (ADR 0043).
+    pub fn sound_list(&self) -> rwgpuengine_sim::SoundList {
+        self.world.sound_list()
+    }
+
     /// Streaming statistics for a scene's `[district]` chunk cache.
     #[cfg(feature = "district")]
     pub fn stream_stats(&self) -> rwgpuengine_render::StreamStats {
@@ -460,6 +465,9 @@ impl Session {
             if self.world.events.dropped() > 0 {
                 out.set("events_dropped", self.world.events.dropped());
             }
+        }
+        if opts.sounds {
+            out.set("sounds", self.sound_list().to_json());
         }
         out
     }
@@ -663,6 +671,8 @@ pub struct InspectOptions {
     pub since: u64,
     /// Answer "can I build here?" for a spawned prefab.
     pub place: Option<PlaceQuery>,
+    /// Include the current step's sound list (ADR 0043).
+    pub sounds: bool,
 }
 
 fn screen_json(list: &Projected, id: u32) -> Json {

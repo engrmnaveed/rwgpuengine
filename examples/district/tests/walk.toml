@@ -1,0 +1,8 @@
+[test]
+doc = "Skinned 13-bone walking pedestrians on the district street (ADR 0043)."
+scene = "scenes/walk.toml"
+frames = 30
+
+[[shot]]
+frame = 20
+reference = "tests/refs/district_walk.png"

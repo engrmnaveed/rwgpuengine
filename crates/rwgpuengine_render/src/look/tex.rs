@@ -37,6 +37,7 @@ pub(crate) fn hash(x: u32, y: u32, seed: u32) -> u32 {
 
 /// Smooth noise, 0..=255, that repeats over the texture. `cell` is the size
 /// of a lump in texels (a power of two).
+#[inline(never)]
 fn noise(x: usize, y: usize, cell: usize, seed: u32) -> u32 {
     let n = (SIZE / cell) as u32;
     let (cx, cy) = ((x / cell) as u32, (y / cell) as u32);
@@ -65,6 +66,7 @@ fn grey(v: u32) -> [u8; 4] {
 }
 
 /// One texel of texture `kind` (its place in `schema::TEXTURES`).
+#[inline(never)]
 pub fn texel(kind: usize, x: usize, y: usize) -> [u8; 4] {
     let c = cloud(x, y, kind as u32 * 97);
     match kind {
@@ -195,6 +197,7 @@ pub fn texel(kind: usize, x: usize, y: usize) -> [u8; 4] {
 
 /// A texture and its smaller copies down to one texel, each `w * w * 4`
 /// bytes, `w` halving from [`SIZE`].
+#[inline(never)]
 pub fn generate(kind: usize) -> Vec<Vec<u8>> {
     let mut base = Vec::with_capacity(SIZE * SIZE * 4);
     for y in 0..SIZE {
@@ -207,6 +210,7 @@ pub fn generate(kind: usize) -> Vec<Vec<u8>> {
 
 /// Halve a square picture until it is one texel: the mean of four, rounded
 /// half up.
+#[inline(never)]
 pub fn mips(base: Vec<u8>, size: usize) -> Vec<Vec<u8>> {
     let mut out = vec![base];
     let mut w = size;

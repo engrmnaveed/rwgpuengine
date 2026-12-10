@@ -25,6 +25,7 @@ pub fn sin_cos_deg(deg: f32) -> (f32, f32) {
 }
 
 /// [`sin_cos_deg`] in double precision.
+#[inline(never)]
 pub fn sin_cos_deg64(deg: f64) -> (f64, f64) {
     if !deg.is_finite() {
         return (0.0, 1.0);
@@ -97,6 +98,7 @@ const DEG_PER_RAD: f64 = 57.295_779_513_082_32;
 /// Exact along the axes and the diagonals (0, ±45, ±90, ±135, 180), so a
 /// thing walking along a road or a diagonal turns by whole numbers.
 /// Elsewhere the error is below 1e-13 degrees. `atan2_deg(0, 0)` is 0.
+#[inline(never)]
 pub fn atan2_deg(y: f64, x: f64) -> f64 {
     if !x.is_finite() || !y.is_finite() || (x == 0.0 && y == 0.0) {
         return 0.0;

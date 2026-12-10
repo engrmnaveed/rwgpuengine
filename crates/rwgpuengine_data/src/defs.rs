@@ -1548,9 +1548,17 @@ pub struct ExpectDef {
     pub at: Option<[f64; 3]>,
     /// A free thing's expected heading in degrees, exactly.
     pub heading: Option<f64>,
+    /// Expected sound name in the sound list at `frame` (ADR 0043).
+    pub sound: Option<String>,
+    pub volume_min: Option<f64>,
+    pub volume_max: Option<f64>,
+    pub pitch_min: Option<f64>,
+    pub pitch_max: Option<f64>,
+    /// Expected active background music track name (`""` for none).
+    pub music: Option<String>,
 }
 
-/// As derived, with `at` and `heading` only where written: the loader's
+/// As derived, with optional newer fields only where written: the loader's
 /// oracle pins hash this text.
 impl std::fmt::Debug for ExpectDef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1579,6 +1587,24 @@ impl std::fmt::Debug for ExpectDef {
         }
         if let Some(h) = &self.heading {
             d.field("heading", h);
+        }
+        if let Some(s) = &self.sound {
+            d.field("sound", s);
+        }
+        if let Some(v) = &self.volume_min {
+            d.field("volume_min", v);
+        }
+        if let Some(v) = &self.volume_max {
+            d.field("volume_max", v);
+        }
+        if let Some(v) = &self.pitch_min {
+            d.field("pitch_min", v);
+        }
+        if let Some(v) = &self.pitch_max {
+            d.field("pitch_max", v);
+        }
+        if let Some(m) = &self.music {
+            d.field("music", m);
         }
         d.finish()
     }
@@ -1946,6 +1972,12 @@ pub(crate) fn decode_expect(t: &Table, span: Span, line: usize) -> ExpectDef {
         line,
         at: e.opt_point("at"),
         heading: e.opt_num("heading"),
+        sound: e.opt_str("sound"),
+        volume_min: e.opt_num("volume_min"),
+        volume_max: e.opt_num("volume_max"),
+        pitch_min: e.opt_num("pitch_min"),
+        pitch_max: e.opt_num("pitch_max"),
+        music: e.opt_str("music"),
     }
 }
 

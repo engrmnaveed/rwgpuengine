@@ -272,7 +272,14 @@ impl World {
             }
         };
         let v = b.velocity;
-        let at = [f.at[0] + v[0] * dt, f.at[1] + v[1] * dt, f.at[2]];
+        let is_walker = b.drive.is_none();
+        let dx = v[0] * dt;
+        let dy = v[1] * dt;
+        let at = [f.at[0] + dx, f.at[1] + dy, f.at[2]];
+        if is_walker {
+            let step_dist = (dx * dx + dy * dy).sqrt();
+            b.stride += step_dist;
+        }
         if !self.put_free(id, at)
             && let Some(b) = self.entities.0[id as usize].body.as_mut()
         {
@@ -466,7 +473,13 @@ impl World {
             || noted(&now[..self.contacts_pass], key)
             || noted(&now[self.contacts_pass..], key);
         self.contacts_now.push(key);
-        if seen || speed < HIT_SPEED || !self.wants(EventKind::Hit, Some(id), None) {
+        if seen || speed < HIT_SPEED {
+            return;
+        }
+        let vol = (speed / 12.0).clamp(0.2, 1.0) as f32;
+        let pitch = (0.85 + 0.3 * (speed / 15.0).min(1.0)) as f32;
+        self.push_sound("hit", vol, pitch, Some(id), false);
+        if !self.wants(EventKind::Hit, Some(id), None) {
             return;
         }
         let msg = format!("{} hit {what} at {speed:.1} m/s", self.describe(id));
@@ -669,10 +682,12 @@ impl World {
                 drive: Some(drive_def),
                 velocity: [lane.dir[0] * v, lane.dir[1] * v],
                 wish: [0.0, 0.0],
+                stride: 0.0,
             })),
         };
         self.entities.0.push(entity);
         self.names.insert(name.clone(), new_id);
+        self.register_driver(new_id);
         let entered = self.entities.0[new_id as usize].clone();
         self.index.enter(&entered);
         self.traffic.as_mut().unwrap().detach_car(car_id, new_id);
@@ -702,14 +717,14 @@ impl World {
         if self.entities.len() >= self.max_entities {
             return;
         }
-        let (old_lane, s, v, shape_idx, person_fp) = {
+        let (old_lane, s, v, walk_phase, shape_idx, person_fp) = {
             let t = self.traffic.as_ref().unwrap();
             let p = t.people[person_id as usize];
             if p.handed_over.is_some() {
                 return;
             }
             let si = t.person_shapes[usize::from(p.palette) % t.person_shapes.len()];
-            (p.lane, p.s, p.v, si, t.person_footprint)
+            (p.lane, p.s, p.v, p.walk_phase, si, t.person_footprint)
         };
         let lane = &district.lanes[old_lane as usize];
         let pos = lane.pavement_point_at(s);
@@ -751,10 +766,12 @@ impl World {
                 drive: None,
                 velocity: [lane.dir[0] * v, lane.dir[1] * v],
                 wish: [0.0, 0.0],
+                stride: walk_phase,
             })),
         };
         self.entities.0.push(entity);
         self.names.insert(name.clone(), new_id);
+        self.register_driver(new_id);
         let entered = self.entities.0[new_id as usize].clone();
         self.index.enter(&entered);
         self.traffic.as_mut().unwrap().detach_person(person_id, new_id);
@@ -895,7 +912,13 @@ impl World {
             || noted(&now[self.contacts_pass..], key);
         self.contacts_now.push(key);
         let new = !seen;
-        if !new || speed < HIT_SPEED || !self.wants(EventKind::Hit, Some(id), other) {
+        if !new || speed < HIT_SPEED {
+            return;
+        }
+        let vol = (speed / 12.0).clamp(0.2, 1.0) as f32;
+        let pitch = (0.85 + 0.3 * (speed / 15.0).min(1.0)) as f32;
+        self.push_sound("hit", vol, pitch, Some(id), false);
+        if !self.wants(EventKind::Hit, Some(id), other) {
             return;
         }
         let what = match other {

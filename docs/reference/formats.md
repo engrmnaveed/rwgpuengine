@@ -544,6 +544,12 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `changed` | bool | — | With `event = "action"`: `true` counts only actions that really changed something (a door that opened, a prop with a new value), `false` only those that changed nothing (`enable` on an enabled entity, `set` to the same value). Without it, every time the connection fired counts. |
 | `at_least` | integer ≥ 0 | `1` | With `event`: minimum number of matching events (0 when only `at_most` is given). |
 | `at_most` | integer ≥ 0 | — | With `event`: maximum number of matching events. `at_most = 0` asserts it never happened. |
+| `sound` | string | — | Check the sound list at `frame` for a sound with this `name` (optionally filtered by `entity`, checked with `volume_min`/`volume_max`, `pitch_min`/`pitch_max` and `count`; ADR 0043). |
+| `volume_min` | number 0–1 | — | With `sound`: minimum loudness (0..=1). |
+| `volume_max` | number 0–1 | — | With `sound`: maximum loudness (0..=1). |
+| `pitch_min` | number 0–16 | — | With `sound`: minimum pitch multiplier. |
+| `pitch_max` | number 0–16 | — | With `sound`: maximum pitch multiplier. |
+| `music` | string | — | Check the active background music track in the sound list at `frame` (empty string `""` asserts none). |
 
 ### `[[shot]]`
 
@@ -686,11 +692,23 @@ shape again reflected across the middle of the footprint, `repeat = 4` with `ste
 four times, and a `[[group]]` of shapes is placed by `group = "window"` on a `[[shape]]`, with its own `at`,
 `repeat` and `mirror`. Colors that change from copy to copy: `palettes = [["#c03030", "#202020"], ...]` beside
 the list, `paint = 0` on a shape (its place in the palette), and copies take the palettes in turn (or say
-`palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs
-from, a shape says `part = "leg_l"`, and `rwgpu shot --pose leg_l=30,leg_r=-30` shows them turned (the world
-does not change; nothing animates them yet). `glass = true` marks a material as glass; it is drawn as its
-color. `examples/model_catalog` in the engine's repository has a car, a house, a tree, a lamp and a person
-written this way.
+`palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs from, and a shape says
+`part = "leg_l"`. In an `open-world` project (`look`), a model with a multi-part `parent` hierarchy is skinned
+automatically: baked once per palette with smooth 2-bone joint weights (12 cm blend radius), animated smoothly as a
+walking pedestrian swings its limbs (driven by `[traffic]`, `Body::stride`, or a numeric `walk_phase` prop), and
+posed explicitly with `rwgpu shot --pose leg_l=30,leg_r=-30` (both renderers evaluate the same skinning and animated
+shadows). Models without a parent chain keep rigid `[[part]]` posing for `--pose`. `glass = true` marks a material
+as glass; it is drawn as its color. `examples/model_catalog` and `examples/district/prefabs/walker.toml` show
+models and skinned people written this way.
+
+**Sound list (an open world and game code).** Beside the render list, every step produces a deterministic
+`SoundList` (`sounds`, each with `name`, `volume`, `pitch`, optional world `at`, `entity` and `looping`, plus
+optional `music`). Driving cars (`body` + `drive`) emit a looping `"engine"` sound whose pitch rises with speed,
+new collisions (`>= 0.5 m/s`) emit a one-step `"hit"` sound, and game code can add sounds or music via
+`world.play_sound`, `world.loop_sound` and `world.set_music`. Inspect the list at any frame with
+`rwgpu inspect --sounds`, assert it in playtests with `[[expect]] sound = "engine"` (`volume_min`/`volume_max`,
+`pitch_min`/`pitch_max`, `count`/`count_min`/`count_max`) or `[[expect]] music = "night"`, and hear it live in
+browsers through the web players' built-in Web Audio synthesizer.
 
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
 "open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early

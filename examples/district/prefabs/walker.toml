@@ -1,0 +1,205 @@
+# Skinned 13-bone pedestrian model (ADR 0043, adapted from E10 spikes/models/l4/person.toml).
+# Parts with `parent` form a skeleton; vertices within 12 cm of a joint blend smoothly
+# between the two bones meeting there. Coordinates sit centered in a 1x1 m footprint
+# (middle at [0.5, 0.5, 0]), facing +x, height 1.78 m (~272 triangles per person).
+footprint = [1, 1]
+palettes = [
+  ["#3b6ea8", "#2d3038", "#d8a987", "#3a2a1e"],
+  ["#a8322e", "#3a4a5e", "#8d5a3b", "#1a1412"],
+  ["#e8e2d4", "#5a4a3a", "#f0c8a8", "#c9a46a"],
+  ["#2f5a3c", "#222428", "#c08a64", "#4a3020"],
+  ["#b87838", "#2b3544", "#ddb292", "#28221e"],
+]
+
+[[part]]
+name = "spine"
+pivot = [0.5, 0.5, 1.05]
+
+[[part]]
+name = "head"
+parent = "spine"
+pivot = [0.5, 0.5, 1.49]
+
+[[part]]
+name = "thigh_l"
+pivot = [0.5, 0.60, 0.92]
+
+[[part]]
+name = "shin_l"
+parent = "thigh_l"
+pivot = [0.5, 0.60, 0.50]
+
+[[part]]
+name = "foot_l"
+parent = "shin_l"
+pivot = [0.5, 0.60, 0.09]
+
+[[part]]
+name = "thigh_r"
+pivot = [0.5, 0.40, 0.92]
+
+[[part]]
+name = "shin_r"
+parent = "thigh_r"
+pivot = [0.5, 0.40, 0.50]
+
+[[part]]
+name = "foot_r"
+parent = "shin_r"
+pivot = [0.5, 0.40, 0.09]
+
+[[part]]
+name = "arm_l"
+parent = "spine"
+pivot = [0.5, 0.72, 1.42]
+
+[[part]]
+name = "fore_l"
+parent = "arm_l"
+pivot = [0.5, 0.735, 1.14]
+
+[[part]]
+name = "arm_r"
+parent = "spine"
+pivot = [0.5, 0.28, 1.42]
+
+[[part]]
+name = "fore_r"
+parent = "arm_r"
+pivot = [0.5, 0.265, 1.14]
+
+# Hips / pelvis (root bone "body")
+[[shape]]
+kind = "box"
+at = [0.40, 0.33, 0.84]
+size = [0.20, 0.34, 0.20]
+paint = 1
+
+# Chest & shoulders (spine)
+[[shape]]
+kind = "cylinder"
+at = [0.38, 0.305, 1.00]
+size = [0.24, 0.39, 0.44]
+texture = "plaster"
+paint = 0
+part = "spine"
+
+[[shape]]
+kind = "box"
+at = [0.40, 0.26, 1.33]
+size = [0.20, 0.48, 0.13]
+texture = "plaster"
+paint = 0
+part = "spine"
+
+# Neck, head and hair (head)
+[[shape]]
+kind = "box"
+at = [0.45, 0.45, 1.45]
+size = [0.10, 0.10, 0.10]
+paint = 2
+part = "head"
+
+[[shape]]
+kind = "cylinder"
+at = [0.40, 0.415, 1.53]
+size = [0.20, 0.17, 0.21]
+paint = 2
+part = "head"
+
+[[shape]]
+kind = "box"
+at = [0.39, 0.408, 1.66]
+size = [0.21, 0.184, 0.10]
+paint = 3
+part = "head"
+
+# Left leg: thigh, shin, shoe
+[[shape]]
+kind = "box"
+at = [0.425, 0.53, 0.47]
+size = [0.15, 0.14, 0.46]
+paint = 1
+part = "thigh_l"
+
+[[shape]]
+kind = "box"
+at = [0.445, 0.55, 0.08]
+size = [0.11, 0.10, 0.41]
+paint = 1
+part = "shin_l"
+
+[[shape]]
+kind = "box"
+at = [0.43, 0.545, 0.0]
+size = [0.27, 0.11, 0.095]
+color = "#1c1c1e"
+part = "foot_l"
+
+# Right leg: thigh, shin, shoe
+[[shape]]
+kind = "box"
+at = [0.425, 0.33, 0.47]
+size = [0.15, 0.14, 0.46]
+paint = 1
+part = "thigh_r"
+
+[[shape]]
+kind = "box"
+at = [0.445, 0.35, 0.08]
+size = [0.11, 0.10, 0.41]
+paint = 1
+part = "shin_r"
+
+[[shape]]
+kind = "box"
+at = [0.43, 0.345, 0.0]
+size = [0.27, 0.11, 0.095]
+color = "#1c1c1e"
+part = "foot_r"
+
+# Left arm: upper sleeve, forearm, hand
+[[shape]]
+kind = "box"
+at = [0.45, 0.69, 1.13]
+size = [0.10, 0.09, 0.30]
+texture = "plaster"
+paint = 0
+part = "arm_l"
+
+[[shape]]
+kind = "box"
+at = [0.46, 0.70, 0.85]
+size = [0.08, 0.075, 0.29]
+paint = 2
+part = "fore_l"
+
+[[shape]]
+kind = "box"
+at = [0.455, 0.705, 0.76]
+size = [0.08, 0.06, 0.10]
+paint = 2
+part = "fore_l"
+
+# Right arm: upper sleeve, forearm, hand
+[[shape]]
+kind = "box"
+at = [0.45, 0.22, 1.13]
+size = [0.10, 0.09, 0.30]
+texture = "plaster"
+paint = 0
+part = "arm_r"
+
+[[shape]]
+kind = "box"
+at = [0.46, 0.225, 0.85]
+size = [0.08, 0.075, 0.29]
+paint = 2
+part = "fore_r"
+
+[[shape]]
+kind = "box"
+at = [0.455, 0.235, 0.76]
+size = [0.08, 0.06, 0.10]
+paint = 2
+part = "fore_r"

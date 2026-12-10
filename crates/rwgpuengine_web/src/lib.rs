@@ -274,6 +274,20 @@ pub extern "C" fn rwgpu_hash() -> u32 {
     })
 }
 
+/// Writes the current step's sound list JSON (`{"sounds":[...],"music":...}`)
+/// to the output buffer (ADR 0043).
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_sounds() -> u32 {
+    with(|s| {
+        let json = s
+            .session
+            .as_ref()
+            .map(|x| x.sound_list().to_json().to_compact())
+            .unwrap_or_else(|| "{\"sounds\":[]}".to_string());
+        set_out(s, json)
+    })
+}
+
 /// Writes the image hash of the current frame to the output buffer. It is
 /// the hash of the painted pixels, which equal the reference renderer's
 /// (`rwgpu shot`); painting keeps the frame report out of the web module.
