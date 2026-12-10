@@ -685,10 +685,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
             let roof = Mat::of(roof_hex, "tiles", false, 0.0);
             let door = Mat::of(door_hex, "planks", false, 0.0);
 
-            if near {
-                // Core stands `REC` behind front; recessed openings build the front wall.
-                push_box(&mut out, [x0, REC, 0.0], [w, d - REC, h], wall_solid);
-            } else {
+            if !near {
                 push_box(&mut out, [x0, 0.0, 0.0], [w, d, h], wall_tex);
             }
             if near && style == 1 {
@@ -758,6 +755,10 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         },
                         &mut extra,
                     );
+                    // Core stands `REC` behind front; pushed after the facade piers so an
+                    // exposed outer side wall (`-x`/`+x`) wins any depth tie along the
+                    // `(x0, REC)` / `(x1, REC)` seam against the hidden core `-y` face.
+                    push_box(&mut out, [x0, REC, 0.0], [w, d - REC, h], wall_solid);
                     // String course and eaves cornice.
                     push_box(&mut out, [x0, -0.06, BAY - 0.16], [w, 0.06, 0.16], trim);
                     push_box(&mut out, [x0, -0.22, h - 0.32], [w, 0.22, 0.32], trim);
@@ -797,9 +798,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
             );
 
             push_box(&mut out, [x0, 0.0, 0.0], [w, d, BAY], front);
-            if near {
-                push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
-            } else {
+            if !near {
                 push_box(&mut out, [x0, 0.0, BAY], [w, d, h - BAY], wall_tex);
             }
             push_box(&mut out, [x0, -0.15, h], [w, d + 0.15, 0.35], cap);
@@ -847,6 +846,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         },
                         &mut extra,
                     );
+                    push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
                     push_box(&mut out, [x0, -0.30, h - 0.45], [w, 0.30, 0.45], stone);
                     push_box(&mut out, [x0, -0.15, h + 0.35], [w, 0.20, 0.55], stone);
                     let pier = Mat::of("#3a3c3f", "planks", false, 0.0);
@@ -913,12 +913,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
             let low = h - 2.0 * BAY;
 
             push_box(&mut out, [x0, 0.0, 0.0], [w, d, BAY], lobby);
-            if back > 0.0 {
-                push_box(&mut out, [x0, REC, BAY], [w, d - REC, low - BAY], wall_solid);
-                push_box(&mut out, [x0, REC + back, low], [w, d - REC - back, h - low], wall_solid);
-            } else if near {
-                push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
-            } else {
+            if !near {
                 push_box(&mut out, [x0, 0.0, BAY], [w, d, h - BAY], wall_tex);
             }
             push_box(&mut out, [x0, back - 0.20, h], [w, d - back + 0.20, 0.50], cap);
@@ -979,6 +974,8 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                             },
                             &mut extra,
                         );
+                        push_box(&mut out, [x0, REC, BAY], [w, d - REC, low - BAY], wall_solid);
+                        push_box(&mut out, [x0, REC + back, low], [w, d - REC - back, h - low], wall_solid);
                         // Terrace slab and rail.
                         push_box(&mut out, [x0, -0.35, low], [w, 0.35, 0.25], cap);
                         push_box(&mut out, [x0, -0.25, low + 1.05], [w, 0.06, 0.06], dark);
@@ -1008,6 +1005,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                             },
                             &mut extra,
                         );
+                        push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
                     }
                     // Front and back parapets (kept inside `d - 0.22` so never coplanar with lot behind!).
                     push_box(&mut out, [x0, back - 0.20, h + 0.50], [w, 0.20, 0.90], cap);
