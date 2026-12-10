@@ -99,6 +99,7 @@ struct Args {
     timing: bool,
     random: u64,
     district_bench: bool,
+    look_parts_bench: bool,
     out: PathBuf,
     web_frames: Option<PathBuf>,
 }
@@ -123,6 +124,7 @@ fn args() -> Result<Args, String> {
         timing: true,
         random: 0,
         district_bench: false,
+        look_parts_bench: false,
         out: root().join("target/gpu-check"),
         web_frames: None,
     };
@@ -144,6 +146,7 @@ fn args() -> Result<Args, String> {
             "--no-timing" => a.timing = false,
             "--random" => a.random = value("--random")?.parse().map_err(|e| format!("--random: {e}"))?,
             "--district-bench" => a.district_bench = true,
+            "--look-parts-bench" => a.look_parts_bench = true,
             "--web-frames" => a.web_frames = Some(PathBuf::from(value("--web-frames")?)),
             "--look-limits" => {
                 let v = value("--look-limits")?;
@@ -589,6 +592,9 @@ fn run() -> Result<bool, String> {
     println!("adapter: {}", describe(&gpu.info));
     if a.district_bench {
         return district_bench(&gpu);
+    }
+    if a.look_parts_bench {
+        return look_parts_bench(&gpu);
     }
     // The macOS runner's fault (ADR 0037): which kinds of draw this adapter draws right.
     println!("{}", probe::draws(&gpu.device, &gpu.queue));
@@ -1082,5 +1088,80 @@ fn district_bench(gpu: &Gpu) -> Result<bool, String> {
         && l2_cpu <= l1_cpu
         && l2_gpu <= 400 * 1024 * 1024;
     println!("\ndistrict bench: {}", if ok { "ALL WITHIN BUDGETS" } else { "CHECK LIMITS" });
+    Ok(ok)
+}
+
+/// Measure each part of N4 (ADR 0041) on the 6x5 district at 1920 x 1080
+/// (noon 14 h, dusk 18.5 h, night 22 h): baseline, +ao, +clouds, +bloom,
+/// reinhard vs aces, and all parts together, reporting frame time and GPU memory.
+fn look_parts_bench(gpu: &Gpu) -> Result<bool, String> {
+    use rwgpuengine_data::Vfs;
+    use rwgpuengine_render::LookCurve;
+    use rwgpuengine_runtime::{Game, Session, SessionConfig};
+
+    println!("\n=== N4 Look Part 2 Benchmark (6x5 district, 1920 x 1080) ===");
+    let dir = root().join("examples/district");
+    let mut vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let proj_hd = vfs
+        .get("rwgpu.toml")
+        .ok_or("no rwgpu.toml")?
+        .replace("width = 640", "width = 1920")
+        .replace("height = 360", "height = 1080");
+    vfs.insert("rwgpu.toml", proj_hd);
+    let cfg = SessionConfig { script: Some("tests/streets.toml".into()), ..SessionConfig::default() };
+    let mut sess = Session::load(&vfs, &cfg, Game::default()).map_err(|d| format!("load: {d:?}"))?;
+    sess.run_to(120);
+    let base = sess.render_list(false);
+
+    let variants: [(&str, bool, f32, f32, LookCurve); 6] = [
+        ("baseline (ACES)", false, 0.0, 0.0, LookCurve::Aces),
+        ("+ ao (half SSAO)", true, 0.0, 0.0, LookCurve::Aces),
+        ("+ clouds (0.55)", false, 0.55, 0.0, LookCurve::Aces),
+        ("+ bloom (0.28)", false, 0.0, 0.28, LookCurve::Aces),
+        ("curve = reinhard", false, 0.0, 0.0, LookCurve::Reinhard),
+        ("all N4 (ao+clouds+bloom)", true, 0.55, 0.28, LookCurve::Aces),
+    ];
+
+    let mut worst_all_ms = 0.0f64;
+    let mut peak_mem = 0u64;
+    for (hlabel, hour) in [("noon (14 h)", 14.0f32), ("dusk (18.5 h)", 18.5), ("night (22 h)", 22.0)] {
+        println!("\n-- {hlabel} --");
+        println!("{:<28} {:>9} {:>9} {:>9} {:>7}", "variant", "frame ms", "delta ms", "GPU MB", "passes");
+        let mut base_ms = 0.0f64;
+        for (i, &(label, ao, clouds, bloom, curve)) in variants.iter().enumerate() {
+            let mut list = base.clone();
+            if let Some(l) = list.look.as_mut() {
+                l.hour = hour;
+                l.ao = ao;
+                l.clouds = clouds;
+                l.bloom = bloom;
+                l.curve = curve;
+            }
+            let mut r = Renderer::new(&gpu.device, Options::default());
+            timed(5, 1_000.0, || draw_and_wait(gpu, &mut r, &list));
+            let (ms, _n) = timed(60, 3_000.0, || draw_and_wait(gpu, &mut r, &list));
+            if i == 0 {
+                base_ms = ms;
+            }
+            let mem = r.memory_bytes();
+            peak_mem = peak_mem.max(mem);
+            if i == variants.len() - 1 {
+                worst_all_ms = worst_all_ms.max(ms);
+            }
+            println!(
+                "{label:<28} {:>9.3} {:>+9.3} {:>9.2} {:>7}",
+                ms,
+                ms - base_ms,
+                mem as f64 / (1024.0 * 1024.0),
+                r.stats().passes
+            );
+        }
+    }
+    let ok = worst_all_ms <= 4.0 && peak_mem <= 400 * 1024 * 1024;
+    println!(
+        "\nN4 all-on worst 1080p frame: {worst_all_ms:.3} ms (budget 4.000 ms) | peak GPU mem: {:.2} MB (budget 400 MB) -> {}",
+        peak_mem as f64 / (1024.0 * 1024.0),
+        if ok { "PASS" } else { "CHECK" }
+    );
     Ok(ok)
 }

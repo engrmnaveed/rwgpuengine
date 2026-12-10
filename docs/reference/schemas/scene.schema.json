@@ -98,6 +98,26 @@
           "minimum": 0.0,
           "maximum": 1440.0,
           "description": "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. Default: 0."
+        },
+        "ao": {
+          "type": "boolean",
+          "description": "Half-size corner shadow (12-sample ambient occlusion and bilateral blur at half resolution, quantized to 8 bits). Default: false. Default: false."
+        },
+        "clouds": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Procedural cloud layer at 1,500 m (0 turns clouds off; 0.55 is a broken-cloud sky). Default: 0. Default: 0."
+        },
+        "bloom": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 2.0,
+          "description": "Glow around bright lights above exposed luminance 1.0 (five halvings and back; 0 turns bloom off; 0.28 is the open-world study's strength). Default: 0. Default: 0."
+        },
+        "curve": {
+          "enum": ["aces", "reinhard"],
+          "description": "Tone curve for bright light: `aces` (Hill's ACES fit with the hour's exposure) or `reinhard` (`x / (1 + x)` without exposure). Default: `aces`. Default: \"aces\"."
         }
       },
       "additionalProperties": false

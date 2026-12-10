@@ -1,19 +1,21 @@
-// The open world's look (ADR 0037) on the GPU: the CPU reference's look
-// (rwgpuengine_render::look) written again, formula for formula and in the
-// same order, held to its pixels by the template's tolerance.
+// The open world's look (ADR 0037, ADR 0041) on the GPU: the CPU reference's
+// look (`rwgpuengine_render::look`) written again, formula for formula and in
+// the same order, held to its pixels by the template's tolerance.
 //
-// Two passes read from here. The sun's: every box and model into a depth
-// map seen from the sun (`vs_mesh_sun`, `vs_model_sun`). The look's: one
-// triangle over the frame (`fs_look`), which reads what the first pass of
-// `shader.wgsl` left at each pixel (the face's plane and material, or a card's
-// color, or nothing: the sky) and lights it.
+// Passes:
+// - Sun shadow map (`vs_mesh_sun`, `vs_model_sun`)
+// - Optional half-size corner shadow (`fs_along`, `fs_ao`, `fs_ao_blur`)
+// - Main look pass (`fs_look` direct to RGBA8 when bloom is off; `fs_look_hdr`
+//   to RGBA16F when bloom is on)
+// - Optional 5-level bloom pyramid (`fs_down_first`, `fs_down`, `fs_up`, `fs_final`)
 
 struct Look {
     // The projector's rows x, y, z, w over (p - origin, 1).
     rows: array<vec4<f32>, 4>,
     // xyz: the origin positions are taken from. w: metres a cell.
     origin: vec4<f32>,
-    // xyz: the eye, from the origin. w: 1 in perspective, 0 in the iso view.
+    // xyz: camera reference point from origin (eye in perspective, center in iso).
+    // w: 1 in perspective, 0 in the iso view.
     eye: vec4<f32>,
     // xyz: toward the camera, of unit length. w: the frame's width.
     toward: vec4<f32>,
@@ -21,16 +23,19 @@ struct Look {
     sun_dir: vec4<f32>, // w: the frame's height
     sun: vec4<f32>,     // w: fog
     sky: vec4<f32>,     // w: night
-    ground: vec4<f32>,  // w: exposure
+    ground: vec4<f32>,  // w: effective exposure (env.exposure for ACES, 1.0 for Reinhard)
     horizon: vec4<f32>, // w: lamp gain
     zenith: vec4<f32>,  // w: window glow
     // The sun's map: texel x, texel y and depth over (p - origin, 1).
     shadow: array<vec4<f32>, 3>,
     // x: a texel's side in cells. y: a cell of depth in the map's units. z: 1 if there is a map.
     shadow_k: vec4<f32>,
-    // The lamps' grid: its corner (x, y), the side of a square; squares across, down, and lamps.
+    // The lamps' grid: its corner (x, y), the side of a square; squares across, down, lamps, flags.
     grid: vec4<f32>,
+    // x: nx, y: ny, z: lamp count, w: flags (bit 0 = ao, bit 1 = reinhard curve)
     grid_n: vec4<u32>,
+    // Part-2 parameters: x = clouds, y = bloom, z = px_angle, w = reserved
+    part2: vec4<f32>,
 }
 
 struct Lamp {
@@ -44,21 +49,70 @@ struct Lamp {
 @group(0) @binding(2) var<storage, read> squares: array<vec2<u32>>;
 @group(0) @binding(3) var<storage, read> lamp_index: array<u32>;
 
-// The frame's first pass: its colors, and at each pixel the face's plane and material.
+// Group 1: main look pass inputs.
 @group(1) @binding(0) var frame: texture_2d<f32>;
 @group(1) @binding(1) var planes: texture_2d<f32>;
 @group(1) @binding(2) var materials: texture_2d<u32>;
-// The textures made by rule, a layer each with its levels; the sun's map.
 @group(1) @binding(3) var textures: texture_2d_array<f32>;
 @group(1) @binding(4) var sun_map: texture_depth_2d;
+@group(1) @binding(5) var ao_map: texture_2d<f32>;
+
+// Group 2: post-process passes (along, AO, AO blur, bloom down/up, final).
+@group(2) @binding(0) var post_a: texture_2d<f32>;
+@group(2) @binding(1) var post_b: texture_2d<f32>;
+@group(2) @binding(2) var post_mat: texture_2d<u32>;
+@group(2) @binding(3) var post_frame: texture_2d<f32>;
 
 const SHADOW_SIZE: f32 = 2048.0;
 const TEX_SIZE: i32 = 512;
 const LEVELS: i32 = 10;
+const CLOUDS_LAYER: i32 = 16;
+const CLOUD_HEIGHT: f32 = 1500.0;
+const CLOUD_SPAN: f32 = 6000.0;
+const AO_RADIUS: f32 = 0.6;
+const BLOOM_FROM: f32 = 1.0;
+
 // The metres one repeat of each texture covers (`tex::TILE_METRES`).
 const TILE_METRES = array<f32, 16>(1.0, 2.0, 4.0, 4.0, 4.0, 12.8, 2.0, 1.0, 2.0, 1.0, 4.0, 2.0, 2.0, 3.2, 1.0, 4.0);
 const ROUGH: f32 = 0.8;
 const GLASS_ROUGH: f32 = 0.1;
+
+const AO_KERNEL = array<vec4<f32>, 12>(
+    vec4<f32>(0.263778, 0.000000, 0.964583, 0.079102),
+    vec4<f32>(-0.330758, 0.303002, 0.893750, 0.516602),
+    vec4<f32>(0.049672, -0.565987, 0.822917, 0.165039),
+    vec4<f32>(0.401003, 0.523037, 0.752083, 0.711914),
+    vec4<f32>(-0.720860, -0.127510, 0.681250, 0.282227),
+    vec4<f32>(0.668322, -0.425132, 0.610417, 0.938477),
+    vec4<f32>(-0.218569, 0.813067, 0.539583, 0.430664),
+    vec4<f32>(-0.407133, -0.783911, 0.468750, 0.118164),
+    vec4<f32>(0.861754, 0.314711, 0.397917, 0.610352),
+    vec4<f32>(-0.873502, 0.360569, 0.327083, 0.219727),
+    vec4<f32>(0.409694, -0.875492, 0.256250, 0.821289),
+    vec4<f32>(0.294094, 0.937619, 0.185417, 0.352539),
+);
+
+const AO_ROT = array<vec2<f32>, 16>(
+    vec2<f32>(0.980795, 0.195042),
+    vec2<f32>(0.831497, 0.555529),
+    vec2<f32>(0.555611, 0.831442),
+    vec2<f32>(0.195139, 0.980776),
+    vec2<f32>(-0.195042, 0.980795),
+    vec2<f32>(-0.555529, 0.831497),
+    vec2<f32>(-0.831442, 0.555611),
+    vec2<f32>(-0.980776, 0.195139),
+    vec2<f32>(-0.980795, -0.195042),
+    vec2<f32>(-0.831497, -0.555529),
+    vec2<f32>(-0.555611, -0.831442),
+    vec2<f32>(-0.195139, -0.980776),
+    vec2<f32>(0.195042, -0.980795),
+    vec2<f32>(0.555529, -0.831497),
+    vec2<f32>(0.831442, -0.555611),
+    vec2<f32>(0.980776, -0.195139),
+);
+
+const AO_TILE = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
+const BLOOM_WT = array<f32, 4>(0.125, 0.375, 0.375, 0.125);
 
 // ---------------------------------------------------------------------------
 // The sun's pass.
@@ -82,7 +136,7 @@ fn vs_model_sun(@location(0) p: vec3<f32>, @location(3) at: vec3<f32>) -> @built
 }
 
 // ---------------------------------------------------------------------------
-// The look's pass.
+// Shared helpers.
 
 @vertex
 fn vs_full(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -118,6 +172,14 @@ fn on_plane(sx: f32, sy: f32, n: vec3<f32>, d: f32) -> vec3<f32> {
     let ca = cross(n, a);
     let ab = cross(a, b);
     return (ra * bc + rb * ca + d * ab) / det;
+}
+
+// Distance along the camera's forward axis in metres (`look::along_of`).
+fn along_of(q: vec3<f32>) -> f32 {
+    let fwd = -L.toward.xyz;
+    let d = q - L.eye.xyz;
+    let raw = dot(d, fwd) * L.origin.w + (1.0 - L.eye.w) * 1000.0;
+    return max(raw, 0.01);
 }
 
 // A face's texture axes (`look::axes`).
@@ -171,9 +233,9 @@ fn bilinear(layer: i32, level: i32, u: f32, v: f32) -> vec4<f32> {
     return top + (bot - top) * fy;
 }
 
-// `tex::sample`: between two levels, by how many texels the pixel covers.
-fn sample(layer: i32, u: f32, v: f32, rho2: f32) -> vec4<f32> {
-    let lod = clamp(0.5 * log2_owned(max(rho2, 1.0e-12)), 0.0, f32(LEVELS - 1));
+// `tex::sample_lod`: between two levels at explicit mip `lod`.
+fn sample_lod(layer: i32, u: f32, v: f32, lod_in: f32) -> vec4<f32> {
+    let lod = clamp(lod_in, 0.0, f32(LEVELS - 1));
     let l0 = floor(lod);
     let f = lod - l0;
     let n = i32(l0);
@@ -183,6 +245,11 @@ fn sample(layer: i32, u: f32, v: f32, rho2: f32) -> vec4<f32> {
     }
     let b = bilinear(layer, n + 1, u, v);
     return a + (b - a) * f;
+}
+
+// `tex::sample`: between two levels, by how many texels the pixel covers.
+fn sample(layer: i32, u: f32, v: f32, rho2: f32) -> vec4<f32> {
+    return sample_lod(layer, u, v, 0.5 * log2_owned(max(rho2, 1.0e-12)));
 }
 
 // `ShadowMap::lit`: how much of the sun reaches a point, nine taps.
@@ -217,14 +284,32 @@ fn sun_lit(q: vec3<f32>, n: vec3<f32>) -> f32 {
 
 fn sky(dir: vec3<f32>) -> vec3<f32> {
     let h = max(dir.z, 0.0);
-    let c = lerp3(L.horizon.xyz, L.zenith.xyz, sqrt(h));
+    var c = lerp3(L.horizon.xyz, L.zenith.xyz, sqrt(h));
     let cosd = dot(dir, L.sun_dir.xyz);
     let d = max(cosd, 0.0);
     let k = 1.64 - 1.6 * cosd;
     let mie = 0.36 / (k * sqrt(k));
     let disc = clamp((d - 0.9994) / 0.0003, 0.0, 1.0) * 6.0;
     let sunlit = 1.0 - L.sky.w;
-    return c + L.sun.xyz * (mie * 0.006 * sunlit + disc);
+    c = c + L.sun.xyz * (mie * 0.006 * sunlit + disc);
+    let clouds = L.part2.x;
+    if clouds > 0.0 && dir.z > 0.0 {
+        let z = max(dir.z, 0.02);
+        let t = CLOUD_HEIGHT / z;
+        let eye_m = (L.eye.xy + L.origin.xy) * L.origin.w;
+        let u = (eye_m.x + dir.x * t) / CLOUD_SPAN;
+        let v = (eye_m.y + dir.y * t) / CLOUD_SPAN;
+        let texels = t * L.part2.z / max(z, 0.05) * f32(TEX_SIZE) / CLOUD_SPAN;
+        let dens = sample_lod(CLOUDS_LAYER, u - floor(u), v - floor(v), log2_owned(max(texels, 1.0e-6))).r;
+        let a = clamp(dens * 1.6 - (1.0 - clouds) * 0.6, 0.0, 1.0) * ease(0.0, 0.22, dir.z);
+        let bright = L.sun.xyz * (0.34 * sunlit) + L.sky.xyz * 0.9;
+        let grey = L.sun.xyz * (0.12 * sunlit) + L.sky.xyz * 0.75;
+        var cloud = lerp3(bright, grey, min(dens * 1.4, 1.0));
+        cloud = cloud + L.sun.xyz * (mie * 0.02 * sunlit * (1.0 - dens));
+        cloud = cloud + L.horizon.xyz * (1.5 * L.sky.w);
+        c = lerp3(c, cloud, a);
+    }
+    return c;
 }
 
 fn reflected(r: vec3<f32>) -> vec3<f32> {
@@ -262,7 +347,7 @@ struct Face {
 }
 
 // `look::shade`: one point of a face to linear light, before the exposure.
-fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32) -> vec3<f32> {
+fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32, ao: f32) -> vec3<f32> {
     let n = face.n;
     let night = L.sky.w;
     let tint = face.color.rgb;
@@ -285,9 +370,9 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32) -
     }
     let sun_dir = L.sun_dir.xyz;
     let ndl = max(dot(n, sun_dir), 0.0);
-    var amb = lerp3(L.ground.xyz, L.sky.xyz, n.z * 0.5 + 0.5);
+    var amb = lerp3(L.ground.xyz, L.sky.xyz, n.z * 0.5 + 0.5) * ao;
     let bounce = 0.28 * max(sun_dir.z, 0.0) * (0.5 - 0.5 * n.z) * (1.0 - night);
-    amb = amb + L.sun.xyz * bounce;
+    amb = amb + L.sun.xyz * (bounce * ao);
     amb = amb * (1.0 + 0.25 * (1.0 - lit) * (1.0 - night));
     var rough = ROUGH;
     if face.glass {
@@ -323,6 +408,7 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32) -
     }
     if night > 0.0 {
         let span = lamps_at(pos.x, pos.y);
+        let lamp_occ = 0.5 + 0.5 * ao;
         for (var j = 0u; j < span.y; j++) {
             let lamp = lamps[lamp_index[span.x + j]];
             let d = (lamp.pos.xyz - pos) * L.origin.w;
@@ -335,7 +421,7 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32) -
                 let down = d.z / dl;
                 let cone = clamp((down - 0.25) / 0.55, 0.0, 1.0);
                 let facing = max(dot(n, d) / dl, 0.0);
-                let k = w / (d2 + 1.0) * (0.12 + 0.88 * cone * cone) * facing * L.horizon.w;
+                let k = w / (d2 + 1.0) * (0.12 + 0.88 * cone * cone) * facing * L.horizon.w * lamp_occ;
                 c = c + albedo * lamp.color.xyz * k * night;
             }
         }
@@ -351,8 +437,21 @@ fn shade(face: Face, texel: vec4<f32>, q: vec3<f32>, pos: vec3<f32>, lit: f32) -
     return c;
 }
 
-// `look::encode`: Hill's fit of the ACES curve, then the display's curve.
-fn encode(x: vec3<f32>) -> vec3<f32> {
+fn srgb_255(v: vec3<f32>) -> vec3<f32> {
+    let t = clamp(v, vec3<f32>(0.0), vec3<f32>(1.0));
+    let s1 = sqrt(t);
+    let s2 = sqrt(s1);
+    let s3 = sqrt(s2);
+    let e = clamp(0.5851224 * s1 + 0.7831403 * s2 - 0.3682627 * s3, vec3<f32>(0.0), vec3<f32>(1.0));
+    return floor(e * 255.0 + 0.5);
+}
+
+// `look::encode_curve`: Hill's fit of ACES (bit 1 == 0) or Reinhard `x / (1 + x)` (bit 1 == 1).
+fn encode_curve(x: vec3<f32>) -> vec3<f32> {
+    if (L.grid_n.w & 2u) != 0u {
+        let v = max(x, vec3<f32>(0.0));
+        return srgb_255(v / (vec3<f32>(1.0) + v));
+    }
     let i = vec3<f32>(
         0.59719 * x.r + 0.35458 * x.g + 0.04823 * x.b,
         0.07600 * x.r + 0.90834 * x.g + 0.01566 * x.b,
@@ -365,21 +464,15 @@ fn encode(x: vec3<f32>) -> vec3<f32> {
         -0.10208 * m.r + 1.10813 * m.g - 0.00605 * m.b,
         -0.00327 * m.r - 0.07276 * m.g + 1.07602 * m.b,
     );
-    let t = clamp(o, vec3<f32>(0.0), vec3<f32>(1.0));
-    let s1 = sqrt(t);
-    let s2 = sqrt(s1);
-    let s3 = sqrt(s2);
-    let e = clamp(0.5851224 * s1 + 0.7831403 * s2 - 0.3682627 * s3, vec3<f32>(0.0), vec3<f32>(1.0));
-    return floor(e * 255.0 + 0.5);
+    return srgb_255(o);
 }
 
-@fragment
-fn fs_look(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
-    let px = vec2<i32>(floor(at.xy));
+// Compute exposed linear light for pixel `px` (`.a = 0.0` for FLAT cards).
+fn shade_exposed(at: vec4<f32>, px: vec2<i32>) -> vec4<f32> {
     let m = textureLoad(materials, px, 0).xy;
     let kind = (m.y >> 9u) & 3u;
     if kind == 2u {
-        return textureLoad(frame, px, 0);
+        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
     }
     let sx = at.x;
     let sy = at.y;
@@ -407,7 +500,6 @@ fn fs_look(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         let u = axes_u(n, k);
         let v = axes_v(n, k);
         let uv = vec2<f32>(dot(u, pos), dot(v, pos));
-        // How many texels the pixel covers: the next pixel across and down, on the same plane.
         let ax = on_plane(sx + 1.0, sy, n, plane.w) - q;
         let ay = on_plane(sx, sy + 1.0, n, plane.w) - q;
         let dx = vec2<f32>(dot(u, ax), dot(v, ax)) * f32(TEX_SIZE);
@@ -419,7 +511,213 @@ fn fs_look(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         face.color = vec4<f32>(f32(m.x & 255u), f32((m.x >> 8u) & 255u), f32((m.x >> 16u) & 255u), 255.0) / 255.0;
         face.glow = f32(m.y >> 16u) / 1000.0;
         face.glass = ((m.y >> 8u) & 1u) == 1u;
-        lin = shade(face, texel, q, pos, sun_lit(q, n));
+        var ao = 1.0;
+        if (L.grid_n.w & 1u) != 0u {
+            ao = textureLoad(ao_map, px / 2, 0).r;
+        }
+        lin = shade(face, texel, q, pos, sun_lit(q, n), ao);
     }
-    return vec4<f32>(encode(lin * L.ground.w) / 255.0, 1.0);
+    return vec4<f32>(lin * L.ground.w, 1.0);
+}
+
+@fragment
+fn fs_look(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let exposed = shade_exposed(at, px);
+    if exposed.a == 0.0 {
+        return textureLoad(frame, px, 0);
+    }
+    return vec4<f32>(encode_curve(exposed.rgb) / 255.0, 1.0);
+}
+
+@fragment
+fn fs_look_hdr(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    return shade_exposed(at, px);
+}
+
+// ---------------------------------------------------------------------------
+// Half-size corner shadow (AO) passes (Group 2).
+
+// Full-res distance along view axis in metres (`0.0` for sky and cards).
+// post_a = planes, post_mat = materials.
+@fragment
+fn fs_along(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let m = textureLoad(post_mat, px, 0).xy;
+    let kind = (m.y >> 9u) & 3u;
+    if kind != 1u {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    let plane = textureLoad(post_a, px, 0);
+    let q = on_plane(at.x, at.y, plane.xyz, plane.w);
+    return vec4<f32>(along_of(q), 0.0, 0.0, 1.0);
+}
+
+fn ao_axes_u(n: vec3<f32>) -> vec3<f32> {
+    var up = vec3<f32>(0.0, 0.0, 1.0);
+    if abs(n.z) > 0.99 {
+        up = vec3<f32>(0.0, 1.0, 0.0);
+    }
+    return unit(cross(up, n));
+}
+
+// Half-size 12-sample hemisphere SSAO (`look::ssao_half`).
+// post_a = planes, post_b = along.
+@fragment
+fn fs_ao(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let hxy = vec2<i32>(floor(at.xy));
+    let fxy = hxy * 2;
+    let a = textureLoad(post_b, fxy, 0).r;
+    if a <= 0.0 {
+        return vec4<f32>(1.0);
+    }
+    let plane = textureLoad(post_a, fxy, 0);
+    let n = plane.xyz;
+    let p = on_plane(f32(fxy.x) + 0.5, f32(fxy.y) + 0.5, n, plane.w);
+    let radius_m = AO_RADIUS * (1.0 + a * 0.02);
+    let radius_c = radius_m / max(L.origin.w, 1.0e-6);
+    let bias_m = 0.03 + a * 0.002;
+    let u0 = ao_axes_u(n);
+    let v0 = cross(n, u0);
+    let rot = AO_ROT[AO_TILE[u32(hxy.y % 4) * 4u + u32(hxy.x % 4)]];
+    let t = u0 * rot.x + v0 * rot.y;
+    let b = cross(n, t);
+    let w = L.toward.w;
+    let h = L.sun_dir.w;
+    var hidden = 0.0;
+    for (var k = 0u; k < 12u; k++) {
+        let kk = AO_KERNEL[k];
+        let s = p + (t * kk.x + b * kk.y + n * kk.z) * (radius_c * kk.w);
+        let sp = vec4<f32>(s, 1.0);
+        let sw = dot(L.rows[3], sp);
+        if sw <= 1.0e-4 {
+            continue;
+        }
+        let qx = floor(dot(L.rows[0], sp) / sw);
+        let qy = floor(dot(L.rows[1], sp) / sw);
+        if qx < 0.0 || qy < 0.0 || qx >= w || qy >= h {
+            continue;
+        }
+        let sa = along_of(s);
+        let scene = textureLoad(post_b, vec2<i32>(i32(qx), i32(qy)), 0).r;
+        if scene > 0.0 && scene < sa - bias_m {
+            hidden += clamp(2.0 - (sa - scene) / radius_m, 0.0, 1.0);
+        }
+    }
+    return vec4<f32>(1.0 - hidden / 12.0);
+}
+
+// Half-size 4 x 4 depth-aware bilateral blur (`look::ssao_half`).
+// post_a = ao_raw (half), post_b = along (full).
+@fragment
+fn fs_ao_blur(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let hxy = vec2<i32>(floor(at.xy));
+    let a = textureLoad(post_b, hxy * 2, 0).r;
+    if a <= 0.0 {
+        return vec4<f32>(1.0);
+    }
+    let size = vec2<i32>(textureDimensions(post_a));
+    var sum = 0.0;
+    var count = 0.0;
+    for (var dy = -1; dy <= 2; dy++) {
+        for (var dx = -1; dx <= 2; dx++) {
+            let q = hxy + vec2<i32>(dx, dy);
+            if q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y {
+                continue;
+            }
+            if abs(textureLoad(post_b, q * 2, 0).r - a) <= 0.05 * a + 0.1 {
+                sum += textureLoad(post_a, q, 0).r;
+                count += 1.0;
+            }
+        }
+    }
+    return vec4<f32>(sum / max(count, 1.0));
+}
+
+// ---------------------------------------------------------------------------
+// 5-level bloom pyramid and final tone-map pass (Group 2).
+
+fn bright_extract(c: vec3<f32>) -> vec3<f32> {
+    let l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    return c * (max(l - BLOOM_FROM, 0.0) / max(l, 1.0e-4));
+}
+
+fn bloom_down_impl(at: vec4<f32>, first: bool) -> vec4<f32> {
+    let xy = vec2<i32>(floor(at.xy));
+    let size = vec2<i32>(textureDimensions(post_a));
+    var c = vec3<f32>(0.0);
+    for (var j = 0; j < 4; j++) {
+        let yy = min(max(2 * xy.y + j - 1, 0), size.y - 1);
+        for (var i = 0; i < 4; i++) {
+            let xx = min(max(2 * xy.x + i - 1, 0), size.x - 1);
+            var s = textureLoad(post_a, vec2<i32>(xx, yy), 0).rgb;
+            if first {
+                s = bright_extract(s);
+            }
+            c += s * (BLOOM_WT[i] * BLOOM_WT[j]);
+        }
+    }
+    return vec4<f32>(c, 1.0);
+}
+
+@fragment
+fn fs_down_first(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    return bloom_down_impl(at, true);
+}
+
+@fragment
+fn fs_down(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    return bloom_down_impl(at, false);
+}
+
+fn up_from(src_size: vec2<i32>, xy: vec2<i32>) -> vec3<f32> {
+    let m = xy / 2;
+    var x0 = max(m.x - 1, 0);
+    var x1 = m.x;
+    var fx = 0.75;
+    if xy.x % 2 == 1 {
+        x0 = m.x;
+        x1 = m.x + 1;
+        fx = 0.25;
+    }
+    var y0 = max(m.y - 1, 0);
+    var y1 = m.y;
+    var fy = 0.75;
+    if xy.y % 2 == 1 {
+        y0 = m.y;
+        y1 = m.y + 1;
+        fy = 0.25;
+    }
+    x0 = min(x0, src_size.x - 1);
+    x1 = min(x1, src_size.x - 1);
+    y0 = min(y0, src_size.y - 1);
+    y1 = min(y1, src_size.y - 1);
+    let top = textureLoad(post_b, vec2<i32>(x0, y0), 0).rgb * (1.0 - fx)
+        + textureLoad(post_b, vec2<i32>(x1, y0), 0).rgb * fx;
+    let bot = textureLoad(post_b, vec2<i32>(x0, y1), 0).rgb * (1.0 - fx)
+        + textureLoad(post_b, vec2<i32>(x1, y1), 0).rgb * fx;
+    return top * (1.0 - fy) + bot * fy;
+}
+
+// post_a = this level's downsample, post_b = accumulated upsample from level below.
+@fragment
+fn fs_up(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let xy = vec2<i32>(floor(at.xy));
+    return vec4<f32>(textureLoad(post_a, xy, 0).rgb + up_from(vec2<i32>(textureDimensions(post_b)), xy), 1.0);
+}
+
+// post_a = exposed HDR frame, post_b = top accumulated bloom level (half size),
+// post_mat = materials, post_frame = first-pass RGBA8 frame (for FLAT cards).
+@fragment
+fn fs_final(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(floor(at.xy));
+    let m = textureLoad(post_mat, px, 0).xy;
+    let kind = (m.y >> 9u) & 3u;
+    if kind == 2u {
+        return textureLoad(post_frame, px, 0);
+    }
+    let x = textureLoad(post_a, px, 0).rgb
+        + up_from(vec2<i32>(textureDimensions(post_b)), px) * (L.part2.y / 5.0);
+    return vec4<f32>(encode_curve(x) / 255.0, 1.0);
 }

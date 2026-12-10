@@ -1,0 +1,22 @@
+# Look part 2 (ADR 0041): AO, clouds, bloom, and ACES across noon, dusk and
+# night on Lantern Quarter with live traffic.
+
+[test]
+doc = "Lantern Quarter with AO, clouds, bloom and ACES pinned at noon (14:00), dusk (18:30) and night (22:00)."
+scene = "scenes/look_part2.toml"
+frames = 97
+
+# 14:00 — high sun, crisp corner AO around facades, poles and cars.
+[[shot]]
+frame = 0
+reference = "tests/refs/district_look2_noon.png"
+
+# 18:30 — low dusk sun, warm facades, headlights and shopfronts glowing.
+[[shot]]
+frame = 54
+reference = "tests/refs/district_look2_dusk.png"
+
+# 22:00 — night street lamps, crossing lights, car lights and lit windows with bloom.
+[[shot]]
+frame = 96
+reference = "tests/refs/district_look2_night.png"

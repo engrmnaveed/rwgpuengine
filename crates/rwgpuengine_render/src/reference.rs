@@ -218,7 +218,15 @@ pub fn project(list: &RenderList) -> Projected {
         solid: 0,
         world: 0,
         #[cfg(feature = "look")]
-        look: list.look.map(|l| Box::new(crate::look::Frame::new(l, *proj.rows(), proj.eye(), proj.toward_eye()))),
+        look: list.look.map(|l| {
+            Box::new(crate::look::Frame::new(
+                l,
+                *proj.rows(),
+                proj.eye(),
+                proj.toward_eye(),
+                [f64::from(list.camera.center[0]), f64::from(list.camera.center[1]), 0.0],
+            ))
+        }),
     };
     // The faces of every model, once for all of its instances.
     let models: Vec<Baked> = list.models.iter().map(|m| bake(m, &list.light)).collect();

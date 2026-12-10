@@ -894,13 +894,16 @@ pub static SHAPE: Spec = Spec {
     ],
 };
 
+pub const LOOK_CURVES: &[&str] = &["aces", "reinhard"];
+
 pub static LOOK: Spec = Spec {
     id: "look",
     title: "[look]",
     doc: cli_text(
-        "How an open world's scene is lit: textures made by rule, the sun and its shadows, a sky, lamps at night and \
-          fog, for the hour the scene starts at and the pace its day runs. The picture of `rwgpu shot` and of a \
-          playtest's `[[shot]]` is drawn with it; the state of the world does not depend on it.",
+        "How an open world's scene is lit: textures made by rule, the sun and its shadows, a sky (with optional \
+          clouds), lamps at night, fog, half-size corner shadow (`ao`), bright-light glow (`bloom`) and the display \
+          curve (`curve`). The picture of `rwgpu shot` and of a playtest's `[[shot]]` is drawn with it; the state of \
+          the world does not depend on it.",
     ),
     fields: &[
         opt(
@@ -915,6 +918,33 @@ pub static LOOK: Spec = Spec {
             Some("0"),
             "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an \
              hour a second.",
+        ),
+        opt(
+            "ao",
+            Ty::Bool,
+            Some("false"),
+            "Half-size corner shadow (12-sample ambient occlusion and bilateral blur at half resolution, quantized to \
+             8 bits). Default: false.",
+        ),
+        opt(
+            "clouds",
+            Ty::Num { min: 0.0, max: 1.0 },
+            Some("0"),
+            "Procedural cloud layer at 1,500 m (0 turns clouds off; 0.55 is a broken-cloud sky). Default: 0.",
+        ),
+        opt(
+            "bloom",
+            Ty::Num { min: 0.0, max: 2.0 },
+            Some("0"),
+            "Glow around bright lights above exposed luminance 1.0 (five halvings and back; 0 turns bloom off; 0.28 \
+             is the open-world study's strength). Default: 0.",
+        ),
+        opt(
+            "curve",
+            Ty::Enum(LOOK_CURVES),
+            Some("\"aces\""),
+            "Tone curve for bright light: `aces` (Hill's ACES fit with the hour's exposure) or `reinhard` (`x / (1 + x)` \
+             without exposure). Default: `aces`.",
         ),
     ],
 };

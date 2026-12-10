@@ -231,13 +231,15 @@ written this way.
 
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
 "open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early
-afternoon, 22 night) and `minutes_per_second` (how fast the day runs; 60 makes an hour a second). The
-picture is then drawn with textures made by rule, the sun and its shadows, a sky, fog, and at night lamps
-and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixteen (`windows`, `shopfront`,
-`asphalt`, `pavers`, `tiles`, ...; `rwgpu explain shape` lists them) and its `color` tints it; `glow = 14` on
-a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow; `glass = true` shows
-the sky. The look is only the picture: the world, its state and its playtests do not depend on it, and a
-`[[shot]]` pins the picture the look gives at that frame's hour.
+afternoon, 22 night), `minutes_per_second` (how fast the day runs; 60 makes an hour a second), and optional
+part-2 keys `ao = true` (half-size corner shadow), `clouds = 0.55` (0..1 procedural cloud deck in sky and
+upward reflections), `bloom = 0.28` (0..2 glow halo around bright lights and windows), and `curve = "aces"`
+(or `"reinhard"`). The picture is then drawn with textures made by rule, the sun and its shadows, a sky, fog,
+and at night lamps and lit windows: `texture = "brick"` on a shape (or a terrain) picks one of sixteen
+(`windows`, `shopfront`, `asphalt`, `pavers`, `tiles`, ...; `rwgpu explain shape` lists them) and its `color`
+tints it; `glow = 14` on a lamp's glass makes it shine at night and light what is within 1.2 m a step of glow;
+`glass = true` shows the sky. The look is only the picture: the world, its state and its playtests do not depend
+on it, and a `[[shot]]` pins the picture the look gives at that frame's hour.
 
 **Districts (an open world).** A scene in an `open-world` project can describe a district of city blocks with
 `[district]` (`blocks = [cols, rows]`, `block = [w, h]`, `street`, `pavement`, `seed`, optional `repeat` for

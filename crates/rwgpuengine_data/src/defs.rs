@@ -93,15 +93,64 @@ impl std::fmt::Debug for ProjectDef {
     }
 }
 
-/// A scene's `[look]` (ADR 0037).
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Tone curve for bright light in `[look]` (ADR 0037, ADR 0041).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LookCurve {
+    /// Hill's fit of the ACES curve with the hour's exposure.
+    #[default]
+    Aces,
+    /// Simple `x / (1 + x)` curve without exposure.
+    Reinhard,
+}
+
+impl LookCurve {
+    pub fn parse(s: &str) -> Option<LookCurve> {
+        match s {
+            "aces" => Some(LookCurve::Aces),
+            "reinhard" => Some(LookCurve::Reinhard),
+            _ => None,
+        }
+    }
+}
+
+/// A scene's `[look]` (ADR 0037, ADR 0041).
+#[derive(Clone, Copy, PartialEq)]
 pub struct LookDef {
     /// The hour the scene starts at, 0 to 24.
     pub hour: f32,
     /// Minutes of the day a second of steps takes.
     pub minutes_per_second: f32,
+    /// Half-size corner shadow (ambient occlusion).
+    pub ao: bool,
+    /// Procedural cloud cover (0 = off, 0..=1).
+    pub clouds: f32,
+    /// Bloom glow strength around bright lights (0 = off, 0..=2).
+    pub bloom: f32,
+    /// Display tone curve for bright light.
+    pub curve: LookCurve,
     /// Where the table is written.
     pub span: Span,
+}
+
+impl std::fmt::Debug for LookDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Print new part-2 fields only when non-default so earlier corpus pins hold unchanged.
+        let mut d = f.debug_struct("LookDef");
+        d.field("hour", &self.hour).field("minutes_per_second", &self.minutes_per_second);
+        if self.ao {
+            d.field("ao", &self.ao);
+        }
+        if self.clouds != 0.0 {
+            d.field("clouds", &self.clouds);
+        }
+        if self.bloom != 0.0 {
+            d.field("bloom", &self.bloom);
+        }
+        if self.curve != LookCurve::Aces {
+            d.field("curve", &self.curve);
+        }
+        d.field("span", &self.span).finish()
+    }
 }
 
 /// Kind of block in a `[district]` (ADR 0039).
@@ -1559,7 +1608,15 @@ pub(crate) fn decode_project(root: &Table) -> ProjectDef {
 /// A scene's `[look]`, from its table.
 pub(crate) fn decode_look(t: &Table, span: Span) -> LookDef {
     let f = Fields::new(t, &schema::LOOK);
-    LookDef { hour: f.num("hour") as f32, minutes_per_second: f.num("minutes_per_second") as f32, span }
+    LookDef {
+        hour: f.num("hour") as f32,
+        minutes_per_second: f.num("minutes_per_second") as f32,
+        ao: f.bool("ao"),
+        clouds: f.num("clouds") as f32,
+        bloom: f.num("bloom") as f32,
+        curve: f.opt_str("curve").and_then(|s| LookCurve::parse(&s)).unwrap_or(LookCurve::Aces),
+        span,
+    }
 }
 
 pub(crate) fn decode_camera(t: Option<&Table>) -> CameraDef {
