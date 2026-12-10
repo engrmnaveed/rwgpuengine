@@ -245,6 +245,134 @@ pub fn ground_json(world: &World) -> Json {
     j
 }
 
+/// The `[district]` layout for `inspect`: streets (grid E-W north-to-south,
+/// grid N-S west-to-east, plus bent `[[road]]`s), lots (doors, zones, facing),
+/// kerbside posts, traffic lanes and crossings. `Json::Null` without a district.
+#[cold]
+#[inline(never)]
+pub fn district_json(world: &World) -> Json {
+    #[cfg(not(feature = "district"))]
+    {
+        let _ = world;
+        Json::Null
+    }
+    #[cfg(feature = "district")]
+    {
+        let Some(d) = &world.district else { return Json::Null };
+        let def = &d.def;
+        let pitch = def.pitch();
+        let size = d.size();
+        let pair_f = |v: [f64; 2]| Json::Arr(vec![Json::from(v[0]), Json::from(v[1])]);
+        let pair_u = |v: [u32; 2]| Json::Arr(vec![Json::from(v[0]), Json::from(v[1])]);
+        let mut streets = Vec::with_capacity((def.blocks[1] + 1 + def.blocks[0] + 1) as usize);
+        for iy in 0..=def.blocks[1] {
+            streets.push(
+                Json::object()
+                    .with("axis", "ew")
+                    .with("index", iy)
+                    .with("at", f64::from(iy) * pitch[1])
+                    .with("name", def.ew_street_name(iy).map(str::to_string)),
+            );
+        }
+        for ix in 0..=def.blocks[0] {
+            streets.push(
+                Json::object()
+                    .with("axis", "ns")
+                    .with("index", ix)
+                    .with("at", f64::from(ix) * pitch[0])
+                    .with("name", def.ns_street_name(ix).map(str::to_string)),
+            );
+        }
+        let roads: Vec<Json> = def
+            .roads
+            .iter()
+            .map(|r| {
+                let pts: Vec<Json> =
+                    r.points.iter().filter_map(|&pi| def.points.get(pi)).map(|p| pair_f(p.at)).collect();
+                Json::object()
+                    .with("name", r.name.as_str())
+                    .with("width", r.width)
+                    .with("pavement", r.pavement)
+                    .with("points", pts)
+            })
+            .collect();
+        let lots: Vec<Json> = d
+            .lots
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                Json::object()
+                    .with("id", i as u32)
+                    .with("block", pair_u(l.block))
+                    .with("index", l.index)
+                    .with("zone", l.zone.name())
+                    .with("floors", u32::from(l.floors))
+                    .with("facing", u32::from(l.facing))
+                    .with("door", pair_f(l.door))
+                    .with("lo", pair_f(l.lo))
+                    .with("hi", pair_f(l.hi))
+            })
+            .collect();
+        let posts: Vec<Json> = d
+            .posts
+            .iter()
+            .map(|p| {
+                let kind = match p.kind {
+                    rwgpuengine_data::district::PostKind::Lamp => "lamp",
+                    rwgpuengine_data::district::PostKind::Tree => "tree",
+                };
+                Json::object()
+                    .with("block", pair_u(p.block))
+                    .with("index", p.index)
+                    .with("kind", kind)
+                    .with("at", pair_f(p.at))
+                    .with("radius", p.radius)
+            })
+            .collect();
+        let lanes: Vec<Json> = d
+            .lanes
+            .iter()
+            .map(|l| {
+                Json::object()
+                    .with("id", l.id)
+                    .with("from", pair_f(l.from))
+                    .with("to", pair_f(l.to))
+                    .with("heading", l.heading)
+                    .with("length", l.length)
+                    .with("phase", u32::from(l.phase))
+                    .with("bent", l.bent)
+                    .with("end_crossing", if l.end_crossing == u32::MAX { None } else { Some(l.end_crossing) })
+                    .with("back", if l.back == u32::MAX { None } else { Some(l.back) })
+            })
+            .collect();
+        let crossings: Vec<Json> = d
+            .crossings
+            .iter()
+            .map(|c| {
+                Json::object()
+                    .with("id", c.id)
+                    .with("at", pair_f(c.at))
+                    .with("out", Json::Arr(c.out.iter().map(|&id| Json::from(id)).collect()))
+            })
+            .collect();
+        Json::object()
+            .with("name", def.name.as_str())
+            .with("seed", def.seed)
+            .with("blocks", pair_u(def.blocks))
+            .with("block", pair_f(def.block))
+            .with("street", def.street)
+            .with("pavement", def.pavement)
+            .with("pitch", pair_f(pitch))
+            .with("size", pair_f(size))
+            .with("streets", streets)
+            .with("roads", roads)
+            .with("lots", lots)
+            .with("posts", posts)
+            .with("lanes", lanes)
+            .with("crossings", crossings)
+    }
+}
+
 /// Summary fields shared by `run` and `inspect`. `event_counts` is every
 /// event that happened, written or not; `events_omitted` (counted, not
 /// written: over a step's budget, ADR 0027) and `events_dropped` (written,

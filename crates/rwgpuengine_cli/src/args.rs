@@ -296,6 +296,12 @@ pub static COMMANDS: &[Command] = &[
                 None,
                 "Include the sound list at this frame: active loops, one-shots and music (ADR 0043).",
             ),
+            flag(
+                "--district",
+                None,
+                "List the `[district]` layout in full: street names (with axis and coordinate), lots (door, zone, \
+                 facing), posts, lanes and crossings. Prints only the district (add --entity for the entity table).",
+            ),
             flag("--since", Some("N"), "With --events: only events from frame N on."),
             WATCH,
             flag(
@@ -310,10 +316,13 @@ pub static COMMANDS: &[Command] = &[
         details: "Answers what exists, where it is, and why something happened. The text table is a summary \
                   (cell, components, solid, cooldown, patrol target, screen rectangle, tap point); --json has every \
                   component and all runtime state, plus `ground` (size, and the map and terrain legend for terrain \
-                  maps). `tap` is a pixel where a tap is guaranteed to hit the entity. `--place` applies the same \
-                  rules as the `spawn` action (inside the ground, buildable terrain, nothing enabled standing there).",
+                  maps) and `district` (streets, bent roads, lots with doors and zones, posts, lanes and crossings, \
+                  when the scene has `[district]`). `tap` is a pixel where a tap is guaranteed to hit the entity. \
+                  `--place` applies the same rules as the `spawn` action (inside the ground, buildable terrain, \
+                  nothing enabled standing there).",
         examples: &[
             "rwgpu inspect --json",
+            "rwgpu inspect --district",
             "rwgpu inspect --input tests/walkthrough.toml --frame 60 --entity player --events",
             "rwgpu inspect --input tests/build.toml --frame 120 --place house@3,2",
             "rwgpu inspect --place workshop@3,2,90",

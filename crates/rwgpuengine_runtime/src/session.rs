@@ -469,6 +469,10 @@ impl Session {
             .with("camera", self.camera_json())
             .with("ground", dump::ground_json(&self.world))
             .with("entities", entities);
+        let district = dump::district_json(&self.world);
+        if !district.is_null() {
+            out.set("district", district);
+        }
         if let Some(q) = &opts.place {
             out.set("place", self.place_json(q, &seen, &frame));
         }

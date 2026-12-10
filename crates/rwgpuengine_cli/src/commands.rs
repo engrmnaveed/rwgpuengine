@@ -631,8 +631,10 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
         session.world.seed,
         session.hash_hex()
     ));
-    // `--place` alone answers one question: leave the entity table out.
-    let table = !(p.has("--place") && p.value("--entity").is_none() && p.value("--component").is_none());
+    // `--place` or `--district` alone answers one question: leave the entity table out.
+    let table = !((p.has("--place") || p.has("--district"))
+        && p.value("--entity").is_none()
+        && p.value("--component").is_none());
     for e in data.get("entities").and_then(Json::as_array).unwrap_or(&[]).iter().filter(|_| table) {
         let name = e.get("name").and_then(Json::as_str).map(str::to_string);
         let id = e.get("id").and_then(Json::as_i64).unwrap_or(0);
@@ -732,6 +734,14 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
             }
         }
     }
+    if let Some(dist) = data.get("district") {
+        let full = p.has("--district");
+        if full || table {
+            format_district(&mut o, dist, full);
+        }
+    } else if p.has("--district") {
+        o.line("district: none (this scene has no [district])");
+    }
     if let Some(sounds_obj) = data.get("sounds") {
         let items = sounds_obj.get("sounds").and_then(Json::as_array).unwrap_or(&[]);
         let music = sounds_obj.get("music").and_then(Json::as_str);
@@ -758,6 +768,134 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
     }
     o.data = data;
     o.settle()
+}
+
+/// Format a `[district]` JSON payload for human-readable `rwgpu inspect` output.
+#[cold]
+#[inline(never)]
+fn format_district(o: &mut Outcome, dist: &Json, full: bool) {
+    let pair_f = |v: Option<&Json>| -> [f64; 2] {
+        let a = v.and_then(Json::as_array);
+        [
+            a.and_then(|x| x.first()).and_then(Json::as_f64).unwrap_or(0.0),
+            a.and_then(|x| x.get(1)).and_then(Json::as_f64).unwrap_or(0.0),
+        ]
+    };
+    let pair_i = |v: Option<&Json>| -> [i64; 2] {
+        let a = v.and_then(Json::as_array);
+        [
+            a.and_then(|x| x.first()).and_then(Json::as_i64).unwrap_or(0),
+            a.and_then(|x| x.get(1)).and_then(Json::as_i64).unwrap_or(0),
+        ]
+    };
+    let name = dist.get("name").and_then(Json::as_str).unwrap_or("");
+    let blocks = pair_i(dist.get("blocks"));
+    let size = pair_f(dist.get("size"));
+    let street_w = dist.get("street").and_then(Json::as_f64).unwrap_or(0.0);
+    let pav_w = dist.get("pavement").and_then(Json::as_f64).unwrap_or(0.0);
+    let streets = dist.get("streets").and_then(Json::as_array).unwrap_or(&[]);
+    let roads = dist.get("roads").and_then(Json::as_array).unwrap_or(&[]);
+    let lots = dist.get("lots").and_then(Json::as_array).unwrap_or(&[]);
+    let posts = dist.get("posts").and_then(Json::as_array).unwrap_or(&[]);
+    let lanes = dist.get("lanes").and_then(Json::as_array).unwrap_or(&[]);
+    let crossings = dist.get("crossings").and_then(Json::as_array).unwrap_or(&[]);
+    o.line(format!(
+        "district {name:?} ({}x{} blocks, {:.1}x{:.1} m, street {street_w} m, pavement {pav_w} m): {} lots, {} posts, {} lanes, {} crossings",
+        blocks[0],
+        blocks[1],
+        size[0],
+        size[1],
+        lots.len(),
+        posts.len(),
+        lanes.len(),
+        crossings.len()
+    ));
+    o.line(format!("streets ({}):", streets.len()));
+    for s in streets {
+        let axis = s.get("axis").and_then(Json::as_str).unwrap_or("");
+        let idx = s.get("index").and_then(Json::as_i64).unwrap_or(0);
+        let at = s.get("at").and_then(Json::as_f64).unwrap_or(0.0);
+        let coord = if axis == "ew" { "y" } else { "x" };
+        let label = s.get("name").and_then(Json::as_str).unwrap_or("(unnamed)");
+        o.line(format!("  {axis}[{idx}] {coord}={at:<6.1} {label}"));
+    }
+    if !roads.is_empty() {
+        o.line(format!("bent roads ({}):", roads.len()));
+        for r in roads {
+            let rname = r.get("name").and_then(Json::as_str).unwrap_or("");
+            let w = r.get("width").and_then(Json::as_f64).unwrap_or(0.0);
+            let pts = r.get("points").and_then(Json::as_array).map_or(0, |a| a.len());
+            o.line(format!("  {rname:?} width={w} m ({pts} points)"));
+        }
+    }
+    if !full {
+        let (mut row, mut shop, mut off, mut park) = (0usize, 0usize, 0usize, 0usize);
+        for l in lots {
+            match l.get("zone").and_then(Json::as_str) {
+                Some("rowhouses") => row += 1,
+                Some("shops") => shop += 1,
+                Some("offices") => off += 1,
+                Some("park") => park += 1,
+                _ => {}
+            }
+        }
+        o.line(format!("  zones: rowhouses={row}, shops={shop}, offices={off}, park={park}"));
+        o.line("  (pass --district to list every lot, post, lane and crossing, or --json for machine output)");
+        return;
+    }
+    o.line(format!("lots ({}):", lots.len()));
+    for l in lots {
+        let id = l.get("id").and_then(Json::as_i64).unwrap_or(0);
+        let blk = pair_i(l.get("block"));
+        let idx = l.get("index").and_then(Json::as_i64).unwrap_or(0);
+        let zone = l.get("zone").and_then(Json::as_str).unwrap_or("");
+        let fl = l.get("floors").and_then(Json::as_i64).unwrap_or(0);
+        let facing = match l.get("facing").and_then(Json::as_i64).unwrap_or(0) {
+            0 => "-y(N)",
+            1 => "+x(E)",
+            2 => "+y(S)",
+            _ => "-x(W)",
+        };
+        let door = pair_f(l.get("door"));
+        let lo = pair_f(l.get("lo"));
+        let hi = pair_f(l.get("hi"));
+        o.line(format!(
+            "  #{id:<3} block [{},{}] idx {:<2} {zone:<9} {fl:>2}F facing {facing} door [{:.2}, {:.2}] rect [{:.1}..{:.1}, {:.1}..{:.1}]",
+            blk[0], blk[1], idx, door[0], door[1], lo[0], hi[0], lo[1], hi[1]
+        ));
+    }
+    o.line(format!("posts ({}):", posts.len()));
+    for p in posts {
+        let kind = p.get("kind").and_then(Json::as_str).unwrap_or("");
+        let blk = pair_i(p.get("block"));
+        let idx = p.get("index").and_then(Json::as_i64).unwrap_or(0);
+        let at = pair_f(p.get("at"));
+        let r = p.get("radius").and_then(Json::as_f64).unwrap_or(0.0);
+        o.line(format!("  {kind:<4} block [{},{}] #{idx:<2} at [{:.2}, {:.2}] r={r:.2}", blk[0], blk[1], at[0], at[1]));
+    }
+    o.line(format!("lanes ({}):", lanes.len()));
+    for l in lanes {
+        let id = l.get("id").and_then(Json::as_i64).unwrap_or(0);
+        let from = pair_f(l.get("from"));
+        let to = pair_f(l.get("to"));
+        let hdg = l.get("heading").and_then(Json::as_f64).unwrap_or(0.0);
+        let len = l.get("length").and_then(Json::as_f64).unwrap_or(0.0);
+        let ph = l.get("phase").and_then(Json::as_i64).unwrap_or(0);
+        let end = l.get("end_crossing").and_then(Json::as_i64).map_or("-".into(), |c| format!("#{c}"));
+        let back = l.get("back").and_then(Json::as_i64).map_or("-".into(), |b| format!("#{b}"));
+        let bent = if l.get("bent").and_then(Json::as_bool) == Some(true) { " bent" } else { "" };
+        o.line(format!(
+            "  #{id:<3} [{:.1}, {:.1}] -> [{:.1}, {:.1}] hdg={hdg:>3.0} len={len:.1} phase={ph} cross={end} back={back}{bent}",
+            from[0], from[1], to[0], to[1]
+        ));
+    }
+    o.line(format!("crossings ({}):", crossings.len()));
+    for c in crossings {
+        let id = c.get("id").and_then(Json::as_i64).unwrap_or(0);
+        let at = pair_f(c.get("at"));
+        let out = c.get("out").map(Json::to_compact).unwrap_or_default();
+        o.line(format!("  #{id:<3} at [{:.1}, {:.1}] out={out}", at[0], at[1]));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1275,5 +1413,88 @@ mod tests {
         let exe = std::env::current_exe().unwrap();
         let exe = exe.canonicalize().unwrap_or(exe);
         assert_eq!(places.first().map(PathBuf::as_path), exe.parent());
+    }
+
+    #[test]
+    fn inspect_district_shows_streets_lots_posts_lanes_and_crossings_in_text_and_json() {
+        let base = std::env::temp_dir().join(format!("rwgpu-inspect-district-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("scenes")).unwrap();
+        std::fs::write(base.join("rwgpu.toml"), "[project]\nname = \"port\"\ntemplate = \"open-world\"\n").unwrap();
+        std::fs::write(
+            base.join("scenes/main.toml"),
+            r#"
+[scene]
+name = "port"
+
+[district]
+name = "Old Port"
+seed = 3
+blocks = [2, 1]
+block = [25.6, 25.6]
+street = 14.0
+pavement = 3.0
+streets = ["North Wall", "Quay Road", "West Gate", "Mid Lane", "East Pier"]
+
+[[zone]]
+kind = "shops"
+from = [0, 0]
+to = [0, 0]
+
+[[zone]]
+kind = "rowhouses"
+from = [1, 0]
+to = [1, 0]
+"#,
+        )
+        .unwrap();
+        let path_s = base.to_string_lossy().into_owned();
+        let parsed = args::parse(&["inspect".into(), path_s.clone(), "--district".into()]).unwrap();
+        let out = inspect(&parsed, &rwgpuengine_runtime::Game::data_only);
+        assert!(out.ok, "inspect --district failed: {:?}", out.diagnostics);
+        // Text includes every section and street name in E-W then N-S order.
+        for needle in [
+            "district \"Old Port\"",
+            "ew[0] y=0.0    North Wall",
+            "ew[1] y=39.6   Quay Road",
+            "ns[0] x=0.0    West Gate",
+            "ns[1] x=39.6   Mid Lane",
+            "ns[2] x=79.2   East Pier",
+            "lots (",
+            "door [",
+            "shops",
+            "rowhouses",
+            "posts (",
+            "lanes (",
+            "crossings (",
+        ] {
+            assert!(out.text.contains(needle), "missing `{needle}` in:\n{}", out.text);
+        }
+        // JSON has full structured arrays for streets, lots, posts, lanes and crossings.
+        let dist = out.data.get("district").expect("district JSON present");
+        let streets = dist.get("streets").and_then(Json::as_array).unwrap();
+        assert_eq!(streets.len(), 5, "2 E-W + 3 N-S streets");
+        assert_eq!(streets[0].get("name").and_then(Json::as_str), Some("North Wall"));
+        assert_eq!(streets[1].get("name").and_then(Json::as_str), Some("Quay Road"));
+        assert_eq!(streets[2].get("name").and_then(Json::as_str), Some("West Gate"));
+        assert_eq!(streets[4].get("name").and_then(Json::as_str), Some("East Pier"));
+        let lots = dist.get("lots").and_then(Json::as_array).unwrap();
+        assert!(!lots.is_empty());
+        assert!(lots[0].get("door").and_then(Json::as_array).is_some_and(|a| a.len() == 2));
+        assert!(lots[0].get("zone").and_then(Json::as_str).is_some());
+        assert!(!dist.get("posts").and_then(Json::as_array).unwrap().is_empty());
+        assert!(!dist.get("lanes").and_then(Json::as_array).unwrap().is_empty());
+        assert!(!dist.get("crossings").and_then(Json::as_array).unwrap().is_empty());
+
+        // Plain `rwgpu inspect` (without --district) shows summary + street names and still includes full JSON.
+        let plain = args::parse(&["inspect".into(), path_s]).unwrap();
+        let plain_out = inspect(&plain, &rwgpuengine_runtime::Game::data_only);
+        assert!(plain_out.ok);
+        assert!(plain_out.text.contains("district \"Old Port\""));
+        assert!(plain_out.text.contains("North Wall"));
+        assert!(plain_out.text.contains("pass --district"));
+        assert!(plain_out.data.get("district").is_some());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
