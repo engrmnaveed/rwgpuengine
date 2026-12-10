@@ -678,3 +678,71 @@ camera_tol = 0.5
     assert!(fail.failures[1].message.contains("camera_center"));
     assert!(fail.failures[1].message.contains("camera_turn"));
 }
+
+#[test]
+fn follow_camera_applies_distance_tilt_and_pulls_in_for_walls() {
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct FollowWall;
+    impl System for FollowWall {
+        const NAME: &'static str = "follow_wall";
+        const RUNS: Phase = Phase::AfterSignals;
+        fn step(&self, w: &mut Step) {
+            let p = w.find("actor").unwrap();
+            let wide = w.flag(p, "wide").unwrap_or(false);
+            let (dist, tilt) = if wide { (20.0, 32.0) } else { (10.0, 22.0) };
+            // Camera turn 135 looks north (+y), so its eye sits south (-y) of the actor.
+            w.follow_camera_view(w.at(p), Some(135.0), false, Some(dist), Some(tilt));
+        }
+    }
+
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"cam\"\ntemplate = \"open-world\"\n");
+    vfs.insert(
+        "scenes/main.toml",
+        r##"
+[scene]
+name = "cam"
+systems = ["follow_wall"]
+
+[camera]
+view = "perspective"
+center = [10, 10]
+turn = 135
+zoom = 0.6
+
+[ground]
+size = [30, 30]
+
+[[entity]]
+name = "actor"
+at = [10.0, 10.0]
+heading = 90.0
+radius = 0.35
+props = { wide = false }
+
+[[entity]]
+name = "wall"
+pos = [10, 6]
+solid = true
+block = { color = "#888888", height = 8.0 }
+"##,
+    );
+
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(FollowWall)).unwrap();
+    s.run_to(1);
+    // Wall spans y in [5.5, 6.5], actor is at y = 10.0, eye points toward -y: camera must pull in < 5 m!
+    let d_wall = s.camera.distance.expect("distance set");
+    assert!(d_wall < 5.0 && d_wall > 2.0, "expected camera pulled in before wall, got {d_wall}");
+    assert!((s.camera.tilt - 22.0).abs() < 1e-4, "expected tilt 22, got {}", s.camera.tilt);
+    let eye = rwgpuengine_render::Projector::new(&s.view, &s.camera).eye().unwrap();
+    assert!(eye[1] > 6.5, "eye must stay outside the wall: eye={eye:?}");
+
+    // Move actor away from the wall and switch to wider car view: distance & tilt expand cleanly.
+    let actor = s.world.find("actor").unwrap();
+    s.world.put_free(actor, [20.0, 20.0, 0.0]);
+    s.world.get_mut(actor).unwrap().props.insert("wide".into(), rwgpuengine_data::PropValue::Bool(true));
+    s.run_to(35);
+    assert!((s.camera.distance.unwrap() - 20.0).abs() < 0.01, "cam={:?}", s.camera);
+    assert!((s.camera.tilt - 32.0).abs() < 0.01, "cam={:?}", s.camera);
+}

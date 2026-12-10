@@ -171,7 +171,11 @@ pub mod testing {
         /// With every diagnostic, when the world or playtest does not load.
         pub fn start_playtest(mut self, playtest_toml: &str, game: Game) -> Session {
             self.vfs.insert("tests/_recorded.toml", playtest_toml);
-            let cfg = SessionConfig { script: Some("tests/_recorded.toml".into()), ..SessionConfig::default() };
+            let cfg = SessionConfig {
+                scene: Some("scenes/test.toml".into()),
+                script: Some("tests/_recorded.toml".into()),
+                ..SessionConfig::default()
+            };
             match Session::load(&self.vfs, &cfg, game) {
                 Ok(s) => s,
                 Err(diags) => {

@@ -607,7 +607,7 @@ impl System for Hud {
             }
         }
 
-        // Camera follows behind the courier's shoulder on foot, behind the car at the wheel,
+        // Camera follows over the courier's shoulder on foot and wider behind the car at the wheel,
         // unless the scene marks `fixed_camera = true` (e.g. `night_shots.toml`).
         if !world.flag(courier, "fixed_camera").unwrap_or(false) {
             let focus_id = if in_car { world.find("courier_car").unwrap_or(courier) } else { courier };
@@ -619,7 +619,8 @@ impl System for Hud {
                 || world.input().down.contains(Action::Right);
             // Perspective camera looks along `225 - turn`, so `turn = wrap(225 - heading)` sits behind.
             let target_turn = wrap_deg(225.0 - h);
-            world.follow_camera(pos, Some(target_turn), moving);
+            let (distance, tilt) = if in_car { (19.0, 29.0) } else { (10.5, 22.0) };
+            world.follow_camera_view(pos, Some(target_turn), moving, Some(distance), Some(tilt));
         }
     }
 }

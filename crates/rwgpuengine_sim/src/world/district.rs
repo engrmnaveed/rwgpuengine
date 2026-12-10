@@ -11,7 +11,9 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use rwgpuengine_data::district::{PostKind, RoadSegment, bent_road_segments, lots_of_block, posts_of_block};
+use rwgpuengine_data::district::{
+    PostKind, RoadSegment, bent_road_segments, lot_height, lots_of_block, posts_of_block,
+};
 use rwgpuengine_data::{DistrictDef, ZoneKind};
 
 /// One building lot collider in world metres.
@@ -27,6 +29,13 @@ pub struct LotCollider {
     pub zone: ZoneKind,
     pub facing: u8,
     pub floors: u8,
+}
+
+impl LotCollider {
+    /// Total building height in world metres (pavement kerb, stories, and roof envelope).
+    pub fn height(&self) -> f64 {
+        lot_height(self.zone, self.floors)
+    }
 }
 
 /// One street lamp or tree trunk collider in world metres.

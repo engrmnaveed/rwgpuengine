@@ -96,6 +96,10 @@ pub struct CameraFollow {
     /// True when the followed actor moved or steered this step (swings
     /// manual look-around back behind the actor).
     pub moving: bool,
+    /// Optional desired perspective distance in world units (cells).
+    pub distance: Option<f32>,
+    /// Optional desired perspective elevation tilt in degrees (10..=75).
+    pub tilt: Option<f32>,
 }
 
 /// Cap on `World::step_hits` recorded per step so nothing unbounded can grow.

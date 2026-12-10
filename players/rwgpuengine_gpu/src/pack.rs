@@ -1011,7 +1011,14 @@ mod tests {
             look: None,
         };
         for turn in [0.0, 33.3, 217.0] {
-            let camera = Camera { view: CameraView::Iso, center: [3.0, 2.5], turn, zoom: 1.75 };
+            let camera = Camera {
+                view: CameraView::Iso,
+                center: [3.0, 2.5],
+                turn,
+                zoom: 1.75,
+                tilt: rwgpuengine_render::camera::DEFAULT_TILT,
+                distance: None,
+            };
             let proj = Projector::new(&frame, &camera);
             let columns = model_columns(&list, &of, &packed, &proj);
             assert_eq!(columns.len(), 86 * 4);
