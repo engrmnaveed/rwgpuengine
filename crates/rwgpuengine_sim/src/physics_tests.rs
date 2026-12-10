@@ -254,3 +254,73 @@ fn the_same_bodies_reach_the_same_state_and_a_world_without_them_hashes_as_befor
     let with = world("[ground]\nsize = [4, 4]\n\n[[entity]]\nat = [1, 1]\nsprite = {}\nbody = {}\n");
     assert_ne!(plain.state_hash(), with.state_hash());
 }
+
+#[cfg(feature = "district")]
+#[test]
+fn edge_streets_are_reachable_when_ground_and_district_coexist() {
+    // A 1x1 district (pitch 34 x 34 m, street 14 m -> outer edge streets span -7..41)
+    // paired with a [ground] that extends further south for a depot yard ([0..60]).
+    // Bodies must reach the north (y = -2) and west (x = -2) edge streets as well as the south yard (y = 50).
+    let scene = r#"
+[scene]
+name = "edge_streets"
+
+[district]
+name = "EdgeTest"
+seed = 1
+blocks = [1, 1]
+block = [20.0, 20.0]
+street = 14.0
+pavement = 3.0
+
+[ground]
+size = [60, 60]
+
+[[entity]]
+name = "north_car"
+at = [17.0, -2.0]
+heading = 0
+body = { length = 4.4, width = 1.8, mass = 1200 }
+drive = {}
+
+[[entity]]
+name = "west_car"
+at = [-2.0, 17.0]
+heading = 270
+body = { length = 4.4, width = 1.8, mass = 1200 }
+drive = {}
+
+[[entity]]
+name = "yard_walker"
+at = [20.0, 50.0]
+radius = 0.35
+body = { mass = 75 }
+"#;
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"edge\"\ntemplate = \"open-world\"\n");
+    vfs.insert("scenes/main.toml", scene);
+    let mut loader = SceneLoader::new(&vfs);
+    let def = loader.load_scene("scenes/main.toml").unwrap_or_else(|| panic!("{:#?}", loader.diags));
+    assert!(loader.diags.iter().all(|d| !d.is_error()), "{:#?}", loader.diags);
+    let mut w = World::new(&def, 1);
+
+    let north = w.find("north_car").unwrap();
+    let west = w.find("west_car").unwrap();
+    let walker = w.find("yard_walker").unwrap();
+    w.wish_by_code(north, [0.5, 0.0], true);
+    w.wish_by_code(west, [0.5, 0.0], true);
+    w.wish_by_code(walker, [0.0, 1.5], false);
+    steps(&mut w, 60);
+
+    // North edge street car stays in its lane y = -2.0 (not pushed to y >= +0.4 by [ground]) and drives east.
+    let np = at(&w, north);
+    assert!((np[1] - (-2.0)).abs() < 1e-6 && np[0] > 18.0, "north edge street car blocked: {np:?}");
+    // West edge street car stays in its lane x = -2.0 (not pushed to x >= +0.4 by [ground]) and drives north.
+    let wp = at(&w, west);
+    assert!((wp[0] - (-2.0)).abs() < 1e-6 && wp[1] < 16.0, "west edge street car blocked: {wp:?}");
+    // Walker in the south [ground] yard beyond the district (y = 50 > 41) walks south freely.
+    let yp = at(&w, walker);
+    assert!(yp[1] > 51.0, "south yard walker blocked: {yp:?}");
+    // Zero edge hits occurred.
+    assert!(hits(&w, north).is_empty() && hits(&w, west).is_empty() && hits(&w, walker).is_empty());
+}

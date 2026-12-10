@@ -389,7 +389,11 @@ impl World {
     pub fn district_bounds(&self) -> Option<([f64; 2], [f64; 2])> {
         #[cfg(feature = "district")]
         {
-            self.district.as_ref().map(|d| ([0.0, 0.0], d.size()))
+            self.district.as_ref().map(|d| {
+                let s = d.size();
+                let pad = d.def.street * 0.5;
+                ([-pad, -pad], [s[0] + pad, s[1] + pad])
+            })
         }
         #[cfg(not(feature = "district"))]
         {

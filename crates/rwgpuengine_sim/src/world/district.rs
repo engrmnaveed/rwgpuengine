@@ -287,7 +287,8 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
             }
             let e_id = lanes.len() as u32;
             let w_id = e_id + 1;
-            // Right-hand driving: eastbound (+x) offset -lane_off in y; westbound (-x) offset +lane_off.
+            // Keep-left in the ground plane (+x east, +y south): eastbound (+x, 0 deg)
+            // runs at y - lane_off (north lane); westbound (-x, 180 deg) at y + lane_off (south lane).
             let e =
                 push_lane(&mut lanes, [x0, y - lane_off], [x1, y - lane_off], cid(ix + 1, iy), w_id, pav_off, 0, false);
             crossings[cid(ix, iy) as usize].out.push(e);
@@ -307,7 +308,8 @@ fn build_network(def: &DistrictDef, bent_roads: &[RoadSegment]) -> (Vec<Lane>, V
             }
             let n_id = lanes.len() as u32;
             let s_id = n_id + 1;
-            // Northbound (+y) offset +lane_off in x; southbound (-y) offset -lane_off.
+            // Keep-left in the ground plane (+x east, +y south): southbound (+y, 90 deg)
+            // runs at x + lane_off (east lane); northbound (-y, 270 deg) at x - lane_off (west lane).
             let n =
                 push_lane(&mut lanes, [x + lane_off, y0], [x + lane_off, y1], cid(ix, iy + 1), s_id, pav_off, 1, false);
             crossings[cid(ix, iy) as usize].out.push(n);

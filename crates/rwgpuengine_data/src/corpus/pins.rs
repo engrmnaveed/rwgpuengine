@@ -848,6 +848,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("district/coplanar-alone", "73ed17d01a8c3335"),
     ("district/coplanar-allowed", "ec80c2c31582c598"),
     ("district/coplanar-with-other", "0d3e779eee374f76"),
+    ("district/with-ground-and-streets", "7b9a0f09dad47c61"),
     // Street traffic (ADR 0040):
     ("traffic/valid", "d39e12fe83f6ee55"),
     ("traffic/with-prefab", "b8f7aebcccc3fcf7"),

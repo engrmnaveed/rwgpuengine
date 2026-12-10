@@ -160,7 +160,7 @@ A district from text (ADR 0039): a grid of blocks separated by streets, with `[[
 | `street` | number 6–100 | `14` | Width of the street between two blocks in metres: road plus pavement on each side. |
 | `pavement` | number 0–20 | `3` | Width of each pavement beside a block in metres; twice this must be less than `street`. |
 | `repeat` | [x, y] int | — | Tile `[[zone]]` coordinates every [rx, ry] blocks for multi-district cities. Default: `blocks`. |
-| `streets` | ["...", ...] | — | Optional street names for the district's grid streets (at most 256). |
+| `streets` | ["...", ...] | — | Optional names for the district's grid streets (at most 256): first the `blocks[1] + 1` east-west streets from north to south (`y = 0, py, ...`), then the `blocks[0] + 1` north-south streets from west to east (`x = 0, px, ...`). |
 
 ### `[[zone]]`
 
