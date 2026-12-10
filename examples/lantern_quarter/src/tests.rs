@@ -31,6 +31,27 @@ fn quarter_loads_with_expected_district_and_job0() {
     let m_at = s.world.get(marker).unwrap().free.unwrap().at;
     assert!(c_at[1] < m_at[1], "job 0 pickup door should lie north of depot: courier={c_at:?}, marker={m_at:?}");
     let d = s.world.district.as_ref().unwrap();
+    let depot = d.empty_lot("depot").expect("named empty depot lot");
+    assert_eq!(depot.block, [2, 0]);
+    assert_eq!(depot.index, 4);
+    assert!(d.lots.iter().all(|l| !(l.block == [2, 0] && l.index == 4)), "depot lot must have no procedural building");
+    let look = s.scene.look.expect("look");
+    assert_eq!(look.sunrise, 6.0);
+    assert_eq!(look.sunset, 20.0);
+    for name in ["depot", "depot_board", "depot_bench", "depot_bin", "depot_postbox", "depot_tree"] {
+        let id = s.world.find(name).unwrap_or_else(|| panic!("missing {name}"));
+        let e = s.world.get(id).unwrap();
+        let x0 = f64::from(e.pos[0]) - 0.5;
+        let y0 = f64::from(e.pos[1]) - 0.5;
+        let x1 = x0 + f64::from(e.footprint[0]);
+        let y1 = y0 + f64::from(e.footprint[1]);
+        assert!(
+            x0 >= depot.lo[0] && x1 <= depot.hi[0] && y0 >= depot.lo[1] && y1 <= depot.hi[1],
+            "{name} footprint [{x0}..{x1}, {y0}..{y1}] must lie inside depot lot [{:?}..{:?}]",
+            depot.lo,
+            depot.hi
+        );
+    }
     let south_depot: Vec<_> = d.lots.iter().filter(|l| l.block == [2, 0] && l.facing == 0).collect();
     assert!(south_depot.len() >= 4, "block (2,0) must have south-facing street doors");
     assert_eq!(lot_count, d.lots.len());

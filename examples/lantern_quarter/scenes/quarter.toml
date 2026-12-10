@@ -12,6 +12,8 @@ systems = ["controls", "repairs", "jobs", "clock", "hud"]
 [look]
 hour = 18.0
 minutes_per_second = 1.0
+sunrise = 6.0
+sunset = 20.0
 ao = true
 clouds = 0.45
 bloom = 0.25
@@ -78,6 +80,13 @@ points = ["west_quay", "harbour_bend", "east_quay"]
 width = 8.0
 pavement = 3.0
 
+# Reserve one south-facing Harbour Walk lot on block [2, 0] for the courier's depot yard.
+[[lot]]
+name = "depot"
+block = [2, 0]
+index = 4
+empty = true
+
 [traffic]
 cars = 120
 people = 300
@@ -106,32 +115,38 @@ prefab = "marker"
 at = [222.0, 6.2]
 heading = 0.0
 
-# ---- Depot yard furniture (south edge) & test lamp at the east corner kerb
+# ---- Courier's depot lot (block [2, 0], index 4: [214.2..220.6, 7.0..16.6]) & east corner test lamp
+
+[[entity]]
+name = "depot"
+prefab = "depot"
+pos = [215, 13]
 
 [[entity]]
 name = "depot_board"
 prefab = "depot_board"
-pos = [217, -7]
+pos = [216, 8]
+turn = 180
 
 [[entity]]
 name = "depot_bench"
 prefab = "bench"
-pos = [213, -7]
+pos = [215, 11]
 
 [[entity]]
 name = "depot_bin"
 prefab = "bin"
-pos = [216, -7]
+pos = [219, 11]
 
 [[entity]]
 name = "depot_postbox"
 prefab = "postbox"
-pos = [220, -7]
+pos = [219, 8]
 
 [[entity]]
 name = "depot_tree"
 prefab = "tree"
-pos = [210, -7]
+pos = [218, 10]
 
 [[entity]]
 name = "depot_lamp"

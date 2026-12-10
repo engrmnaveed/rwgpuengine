@@ -139,12 +139,29 @@ fn job_for(world: &Step, index: i64, bakery_open: bool) -> JobSpec {
         }
     }
 
-    // General roster across all lots in the quarter.
-    let n = d.lots.len().max(1);
-    let i_pick = ((index.max(0) as usize).wrapping_mul(37).wrapping_add(11)) % n;
-    let i_drop = ((index.max(0) as usize).wrapping_mul(83).wrapping_add(53)) % n;
-    let a = &d.lots[i_pick];
-    let b = &d.lots[if i_drop == i_pick { (i_pick + 7) % n } else { i_drop }];
+    // General roster across all lots in the quarter. Index in full district lot
+    // order (counting empty game-owned lots) so reserving a named depot lot does
+    // not shift street addresses across the quarter.
+    let total = (d.lots.len() + d.empty_lots.len()).max(1);
+    let i_pick = ((index.max(0) as usize).wrapping_mul(37).wrapping_add(11)) % total;
+    let i_drop = ((index.max(0) as usize).wrapping_mul(83).wrapping_add(53)) % total;
+    let lot_at_slot = |slot: usize| -> &LotCollider {
+        d.lots
+            .iter()
+            .enumerate()
+            .find(|&(k, lot)| {
+                let empty_before = d
+                    .empty_lots
+                    .iter()
+                    .filter(|e| (e.block[1], e.block[0], e.index) < (lot.block[1], lot.block[0], lot.index))
+                    .count();
+                k + empty_before >= slot
+            })
+            .map(|(_, lot)| lot)
+            .unwrap_or(&d.lots[slot % d.lots.len().max(1)])
+    };
+    let a = lot_at_slot(i_pick);
+    let b = lot_at_slot(if i_drop == i_pick { (i_pick + 7) % total } else { i_drop });
     let st_a = street((a.block[1] as usize) % d.def.streets.len().max(1));
     let st_b = street((b.block[1] as usize) % d.def.streets.len().max(1));
     let label_a = match a.zone {
