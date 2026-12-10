@@ -57,6 +57,9 @@ wgpu = { version = "=30.0.2", default-features = false, features = [
 # Wayland title bar (`wayland-csd-adwaita`, 9 crates more): ADR 0022 has the
 # measured choices.
 winit = { version = "=0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+# Native desktop audio output (Q38, ADR 0043). Native targets only; the browser
+# uses Web Audio directly. Exact version pinned for reproducible crate counts.
+cpal = "=0.18.2"
 # The browser (wasm32 only). wgpu's WebGPU backend is built on these, so they
 # add no crate to the players' tree; `wasm-bindgen` is pinned to the exact
 # version of the `wasm-bindgen` tool that writes the page's glue (ADR 0024).

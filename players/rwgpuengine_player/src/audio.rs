@@ -13,7 +13,10 @@
 //! - background `music`: soft triangle drone (`110 Hz`) with smooth fade.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rwgpuengine_core::hash::Hasher64;
 use rwgpuengine_core::math::sin_cos_deg;
 use rwgpuengine_sim::{EntityId, SoundItem, SoundList};
@@ -322,6 +325,190 @@ pub fn sample_hash(samples: &[f32]) -> u64 {
         h.bytes(&q.to_le_bytes());
     }
     h.finish()
+}
+
+/// Native audio output status reported by a windowed player run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AudioState {
+    Active { device: String, sample_rate: u32, channels: u16, frames_played: u64, peak_milli: u32 },
+    Disabled(String),
+}
+
+/// Native desktop audio output powered by `cpal`, feeding a [`Mixer`] to the
+/// system's default output device. When no device exists (such as CI runners),
+/// it logs once and runs silently without failing the player.
+pub struct AudioOut {
+    mixer: Arc<Mutex<Mixer>>,
+    _stream: Option<cpal::Stream>,
+    frames_played: Arc<AtomicU64>,
+    peak_milli: Arc<AtomicU32>,
+    state: AudioState,
+}
+
+impl std::fmt::Debug for AudioOut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AudioOut").field("state", &self.state()).finish()
+    }
+}
+
+impl AudioOut {
+    /// Open the default native output device, or fall back silently if none is
+    /// available (logging once to stderr).
+    pub fn open() -> Self {
+        match Self::try_open() {
+            Ok(out) => out,
+            Err(why) => {
+                eprintln!("audio: {why}; continuing silently");
+                Self {
+                    mixer: Arc::new(Mutex::new(Mixer::new(DEFAULT_SAMPLE_RATE))),
+                    _stream: None,
+                    frames_played: Arc::new(AtomicU64::new(0)),
+                    peak_milli: Arc::new(AtomicU32::new(0)),
+                    state: AudioState::Disabled(why),
+                }
+            }
+        }
+    }
+
+    fn try_open() -> Result<Self, String> {
+        let host = cpal::default_host();
+        let device = host.default_output_device().ok_or_else(|| "no default audio output device".to_string())?;
+        let name = device.description().map(|d| d.name().to_string()).unwrap_or_else(|_| "default".to_string());
+        let supported =
+            device.default_output_config().map_err(|e| format!("could not read output format for {name}: {e}"))?;
+        let sample_rate = supported.sample_rate();
+        let channels = supported.channels();
+        let format = supported.sample_format();
+        let config: cpal::StreamConfig = supported.into();
+        let mixer = Arc::new(Mutex::new(Mixer::new(sample_rate)));
+        let frames_played = Arc::new(AtomicU64::new(0));
+        let peak_milli = Arc::new(AtomicU32::new(0));
+        let stream = match format {
+            cpal::SampleFormat::F32 => build_stream::<f32>(
+                &device,
+                config,
+                mixer.clone(),
+                channels,
+                frames_played.clone(),
+                peak_milli.clone(),
+            )?,
+            cpal::SampleFormat::I16 => build_stream::<i16>(
+                &device,
+                config,
+                mixer.clone(),
+                channels,
+                frames_played.clone(),
+                peak_milli.clone(),
+            )?,
+            cpal::SampleFormat::U16 => build_stream::<u16>(
+                &device,
+                config,
+                mixer.clone(),
+                channels,
+                frames_played.clone(),
+                peak_milli.clone(),
+            )?,
+            cpal::SampleFormat::I32 => build_stream::<i32>(
+                &device,
+                config,
+                mixer.clone(),
+                channels,
+                frames_played.clone(),
+                peak_milli.clone(),
+            )?,
+            cpal::SampleFormat::F64 => build_stream::<f64>(
+                &device,
+                config,
+                mixer.clone(),
+                channels,
+                frames_played.clone(),
+                peak_milli.clone(),
+            )?,
+            other => return Err(format!("unsupported sample format {other:?} on {name}")),
+        };
+        stream.play().map_err(|e| format!("could not start audio stream on {name}: {e}"))?;
+        Ok(Self {
+            mixer,
+            _stream: Some(stream),
+            frames_played,
+            peak_milli,
+            state: AudioState::Active { device: name, sample_rate, channels, frames_played: 0, peak_milli: 0 },
+        })
+    }
+
+    /// Push one simulation step's [`SoundList`] to the live mixer.
+    pub fn sync(&self, list: &SoundList) {
+        if self._stream.is_none() {
+            return;
+        }
+        if let Ok(mut m) = self.mixer.lock() {
+            m.apply(list);
+        }
+    }
+
+    /// Snapshot of this output's status (including frames played and peak level).
+    pub fn state(&self) -> AudioState {
+        match &self.state {
+            AudioState::Active { device, sample_rate, channels, .. } => AudioState::Active {
+                device: device.clone(),
+                sample_rate: *sample_rate,
+                channels: *channels,
+                frames_played: self.frames_played.load(Ordering::Relaxed),
+                peak_milli: self.peak_milli.load(Ordering::Relaxed),
+            },
+            AudioState::Disabled(why) => AudioState::Disabled(why.clone()),
+        }
+    }
+}
+
+fn build_stream<T>(
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    mixer: Arc<Mutex<Mixer>>,
+    channels: u16,
+    frames_played: Arc<AtomicU64>,
+    peak_milli: Arc<AtomicU32>,
+) -> Result<cpal::Stream, String>
+where
+    T: cpal::SizedSample + cpal::FromSample<f32>,
+{
+    let ch = usize::from(channels.max(1));
+    let logged = Arc::new(AtomicBool::new(false));
+    let err_logged = logged.clone();
+    device
+        .build_output_stream(
+            config,
+            move |data: &mut [T], _| {
+                let mut block_peak = 0.0f32;
+                let mut count = 0u64;
+                if let Ok(mut m) = mixer.try_lock() {
+                    for frame in data.chunks_mut(ch) {
+                        let raw = m.next_sample();
+                        block_peak = block_peak.max(raw.abs());
+                        let s = T::from_sample(raw);
+                        for slot in frame.iter_mut() {
+                            *slot = s;
+                        }
+                        count += 1;
+                    }
+                } else {
+                    data.fill(T::EQUILIBRIUM);
+                    count = (data.len() / ch) as u64;
+                }
+                frames_played.fetch_add(count, Ordering::Relaxed);
+                let pm = (block_peak * 1000.0).round() as u32;
+                if pm > 0 {
+                    peak_milli.fetch_max(pm, Ordering::Relaxed);
+                }
+            },
+            move |err| {
+                if !err_logged.swap(true, Ordering::Relaxed) {
+                    eprintln!("audio: output stream error: {err}");
+                }
+            },
+            None,
+        )
+        .map_err(|e| format!("could not build audio stream: {e}"))
 }
 
 #[cfg(test)]
