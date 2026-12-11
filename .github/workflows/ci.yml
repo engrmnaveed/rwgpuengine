@@ -71,6 +71,7 @@ jobs:
           workspaces: |
             . -> target
             players -> target
+            players -> target-web
           # The pinned wasm-bindgen tool, installed outside `target/` by xtask on first use
           # so rust-cache's target-dir cleaner does not wipe it between runs (ADR 0024).
           cache-directories: players/target-tools

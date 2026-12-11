@@ -1077,8 +1077,12 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
         o.diagnostics.extend(run.warnings.iter().filter(|w| !w.is_error()).cloned());
         o.diagnostics.extend(diags);
     }
-    // A game's own command: every playtest again in the game's web module.
-    if !games().is_data_only() && !hashes.is_empty() {
+    // A game's own command: every playtest again in the game's web module,
+    // unless `RWGPU_TEST_NATIVE_ONLY=1` asks for native hashes only (used by
+    // `cargo xtask gpu`, which tests the game's WebGPU wasm32 player in Chrome
+    // and runs alongside `cargo xtask ci`'s CPU wasm32 check).
+    let native_only = std::env::var_os("RWGPU_TEST_NATIVE_ONLY").is_some_and(|v| v == "1");
+    if !games().is_data_only() && !hashes.is_empty() && !native_only {
         let (found, summary) = crate::targets::compare(&loc, &hashes);
         let differ = found.iter().filter(|d| d.code == codes::TARGETS_DIFFER.code).count();
         let compared = summary.get("compared").and_then(Json::as_f64).unwrap_or(0.0) as usize;

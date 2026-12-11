@@ -653,4 +653,38 @@ mod tests {
         };
         assert_eq!((lines[0].measured, lines[0].attempts.len()), (5_500, 3));
     }
+
+    /// The GPU frame time rows follow the same three-attempt rule as CPU time
+    /// rows: every attempt is kept, the least counts, and a regression over in
+    /// all three attempts still fails.
+    #[test]
+    fn gpu_frame_time_rows_keep_the_least_and_record_every_attempt() {
+        let b = budgets(REAL, 4).unwrap();
+        for (row, want) in [
+            ("players.look_gpu_frame_us", 16_000),
+            ("players.gpu_frame_us", 16_000),
+            ("players.river_town_gpu_frame_us", 8_000),
+        ] {
+            assert!(row_named(row).time, "{row} must be a time row");
+            assert_eq!(b.tightest(row), Some(want), "{row} scaled by 4");
+        }
+        // PR 58 / 66 / 67 jitter on macOS runners: first attempt over 16,000, retry within.
+        let mut m = Measured::default();
+        m.add_attempts("players.look_gpu_frame_us", vec![21_291, 13_800]);
+        m.add_attempts("players.gpu_frame_us", vec![16_500, 16_200, 7_803]);
+        m.add_attempts("players.river_town_gpu_frame_us", vec![2_702]);
+        let lines = report(&b, &m);
+        assert!(over(&lines).is_empty(), "{lines:#?}");
+        let look = lines.iter().find(|l| l.label == "players.look_gpu_frame_us").unwrap();
+        assert_eq!((look.measured, look.attempts.as_slice()), (13_800, &[21_291, 13_800][..]));
+        let town = lines.iter().find(|l| l.label == "players.gpu_frame_us").unwrap();
+        assert_eq!((town.measured, town.attempts.as_slice()), (7_803, &[16_500, 16_200, 7_803][..]));
+
+        // Real regression: all three attempts over 16,000 -> fails with the least reported.
+        let mut m = Measured::default();
+        m.add_attempts("players.look_gpu_frame_us", vec![16_437, 16_075, 17_100]);
+        let lines = report(&b, &m);
+        assert_eq!(over(&lines), ["open-world players.look_gpu_frame_us"]);
+        assert_eq!((lines[0].measured, lines[0].attempts.as_slice()), (16_075, &[16_437, 16_075, 17_100][..]));
+    }
 }

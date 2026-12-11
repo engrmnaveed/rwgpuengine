@@ -1443,8 +1443,11 @@ fn gpu(args: &[String]) -> Result {
     let players = root().join("players");
     let b = load_budgets()?;
     let pixels = b.engine("players.pixels_apart").to_string();
-    // The check holds a real GPU's frame to the least limit a template gives.
+    // The check holds a real GPU's frame times to the least limit a template gives
+    // (scaled by RWGPU_TIME_BUDGET_SCALE), retrying up to three times when over.
     let frame_us = b.tightest("players.gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
+    let river_town_frame_us = b.tightest("players.river_town_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
+    let look_frame_us = b.tightest("players.look_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
     // The open world's tolerance (ADR 0037), from its own rows.
     let look_limits = format!(
         "{},{},{}",
@@ -1457,6 +1460,10 @@ fn gpu(args: &[String]) -> Result {
         pixels.as_str(),
         "--frame-budget-us",
         frame_us.as_str(),
+        "--river-town-frame-budget-us",
+        river_town_frame_us.as_str(),
+        "--look-frame-budget-us",
+        look_frame_us.as_str(),
         "--look-limits",
         look_limits.as_str(),
     ];
@@ -1583,18 +1590,22 @@ fn gpu(args: &[String]) -> Result {
     let mut cmd = limits.to_vec();
     cmd.extend_from_slice(&pass);
     let checked = run_in(&root(), &exe.to_string_lossy(), &cmd);
-    // What the check measured: `key value` lines.
+    // What the check measured: `key value [value2 ...]` lines.
     let text = std::fs::read_to_string(&results).unwrap_or_default();
-    let measured = |key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<i64>().ok());
+    let measured = |key: &str| parse_result_attempts(&text, key).and_then(|v| v.first().copied());
     if let Some(px) = measured("pixels_apart") {
         m.add("players.pixels_apart", px);
     }
     // Only a real GPU is held to the frame times; a software adapter's are printed.
     let real_gpu = measured("real_gpu") == Some(1);
     for row in ["gpu_frame_us", "river_town_gpu_frame_us", "look_gpu_frame_us"] {
-        if let Some(us) = measured(row) {
+        if let Some(attempts) = parse_result_attempts(&text, row) {
             let name = format!("players.{row}");
-            if real_gpu { m.add(&name, us) } else { m.add_printed(&name, us) }
+            if real_gpu {
+                m.add_attempts(&name, attempts);
+            } else {
+                m.add_printed(&name, attempts.into_iter().min().unwrap_or(0));
+            }
         }
     }
     // The open world's tolerance and its GPU memory (ADR 0037).
@@ -1779,9 +1790,12 @@ fn player_programs(
             None => (rwgpu.clone(), player.clone()),
         }
     };
-    let json = |program: &str, args: &[&str], path: Option<&Path>| -> Result<Json> {
+    let json = |program: &str, args: &[&str], path: Option<&Path>, native_only: bool| -> Result<Json> {
         let mut cmd = Command::new(program);
         cmd.args(args).current_dir(root());
+        if native_only {
+            cmd.env("RWGPU_TEST_NATIVE_ONLY", "1");
+        }
         if let Some(dir) = path {
             let mut dirs = vec![dir.to_path_buf()];
             dirs.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
@@ -1801,11 +1815,14 @@ fn player_programs(
     let mut expected = Vec::new();
     for example in EXAMPLES {
         let (command, program) = programs(example);
-        let tests = json(&command, &["test", example, "--json"], None)?;
+        // `cargo xtask ci` proves every game's CPU wasm32 parity; here we collect
+        // native hashes and hold both the native GPU player and the WebGPU
+        // wasm32 browser player (WebGPU + CPU fallback) to them.
+        let tests = json(&command, &["test", example, "--json"], None, true)?;
         let shown = Path::new(&program).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         for t in tests.get("tests").and_then(Json::as_array).unwrap_or(&[]) {
             let (path, hash) = (field(t, "path").unwrap_or_default(), field(t, "state_hash").unwrap_or_default());
-            let got = json(&program, &[example, "--input", &path, "--headless", "--json"], None)?;
+            let got = json(&program, &[example, "--input", &path, "--headless", "--json"], None, false)?;
             let ok = field(&got, "state_hash").as_deref() == Some(hash.as_str())
                 && field(&got, "frame") == field(t, "frames");
             eprintln!(
@@ -1825,7 +1842,7 @@ fn player_programs(
     // The last playtest of an example without game code: what the generic player plays.
     let last = expected.iter().rev().find(|e| game_code(e.example).is_none()).cloned().ok_or("no example playtests")?;
     let (example, path, hash) = (last.example, last.test, last.state);
-    let got = json(&rwgpu, &["play", example, "--input", &path, "--headless", "--json"], Some(&bin))?;
+    let got = json(&rwgpu, &["play", example, "--input", &path, "--headless", "--json"], Some(&bin), false)?;
     if field(&got, "state_hash").as_deref() != Some(hash.as_str()) {
         return Err(format!("`rwgpu play` (the player found on PATH) did not reach {hash}: {}", got.to_pretty()));
     }
@@ -1839,7 +1856,8 @@ fn player_programs(
     let reference = root().join("target/player/reference.png");
     let _ = std::fs::remove_file(&shot);
     let start = Instant::now();
-    let got = json(&player, &[example, "--input", &path, "--screenshot", &shot.to_string_lossy(), "--json"], None)?;
+    let got =
+        json(&player, &[example, "--input", &path, "--screenshot", &shot.to_string_lossy(), "--json"], None, false)?;
     let took = start.elapsed().as_secs_f64();
     let window_json = got.get("window").map(Json::to_compact).unwrap_or_default();
     if field(&got, "state_hash").as_deref() != Some(hash.as_str())
@@ -1849,7 +1867,7 @@ fn player_programs(
     }
     eprintln!("ok   {example}/{path} in a window ({took:.1} s): state {hash}; window {window_json}");
     let scene_test = format!("{example}/{path}");
-    json(&rwgpu, &["shot", &scene_test, "--out", &reference.to_string_lossy(), "--json"], None)?;
+    json(&rwgpu, &["shot", &scene_test, "--out", &reference.to_string_lossy(), "--json"], None, false)?;
     let read = |p: &Path| -> Result<rwgpuengine_render::image::Image> {
         let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
         rwgpuengine_render::image::decode_png(&bytes)
@@ -1959,9 +1977,32 @@ fn finish_within(mut cmd: Command, seconds: u64) -> Result<std::process::Output>
     })
 }
 
+/// Parse one `key v1 [v2 ...]` line from `gpu_check`'s `results.txt`.
+fn parse_result_attempts(text: &str, key: &str) -> Option<Vec<i64>> {
+    text.lines().find_map(|l| {
+        let rest = l.strip_prefix(key)?;
+        if !rest.starts_with(char::is_whitespace) {
+            return None;
+        }
+        let nums: Vec<i64> = rest.split_whitespace().filter_map(|w| w.parse::<i64>().ok()).collect();
+        (!nums.is_empty()).then_some(nums)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_result_attempts_reads_single_and_multi_attempt_lines() {
+        let text = "gpu_frame_us 1041\nriver_town_gpu_frame_us 16400 321\nlook_gpu_frame_us 21291 13800\n\
+                    look_gpu_memory_bytes 177526052\nreal_gpu 1\n";
+        assert_eq!(parse_result_attempts(text, "gpu_frame_us"), Some(vec![1041]));
+        assert_eq!(parse_result_attempts(text, "river_town_gpu_frame_us"), Some(vec![16400, 321]));
+        assert_eq!(parse_result_attempts(text, "look_gpu_frame_us"), Some(vec![21291, 13800]));
+        assert_eq!(parse_result_attempts(text, "look_gpu"), None, "must not match a prefix of another key");
+        assert_eq!(parse_result_attempts(text, "real_gpu"), Some(vec![1]));
+    }
 
     #[test]
     fn inject_pages_link_adds_relative_anchor_and_rejects_absolute() {

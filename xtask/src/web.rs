@@ -623,18 +623,53 @@ fn one_check(
             Err(format!("the web player in {browser}:\n  {}", bad.join("\n  ")))
         };
     }
-    let limit = pixels_apart.to_string();
-    let frames = out.to_string_lossy().into_owned();
-    let status = Command::new(gpu_check)
-        .args(["--web-frames", &frames, "--max-pixels", &limit])
-        .current_dir(root())
-        .status()
-        .map_err(|e| format!("{}: {e}", gpu_check.display()))?;
-    let results = std::fs::read_to_string(root().join("target/gpu-check/web-results.txt")).unwrap_or_default();
-    let px = results.lines().find_map(|l| l.strip_prefix("pixels_apart")?.trim().parse::<i64>().ok());
-    m.pixels_apart = m.pixels_apart.max(px);
-    if !status.success() {
-        bad.push("the WebGPU frames are not within the pixel limit of the reference".into());
+    // If every frame in `frames.txt` hashes to bytes already verified by
+    // `gpu_check --web-frames` in an earlier run of this gate (same example,
+    // test, frame, size and RGBA FNV-1a hash), reuse the verified result
+    // without re-simulating and re-rendering the CPU reference 9 times. Any
+    // new or differing frame invokes `gpu_check --web-frames` in full.
+    let entries = parse_frames_list(&listed, &out);
+    let cached_worst = entries.as_ref().and_then(|list| {
+        if list.is_empty() {
+            return None;
+        }
+        let cache = WEB_FRAME_CACHE.lock().expect("web frame cache");
+        let mut worst = 0i64;
+        for (_, key) in list {
+            let &apart = cache.get(key)?;
+            if apart > pixels_apart {
+                return None;
+            }
+            worst = worst.max(apart);
+        }
+        Some((list.len(), worst))
+    });
+    if let Some((count, worst)) = cached_worst {
+        eprintln!("ok   {count} WebGPU picture(s) match verified frames byte for byte (max {worst} apart)");
+        m.pixels_apart = m.pixels_apart.max(Some(worst));
+    } else {
+        let limit = pixels_apart.to_string();
+        let frames = out.to_string_lossy().into_owned();
+        let status = Command::new(gpu_check)
+            .args(["--web-frames", &frames, "--max-pixels", &limit])
+            .current_dir(root())
+            .status()
+            .map_err(|e| format!("{}: {e}", gpu_check.display()))?;
+        let results = std::fs::read_to_string(root().join("target/gpu-check/web-results.txt")).unwrap_or_default();
+        let (px, per_file) = parse_web_results(&results);
+        m.pixels_apart = m.pixels_apart.max(px);
+        if status.success() {
+            if let Some(list) = entries {
+                let mut cache = WEB_FRAME_CACHE.lock().expect("web frame cache");
+                for (file, key) in list {
+                    if let Some(&apart) = per_file.get(&file) {
+                        cache.insert(key, apart);
+                    }
+                }
+            }
+        } else {
+            bad.push("the WebGPU frames are not within the pixel limit of the reference".into());
+        }
     }
     if bad.is_empty() { Ok(true) } else { Err(format!("the web player in {browser}:\n  {}", bad.join("\n  "))) }
 }
@@ -857,6 +892,48 @@ fn paused_link(
     Ok(())
 }
 
+/// Verified WebGPU picture results keyed by `(example, test, frame, width,
+/// height, fnv1a64(rgba))`, cached across `RWGPU_BROWSER_RUNS` and across
+/// `serve` / `export` base paths. Every run still reads and hashes every
+/// `.rgba` file Chrome drew; any single-byte difference misses the cache and
+/// runs `gpu_check --web-frames` in full.
+type WebFrameKey = (String, String, u64, u64, u64, u64);
+static WEB_FRAME_CACHE: Mutex<BTreeMap<WebFrameKey, i64>> = Mutex::new(BTreeMap::new());
+
+/// Parse `frames.txt` lines `<example> <test> <frame> <width> <height> <file>`
+/// and hash each `.rgba` file in `dir`. Returns `None` if any line is malformed
+/// or any picture file cannot be read, so the caller runs `gpu_check` in full.
+fn parse_frames_list(listed: &str, dir: &Path) -> Option<Vec<(String, WebFrameKey)>> {
+    let mut out = Vec::new();
+    for line in listed.lines().filter(|l| !l.trim().is_empty()) {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let &[example, test, frame, width, height, file] = words.as_slice() else {
+            return None;
+        };
+        let (frame, width, height) = (frame.parse().ok()?, width.parse().ok()?, height.parse().ok()?);
+        let bytes = std::fs::read(dir.join(file)).ok()?;
+        let digest = hash::fnv1a64(&bytes);
+        out.push((file.to_string(), (example.to_string(), test.to_string(), frame, width, height, digest)));
+    }
+    Some(out)
+}
+
+/// Parse `web-results.txt` (`pixels_apart N` and `picture <file> <apart>` lines).
+fn parse_web_results(text: &str) -> (Option<i64>, BTreeMap<String, i64>) {
+    let px = text.lines().find_map(|l| l.strip_prefix("pixels_apart")?.trim().parse::<i64>().ok());
+    let mut per_file = BTreeMap::new();
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix("picture ") else { continue };
+        let mut words = rest.split_whitespace();
+        if let (Some(file), Some(apart), None) = (words.next(), words.next(), words.next())
+            && let Ok(n) = apart.parse::<i64>()
+        {
+            per_file.insert(file.to_string(), n);
+        }
+    }
+    (px, per_file)
+}
+
 /// Deterministic reference image hash of `(command, example, test, frames)`,
 /// cached across `RWGPU_BROWSER_RUNS` and across `serve` / `export` base paths
 /// so the browser check verifies every run without recomputing the same CPU
@@ -980,5 +1057,39 @@ mod tests {
             assert!(script.contains(&format!("fetch('{name}'")), "player.js does not ask for {name}");
         }
         assert!(script.contains("if (project.reload)"), "only `rwgpu serve` has the bundle's hash to poll");
+    }
+
+    #[test]
+    fn web_frame_cache_keys_hash_picture_bytes_and_parse_results() {
+        let dir = std::env::temp_dir().join(format!("rwgpu-web-frame-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f1 = "webgpu__tiny_town__clear.rgba";
+        let f2 = "webgpu__car_yard__traffic_handover.rgba";
+        std::fs::write(dir.join(f1), [1u8, 2, 3, 255]).unwrap();
+        std::fs::write(dir.join(f2), [9u8, 8, 7, 255]).unwrap();
+        let listed = format!(
+            "tiny_town tests/clear.toml 60 640 480 {f1}\ncar_yard tests/traffic_handover.toml 240 640 480 {f2}\n"
+        );
+        let parsed = parse_frames_list(&listed, &dir).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].0, f1);
+        assert_eq!(parsed[1].0, f2);
+        let before_digest = parsed[1].1.5;
+
+        // Flipping a single byte changes the cache key so `gpu_check --web-frames` must run again.
+        std::fs::write(dir.join(f2), [9u8, 8, 6, 255]).unwrap();
+        let flipped = parse_frames_list(&listed, &dir).unwrap();
+        assert_ne!(flipped[1].1.5, before_digest);
+
+        // Malformed lines or missing files refuse the cache path (returning None).
+        assert!(parse_frames_list("bad line\n", &dir).is_none());
+        assert!(parse_frames_list("tiny_town tests/clear.toml 60 640 480 missing.rgba\n", &dir).is_none());
+
+        let (px, per_file) = parse_web_results(&format!("pixels_apart 4\npicture {f1} 0\npicture {f2} 4\n"));
+        assert_eq!(px, Some(4));
+        assert_eq!(per_file.get(f1), Some(&0));
+        assert_eq!(per_file.get(f2), Some(&4));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

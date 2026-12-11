@@ -10,8 +10,10 @@
 //! dependency and build budgets. Options when run by hand:
 //!
 //! ```text
-//! --max-pixels N        differing pixels allowed per scene (default 24)
-//! --frame-budget-us N   limit for a frame of 50,000 boxes on a real GPU
+//! --max-pixels N                    differing pixels allowed per scene (default 24)
+//! --frame-budget-us N               limit for a frame of 50,000 boxes on a real GPU
+//! --river-town-frame-budget-us N    limit for a finished River Town frame on a real GPU
+//! --look-frame-budget-us N          limit for a Lantern Quarter 1080p frame on a real GPU
 //! --scene TEXT          only scenes whose name contains TEXT
 //! --pictures            write every scene's pictures, not only failing ones
 //! --study               measure the options of ADR 0021 on this adapter
@@ -94,6 +96,8 @@ struct Args {
     max_pixels: usize,
     look: LookLimits,
     frame_budget_us: u64,
+    river_town_frame_budget_us: u64,
+    look_frame_budget_us: u64,
     only: Option<String>,
     pictures: bool,
     study: bool,
@@ -120,6 +124,8 @@ fn args() -> Result<Args, String> {
         max_pixels: 24,
         look: LookLimits { structure: 64, far_ppm: 1_000, mean_milli: 500 },
         frame_budget_us: 4_000,
+        river_town_frame_budget_us: 2_000,
+        look_frame_budget_us: 4_000,
         only: None,
         pictures: false,
         study: false,
@@ -141,6 +147,15 @@ fn args() -> Result<Args, String> {
             "--frame-budget-us" => {
                 a.frame_budget_us =
                     value("--frame-budget-us")?.parse().map_err(|e| format!("--frame-budget-us: {e}"))?
+            }
+            "--river-town-frame-budget-us" => {
+                a.river_town_frame_budget_us = value("--river-town-frame-budget-us")?
+                    .parse()
+                    .map_err(|e| format!("--river-town-frame-budget-us: {e}"))?
+            }
+            "--look-frame-budget-us" => {
+                a.look_frame_budget_us =
+                    value("--look-frame-budget-us")?.parse().map_err(|e| format!("--look-frame-budget-us: {e}"))?
             }
             "--scene" => a.only = Some(value("--scene")?),
             "--out" => a.out = PathBuf::from(value("--out")?),
@@ -425,18 +440,61 @@ fn draw_and_wait(gpu: &Gpu, renderer: &mut Renderer, list: &RenderList) {
     gpu.device.poll(wgpu::PollType::Wait { submission_index: Some(index), timeout: None }).expect("poll");
 }
 
+/// Attempts at a GPU frame time before it is over for good (same rule as
+/// `xtask/src/budgets.rs::ATTEMPTS`): noise on a shared runner only adds time.
+const TIMING_ATTEMPTS: usize = 3;
+
+/// Measure a frame time (microseconds) up to [`TIMING_ATTEMPTS`] times,
+/// stopping as soon as an attempt is within `limit_us` (or when `enforced` is
+/// false, e.g. on a software adapter). Returns every attempt made, the least
+/// of them, and the payload from the best attempt.
+fn measure_with_retries<T, E>(
+    label: &str,
+    limit_us: u64,
+    enforced: bool,
+    mut run_once: impl FnMut(usize) -> Result<(u64, T), E>,
+) -> Result<(Vec<u64>, u64, T), E> {
+    let mut attempts = Vec::with_capacity(TIMING_ATTEMPTS);
+    let mut best: Option<(u64, T)> = None;
+    for attempt in 1..=TIMING_ATTEMPTS {
+        let (us, payload) = run_once(attempt)?;
+        attempts.push(us);
+        if best.as_ref().is_none_or(|(b, _)| us < *b) {
+            best = Some((us, payload));
+        }
+        if !enforced || us <= limit_us {
+            break;
+        }
+        if attempt < TIMING_ATTEMPTS {
+            println!(
+                "       over: {label} {us} us > {limit_us} us; measuring again ({} of {TIMING_ATTEMPTS})",
+                attempt + 1
+            );
+        }
+    }
+    let (least, payload) = best.expect("TIMING_ATTEMPTS >= 1");
+    Ok((attempts, least, payload))
+}
+
+/// Space-separated attempts for `results.txt` (one number when measured once,
+/// matching the previous format).
+fn format_attempts(attempts: &[u64]) -> String {
+    attempts.iter().map(u64::to_string).collect::<Vec<_>>().join(" ")
+}
+
 /// Frame times of the generated town: (nothing uploaded, every instance
 /// uploaded again), in milliseconds.
 fn town_times(gpu: &Gpu, options: Options, boxes: usize, iso: bool) -> Result<(f64, f64, usize), String> {
-    list_times(gpu, options, scenes::town_list(boxes, iso)?)
+    let list = scenes::town_list(boxes, iso)?;
+    list_times(gpu, options, &list)
 }
 
 /// Frame times of a list: (nothing uploaded, every instance uploaded
 /// again), in milliseconds, and the frames the first took.
-fn list_times(gpu: &Gpu, options: Options, list: RenderList) -> Result<(f64, f64, usize), String> {
+fn list_times(gpu: &Gpu, options: Options, list: &RenderList) -> Result<(f64, f64, usize), String> {
     let mut renderer = Renderer::new(&gpu.device, options);
-    timed(10, 1_000.0, || draw_and_wait(gpu, &mut renderer, &list));
-    let (still, n) = timed(60, 3_000.0, || draw_and_wait(gpu, &mut renderer, &list));
+    timed(10, 1_000.0, || draw_and_wait(gpu, &mut renderer, list));
+    let (still, n) = timed(60, 3_000.0, || draw_and_wait(gpu, &mut renderer, list));
     // A list that differs in one color each frame: all of it is packed and sent again.
     let mut moving = list.clone();
     let mut tick = 0u8;
@@ -585,10 +643,14 @@ fn run() -> Result<bool, String> {
             "the web player's frames against the reference (limit: {} pixels apart, all of them on an edge)",
             a.max_pixels
         );
-        let (count, worst, ok) = web::check(&root(), &a, dir)?;
+        let web::WebReport { count, worst, ok, per_file } = web::check(&root(), &a, dir)?;
         println!("{count} pictures; the most pixels apart in one: {worst}");
         std::fs::create_dir_all(&a.out).map_err(|e| format!("{}: {e}", a.out.display()))?;
-        std::fs::write(a.out.join("web-results.txt"), format!("pixels_apart {worst}\n")).map_err(|e| e.to_string())?;
+        let mut out_text = format!("pixels_apart {worst}\n");
+        for (file, apart) in &per_file {
+            out_text.push_str(&format!("picture {file} {apart}\n"));
+        }
+        std::fs::write(a.out.join("web-results.txt"), out_text).map_err(|e| e.to_string())?;
         println!("\nweb frames: {}", if ok { "all green" } else { "FAILED" });
         return Ok(ok);
     }
@@ -666,17 +728,28 @@ fn run() -> Result<bool, String> {
     if a.timing && a.only.is_none() && a.random == 0 {
         println!("\nframe time, generated town at 1280 x 720 (median; the GPU has finished the frame)");
         for boxes in [5_000, 50_000] {
-            let (still, changed, n) = town_times(&gpu, Options::default(), boxes, false)?;
-            println!(
-                "{boxes:>6} boxes: {still:>8.3} ms with nothing uploaded, {changed:>8.3} ms with every instance \
-                 packed and uploaded again ({n} frames)"
-            );
             if boxes == 50_000 {
-                results.push_str(&format!("gpu_frame_us {}\n", (still * 1e3).round() as u64));
+                let list = scenes::town_list(boxes, false)?;
+                let enforced = gpu.real() && a.frame_budget_us > 0;
+                let (attempts, least_us, ()) =
+                    measure_with_retries("gpu_frame_us", a.frame_budget_us, enforced, |attempt| {
+                        let (still, changed, n) = list_times(&gpu, Options::default(), &list)?;
+                        let tag = if attempt > 1 {
+                            format!(" [attempt {attempt} of {TIMING_ATTEMPTS}]")
+                        } else {
+                            String::new()
+                        };
+                        println!(
+                            "{boxes:>6} boxes: {still:>8.3} ms with nothing uploaded, {changed:>8.3} ms with every \
+                             instance packed and uploaded again ({n} frames){tag}"
+                        );
+                        Ok::<_, String>(((still * 1e3).round() as u64, ()))
+                    })?;
+                results.push_str(&format!("gpu_frame_us {}\n", format_attempts(&attempts)));
                 let limit = a.frame_budget_us as f64 / 1e3;
                 if !gpu.real() {
                     println!("       not enforced: this is a software adapter (the limit on a real GPU is {limit} ms)");
-                } else if still > limit {
+                } else if enforced && least_us > a.frame_budget_us {
                     println!("       OVER the limit of {limit} ms");
                     ok = false;
                 } else {
@@ -689,38 +762,69 @@ fn run() -> Result<bool, String> {
                 println!(
                     "       the same town through the iso view: {iso:.3} ms; {turning:.3} ms while the camera turns"
                 );
+            } else {
+                let (still, changed, n) = town_times(&gpu, Options::default(), boxes, false)?;
+                println!(
+                    "{boxes:>6} boxes: {still:>8.3} ms with nothing uploaded, {changed:>8.3} ms with every instance \
+                     packed and uploaded again ({n} frames)"
+                );
             }
         }
     }
     if a.timing && a.only.is_none() && a.random == 0 {
         // The finished River Town at 960 x 540, as its `town` playtest's first picture shows it
         // (docs/games/river-town.md, "Done when"). A budget row, held only on a real GPU.
-        let (still, changed, n) = list_times(&gpu, Options::default(), scenes::river_town_list(&root())?)?;
-        println!(
-            "\nframe time, River Town finished, at 960 x 540: {still:.3} ms with nothing uploaded, {changed:.3} ms \
-             with every instance packed and uploaded again ({n} frames)"
-        );
-        results.push_str(&format!("river_town_gpu_frame_us {}\n", (still * 1e3).round() as u64));
+        let list = scenes::river_town_list(&root())?;
+        let enforced = gpu.real() && a.river_town_frame_budget_us > 0;
+        let (attempts, least_us, ()) =
+            measure_with_retries("river_town_gpu_frame_us", a.river_town_frame_budget_us, enforced, |attempt| {
+                let (still, changed, n) = list_times(&gpu, Options::default(), &list)?;
+                let tag =
+                    if attempt > 1 { format!(" [attempt {attempt} of {TIMING_ATTEMPTS}]") } else { String::new() };
+                println!(
+                    "\nframe time, River Town finished, at 960 x 540: {still:.3} ms with nothing uploaded, \
+                     {changed:.3} ms with every instance packed and uploaded again ({n} frames){tag}"
+                );
+                Ok::<_, String>(((still * 1e3).round() as u64, ()))
+            })?;
+        results.push_str(&format!("river_town_gpu_frame_us {}\n", format_attempts(&attempts)));
+        if enforced && least_us > a.river_town_frame_budget_us {
+            println!("       OVER the limit of {} ms", a.river_town_frame_budget_us as f64 / 1e3);
+            ok = false;
+        }
     }
     if a.timing && a.only.is_none() && a.random == 0 {
         // The open world's reference game (Lantern Quarter, ADR 0044) at 1920 x 1080, by day and by
         // night (Q30): 6x5 district, 120 cars, 300 skinned people, courier & car. Held on a real GPU
         // only; plus the GPU memory the renderer holds.
         println!("\nframe time, Lantern Quarter at 1920 x 1080 (median; the GPU has finished the frame)");
-        let (mut worst, mut memory) = (0.0f64, 0u64);
-        for (hour, list) in scenes::lantern_quarter_lists(&root())? {
-            let mut renderer = Renderer::new(&gpu.device, Options::default());
-            timed(5, 1_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
-            let (still, n) = timed(60, 3_000.0, || draw_and_wait(&gpu, &mut renderer, &list));
-            memory = memory.max(renderer.memory_bytes());
-            println!(
-                "{hour:>6}: {still:>8.3} ms with nothing uploaded ({n} frames); {} bytes of GPU memory",
-                renderer.memory_bytes()
-            );
-            worst = worst.max(still);
-        }
+        let lists = scenes::lantern_quarter_lists(&root())?;
+        let enforced = gpu.real() && a.look_frame_budget_us > 0;
+        let mut memory = 0u64;
+        let (attempts, least_us, ()) =
+            measure_with_retries("look_gpu_frame_us", a.look_frame_budget_us, enforced, |attempt| {
+                let mut worst = 0.0f64;
+                let tag =
+                    if attempt > 1 { format!(" [attempt {attempt} of {TIMING_ATTEMPTS}]") } else { String::new() };
+                for (hour, list) in &lists {
+                    let mut renderer = Renderer::new(&gpu.device, Options::default());
+                    timed(5, 1_000.0, || draw_and_wait(&gpu, &mut renderer, list));
+                    let (still, n) = timed(60, 3_000.0, || draw_and_wait(&gpu, &mut renderer, list));
+                    memory = memory.max(renderer.memory_bytes());
+                    println!(
+                        "{hour:>6}: {still:>8.3} ms with nothing uploaded ({n} frames); {} bytes of GPU memory{tag}",
+                        renderer.memory_bytes()
+                    );
+                    worst = worst.max(still);
+                }
+                Ok::<_, String>(((worst * 1e3).round() as u64, ()))
+            })?;
         results
-            .push_str(&format!("look_gpu_frame_us {}\nlook_gpu_memory_bytes {memory}\n", (worst * 1e3).round() as u64));
+            .push_str(&format!("look_gpu_frame_us {}\nlook_gpu_memory_bytes {memory}\n", format_attempts(&attempts)));
+        if enforced && least_us > a.look_frame_budget_us {
+            println!("       OVER the limit of {} ms", a.look_frame_budget_us as f64 / 1e3);
+            ok = false;
+        }
     }
     if a.timing && a.only.is_none() && a.random == 0 {
         // A town of shapes (ADR 0029): one mesh for each of its 24 models, an instance a building.
@@ -731,8 +835,8 @@ fn run() -> Result<bool, String> {
                 continue;
             }
             let (still, changed, n) =
-                list_times(&gpu, Options::default(), scenes::shaped_town_list(buildings, false)?)?;
-            let (iso, _, _) = list_times(&gpu, Options::default(), scenes::shaped_town_list(buildings, true)?)?;
+                list_times(&gpu, Options::default(), &scenes::shaped_town_list(buildings, false)?)?;
+            let (iso, _, _) = list_times(&gpu, Options::default(), &scenes::shaped_town_list(buildings, true)?)?;
             println!(
                 "{buildings:>6} buildings: {still:>8.3} ms with nothing uploaded, {changed:>8.3} ms with every instance \
                  packed and uploaded again, {iso:.3} ms through the iso view ({n} frames)"
@@ -1496,4 +1600,40 @@ fn skin_bench(gpu: &Gpu) -> Result<bool, String> {
         if pose_1000_ms <= 0.5 { "PASS" } else { "CHECK" }
     );
     Ok(pose_1000_ms <= 0.5)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gpu_frame_time_retries_up_to_three_times_and_keeps_the_least() {
+        let run = |seq: &[u64], limit: u64, enforced: bool| {
+            let mut i = 0;
+            let (attempts, least, best_idx) = measure_with_retries("look_gpu_frame_us", limit, enforced, |attempt| {
+                i += 1;
+                assert_eq!(attempt, i);
+                Ok::<_, String>((seq[i - 1], attempt))
+            })
+            .unwrap();
+            (i, attempts, least, best_idx)
+        };
+
+        // Within limit on first try: measured once, no retry overhead.
+        assert_eq!(run(&[12_400], 16_000, true), (1, vec![12_400], 12_400, 1));
+        assert_eq!(format_attempts(&[12_400]), "12400");
+
+        // Shared-runner jitter on attempt 1 (PR 58: 21,291 > 16,000), passes on attempt 2.
+        assert_eq!(run(&[21_291, 13_800], 16_000, true), (2, vec![21_291, 13_800], 13_800, 2));
+        assert_eq!(format_attempts(&[21_291, 13_800]), "21291 13800");
+
+        // Passes on attempt 3.
+        assert_eq!(run(&[16_437, 16_075, 14_900], 16_000, true), (3, vec![16_437, 16_075, 14_900], 14_900, 3));
+
+        // Real regression: all 3 over; stops at 3 and keeps the least.
+        assert_eq!(run(&[16_437, 16_075, 17_100, 10_000], 16_000, true), (3, vec![16_437, 16_075, 17_100], 16_075, 2));
+
+        // Software adapter (not enforced): measured once even when over.
+        assert_eq!(run(&[250_000, 10_000], 16_000, false), (1, vec![250_000], 250_000, 1));
+    }
 }
