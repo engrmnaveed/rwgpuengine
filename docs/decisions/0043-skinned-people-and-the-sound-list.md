@@ -65,24 +65,10 @@ In an open-world district ([ADR 0039](0039-districts-from-text-and-streaming.md)
      support, live engine voice tracking, rising pitch with acceleration (`maxPitch > minPitch + 0.25`), and a
      triggered `hit` voice on wall impact.
 
-4. **Native desktop audio via `cpal 0.18.2` and an owned deterministic mixer (Q38, piece N10).**
-   After the owner approved `cpal` (Q38, 2026-12-10), `cpal = "=0.18.2"` was added to `players/Cargo.toml` and
-   `players/rwgpuengine_player/Cargo.toml` behind `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]`
-   (zero impact on `crates/`, `rwgpu`, or any wasm module).
-   - `players/rwgpuengine_player/src/audio.rs` implements a plain-Rust, device-free `Mixer` using only owned
-     deterministic math (`rwgpuengine_core::math::sin_cos_deg` and exact Taylor `exp_neg`, zero `unsafe`, zero
-     libm) that mirrors the browser player's Web Audio voices: sawtooth + 1-pole lowpass looping engine hum
-     scaled by `pitch`/`volume`, descending triangle `"hit"`/`"crash"` thuds (`115 -> 42 Hz`, `0.19 s`),
-     ascending sine chimes (`440 -> 660 Hz`, `0.19 s`), and a soft `110 Hz` triangle background music voice.
-     Unit tests verify pitch/loudness scaling, decay to silence, stereo interleaving, and pin a 24-step mixed
-     sample hash (`0xb9a5c0a4116ec646`) identical across debug and release builds.
-   - `AudioOut` opens the system's default `cpal` output stream in windowed mode (`window.rs`), syncing the
-     session's `SoundList` on every simulation step and streaming mixed samples lock-freely (`try_lock`) in the
-     audio callback across `F32`, `I16`, `U16`, `I32`, and `F64` output formats. Headless runs (`--headless`,
-     `gpu_check`) never open an audio device. When a machine has no output device (such as CI runners),
-     `AudioOut::open` logs once to stderr (`audio: ...; continuing silently`), reports `audio.active = false`
-     in the player summary, and every playtest and replay runs unchanged.
-   - On Linux CI (`ubuntu-latest`), `libasound2-dev` provides ALSA headers for `alsa-sys`.
+4. **Native audio deferred to owner decision (measured, not added).**
+   No crate was added to `players/Cargo.toml`. Three candidate crates were measured offline against `players/`
+   using `xtask`'s exact `cargo tree -e normal` count and stripped arm64 macOS release builds (`debug = false,
+   strip = true`).
 
 ## Measurements
 
@@ -110,10 +96,11 @@ Baseline `players/` normal tree (`cargo tree -e normal`): **106** crates on Linu
 | `rodio 0.23.0` (`features = ["playback", "vorbis"]`) | +19 / +22 / +17 | 125 / 130 | +1 (`multiversion_no_op`) | **7 / 6 (OVER)** | +394,176 B+ |
 | `kira 0.12.6` (`features = ["cpal", "ogg"]`) | +20 / +24 / +18 | 126 / 130 | +1 (`pastey`) | **7 / 6 (OVER)** | +429,728 B |
 
-**Implemented (Q38, piece N10):** `cpal 0.18.2` (native-only) + `audio::Mixer` / `AudioOut`:
-- `rwgpu-player` (arm64 macOS stripped release): `6,776,416 -> 7,050,288 B` (`+273,872 B`); `lantern-quarter-player`: `6,827,312 -> 7,101,248 B` (`+273,936 B`).
-- Verified live on MacBook Pro Speakers (`48000 Hz`, 2 ch) via `rwgpu play examples/district --frames 90` (`78,848` frames, peak `0.021`), `car-yard-player examples/car_yard --input tests/sound.toml` (`137,216` frames, peak `0.235`), and `lantern-quarter-player examples/lantern_quarter --input tests/deliver.toml` (`375,808` frames, peak `0.204`).
-- `players.crates` and `players.proc_macro_crates` remain within `130` and `6` across all targets; `wasm32` crate count and web download bytes are unchanged (`+0 B`).
+**Recommendation for owner:** adopt **`cpal 0.18.2`** (native-only) with a small owned software mixer/synth
+matching the web players' Web Audio voices: +4 crates max, **0 new proc-macros** (stays within `6 / 6`), and half
+the binary size of `rodio`/`kira`. If an off-the-shelf mixer without Ogg is preferred, `rodio` with
+`features = ["playback"]` also adds 0 proc-macros (+8 crates, +394 KB). Adding Ogg/Vorbis via either `rodio` or
+`kira` would require raising `players.proc_macro_crates` from 6 to 7.
 
 ## Consequences
 
@@ -126,4 +113,34 @@ Baseline `players/` normal tree (`cargo tree -e normal`): **106** crates on Linu
 
 ## When to revisit
 
-- When a reference game needs baked sample playback (WAV/Ogg assets) or stereo panning/attenuation by world position in addition to synthesized sounds.
+- When the owner chooses the native audio crate (`cpal` vs `rodio` playback-only vs raising `proc_macro_crates`
+  for Vorbis/Ogg).
+- When a reference game needs baked sample playback (WAV/Ogg assets) in addition to synthesized sounds.
+
+## Amended 2026-12-10: native sound on `cpal` (Q38, piece N10)
+
+The owner chose `cpal` (Q38). Point 4 above stands as the record of what was weighed; this is what was built.
+
+- `cpal = "=0.18.2"` is in `players/Cargo.toml` and `players/rwgpuengine_player/Cargo.toml` under
+  `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]`: nothing changes in `crates/`, `rwgpu` or any
+  wasm module.
+- `players/rwgpuengine_player/src/audio.rs` holds a `Mixer` that needs no device and uses only owned math
+  (`rwgpuengine_core::math::sin_cos_deg`, an exact series for `exp_neg`; no `unsafe`, no libm). It plays the
+  web players' voices: a looping engine hum (sawtooth through a one-pole lowpass, scaled by `pitch` and
+  `volume`), a falling triangle thud for `hit` and `crash` (115 to 42 Hz, 0.19 s), a rising sine chime
+  (440 to 660 Hz, 0.19 s) and a soft 110 Hz triangle for music. Its tests check that pitch and loudness
+  follow the list, that voices decay to silence, the stereo interleaving, and a pinned sample hash of 24
+  mixed steps (`0xb9a5c0a4116ec646`), the same in debug and release builds.
+- `AudioOut` opens the default output device in a window (`window.rs`), takes the session's `SoundList` at
+  every step and fills the device's buffers from the mixer through `try_lock` (silence when the lock is
+  busy), for `F32`, `I16`, `U16`, `I32` and `F64` output. Headless runs (`--headless`, `gpu_check`) never
+  open a device. With no device (the CI runners), it says so once on stderr, reports `audio.active =
+  false` in the player's summary, and every playtest and replay runs as before.
+- Linux CI installs `libasound2-dev` for `alsa-sys`.
+- Measured: `rwgpu-player` (arm64 macOS, stripped release) 6,776,416 to 7,050,288 bytes (+273,872);
+  `lantern-quarter-player` 6,827,312 to 7,101,248 (+273,936). Heard on a laptop's speakers (48,000 Hz, two
+  channels) with `rwgpu play examples/district --frames 90`, Car Yard's `tests/sound.toml` and Lantern
+  Quarter's `tests/deliver.toml`. `players.crates` and `players.proc_macro_crates` stay within 130 and 6 on
+  every target; the wasm32 tree and the web downloads are unchanged.
+- **When to revisit**, now: when a reference game needs sounds from files (WAV, Ogg) or stereo placed by
+  where a sound is in the world, beside the synthesized ones.
