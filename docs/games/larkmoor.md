@@ -1,7 +1,8 @@
 # Larkmoor — reference game 4 (draft spec)
 
-> **Status: proposed on 2026-12-11, for the owner's approval with the
-> [city-builder proposal](../proposals/city-builder.md) (its point C9). Nothing is built.** It is the
+> **Status: approved by the owner on 2026-12-11 (decision Q40), with its choices K1 to K6 as proposed;
+> K7, publishing, is asked again when it is built. Nothing is built.** Drafted with the
+> [city-builder proposal](../proposals/city-builder.md) (its point C9). It is the
 > reference game of the city-builder template, in the form of [Lantern Quarter's spec](lantern-quarter.md).
 > Approved, this page is the source of truth for what the game is. Original design: its own town, name,
 > people, buildings and art. Nothing of an existing game is copied, named or imitated.

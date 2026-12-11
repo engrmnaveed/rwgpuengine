@@ -1,6 +1,7 @@
 # Proposal: the city-builder template (piece E8) — for the owner's approval
 
-> Status: **proposed on 2026-12-11.** Nothing here is built. The owner chose the city builder as the next
+> Status: **proposed on 2026-12-11, approved by the owner on 2026-12-11** as recommended, points C1 to
+> C10 of section 6 (decision Q40). Nothing here is built yet. The owner chose the city builder as the next
 > template on 2026-12-11 (decision `e8-city-builder`, recorded in pull request 68), with the reach the
 > [vision](../vision.md) names: Cities: Skylines, not only Clash of Clans. This is its study, in the form
 > of the [open-world study](open-world.md): measured spikes, one proposed architecture, the template's

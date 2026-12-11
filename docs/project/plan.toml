@@ -247,7 +247,7 @@ links = ["proposals/open-world.md", "games/lantern-quarter.md", "decisions/0035-
 id = "E8"
 track = "E"
 title = "The other templates"
-what = "Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run. The owner chose the order's first on 2026-12-11: the city builder, with the reach of Cities: Skylines (decision e8-city-builder). Its [study](proposals/city-builder.md), with three measured spikes, and the draft spec of its reference game, [Larkmoor](games/larkmoor.md), were written on 2026-12-11; their points C1 to C10 and K1 to K7 wait for the owner (Q40)."
+what = "Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run. The owner chose the order's first on 2026-12-11: the city builder, with the reach of Cities: Skylines (decision e8-city-builder). Its [study](proposals/city-builder.md), with three measured spikes, and the draft spec of its reference game, [Larkmoor](games/larkmoor.md), were written on 2026-12-11; the owner approved them as recommended the same day (Q40). Neon builds it from batch 4's fifth piece: E8.1 to E8.3, the road graph, routes and traffic with routes."
 done_when = "per template"
 runs_on = "The supervisor writes each study and spec; Neon builds"
 state = "planned"
@@ -336,4 +336,4 @@ text = "**E5**, the open-world study, is done and approved point by point (Q21, 
 text = "**E9** and **E10**, levels of realism, are done: the owner chose level 4 with six parts (Q33)."
 
 [[order]]
-text = "**E6**, game code in Rust, is done ([ADR 0034](decisions/0034-game-code-in-rust.md)). **E7**, the open-world template, is done: its cold-agent run passed ([run 12](experiments/2026-12-10-cold-agent-12.md)). Neon's second and third batches are merged, and a second cold-agent run passed ([run 13](experiments/2026-12-11-cold-agent-13.md)). Then **E8** starts with the city builder, the owner's choice: the supervisor's study and spec, built by Neon, beside River Town and the project view on the Pages site (Q19, Q24) and the first release, `0.2.0` (E3, Q25). **E4** when the owner sets up the channel (Q22)."
+text = "**E6**, game code in Rust, is done ([ADR 0034](decisions/0034-game-code-in-rust.md)). **E7**, the open-world template, is done: its cold-agent run passed ([run 12](experiments/2026-12-10-cold-agent-12.md)). Neon's second and third batches are merged, and a second cold-agent run passed ([run 13](experiments/2026-12-11-cold-agent-13.md)). Then Neon's fourth batch: what run 13 found, River Town and the project view on the Pages site (Q19, Q24), the first release, `0.2.0` (E3, Q25), and **E8**, the city builder, from its approved [study](proposals/city-builder.md) (Q40). **E4** when the owner sets up the channel (Q22)."
