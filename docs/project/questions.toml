@@ -19,6 +19,30 @@
 # `state = "open"`: open, and decided with the work its recommendation names.
 
 [[question]]
+id = "Q40"
+state = "waiting"
+title = "The city-builder study: its points C1 to C10, and Larkmoor's K1 to K7?"
+context = """
+The [city-builder study](proposals/city-builder.md) (E8, the owner's choice e8-city-builder) measured
+three spikes and proposes one architecture: the grid builder's cells with the open world's look, a road
+graph derived from the road cells, A* routes with a budget a step, traffic with routes and lazy
+re-routing, citizens as data with cars drawn up to a cap, lots that grow by rule, and a far band and a
+camera that rises for the city's picture. Its section 6 asks ten points (C1 to C10), each with a
+recommendation; the draft spec of its reference game, [Larkmoor](games/larkmoor.md), asks seven (K1 to
+K7). Measured: 100,000 cars step in 0.57 to 0.66 ms, a morning of 100,000 citizens 0.24 ms a step on
+average; a whole 8 km city drawn as the open world draws it is 9.6 million triangles, 15 ms and 1.2 GB,
+which the far band is to bring to 6 ms (C8).
+"""
+recommendation = """
+**Approve C1 to C10 and K1 to K6 as the study recommends; K7, publishing Larkmoor, is asked again when it
+is built.** Then Neon's batch 4 builds the first run, E8.1 to E8.3 (the road graph, routes, traffic with
+routes), after its three pieces already decided (the review's fixes, River Town and the project view on
+the Pages site, versions and releases).
+"""
+blocks = "E8.1 onward: the city builder's engine pieces"
+record = "proposals/city-builder.md"
+
+[[question]]
 id = "Q22"
 state = "waiting"
 title = "How a report from the studio proves the channel it came through."
