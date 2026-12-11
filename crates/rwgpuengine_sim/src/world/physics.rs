@@ -826,22 +826,20 @@ impl World {
         false
     }
 
-    /// Keep body `id` on the ground (or inside the district): its edge stops it as a wall would.
+    /// Keep body `id` on the ground and/or inside the district (including all
+    /// four outer edge streets): the outer edge stops it as a wall would.
     fn push_off_edge(&mut self, id: EntityId) {
         let cell = self.cell;
-        let (lo, hi) = if let Some(size) = self.ground.as_ref().map(|g| g.size) {
-            ([-0.5 * cell, -0.5 * cell], [(f64::from(size[0]) - 0.5) * cell, (f64::from(size[1]) - 0.5) * cell])
-        } else {
-            #[cfg(feature = "district")]
-            let dist = self.district.as_ref().map(|d| {
-                let s = d.size();
-                let pad = d.def.street * 0.5;
-                ([-pad, -pad], [s[0] + pad, s[1] + pad])
-            });
-            #[cfg(not(feature = "district"))]
-            let dist: Option<([f64; 2], [f64; 2])> = None;
-            let Some(b) = dist else { return };
-            b
+        let ground = self.ground.as_ref().map(|g| {
+            ([-0.5 * cell, -0.5 * cell], [(f64::from(g.size[0]) - 0.5) * cell, (f64::from(g.size[1]) - 0.5) * cell])
+        });
+        let dist = self.district_bounds();
+        let (lo, hi) = match (ground, dist) {
+            (Some((glo, ghi)), Some((dlo, dhi))) => {
+                ([glo[0].min(dlo[0]), glo[1].min(dlo[1])], [ghi[0].max(dhi[0]), ghi[1].max(dhi[1])])
+            }
+            (Some(b), None) | (None, Some(b)) => b,
+            (None, None) => return,
         };
         for axis in 0..2 {
             let o = outline(&self.entities[id as usize], cell);

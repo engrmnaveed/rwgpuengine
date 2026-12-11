@@ -94,6 +94,7 @@ fn main() -> ExitCode {
         "handoff-pdf" => pdf::run(),
         "wasm-check" => wasm_check(),
         "export-check" => export_check(),
+        "starter-check" => starter_code_check(),
         "pages" => pages(rest),
         "render-bench" => render_bench(),
         "look-bench" => look_bench(),
@@ -167,6 +168,16 @@ fn ci() -> Result {
     run("cargo", &["clippy", "-p", "rwgpuengine_web", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"])?;
     step("tests");
     run("cargo", &["test", "--workspace"])?;
+    run(
+        "cargo",
+        &[
+            "test",
+            "-p",
+            "rwgpuengine_runtime",
+            "--no-default-features",
+            "open_world_session_without_features_fails_with_e0010",
+        ],
+    )?;
     step("generated docs are current, their data is right, every link resolves");
     docs(true)?;
     step("project view: built twice, the same bytes, nothing from another host");
@@ -181,6 +192,7 @@ fn ci() -> Result {
     budgets()?;
     wasm_check()?;
     export_check()?;
+    starter_code_check()?;
     eprintln!("\nci: all green");
     Ok(())
 }
@@ -890,6 +902,63 @@ sprite = { shape = "diamond", color = "#4fc3f7", size = [20, 28] }
     }
     eprintln!("smoke chain ok in {ms} ms (state {})", run_j.get("state_hash").and_then(Json::as_str).unwrap_or("?"));
     Ok(ms)
+}
+
+/// A fresh `rwgpu new quarter --template open-world --code` passes its own
+/// playtest natively and in wasm32 with no edits (N12).
+fn starter_code_check() -> Result {
+    step("starter-check: open-world --code passes test natively and in wasm32");
+    let rwgpu = release_cli()?;
+    let rwgpu_s = rwgpu.to_string_lossy().to_string();
+    let dir = root().join("target/xtask-starter-open-world");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let engine = root().to_string_lossy().replace('\\', "/");
+    let (ok, out) = capture(
+        &rwgpu_s,
+        &["new", "quarter", "--template", "open-world", "--code", "--engine", &engine, "--json"],
+        &dir,
+    )?;
+    let created = Json::parse(&out).map_err(|e| format!("rwgpu new open-world --code: bad JSON ({e}): {out}"))?;
+    if !ok || created.get("ok").and_then(Json::as_bool) != Some(true) {
+        return Err(format!("rwgpu new open-world --code failed: {}", created.to_pretty()));
+    }
+    let project = dir.join("quarter");
+    let cargo_toml = std::fs::read_to_string(project.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
+    if !cargo_toml.contains("features = [\"open-world\"]") {
+        return Err("open-world starter Cargo.toml is missing `features = [\"open-world\"]`".into());
+    }
+    let target_dir = root().join("target/xtask-starter-target");
+    let out = Command::new("cargo")
+        .args(["run", "--quiet", "--", "test", ".", "--json"])
+        .current_dir(&project)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .output()
+        .map_err(|e| format!("cargo run test in open-world starter: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    let j = Json::parse(&stdout).map_err(|e| {
+        format!("open-world starter `cargo run -- test .`: bad JSON ({e})\nstdout: {stdout}\nstderr: {stderr}")
+    })?;
+    if !out.status.success() || j.get("ok").and_then(Json::as_bool) != Some(true) {
+        return Err(format!("open-world starter `cargo run -- test .` failed:\n{}\nstderr: {stderr}", j.to_pretty()));
+    }
+    expect_eq(&j, "passed", 1)?;
+    expect_eq(&j, "failed", 0)?;
+    if node("the open-world starter wasm32 check")? {
+        let compared = j.pointer("wasm32/compared").and_then(Json::as_i64).unwrap_or(0);
+        let differ = j.pointer("wasm32/differ").and_then(Json::as_i64).unwrap_or(-1);
+        if compared < 1 || differ != 0 {
+            return Err(format!(
+                "open-world starter wasm32 check did not compare cleanly (compared={compared}, differ={differ}): {}",
+                j.to_pretty()
+            ));
+        }
+        eprintln!("open-world starter ok (native + wasm32 matched {compared} playtest)");
+    } else {
+        eprintln!("open-world starter ok (native; Node unavailable for wasm32)");
+    }
+    Ok(())
 }
 
 fn expect_eq(j: &Json, key: &str, want: i64) -> Result {

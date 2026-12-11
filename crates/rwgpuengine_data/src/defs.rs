@@ -272,6 +272,20 @@ impl DistrictDef {
             .map_or(ZoneKind::Rowhouses, |z| z.kind)
     }
 
+    /// Name of east-west grid street `iy` (`0..=blocks[1]`, north to south at
+    /// `y = iy * pitch[1]`), from `[district] streets`.
+    pub fn ew_street_name(&self, iy: u32) -> Option<&str> {
+        self.streets.get(iy as usize).map(String::as_str)
+    }
+
+    /// Name of north-south grid street `ix` (`0..=blocks[0]`, west to east at
+    /// `x = ix * pitch[0]`), following the `blocks[1] + 1` east-west names in
+    /// `[district] streets`.
+    pub fn ns_street_name(&self, ix: u32) -> Option<&str> {
+        let offset = (self.blocks[1] as usize).saturating_add(1);
+        self.streets.get(offset.saturating_add(ix as usize)).map(String::as_str)
+    }
+
     /// Deterministic hash of the plan's geometry and rules.
     pub fn hash(&self) -> u64 {
         let mut h = rwgpuengine_core::hash::Hasher64::new();

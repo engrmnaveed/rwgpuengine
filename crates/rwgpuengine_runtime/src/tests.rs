@@ -531,3 +531,31 @@ fn a_placement_question_can_ask_about_a_turned_copy() {
     assert_eq!(ask("shed").get("count").and_then(Json::as_i64), Some(6));
     assert_eq!(ask("shed@90").get("count").and_then(Json::as_i64), Some(4));
 }
+
+#[test]
+fn missing_open_world_parts_reports_e0010_and_names_the_feature() {
+    let d = crate::session::missing_open_world_parts();
+    assert_eq!(d.code, "E0010");
+    assert_eq!(rwgpuengine_core::codes::lookup(d.code).map(|c| c.slug), Some("template-feature-missing"));
+    assert!(
+        d.hint.as_deref().is_some_and(|h| h.contains("features = [\"open-world\"]")),
+        "hint should name the feature to add: {:?}",
+        d.hint
+    );
+}
+
+#[cfg(not(all(feature = "look", feature = "physics", feature = "district")))]
+#[test]
+fn open_world_session_without_features_fails_with_e0010() {
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"quarter\"\ntemplate = \"open-world\"\n");
+    vfs.insert("scenes/main.toml", "[scene]\nname = \"Main\"\n\n[ground]\nsize = [4, 4]\n");
+    let err = Session::load(&vfs, &SessionConfig::default(), Game::data_only()).unwrap_err();
+    assert_eq!(err.len(), 1);
+    assert_eq!(err[0].code, "E0010");
+    assert!(
+        err[0].hint.as_deref().is_some_and(|h| h.contains("features = [\"open-world\"]")),
+        "hint: {:?}",
+        err[0].hint
+    );
+}

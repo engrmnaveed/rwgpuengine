@@ -171,17 +171,12 @@ impl Session {
             return Err(diags);
         }
         // A program built without the open world's parts (the grid builder's
-        // web module) does not play an open world: it would draw it without
-        // the look and leave its bodies still.
+        // web module, or a game crate built without `features = ["open-world"]`)
+        // does not play an open world: it would draw it without the look and
+        // leave its bodies still.
         #[cfg(not(all(feature = "look", feature = "physics", feature = "district")))]
         if project.open_world() {
-            diags.push(
-                Diagnostic::new(
-                    &codes::UNKNOWN_TEMPLATE,
-                    "this program was built without the open-world template's parts (the look, the physics)",
-                )
-                .hint("an open world plays in `rwgpu`, the players, or the open world's web module, rwgpuengine_web_open_world.wasm"),
-            );
+            diags.push(missing_open_world_parts());
             return Err(diags);
         }
         // The game's code: the systems the scene names, and what they spawn.
@@ -474,6 +469,10 @@ impl Session {
             .with("camera", self.camera_json())
             .with("ground", dump::ground_json(&self.world))
             .with("entities", entities);
+        let district = dump::district_json(&self.world);
+        if !district.is_null() {
+            out.set("district", district);
+        }
         if let Some(q) = &opts.place {
             out.set("place", self.place_json(q, &seen, &frame));
         }
@@ -632,6 +631,19 @@ pub fn check_game(vfs: &Vfs, scene_path: &str, mut game: Game) -> Vec<Diagnostic
     let Some(mut scene) = loader.load_scene(scene_path) else { return Vec::new() };
     loader.diags.clear();
     attach_game(&mut loader, &mut scene, &mut game, vfs)
+}
+
+/// E0010: this program was built without the open-world template's features.
+#[cfg_attr(all(feature = "look", feature = "physics", feature = "district"), allow(dead_code))]
+pub(crate) fn missing_open_world_parts() -> Diagnostic {
+    Diagnostic::new(
+        &codes::TEMPLATE_FEATURE_MISSING,
+        "this program was built without the open-world template's parts (the look, the physics, districts)",
+    )
+    .hint(
+        "add `features = [\"open-world\"]` to `rwgpuengine` in Cargo.toml, or run with `rwgpu`, the players, or \
+         rwgpuengine_web_open_world.wasm",
+    )
 }
 
 /// E0210: the scene names systems this program does not have.

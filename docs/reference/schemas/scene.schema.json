@@ -195,7 +195,7 @@
             "type": "string"
           },
           "minItems": 1,
-          "description": "Optional street names for the district's grid streets (at most 256)."
+          "description": "Optional names for the district's grid streets (at most 256): first the `blocks[1] + 1` east-west streets from north to south (`y = 0, py, ...`), then the `blocks[0] + 1` north-south streets from west to east (`x = 0, px, ...`)."
         }
       },
       "required": ["blocks"],

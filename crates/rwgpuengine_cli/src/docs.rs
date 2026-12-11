@@ -747,8 +747,10 @@ each at a named place of the step. The project is then also a Rust crate, in the
   in `AfterMovement` or `AfterSignals`), `look_hour()` and `look_hour_at(frame)` (the `[look]` clock hour
   `0.0..24.0`, matching the renderer bit-for-bit), `district()` (`&DistrictWorld`: `lots` with `door`/`zone`/
   `block`/`facing`, `posts`, `lanes`, `crossings`, `size()`), `traffic()` (`&TrafficWorld`: `cars`, `people`,
-  `audit(&district)`), `near(point, distance)` (who is within `distance` metres, to
-  the edge of each one's body, in id order; `None` past the step's limit, E0307), `blocker(cell, id)`,
+  `audit(&district)`), `near(point, distance)` (who is within `distance` metres of `point`, measured to the
+  **edge** of each entity's body, in id order: a free thing is a circle of `free.radius`, and for a
+  rectangular `body` such as a car `free.radius` is half its diagonal, `hypot(length, width) / 2`; `None`
+  past the step's limit, E0307), `blocker(cell, id)`,
   `taken(cell)`, `copy_on(cell, prefabs)`, `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`,
   `beside`, `is_road`), `random(n)`.
   **Input:** `input().taps` are this step's taps, each with `hit` (the entity tapped, if any) and `ground`
@@ -833,12 +835,31 @@ and `[sim] tick_rate = 60`.
 - **A district from text (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`):**
   - `[district]` sets `name`, `seed`, `blocks = [nx, ny]` (e.g. `[6, 5]`), `block = [76.8, 57.6]` (metres),
     `street = 14.0`, `pavement = 3.0`, and `streets = ["Harbour Walk", "Mill Street", ...]`.
-  - Pitch is `[block[0] + street, block[1] + street]` (`[90.8, 71.6]` for 6 x 5 = `544.8 x 358.0 m`, ~620-690
-    buildings). E-W streets run at `y = iy * py`; N-S streets at `x = ix * px`. With `street = 14` and
-    `pavement = 3`, carriageway width is `8 m` (`±4 m`), traffic lanes sit at `±2.0 m` (eastbound `-2.0`,
-    westbound `+2.0`, northbound `+2.0`, southbound `-2.0`), pedestrian pavement strips at `±5.65 m`, and
-    block footprints start `7.0 m` from each street centreline. Park depot vehicles or pedestrians on the
-    kerb strip (`±4.2 m`) or outer border (`y = -7`) so idle traffic never clips them.
+  - **World & screen coordinates:** `+x` runs **east** (right on a north-up map), `+y` runs **south** (down),
+    `-y` runs **north** (up), and `z` is up. Pitch is `[block[0] + street, block[1] + street]` (`[90.8, 71.6]`
+    for 6 x 5 = `544.8 x 358.0 m`, ~620-690 buildings). East-west streets run at `y = iy * py` (`iy = 0..=ny`,
+    north to south); north-south streets run at `x = ix * px` (`ix = 0..=nx`, west to east).
+  - **`[district] streets` order:** lists the `blocks[1] + 1` east-west streets from north to south
+    (`y = 0, py, ..., ny * py`), followed by the `blocks[0] + 1` north-south streets from west to east
+    (`x = 0, px, ..., nx * px`). Run `rwgpu inspect --district` (or `--json`) to see every street name, lot
+    (door, zone, facing), post, lane and crossing.
+  - **Lanes (traffic keeps left):** with `street = 14` and `pavement = 3`, carriageway width is `8 m` (`±4 m`),
+    traffic lanes sit `2.0 m` from each street centreline, pedestrian pavement strips sit at `±5.65 m`, and
+    block footprints start `7.0 m` from each centreline:
+    - East-west street at `y`: **eastbound** (`+x`, heading `0°`, right on a north-up view) runs at `y - 2.0`
+      (north lane); **westbound** (`-x`, heading `180°`, left) runs at `y + 2.0` (south lane).
+    - North-south street at `x`: **southbound** (`+y`, heading `90°`, down on a north-up view) runs at `x + 2.0`
+      (east lane); **northbound** (`-y`, heading `270°`, up) runs at `x - 2.0` (west lane).
+  - **Outer edge streets and `[ground]`:** all four outer edge streets extend half a street width outside
+    `[0, size]` (`[-street/2 .. size[0] + street/2]` by `[-street/2 .. size[1] + street/2]`, e.g. `-7.0` to
+    `size + 7.0` for `street = 14`). Bodies and the camera can use all four edge streets even when the scene
+    also has `[ground]`, and district asphalt paints over `[ground]` rather than being hidden by it. Park
+    depot vehicles on the outer pavement/kerb strip (e.g. `y = -5.5`, so a `1.8 m`-wide car spans
+    `-6.4..-4.6`, clear of both the `-7.0` outer edge and the `-4.0` carriageway) or in a dedicated yard on
+    `[ground]` beyond the outer street.
+  - **`near(point, distance)`:** measures from `point` to the **edge** of each entity's body (not its centre).
+    A rectangular `body` (`length` x `width`, e.g. a `4.4 x 1.8 m` car) is tested as a circle whose radius is
+    **half its diagonal** (`hypot(length, width) / 2`, ~`2.38 m` for that car).
   - `[[zone]]` paints rectangular block ranges (`from = [bx0, by0]`, `to = [bx1, by1]`) in file order; later
     zones override earlier ones. Valid `kind` values: `"rowhouses"`, `"shops"`, `"offices"`, `"park"`.
   - Bent roads: declare named `[[point]]`s (`name`, `at = [x, y]`) and connect them with `[[road]]` (`name`,

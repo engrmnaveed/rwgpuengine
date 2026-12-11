@@ -1,6 +1,7 @@
 //! The files `rwgpu new --code` adds to a project: the game's Rust crate,
-//! in the project's own folder (ADR 0034). Every template shares them: the
-//! interface for game code is the engine's, not a template's.
+//! in the project's own folder (ADR 0034). The template's `Cargo.toml` enables
+//! its engine features (`features = ["open-world"]` for `open-world`); the
+//! rest of the crate is shared across templates.
 //!
 //! [`CLIPPY_TOML`] is the first of the three layers that keep code the engine
 //! did not write deterministic: it refuses a clock, a hash map and a
@@ -65,10 +66,16 @@ pub fn crate_name(project: &str) -> String {
 
 /// The game's `Cargo.toml`. `engine` is the path to the engine's source (a
 /// clone of the repository), or `None` for the public repository on GitHub.
-pub fn cargo_toml(crate_name: &str, engine: Option<&str>) -> String {
+/// `template` is the project's template name (`"open-world"` enables
+/// `features = ["open-world"]` on `rwgpuengine`).
+pub fn cargo_toml(crate_name: &str, engine: Option<&str>, template: &str) -> String {
+    let features = if template == "open-world" { ", features = [\"open-world\"]" } else { "" };
     let dependency = match engine {
-        Some(dir) => format!("{{ path = \"{}/crates/rwgpuengine\" }}", dir.trim_end_matches('/')),
-        None => "{ git = \"https://github.com/engrmnaveed/rwgpuengine\" }".to_string(),
+        Some(dir) => {
+            let norm = dir.replace('\\', "/");
+            format!("{{ path = \"{}/crates/rwgpuengine\"{features} }}", norm.trim_end_matches('/'))
+        }
+        None => format!("{{ git = \"https://github.com/engrmnaveed/rwgpuengine\"{features} }}"),
     };
     format!(
         r#"# The game's code in Rust (AGENTS.md, "Game code in Rust"): systems that run at named
@@ -179,5 +186,22 @@ mod tests {
     fn river_town_keeps_the_lints_a_new_game_gets() {
         let theirs = include_str!("../../../examples/river_town/clippy.toml");
         assert_eq!(theirs, CLIPPY_TOML, "examples/river_town/clippy.toml is a copy of code::CLIPPY_TOML");
+    }
+
+    #[test]
+    fn open_world_cargo_toml_enables_open_world_feature() {
+        let grid_git = cargo_toml("town", None, "grid-builder");
+        assert!(grid_git.contains("rwgpuengine = { git = \"https://github.com/engrmnaveed/rwgpuengine\" }"));
+        assert!(!grid_git.contains("features = [\"open-world\"]"));
+
+        let open_git = cargo_toml("quarter", None, "open-world");
+        assert!(open_git.contains(
+            "rwgpuengine = { git = \"https://github.com/engrmnaveed/rwgpuengine\", features = [\"open-world\"] }"
+        ));
+
+        let open_path = cargo_toml("quarter", Some("C:\\repo\\rwgpuengine\\"), "open-world");
+        assert!(open_path.contains(
+            "rwgpuengine = { path = \"C:/repo/rwgpuengine/crates/rwgpuengine\", features = [\"open-world\"] }"
+        ));
     }
 }

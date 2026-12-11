@@ -1199,6 +1199,18 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
     out.push(Scene { name: "skin: district walk posed".into(), list: posed, source: None });
     ws.move_camera(&CameraMove { view: Some(ISO), turn: 0.0, zoom: 0.0, pan: [0.0, 0.0] });
     out.push(Scene { name: "skin: district walk iso".into(), list: ws.render_list(false), source: None });
+    // District paired with a larger [ground]: district asphalt (rank 2) and markings (rank 3)
+    // must beat [ground] (rank 1) in both CPU reference and GPU renderer (perspective and iso).
+    let mut layered_vfs = Vfs::new();
+    layered_vfs.insert("rwgpu.toml", "[project]\nname = \"layered\"\ntemplate = \"open-world\"\n");
+    layered_vfs.insert(
+        "scenes/main.toml",
+        "[scene]\nname = \"layered\"\n\n[look]\nhour = 14\nminutes_per_second = 0\n\n[camera]\nview = \"perspective\"\ncenter = [24, 30]\nturn = 180\nzoom = 0.6\n\n[district]\nname = \"Layered\"\nseed = 1\nblocks = [1, 1]\nblock = [20.0, 20.0]\nstreet = 14.0\npavement = 3.0\n\n[ground]\nsize = [60, 60]\ncolor = \"#589048\"\n",
+    );
+    let mut ls = session(&layered_vfs, None).map_err(|e| format!("district/over-ground: {e}"))?;
+    out.push(Scene { name: "district: over larger ground".into(), list: ls.render_list(false), source: None });
+    ls.move_camera(&CameraMove { view: Some(ISO), turn: 0.0, zoom: 0.0, pan: [0.0, 0.0] });
+    out.push(Scene { name: "district: over larger ground iso".into(), list: ls.render_list(false), source: None });
     Ok(())
 }
 

@@ -129,5 +129,11 @@ pub(super) fn district_cases() -> Vec<Case> {
             "district/coplanar-with-other",
             open(&format!("{COPLANAR}\n[[entity]]\nname = \"west_hall\"\nat = [80, 80]\n")),
         ),
+        case(
+            "district/with-ground-and-streets",
+            open(
+                "[scene]\nname = \"layered\"\n\n[district]\nname = \"Harbour\"\nblocks = [2, 1]\nblock = [20.0, 20.0]\nstreet = 14.0\npavement = 3.0\nstreets = [\"North Wall\", \"Quay Road\", \"West Gate\", \"Mid Lane\", \"East Pier\"]\n\n[ground]\nsize = [80, 60]\n",
+            ),
+        ),
     ]
 }

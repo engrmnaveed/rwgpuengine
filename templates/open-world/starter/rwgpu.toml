@@ -11,8 +11,8 @@ main_scene = "scenes/main.toml"
 template = "open-world"
 
 [display]
-width = 960
-height = 540
+width = 640
+height = 360
 background = "#87a8c8"
 
 [sim]

@@ -102,7 +102,12 @@ impl Bound {
             }
         };
         match world.bounds {
-            Some([w, h]) if w > 0 && h > 0 => take([-0.5, -0.5], [w as f32 - 0.5, h as f32 - 0.5]),
+            Some([w, h]) if w > 0 && h > 0 => {
+                take([-0.5, -0.5], [w as f32 - 0.5, h as f32 - 0.5]);
+                if let Some((lo, hi)) = world.district_bounds() {
+                    take([lo[0] as f32, lo[1] as f32], [hi[0] as f32, hi[1] as f32]);
+                }
+            }
             _ => {
                 if let Some((lo, hi)) = world.district_bounds() {
                     take([lo[0] as f32, lo[1] as f32], [hi[0] as f32, hi[1] as f32]);

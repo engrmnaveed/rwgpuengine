@@ -478,39 +478,41 @@ pub fn build_block_chunk(
     let (tx0, ty0) = (f64::from(bx) * px, f64::from(by) * py);
     b.group = 0;
     // Extend outer edge asphalt slightly on border blocks so street border is complete.
+    // Rank 2 beats `[ground]` (rank 1) so a larger `[ground]` never paints over a street;
+    // road markings sit above it at rank 3.
     let pad_l = if bx == 0 { def.street * 0.5 } else { 0.0 };
     let pad_r = if bx + 1 == def.blocks[0] { def.street * 0.5 } else { 0.0 };
     let pad_b = if by == 0 { def.street * 0.5 } else { 0.0 };
     let pad_t = if by + 1 == def.blocks[1] { def.street * 0.5 } else { 0.0 };
-    b.rect_z(tx0 - pad_l, ty0 - pad_b, tx0 + px + pad_r, ty0 + py + pad_t, 0.0, asphalt, 1);
+    b.rect_z(tx0 - pad_l, ty0 - pad_b, tx0 + px + pad_r, ty0 + py + pad_t, 0.0, asphalt, 2);
 
     if full {
-        // Dashed centre lines along the south (`ty0`) and west (`tx0`) streets of this block.
+        // Dashed centre lines along the north (`ty0`) and west (`tx0`) streets of this block.
         let mut s = 4.0;
         while s + 3.0 < bw {
             let x = lo[0] + s;
-            b.rect_z(x, ty0 - 0.07, x + 3.0, ty0 + 0.07, 0.0, line, 2);
+            b.rect_z(x, ty0 - 0.07, x + 3.0, ty0 + 0.07, 0.0, line, 3);
             s += 9.0;
         }
         let mut s = 4.0;
         while s + 3.0 < bh {
             let y = lo[1] + s;
-            b.rect_z(tx0 - 0.07, y, tx0 + 0.07, y + 3.0, 0.0, line, 2);
+            b.rect_z(tx0 - 0.07, y, tx0 + 0.07, y + 3.0, 0.0, line, 3);
             s += 9.0;
         }
-        // Crosswalk stripes at the ends of this block's west and south streets.
+        // Crosswalk stripes at the ends of this block's west and north streets.
         let road_w = (def.street - 2.0 * def.pavement).max(2.0);
         for end in [lo[0] + 0.6, lo[0] + bw - 3.0] {
             let mut k = -road_w * 0.5 + 0.4;
             while k + 0.5 < road_w * 0.5 {
-                b.rect_z(end, ty0 + k, end + 2.4, ty0 + k + 0.5, 0.0, line, 2);
+                b.rect_z(end, ty0 + k, end + 2.4, ty0 + k + 0.5, 0.0, line, 3);
                 k += 1.0;
             }
         }
         for end in [lo[1] + 0.6, lo[1] + bh - 3.0] {
             let mut k = -road_w * 0.5 + 0.4;
             while k + 0.5 < road_w * 0.5 {
-                b.rect_z(tx0 + k, end, tx0 + k + 0.5, end + 2.4, 0.0, line, 2);
+                b.rect_z(tx0 + k, end, tx0 + k + 0.5, end + 2.4, 0.0, line, 3);
                 k += 1.0;
             }
         }
@@ -911,5 +913,73 @@ pavement = 3.0
         assert!(full.faces.len() > bare.faces.len(), "full ({}) > bare ({})", full.faces.len(), bare.faces.len());
         assert!(!near.lamps.is_empty(), "near block should carry street lamps");
         assert!(bare.lamps.is_empty(), "bare block should carry no lamps");
+    }
+
+    #[test]
+    fn ground_larger_than_district_does_not_paint_over_streets() {
+        let scene = r##"
+[scene]
+name = "layered"
+
+[look]
+hour = 14
+minutes_per_second = 0
+
+[camera]
+view = "perspective"
+center = [24, 41]
+turn = 315
+zoom = 0.5
+
+[district]
+name = "Layered"
+seed = 1
+blocks = [1, 1]
+block = [20.0, 20.0]
+street = 14.0
+pavement = 3.0
+
+[ground]
+size = [60, 60]
+color = "#10d020"
+"##;
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"layered\"\ntemplate = \"open-world\"\n");
+        vfs.insert("scenes/main.toml", scene);
+        let (project, _) = rwgpuengine_data::load_project(&vfs);
+        let project = project.unwrap();
+        let mut loader = SceneLoader::new(&vfs);
+        let def = loader.load_scene("scenes/main.toml").expect("scene loads");
+        let world = World::new(&def, 1);
+        let view = crate::View::new(&project, &def);
+        let camera = crate::Camera::new(&def);
+        let mut stream = DistrictStream::new(OPEN_WORLD_BANDS);
+        let list = crate::list::build_with_stream(&world, &view, &camera, false, Some(&mut stream));
+        let proj = crate::project(&list);
+        let frame = crate::render(&proj);
+        let projector = crate::Projector::new(&list.view, &list.camera);
+
+        // Sample the middle of the south edge street (`y = 34.0`, spans `[27..41]`):
+        // `[ground]` is bright green (`#10d020`) across `[0..60]`, so asphalt must win (`G` near `R` and `B`).
+        let screen = projector.screen([24.0, 34.0, 0.0]).expect("south street on screen");
+        let px = (screen[0].round() as u32).clamp(0, frame.width - 1);
+        let py = (screen[1].round() as u32).clamp(0, frame.height - 1);
+        let i = ((py * frame.width + px) * 4) as usize;
+        let [r, g, b, _] = [frame.rgba[i], frame.rgba[i + 1], frame.rgba[i + 2], frame.rgba[i + 3]];
+        assert!(
+            g.saturating_sub(r) < 25 && g.saturating_sub(b) < 25,
+            "south edge street pixel at ({px}, {py}) was painted over by green [ground]: rgb=({r}, {g}, {b})"
+        );
+
+        // Beyond the district's outer edge (`y = 48.0 > 41.0`), the bright green [ground] still shows.
+        let screen_g = projector.screen([24.0, 48.0, 0.0]).expect("south ground on screen");
+        let gx = (screen_g[0].round() as u32).clamp(0, frame.width - 1);
+        let gy = (screen_g[1].round() as u32).clamp(0, frame.height - 1);
+        let gi = ((gy * frame.width + gx) * 4) as usize;
+        let [gr, gg, gb, _] = [frame.rgba[gi], frame.rgba[gi + 1], frame.rgba[gi + 2], frame.rgba[gi + 3]];
+        assert!(
+            gg > gr.saturating_add(30) && gg > gb.saturating_add(30),
+            "ground beyond district at ({gx}, {gy}) should stay green: rgb=({gr}, {gg}, {gb})"
+        );
     }
 }

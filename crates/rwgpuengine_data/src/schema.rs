@@ -1007,7 +1007,14 @@ pub static DISTRICT: Spec = Spec {
             None,
             "Tile `[[zone]]` coordinates every [rx, ry] blocks for multi-district cities. Default: `blocks`.",
         ),
-        opt("streets", Ty::Strs, None, "Optional street names for the district's grid streets (at most 256)."),
+        opt(
+            "streets",
+            Ty::Strs,
+            None,
+            "Optional names for the district's grid streets (at most 256): first the `blocks[1] + 1` east-west \
+             streets from north to south (`y = 0, py, ...`), then the `blocks[0] + 1` north-south streets from \
+             west to east (`x = 0, px, ...`).",
+        ),
     ],
 };
 

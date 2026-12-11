@@ -14,6 +14,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0007](#e0007) | `web-tool-missing` | The wasm-bindgen tool is missing |
 | [E0008](#e0008) | `web-player-not-found` | No web player was found |
 | [E0009](#e0009) | `unknown-template` | No template has that name |
+| [E0010](#e0010) | `template-feature-missing` | Template features are not compiled in |
 | [W0001](#w0001) | `export-extra-files` | The export folder holds other files |
 | [E0101](#e0101) | `toml-syntax` | Invalid TOML syntax |
 | [E0102](#e0102) | `wrong-type` | Value has the wrong type |
@@ -186,6 +187,26 @@ uses, its budgets and a reference game (ADR 0033). `rwgpu new` with no
 `--template` uses the grid builder, `grid-builder`.
 
 Fix: `rwgpu templates` lists the templates by name; use one of those names.
+
+## E0010
+
+**Template features are not compiled in** (`template-feature-missing`, error)
+
+This program was built without the compiled engine features the project's
+template needs (for example, `open-world` needs the look, bodies and districts).
+Running the project anyway would draw it without its look and leave its bodies
+still, so the session refuses to start.
+
+Common causes:
+- A game crate's `Cargo.toml` depends on `rwgpuengine` without
+  `features = ["open-world"]` (the grid builder's default set is built
+  instead).
+- An open-world project was opened in the grid-builder CPU web module
+  (`rwgpuengine_web.wasm`) instead of `rwgpuengine_web_open_world.wasm`.
+
+Fix: in a game crate's `Cargo.toml`, add `features = ["open-world"]` to the
+`rwgpuengine` dependency (`rwgpuengine = { ..., features = ["open-world"] }`);
+or run the project with `rwgpu`, the players, or `rwgpuengine_web_open_world.wasm`.
 
 ## W0001
 
