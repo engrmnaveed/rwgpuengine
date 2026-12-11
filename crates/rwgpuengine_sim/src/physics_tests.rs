@@ -253,6 +253,10 @@ fn the_same_bodies_reach_the_same_state_and_a_world_without_them_hashes_as_befor
     let plain = world("[ground]\nsize = [4, 4]\n\n[[entity]]\nat = [1, 1]\nsprite = {}\n");
     let with = world("[ground]\nsize = [4, 4]\n\n[[entity]]\nat = [1, 1]\nsprite = {}\nbody = {}\n");
     assert_ne!(plain.state_hash(), with.state_hash());
+    // Body::moved_velocity is read by game code (Step::velocity), so it must affect the state hash.
+    let mut moved = with.clone();
+    moved.get_mut(0).unwrap().body.as_mut().unwrap().moved_velocity = [1.5, -0.5];
+    assert_ne!(with.state_hash(), moved.state_hash());
 }
 
 #[cfg(feature = "district")]

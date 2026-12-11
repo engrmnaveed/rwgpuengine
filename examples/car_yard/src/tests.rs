@@ -80,5 +80,5 @@ fn a_drive_ends_in_the_same_state_on_every_machine() {
             "'car' (#9) hit #8 (bollard) at 5.7 m/s"
         ]
     );
-    assert_eq!(format!("{:016x}", s.world.state_hash()), "836bc690c0d00e10");
+    assert_eq!(format!("{:016x}", s.world.state_hash()), "957db5b7d70ff800");
 }
