@@ -291,8 +291,8 @@ The message says which limit and by how much:
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them;
 - a district of more than 16384 blocks (`blocks` x by y), or of more than 256
-  `[[zone]]`, `[[point]]` or `[[road]]` tables, points in a road, or street
-  names;
+  `[[zone]]`, `[[point]]`, `[[road]]` or `[[lot]]` tables, points in a road, or
+  street names;
 - a `[traffic]` table of more than 20000 cars or more than 50000 people.
 
 The limits keep `rwgpu check`, loading and the first step of a game short
@@ -519,12 +519,13 @@ frame. An `error` event says where it stopped.
 Fix: fewer bodies in one place, smaller bodies, or larger cells (`[scene]
 cell`, metres a cell). `rwgpu explain limits` lists every limit.";
     TRAFFIC_LIMIT = "E0309", "traffic-limit", Error, "Traffic exceeded the per-step update limit",
-"The street traffic simulation (ADR 0040) updated more than 50000 traffic
-cars and pedestrians in one step. The remaining agents wait until the next
-step, and an `error` event says where it stopped.
+"The street traffic simulation (ADR 0040) did more than 50000 updates and
+lane-slot checks for traffic cars, pedestrians and returning handed-over
+actors in one step. The remaining traffic work waits until the next step, and
+an `error` event says where it stopped.
 
-Fix: use fewer cars and people in `[traffic]`. `rwgpu explain limits` lists
-every limit.";
+Fix: use fewer cars and people in `[traffic]`, or leave clear lanes so
+handed-over traffic can return. `rwgpu explain limits` lists every limit.";
 
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.

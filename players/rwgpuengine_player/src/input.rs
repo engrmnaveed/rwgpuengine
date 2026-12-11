@@ -991,4 +991,103 @@ mod tests {
         assert!(end.held_taps.is_empty());
         assert_eq!(end.taps, vec![(585.0, 336.0)]);
     }
+
+    #[test]
+    fn a_players_held_touch_recorded_with_recorder_replays_to_the_same_state_hash() {
+        use rwgpuengine_data::Vfs;
+        use rwgpuengine_runtime::{Game, Phase, Recorder, Session, SessionConfig, Step, System, run_playtest};
+
+        struct TouchCounter;
+        impl System for TouchCounter {
+            const NAME: &'static str = "touch_counter";
+            const RUNS: Phase = Phase::AfterInput;
+
+            fn step(&self, w: &mut Step) {
+                let Some(pad) = w.find("pad") else { return };
+                let f = w.frame() as i64 + 1;
+                if w.input().held_taps.iter().any(|t| t.hit == Some(pad)) {
+                    let n = w.int(pad, "held").unwrap_or(0) + 1;
+                    let s = w.int(pad, "held_sum").unwrap_or(0) + f;
+                    w.set(pad, "held", n);
+                    w.set(pad, "held_sum", s);
+                }
+                if w.input().taps.iter().any(|t| t.hit == Some(pad)) {
+                    let n = w.int(pad, "taps").unwrap_or(0) + 1;
+                    let s = w.int(pad, "tap_sum").unwrap_or(0) + f;
+                    w.set(pad, "taps", n);
+                    w.set(pad, "tap_sum", s);
+                }
+            }
+        }
+
+        const SCENE: &str = r##"
+[scene]
+name = "touch"
+systems = ["touch_counter"]
+
+[ground]
+size = [6, 6]
+
+[[entity]]
+name = "pad"
+screen_pos = [40, 280]
+sprite = { color = "#3090e0", size = [40, 40] }
+props = { held = 0, held_sum = 0, taps = 0, tap_sum = 0 }
+"##;
+        let mut vfs = Vfs::new();
+        vfs.insert(
+            "rwgpu.toml",
+            "[project]\nname = \"touch\"\nmain_scene = \"scenes/main.toml\"\n[display]\nwidth = 640\nheight = 360\n",
+        );
+        vfs.insert("scenes/main.toml", SCENE);
+
+        let mut session = Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(TouchCounter)).unwrap();
+        let mut inp = Input::default();
+        inp.set_drag_pans(true);
+        let mut rec = Recorder::new();
+
+        // Frame 0: idle.
+        rec.step(&mut session, &inp.take_step());
+        // Frames 1..5 (4 steps): stationary finger held on `pad` with slight jitter (< SWIPE_PX).
+        assert!(inp.finger_down(1, [56.7, 298.4], true).is_none());
+        rec.step(&mut session, &inp.take_step());
+        assert!(inp.finger_moved(1, [59.0, 300.0]).is_none());
+        rec.step(&mut session, &inp.take_step());
+        rec.step(&mut session, &inp.take_step());
+        rec.step(&mut session, &inp.take_step());
+        // Frame 5: finger lifted -> release tap on frame 5 (and NOT on frame 1).
+        assert!(inp.finger_up(1, [58.0, 299.0], true).is_none());
+        rec.step(&mut session, &inp.take_step());
+        // Frame 6: quick tap (down + up within one frame).
+        assert!(inp.finger_down(2, [56.2, 298.9], true).is_none());
+        assert!(inp.finger_up(2, [56.2, 298.9], true).is_none());
+        rec.step(&mut session, &inp.take_step());
+        // Frame 7: idle.
+        rec.step(&mut session, &inp.take_step());
+
+        let pad = session.world.find("pad").unwrap();
+        let e = session.world.get(pad).unwrap();
+        // Held on frames 1,2,3,4 -> sum of (frame+1) = 2+3+4+5 = 14.
+        assert_eq!(e.props.get("held"), Some(&rwgpuengine_data::PropValue::Int(4)));
+        assert_eq!(e.props.get("held_sum"), Some(&rwgpuengine_data::PropValue::Int(14)));
+        // Tapped on release frame 5 (5+1=6) and quick-tap frame 6 (6+1=7) -> sum = 13.
+        assert_eq!(e.props.get("taps"), Some(&rwgpuengine_data::PropValue::Int(2)));
+        assert_eq!(e.props.get("tap_sum"), Some(&rwgpuengine_data::PropValue::Int(13)));
+
+        let end_frame = session.frame();
+        let live_hash = session.hash_hex();
+        let toml = rec.to_playtest_toml("scenes/main.toml", "Player hold replay", end_frame);
+        assert!(toml.contains("frame = 1\ntap = [56, 298]\nfor = 4"), "{toml}");
+        assert!(toml.contains("frame = 6\ntap = [56, 298]\n"), "{toml}");
+        assert!(!toml.contains("frame = 5\ntap = [56, 298]"), "release tap must not be emitted twice:\n{toml}");
+
+        vfs.insert("tests/recorded.toml", &toml);
+        let run = run_playtest(&vfs, "tests/recorded.toml", Game::new("t").system(TouchCounter))
+            .unwrap_or_else(|d| panic!("{d:#?}"));
+        assert!(run.failures.is_empty(), "{:#?}", run.failures);
+        assert_eq!(
+            run.state_hash, live_hash,
+            "replaying the recorded player hold must reach the exact same state hash"
+        );
+    }
 }
