@@ -224,11 +224,13 @@ four times, and a `[[group]]` of shapes is placed by `group = "window"` on a `[[
 `repeat` and `mirror`. Colors that change from copy to copy: `palettes = [["#c03030", "#202020"], ...]` beside
 the list, `paint = 0` on a shape (its place in the palette), and copies take the palettes in turn (or say
 `palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs from, and a shape says
-`part = "leg_l"`. In an `open-world` project (`look`), a model with a multi-part `parent` hierarchy is skinned
-automatically: baked once per palette with smooth 2-bone joint weights (12 cm blend radius), animated smoothly as a
+`part = "thigh_l"`. In an `open-world` project (`look`), a model with a multi-part `parent` hierarchy is skinned
+automatically (at most 16 bones: the implicit root `body` plus up to 15 parts; `E0209` over that): baked once per palette with smooth 2-bone joint weights (12 cm blend radius), animated smoothly as a
 walking pedestrian swings its limbs (driven by `[traffic]`, `Body::stride`, or a numeric `walk_phase` prop), and
-posed explicitly with `rwgpu shot --pose leg_l=30,leg_r=-30` (both renderers evaluate the same skinning and animated
-shadows). Models without a parent chain keep rigid `[[part]]` posing for `--pose`. `glass = true` marks a material
+posed explicitly with `rwgpu shot --pose thigh_l=30,thigh_r=-30` (both renderers evaluate the same skinning and animated
+shadows). The procedural walk and idle poses swing these twelve `[[part]]` names under `body`: `spine`, `head`, `thigh_l`,
+`shin_l`, `foot_l`, `thigh_r`, `shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r` (`W0211` warns when a walking model's
+parts use none of those names). Models without a parent chain keep rigid `[[part]]` posing for `--pose`. `glass = true` marks a material
 as glass; it is drawn as its color. `examples/model_catalog` and `examples/district/prefabs/walker.toml` show
 models and skinned people written this way.
 
@@ -870,8 +872,11 @@ and `[sim] tick_rate = 60`.
   - Keep a small gap between stacked boxes so no two shapes share a coplanar face (`W0209`). Put
     `allow = ["W0208", "W0301", "W0303"]` on overhanging furniture (lamp arms, tree canopies) and world-placed
     prefabs that naturally sit off-screen when the camera moves across a large district.
-  - **Skinned people:** declare hierarchical `[[part]]` bones (`name`, optional `parent`, `pivot = [x, y, z]`)
-    and tag each `[[shape]]` with `part = "..."`. The engine builds a skeleton and animates swinging limbs
+  - **Skinned people:** declare hierarchical `[[part]]` bones (`name`, optional `parent`, `pivot = [x, y, z]`,
+    at most 16 bones including the implicit root `body`) and tag each `[[shape]]` with `part = "..."`. The
+    procedural walk and idle poses swing these twelve part names: `spine`, `head`, `thigh_l`, `shin_l`,
+    `foot_l`, `thigh_r`, `shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r` (`W0211` warns if a walking
+    model's parts match none of them). The engine builds the skeleton and animates swinging limbs
     automatically from walking stride (for both `[traffic]` pedestrians and any walking `body`).
   - **Bodies and cars:** a walking person has `body = {{ mass = 75 }}` (and `radius = 0.35` on the entity); a
     car has `body = {{ length = 4.4, width = 1.8, mass = 1200, bounce = 0.15 }}` and

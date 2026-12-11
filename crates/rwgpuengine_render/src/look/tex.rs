@@ -26,6 +26,7 @@ pub const ALL_COUNT: usize = COUNT + 1;
 /// Levels of detail: 512 down to 1.
 pub const LEVELS: usize = 10;
 
+#[inline(never)]
 pub(crate) fn hash(x: u32, y: u32, seed: u32) -> u32 {
     let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
     h ^= h >> 15;
@@ -52,6 +53,7 @@ fn noise(x: usize, y: usize, cell: usize, seed: u32) -> u32 {
 }
 
 /// Several sizes of lumps added up, 0..=255.
+#[inline(never)]
 fn cloud(x: usize, y: usize, seed: u32) -> u32 {
     (noise(x, y, 64, seed) * 4
         + noise(x, y, 16, seed + 1) * 2

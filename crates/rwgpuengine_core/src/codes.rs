@@ -265,8 +265,10 @@ The message says which limit and by how much:
 - a prism's `outline` or a loft's `sections` of more than 64 corners or
   sections, or a section of more than 64 corners;
 - a model of more than 32 `[[group]]` tables, 32 `[[part]]` tables or 32
-  palettes, or a palette of more than 32 colors; groups placed inside one
-  another more than 4 deep (a group that places itself);
+  palettes, or a palette of more than 32 colors; a skinned skeleton (a model
+  whose `[[part]]` tables use `parent`) of more than 16 bones (`\"body\"` plus
+  15 parts); groups placed inside one another more than 4 deep (a group that
+  places itself);
 - a scene's `systems` of more than 32 names;
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them;
@@ -397,6 +399,21 @@ shows there, so the CPU reference and the GPU renderer agree only by luck
 
 Fix: leave a small gap between neighbouring lots or move the overhanging roof,
 cap or parapet back inside its own lot so the two faces do not share a plane.";
+
+    NO_WALK_PARTS = "W0211", "no-walk-parts", Warning, "Walking model has no parts the walk pose knows",
+"A model made to walk (a `[traffic]` `person_prefab`, an entity with a numeric
+`walk_phase` prop, or a free walking `body` without `drive`) defines `[[part]]`
+bones, but none of its part names has a procedural walk role, so its limbs do
+not swing when it walks (ADR 0043).
+
+The walk and idle poses swing these twelve `[[part]]` names under the implicit
+root `body`: `spine`, `head`, `thigh_l`, `shin_l`, `foot_l`, `thigh_r`,
+`shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r` (connected with
+`parent`, at most 16 bones total including `body`).
+
+Fix: name the walking limbs with those part names and connect them with
+`parent`, or add `allow = [\"W0211\"]` if the parts are only for explicit
+`--pose` shots.";
 
     // ---- x03xx: runtime and frame report ------------------------------------
     SIGNAL_LIMIT = "E0301", "signal-limit", Error, "Too many signals in one frame",

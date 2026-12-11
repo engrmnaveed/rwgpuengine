@@ -615,6 +615,7 @@ single values are in the tables above.
 | shapes in a model | 512 | load | E0209 | Shapes one model is drawn with, once every `group` placed, every `repeat` and every `mirror` is counted. A model with more is not drawn. |
 | corners in a shape | 64 | load | E0209 | Corners in a prism's `outline`, sections in a loft's `sections`, and corners in one section. A file with more is not read past its schema check. |
 | groups, parts and palettes in a model | 32 | load | E0209 | `[[group]]` tables, `[[part]]` tables and `palettes` in one model, each counted apart, and colors in one palette. A file with more is not read past its schema check. |
+| bones in a skeleton | 16 | load | E0209 | Bones of one skinned model (`"body"` plus up to 15 `[[part]]` bones when any part has a `parent`). A model with more is refused at load. |
 | groups inside groups | 4 | load | E0209 | Groups placed inside one another, counting the shape list as the first: a group that places itself, directly or through others, stops here. |
 | systems a scene runs | 32 | load | E0209 | Names in a scene's `systems`: the systems of game code that run in it. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
@@ -693,11 +694,13 @@ four times, and a `[[group]]` of shapes is placed by `group = "window"` on a `[[
 `repeat` and `mirror`. Colors that change from copy to copy: `palettes = [["#c03030", "#202020"], ...]` beside
 the list, `paint = 0` on a shape (its place in the palette), and copies take the palettes in turn (or say
 `palette = 2`). Parts that move: a `[[part]]` has a `name`, a `pivot`, an `axis` and the `parent` it hangs from, and a shape says
-`part = "leg_l"`. In an `open-world` project (`look`), a model with a multi-part `parent` hierarchy is skinned
-automatically: baked once per palette with smooth 2-bone joint weights (12 cm blend radius), animated smoothly as a
+`part = "thigh_l"`. In an `open-world` project (`look`), a model with a multi-part `parent` hierarchy is skinned
+automatically (at most 16 bones: the implicit root `body` plus up to 15 parts; `E0209` over that): baked once per palette with smooth 2-bone joint weights (12 cm blend radius), animated smoothly as a
 walking pedestrian swings its limbs (driven by `[traffic]`, `Body::stride`, or a numeric `walk_phase` prop), and
-posed explicitly with `rwgpu shot --pose leg_l=30,leg_r=-30` (both renderers evaluate the same skinning and animated
-shadows). Models without a parent chain keep rigid `[[part]]` posing for `--pose`. `glass = true` marks a material
+posed explicitly with `rwgpu shot --pose thigh_l=30,thigh_r=-30` (both renderers evaluate the same skinning and animated
+shadows). The procedural walk and idle poses swing these twelve `[[part]]` names under `body`: `spine`, `head`, `thigh_l`,
+`shin_l`, `foot_l`, `thigh_r`, `shin_r`, `foot_r`, `arm_l`, `fore_l`, `arm_r`, `fore_r` (`W0211` warns when a walking model's
+parts use none of those names). Models without a parent chain keep rigid `[[part]]` posing for `--pose`. `glass = true` marks a material
 as glass; it is drawn as its color. `examples/model_catalog` and `examples/district/prefabs/walker.toml` show
 models and skinned people written this way.
 

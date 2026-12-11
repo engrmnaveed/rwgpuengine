@@ -141,3 +141,32 @@ fn shared_plane(a: &ShapeDef, b: &ShapeDef) -> bool {
         ours[side] && theirs[side] && end(a) == end(b) && overlap(1 - axis) && overlap(2)
     })
 }
+
+/// True when `shapes` defines `[[part]]` bones but none has a procedural walk
+/// role (`schema::WALK_PARTS`), so a walking model's limbs will never swing.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn lacks_walk_roles(shapes: &[ShapeDef]) -> bool {
+    let mut has_part = false;
+    for s in shapes {
+        let Some(m) = s.more.as_deref() else { continue };
+        if !m.parts.is_empty() {
+            has_part = true;
+            if m.parts.iter().any(|p| crate::schema::WALK_PARTS.contains(&&*p.name)) {
+                return false;
+            }
+        }
+    }
+    has_part
+}
+
+/// W0211 diagnostic for a walking model whose parts have no walk role.
+#[cfg(not(target_arch = "wasm32"))]
+#[inline(never)]
+pub(crate) fn no_walk_parts_diag(who: &str, src: &SourceFile, span: Span) -> Diagnostic {
+    Diagnostic::new(&codes::NO_WALK_PARTS, format!("{who} walks and defines [[part]] bones, but none has a walk role"))
+        .at(src, span)
+        .hint(
+            "name walking limbs from spine, head, thigh_l/r, shin_l/r, foot_l/r, arm_l/r, fore_l/r (with `parent`), or \
+         allow `W0211`",
+        )
+}

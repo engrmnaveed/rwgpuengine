@@ -341,6 +341,9 @@ impl System for Repairs {
         for hit in hits {
             if hit.entity == car || hit.other == Some(car) {
                 let other_id = if hit.entity == car { hit.other } else { Some(hit.entity) };
+                if other_id == Some(courier) {
+                    continue;
+                }
                 if let Some(oid) = other_id
                     && is_pedestrian(world, oid)
                 {

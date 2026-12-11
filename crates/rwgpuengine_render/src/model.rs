@@ -58,7 +58,7 @@ pub struct Model {
 pub struct Pose(pub Vec<(String, f64)>);
 
 impl Pose {
-    /// `name=degrees` pairs joined by commas: `leg_l=30,arm_r=-20`.
+    /// `name=degrees` pairs joined by commas: `thigh_l=30,arm_r=-20`.
     pub fn parse(text: &str) -> Result<Pose, String> {
         let mut out = Vec::new();
         for item in text.split(',').map(str::trim).filter(|i| !i.is_empty()) {

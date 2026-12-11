@@ -20,7 +20,7 @@ use rwgpuengine_data::{Axis, ShapeDef};
 use crate::model::Pose;
 
 /// Maximum bones per skinned skeleton (root `"body"` plus up to 15 parts).
-pub const MAX_BONES: usize = 16;
+pub const MAX_BONES: usize = rwgpuengine_core::limits::SKELETON_BONES.value as usize;
 
 /// How near a joint a vertex must be, in metres, to blend with the adjacent bone.
 pub const BLEND_METRES: f32 = 0.12;
@@ -498,5 +498,18 @@ mod tests {
         let qb = b[foot_l].point(p);
         // Foot swings significantly forward vs back between quarter and three-quarter stride.
         assert!((qa[0] - qb[0]).abs() > 0.25, "expected foot swing, got {qa:?} vs {qb:?}");
+    }
+
+    #[test]
+    fn walk_parts_schema_matches_bone_roles() {
+        assert_eq!(rwgpuengine_data::schema::WALK_PARTS.len(), 12);
+        for name in rwgpuengine_data::schema::WALK_PARTS {
+            assert!(
+                !matches!(BoneRole::of(name), BoneRole::Body | BoneRole::Other),
+                "schema::WALK_PARTS entry `{name}` has no walk role"
+            );
+        }
+        assert_eq!(BoneRole::of("body"), BoneRole::Body);
+        assert_eq!(BoneRole::of("leg_l"), BoneRole::Other);
     }
 }

@@ -409,7 +409,7 @@ pub fn shot(p: &Parsed, games: &GameFactory) -> Outcome {
             Err(why) => {
                 return Outcome::usage(
                     Diagnostic::new(&codes::BAD_ARGUMENT, format!("--pose {text}: {why}"))
-                        .hint("write each part as `name=degrees`, joined by commas: --pose leg_l=30,leg_r=-30"),
+                        .hint("write each part as `name=degrees`, joined by commas: --pose thigh_l=30,thigh_r=-30"),
                 );
             }
         };

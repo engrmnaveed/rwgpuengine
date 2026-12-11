@@ -369,6 +369,17 @@ pub(crate) fn traffic(
     if let Some(name) = &person_prefab {
         let pspan = t.value_span("person_prefab", tspan);
         if let Some(def) = loader.prefab_def(name, src, pspan, out, At::District) {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(shapes) = &def.shapes
+                && !def.allow.iter().any(|a| a.eq_ignore_ascii_case(codes::NO_WALK_PARTS.code))
+                && super::check::shape::lacks_walk_roles(shapes)
+            {
+                out.at(At::District).push(super::check::shape::no_walk_parts_diag(
+                    &format!("[traffic] person_prefab `{name}`"),
+                    src,
+                    pspan,
+                ));
+            }
             if !extra_templates.iter().any(|e| e.prefab.as_deref() == Some(name.as_str())) {
                 extra_templates.push(def);
             }
