@@ -75,10 +75,10 @@ impl Script {
                 }
                 InputKind::Tap(x, y) if i.frame == frame => out.taps.push((x, y)),
                 InputKind::HoldTap(x, y, n) if frame >= i.frame && frame < i.frame + n => {
-                    if frame == i.frame {
-                        out.taps.push((x, y));
-                    }
                     out.held_taps.push((x, y));
+                }
+                InputKind::HoldTap(x, y, n) if frame == i.frame + n => {
+                    out.taps.push((x, y));
                 }
                 _ => {}
             }

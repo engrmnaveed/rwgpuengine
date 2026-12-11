@@ -935,8 +935,9 @@ and `[sim] tick_rate = 60`.
     swing back behind the actor once `moving` is true.
   - Put HUD panels on `screen_pos` entities with `label = {{ text = "Coins: {{coins}}  {{clock}}" }}`, check tap buttons
     via `input.taps.iter().any(|t| t.hit == Some(btn))`, and check held touch pedals/buttons via
-    `input.held_taps.iter().any(|t| t.hit == Some(btn))` (played in scripts with `[[input]] tap = [x, y], for = N`; the
-    players' `.pad` buttons also send held `input.down` actions by touch alone).
+    `input.held_taps.iter().any(|t| t.hit == Some(btn))` (played in scripts with `[[input]] tap = [x, y], for = N`,
+    which holds for `N` frames and taps on release at `frame + N`, matching the players; the players' `.pad` buttons
+    also send held `input.down` actions by touch alone).
 - **Sounds, music and playtests:**
   - Cars with `drive` automatically emit a speed-pitched `"engine"` sound; collisions emit `"hit"`. Game code
     adds chimes/events with `world.play_sound("deliver", 0.85, 1.25, Some(courier))` and background music with

@@ -1642,7 +1642,8 @@ pub static INPUT: Spec = Spec {
             "tap",
             Ty::Vec2,
             None,
-            "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch across frames.",
+            "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch \
+             across `for` frames (`held_taps`) and fire the tap on release (at `frame + for`), matching the players.",
         ),
         opt(
             "camera",

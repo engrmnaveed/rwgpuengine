@@ -36,13 +36,15 @@ fn script_press_and_hold() {
     let f6 = s.at(6);
     assert!(!f6.pressed.contains(Action::Left) && f6.down.contains(Action::Left) && f6.taps == vec![(1.0, 2.0)]);
     assert!(s.at(8).down.is_empty());
-    // Held tap fires edge `taps` on start frame 10 and `held_taps` across frames 10..14.
+    // Held tap sends `held_taps` across frames 10..14 and fires `taps` on release (frame 14), matching players.
     let f10 = s.at(10);
-    assert_eq!(f10.taps, vec![(56.0, 307.0)]);
-    assert_eq!(f10.held_taps, vec![(56.0, 307.0)]);
-    let f11 = s.at(11);
-    assert!(f11.taps.is_empty() && f11.held_taps == vec![(56.0, 307.0)]);
-    assert!(s.at(14).held_taps.is_empty());
+    assert!(f10.taps.is_empty() && f10.held_taps == vec![(56.0, 307.0)]);
+    let f13 = s.at(13);
+    assert!(f13.taps.is_empty() && f13.held_taps == vec![(56.0, 307.0)]);
+    let f14 = s.at(14);
+    assert!(f14.held_taps.is_empty() && f14.taps == vec![(56.0, 307.0)]);
+    let f15 = s.at(15);
+    assert!(f15.taps.is_empty() && f15.held_taps.is_empty());
 }
 
 #[test]
