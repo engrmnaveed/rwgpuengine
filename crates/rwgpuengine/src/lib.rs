@@ -150,6 +150,36 @@ pub mod testing {
             self
         }
 
+        /// Load a project's `rwgpu.toml`, `scenes/*.toml`, and `prefabs/*.toml`
+        /// from `project` (`env!("CARGO_MANIFEST_DIR")` in a game's own tests),
+        /// preserving its `[sim] seed`, `[display]`, and `main_scene` without
+        /// reading `tests/`.
+        #[cfg(not(target_arch = "wasm32"))]
+        pub fn from_project(project: &str) -> TestWorld {
+            let root = std::path::Path::new(project);
+            let mut vfs = Vfs::new();
+            let rwgpu = root.join("rwgpu.toml");
+            let text = std::fs::read_to_string(&rwgpu).unwrap_or_else(|e| panic!("{}: {e}", rwgpu.display()));
+            vfs.insert("rwgpu.toml", text);
+            for sub in ["scenes", "prefabs"] {
+                let dir = root.join(sub);
+                if let Ok(rd) = std::fs::read_dir(&dir) {
+                    let mut paths: Vec<_> = rd
+                        .filter_map(Result::ok)
+                        .map(|f| f.path())
+                        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+                        .collect();
+                    paths.sort();
+                    for path in paths {
+                        let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or_default();
+                        let body = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                        vfs.insert(format!("{sub}/{name}.toml"), body);
+                    }
+                }
+            }
+            TestWorld { vfs }
+        }
+
         /// Load it with the game's code, as the game's command would.
         ///
         /// # Panics

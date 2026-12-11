@@ -805,7 +805,9 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - **Unit tests** build a small world from text and call one system (`testing::call`; a system that reads
   input: `testing::call_with(&system, &mut s.world, &testing::tap_on(id))`, or `tap_ground(cell)`; a seed:
   `[scene] seed = N` in the test's scene; an open world's bodies or `[look]`:
-  `TestWorld::new(scene).template("open-world")`). Step a full session with `testing::press(&mut s, &[Action::Confirm])`,
+  `TestWorld::new(scene).template("open-world")`, or `TestWorld::from_project(env!("CARGO_MANIFEST_DIR"))` to load
+  the project's own `rwgpu.toml` (`[sim] seed`, `[display]`), scenes and prefabs). Step a full session with
+  `testing::press(&mut s, &[Action::Confirm])`,
   `testing::hold(&mut s, &[Action::Up], 60)` (which sets `pressed` on its first step, matching playtest holds),
   or `LiveInput` directly. To generate a playtest from a key-driven test or autopilot without writing `[[input]]`
   tables by hand, drive the session through `testing::Recorder` (`rec.press`, `rec.hold`, `rec.step_down`,
