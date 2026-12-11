@@ -1,0 +1,35 @@
+# The soft light over the door a job names: a pool of warm light on the
+# pavement and a lantern that hangs over it. Stands free (`at`) and blocks
+# nothing: game code moves it from door to door.
+footprint = [2, 2]
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "cylinder"
+at = [0.2, 0.2, 0.0]
+size = [1.6, 1.6, 0.03]
+color = "#ffd27a"
+glow = 4
+
+[[shape]]
+kind = "cylinder"
+at = [0.97, 0.97, 0.03]
+size = [0.06, 0.06, 2.2]
+color = "#ffe2a0"
+glow = 3
+
+[[shape]]
+kind = "sphere"
+at = [0.8, 0.8, 2.25]
+size = [0.4, 0.4, 0.4]
+color = "#fff0c0"
+glow = 12
+
+[[shape]]
+kind = "cone"
+at = [0.8, 0.8, 2.7]
+size = [0.4, 0.4, 0.3]
+angle = 180
+axis = "x"
+color = "#ffd27a"
+glow = 8

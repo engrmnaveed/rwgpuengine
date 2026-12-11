@@ -1,0 +1,25 @@
+# The depot's job board by the gate: a lit notice board on two posts.
+footprint = [2, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.2, 0.42, 0]
+size = [0.12, 0.12, 1.9]
+color = "#2f3a3d"
+texture = "metal"
+
+[[shape]]
+kind = "box"
+at = [1.68, 0.42, 0]
+size = [0.12, 0.12, 1.9]
+color = "#2f3a3d"
+texture = "metal"
+
+[[shape]]
+kind = "box"
+at = [0.1, 0.36, 1.0]
+size = [1.8, 0.06, 1.0]
+color = "#e8e0c8"
+glow = 3

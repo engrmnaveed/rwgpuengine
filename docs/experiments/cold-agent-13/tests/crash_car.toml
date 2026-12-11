@@ -1,0 +1,69 @@
+[test]
+doc = "Rule 5: the van pulls straight out of the yard into the side of a car on Harbour Walk: the repair costs coins (more at speed) and both cars stand for a moment."
+scene = "scenes/quarter.toml"
+frames = 330
+
+[[input]]
+frame = 0
+hold = "left"
+for = 30
+
+[[input]]
+frame = 30
+hold = "up"
+for = 30
+
+[[input]]
+frame = 62
+press = "confirm"
+
+[[input]]
+frame = 117
+hold = "up"
+for = 150
+
+[[expect]]
+frame = 230
+event = "hit"
+entity = "car"
+at_most = 0
+
+# The van hits the car at 9.1 m/s: 2 + 1.1 x 9.1 = 12 coins for the repair.
+[[expect]]
+frame = 231
+event = "hit"
+entity = "car"
+
+[[expect]]
+frame = 231
+event = "custom"
+entity = "car"
+signal = "crash"
+
+[[expect]]
+frame = 231
+entity = "shift"
+props = { crashes = 1, repairs = 12, coins = 28 }
+
+[[expect]]
+frame = 231
+sound = "hit"
+
+# Both cars stand for a moment.
+[[expect]]
+frame = 260
+entity = "car"
+speed_max = 0.0
+
+# (The car it hit is a traffic car handed to the physics; `check` knows no name
+# for it, so the game keeps its speed in a prop.)
+[[expect]]
+frame = 260
+entity = "shift"
+props_at_most = { other_speed = 0.0 }
+props_at_least = { crash_with = 0 }
+
+[[expect]]
+frame = 232
+entity = "hint"
+text = "                Crash! Repairs cost 12 coins"

@@ -1,0 +1,95 @@
+[test]
+doc = "Controls by touch alone: the arrows on the screen turn and walk the courier, the van button gets him in, the up arrow drives, the map button lifts the camera, the van button gets him out."
+scene = "scenes/quarter.toml"
+frames = 480
+
+# Hold the left arrow: turn to face the van.
+[[input]]
+frame = 0
+tap = [21, 301]
+for = 30
+
+# Hold the up arrow: walk up to it.
+[[input]]
+frame = 31
+tap = [55, 267]
+for = 30
+
+# Tap the van button: in.
+[[input]]
+frame = 64
+tap = [613, 333]
+
+# Hold the up arrow: the van rolls out of the yard; let go, and it brakes to a stand.
+[[input]]
+frame = 70
+tap = [55, 267]
+for = 50
+
+# Hold the map button: the view from above.
+[[input]]
+frame = 200
+tap = [617, 285]
+for = 150
+
+# Tap the van button: out.
+[[input]]
+frame = 400
+tap = [613, 333]
+
+# The left arrow, held, turned him a quarter turn (30 steps of 3 degrees).
+[[expect]]
+frame = 31
+entity = "shift"
+props = { aim = 0.0, driving = false }
+
+# The up arrow walked him east.
+[[expect]]
+frame = 61
+entity = "courier"
+at = [226.23777918022563, 419.5]
+
+# The van button: in.
+[[expect]]
+frame = 65
+event = "custom"
+entity = "courier"
+signal = "gets_in"
+
+[[expect]]
+frame = 65
+entity = "shift"
+props = { driving = true }
+
+# The up arrow drives; let go, the engine brakes the van to a stand.
+[[expect]]
+frame = 120
+entity = "car"
+speed_min = 4.4
+
+[[expect]]
+frame = 200
+entity = "car"
+speed_max = 0.0
+
+# The map button held: the camera over Harbour Walk, looking east along it.
+[[shot]]
+frame = 349
+reference = "tests/refs/touch_map.png"
+
+[[expect]]
+frame = 349
+camera_center = [229.5, 429.6]
+camera_turn = 225
+
+# The van button: out, on the driver's side.
+[[expect]]
+frame = 401
+event = "custom"
+entity = "courier"
+signal = "gets_out"
+
+[[expect]]
+frame = 401
+entity = "courier"
+enabled = true

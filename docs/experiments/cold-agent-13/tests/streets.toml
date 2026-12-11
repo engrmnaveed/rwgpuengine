@@ -1,0 +1,67 @@
+[test]
+doc = "Rules 4 and 6, the look: the courier crosses Harbour Walk to the quay and watches the row houses across the street from 18:00 to 22:00, while 120 cars and 300 people use the quarter; the sun sets at 20:00, the lamps and windows light; the HUD's clock runs an hour a minute."
+scene = "scenes/quarter.toml"
+frames = 14400
+
+[[input]]
+frame = 0
+hold = "up"
+for = 540
+
+[[input]]
+frame = 540
+hold = "right"
+for = 50
+
+# The HUD: coins and the hour at top left, an hour a real minute.
+[[expect]]
+frame = 1
+entity = "hud"
+text = "Coins: 40  18:00"
+
+[[expect]]
+frame = 12600
+entity = "hud"
+text = "Coins: 40  21:30"
+
+# The job at top right, right-aligned: where, how far in blocks, what it pays.
+[[expect]]
+frame = 2
+entity = "job"
+text = "      Collect a parcel at No. 92, Tidewater Road\n                           1 block north, 1 east\n                                         pays 26"
+
+# Late: the pay falls to the job's floor, never below.
+[[expect]]
+frame = 14400
+entity = "shift"
+props = { pay = 9, job_floor = 9 }
+
+# Dusk music until 20:00, then the night's.
+[[expect]]
+frame = 7100
+music = "dusk"
+
+[[expect]]
+frame = 7300
+music = "night_harbour"
+
+# The streets live: cars keep their lanes and their lights, people cross.
+[[expect]]
+entity = "shift"
+props = { out_of_lane = 0, red_light_entries = 0, overlapping = 0 }
+props_at_least = { cars_crossed = 2000, people_crossed = 1000 }
+
+# The row houses across Harbour Walk at 19:00 (the sun low), at 20:10 (the
+# sun down, the lamps coming on) and at 22:00 (night: lamps, lit windows, the
+# lantern on the van's roof in the depot's yard).
+[[shot]]
+frame = 3600
+reference = "tests/refs/streets_1900.png"
+
+[[shot]]
+frame = 7800
+reference = "tests/refs/streets_2010.png"
+
+[[shot]]
+frame = 14400
+reference = "tests/refs/streets_2200.png"

@@ -1,0 +1,32 @@
+[test]
+doc = "Rule 1: the courier walks into the lamp post at the yard's gate and is stopped by it."
+scene = "scenes/quarter.toml"
+frames = 480
+
+[[input]]
+frame = 0
+hold = "left"
+for = 19
+
+[[input]]
+frame = 19
+hold = "up"
+for = 460
+
+[[expect]]
+frame = 371
+event = "hit"
+entity = "courier"
+at_most = 1
+
+[[expect]]
+frame = 372
+event = "hit"
+entity = "courier"
+at_least = 2
+
+# Stopped against the post (a lamp of the district, every 25.6 m along the pavement).
+[[expect]]
+frame = 380
+entity = "courier"
+speed_max = 0.2

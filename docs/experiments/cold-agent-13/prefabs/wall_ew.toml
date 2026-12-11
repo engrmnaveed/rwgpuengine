@@ -1,0 +1,33 @@
+# The old town wall along the north edge of the quarter: brick, 3.4 m high,
+# in bays between stone pilasters, under a stone coping. Solid: it is the
+# edge of the quarter.
+footprint = [562, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.15, 0.05, 0]
+size = [55.9, 0.9, 3.4]
+color = "#8a5a46"
+texture = "brick"
+repeat = 10
+step = [56.2, 0, 0]
+
+[[shape]]
+kind = "box"
+at = [0.15, 0.02, 3.4]
+size = [55.9, 0.96, 0.25]
+color = "#b8b0a0"
+texture = "concrete"
+repeat = 10
+step = [56.2, 0, 0]
+
+[[shape]]
+kind = "box"
+at = [56.0, 0, 0]
+size = [0.4, 1, 3.9]
+color = "#b8b0a0"
+texture = "concrete"
+repeat = 9
+step = [56.2, 0, 0]

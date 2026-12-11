@@ -1,0 +1,10 @@
+# The yard's concrete floor: flat, drawn over the empty lots, blocks nothing.
+footprint = [19, 9]
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0, 0, 0]
+size = [19, 9, 0.02]
+color = "#a8a49a"
+texture = "concrete"

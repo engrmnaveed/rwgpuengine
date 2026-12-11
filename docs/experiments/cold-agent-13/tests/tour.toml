@@ -1,0 +1,1668 @@
+[test]
+doc = "The district nobody drew by hand: the van drives from the depot to the heart of the quarter and parks by the offices on Market Street; Cancel (or the map button) lifts the camera over the blocks the plan's zones made, at 19:30 and at 22:00. Recorded by src/autopilot.rs."
+scene = "scenes/quarter.toml"
+frames = 14400
+
+[[input]]
+frame = 0
+hold = "left"
+for = 33
+
+[[input]]
+frame = 18
+hold = "up"
+for = 42
+
+[[input]]
+frame = 60
+press = "confirm"
+
+[[input]]
+frame = 61
+hold = "up"
+for = 75
+
+[[input]]
+frame = 148
+hold = "up"
+for = 3
+
+[[input]]
+frame = 170
+hold = "up"
+for = 3
+
+[[input]]
+frame = 173
+hold = "down"
+for = 6
+
+[[input]]
+frame = 173
+hold = "left"
+for = 144
+
+[[input]]
+frame = 191
+hold = "up"
+for = 3
+
+[[input]]
+frame = 197
+hold = "up"
+for = 3
+
+[[input]]
+frame = 203
+hold = "up"
+for = 3
+
+[[input]]
+frame = 212
+hold = "up"
+for = 3
+
+[[input]]
+frame = 215
+hold = "down"
+for = 6
+
+[[input]]
+frame = 251
+hold = "up"
+for = 123
+
+[[input]]
+frame = 376
+hold = "up"
+for = 3
+
+[[input]]
+frame = 381
+hold = "up"
+for = 3
+
+[[input]]
+frame = 386
+hold = "up"
+for = 3
+
+[[input]]
+frame = 391
+hold = "up"
+for = 3
+
+[[input]]
+frame = 396
+hold = "up"
+for = 3
+
+[[input]]
+frame = 401
+hold = "up"
+for = 3
+
+[[input]]
+frame = 406
+hold = "up"
+for = 3
+
+[[input]]
+frame = 411
+hold = "up"
+for = 3
+
+[[input]]
+frame = 416
+hold = "up"
+for = 3
+
+[[input]]
+frame = 421
+hold = "up"
+for = 3
+
+[[input]]
+frame = 426
+hold = "up"
+for = 3
+
+[[input]]
+frame = 431
+hold = "up"
+for = 3
+
+[[input]]
+frame = 436
+hold = "up"
+for = 3
+
+[[input]]
+frame = 441
+hold = "up"
+for = 3
+
+[[input]]
+frame = 446
+hold = "up"
+for = 3
+
+[[input]]
+frame = 451
+hold = "up"
+for = 3
+
+[[input]]
+frame = 456
+hold = "up"
+for = 3
+
+[[input]]
+frame = 461
+hold = "up"
+for = 3
+
+[[input]]
+frame = 466
+hold = "up"
+for = 3
+
+[[input]]
+frame = 471
+hold = "up"
+for = 3
+
+[[input]]
+frame = 476
+hold = "up"
+for = 3
+
+[[input]]
+frame = 481
+hold = "up"
+for = 3
+
+[[input]]
+frame = 486
+hold = "up"
+for = 3
+
+[[input]]
+frame = 491
+hold = "up"
+for = 3
+
+[[input]]
+frame = 496
+hold = "up"
+for = 3
+
+[[input]]
+frame = 501
+hold = "up"
+for = 3
+
+[[input]]
+frame = 506
+hold = "up"
+for = 3
+
+[[input]]
+frame = 514
+hold = "up"
+for = 3
+
+[[input]]
+frame = 528
+hold = "up"
+for = 3
+
+[[input]]
+frame = 539
+hold = "left"
+for = 3
+
+[[input]]
+frame = 542
+hold = "up"
+for = 3
+
+[[input]]
+frame = 542
+hold = "right"
+for = 3
+
+[[input]]
+frame = 545
+hold = "left"
+for = 3
+
+[[input]]
+frame = 548
+hold = "right"
+for = 3
+
+[[input]]
+frame = 555
+hold = "left"
+for = 3
+
+[[input]]
+frame = 558
+hold = "up"
+for = 3
+
+[[input]]
+frame = 558
+hold = "right"
+for = 3
+
+[[input]]
+frame = 561
+hold = "left"
+for = 3
+
+[[input]]
+frame = 564
+hold = "right"
+for = 3
+
+[[input]]
+frame = 570
+hold = "left"
+for = 3
+
+[[input]]
+frame = 575
+hold = "up"
+for = 3
+
+[[input]]
+frame = 583
+hold = "right"
+for = 3
+
+[[input]]
+frame = 590
+hold = "down"
+for = 3
+
+[[input]]
+frame = 590
+hold = "left"
+for = 93
+
+[[input]]
+frame = 611
+hold = "up"
+for = 3
+
+[[input]]
+frame = 617
+hold = "up"
+for = 12
+
+[[input]]
+frame = 635
+hold = "up"
+for = 3
+
+[[input]]
+frame = 662
+hold = "up"
+for = 96
+
+[[input]]
+frame = 760
+hold = "up"
+for = 3
+
+[[input]]
+frame = 765
+hold = "up"
+for = 3
+
+[[input]]
+frame = 770
+hold = "up"
+for = 3
+
+[[input]]
+frame = 775
+hold = "up"
+for = 3
+
+[[input]]
+frame = 780
+hold = "up"
+for = 3
+
+[[input]]
+frame = 785
+hold = "up"
+for = 3
+
+[[input]]
+frame = 790
+hold = "up"
+for = 3
+
+[[input]]
+frame = 795
+hold = "up"
+for = 3
+
+[[input]]
+frame = 800
+hold = "up"
+for = 3
+
+[[input]]
+frame = 805
+hold = "up"
+for = 3
+
+[[input]]
+frame = 810
+hold = "up"
+for = 3
+
+[[input]]
+frame = 815
+hold = "up"
+for = 3
+
+[[input]]
+frame = 820
+hold = "up"
+for = 3
+
+[[input]]
+frame = 825
+hold = "up"
+for = 3
+
+[[input]]
+frame = 830
+hold = "up"
+for = 3
+
+[[input]]
+frame = 835
+hold = "up"
+for = 3
+
+[[input]]
+frame = 840
+hold = "up"
+for = 3
+
+[[input]]
+frame = 845
+hold = "up"
+for = 3
+
+[[input]]
+frame = 850
+hold = "up"
+for = 3
+
+[[input]]
+frame = 855
+hold = "up"
+for = 3
+
+[[input]]
+frame = 860
+hold = "up"
+for = 3
+
+[[input]]
+frame = 865
+hold = "up"
+for = 3
+
+[[input]]
+frame = 870
+hold = "up"
+for = 3
+
+[[input]]
+frame = 875
+hold = "up"
+for = 3
+
+[[input]]
+frame = 880
+hold = "up"
+for = 3
+
+[[input]]
+frame = 885
+hold = "up"
+for = 3
+
+[[input]]
+frame = 890
+hold = "up"
+for = 3
+
+[[input]]
+frame = 895
+hold = "up"
+for = 3
+
+[[input]]
+frame = 900
+hold = "up"
+for = 3
+
+[[input]]
+frame = 903
+hold = "left"
+for = 3
+
+[[input]]
+frame = 906
+hold = "up"
+for = 3
+
+[[input]]
+frame = 906
+hold = "right"
+for = 3
+
+[[input]]
+frame = 909
+hold = "left"
+for = 3
+
+[[input]]
+frame = 912
+hold = "up"
+for = 6
+
+[[input]]
+frame = 912
+hold = "right"
+for = 3
+
+[[input]]
+frame = 915
+hold = "left"
+for = 3
+
+[[input]]
+frame = 918
+hold = "right"
+for = 3
+
+[[input]]
+frame = 921
+hold = "up"
+for = 6
+
+[[input]]
+frame = 929
+hold = "up"
+for = 3
+
+[[input]]
+frame = 932
+hold = "left"
+for = 3
+
+[[input]]
+frame = 935
+hold = "up"
+for = 3
+
+[[input]]
+frame = 935
+hold = "right"
+for = 3
+
+[[input]]
+frame = 938
+hold = "left"
+for = 3
+
+[[input]]
+frame = 941
+hold = "up"
+for = 6
+
+[[input]]
+frame = 941
+hold = "right"
+for = 3
+
+[[input]]
+frame = 944
+hold = "left"
+for = 3
+
+[[input]]
+frame = 947
+hold = "right"
+for = 3
+
+[[input]]
+frame = 950
+hold = "up"
+for = 6
+
+[[input]]
+frame = 958
+hold = "up"
+for = 3
+
+[[input]]
+frame = 961
+hold = "left"
+for = 3
+
+[[input]]
+frame = 964
+hold = "up"
+for = 3
+
+[[input]]
+frame = 964
+hold = "right"
+for = 3
+
+[[input]]
+frame = 967
+hold = "left"
+for = 3
+
+[[input]]
+frame = 970
+hold = "up"
+for = 3
+
+[[input]]
+frame = 970
+hold = "right"
+for = 3
+
+[[input]]
+frame = 973
+hold = "left"
+for = 3
+
+[[input]]
+frame = 976
+hold = "up"
+for = 3
+
+[[input]]
+frame = 976
+hold = "right"
+for = 3
+
+[[input]]
+frame = 979
+hold = "left"
+for = 3
+
+[[input]]
+frame = 982
+hold = "right"
+for = 3
+
+[[input]]
+frame = 986
+hold = "up"
+for = 3
+
+[[input]]
+frame = 997
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1000
+hold = "left"
+for = 3
+
+[[input]]
+frame = 1003
+hold = "right"
+for = 3
+
+[[input]]
+frame = 1008
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1019
+hold = "left"
+for = 3
+
+[[input]]
+frame = 1022
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1022
+hold = "right"
+for = 3
+
+[[input]]
+frame = 1025
+hold = "left"
+for = 3
+
+[[input]]
+frame = 1028
+hold = "right"
+for = 3
+
+[[input]]
+frame = 1034
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1043
+hold = "left"
+for = 3
+
+[[input]]
+frame = 1048
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1064
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1082
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1090
+hold = "right"
+for = 3
+
+[[input]]
+frame = 1103
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1125
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1137
+hold = "up"
+for = 15
+
+[[input]]
+frame = 1156
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1162
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1169
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1174
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1180
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1185
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1191
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1200
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1219
+hold = "up"
+for = 9
+
+[[input]]
+frame = 1229
+hold = "up"
+for = 6
+
+[[input]]
+frame = 1236
+hold = "up"
+for = 6
+
+[[input]]
+frame = 1243
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1247
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1251
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1255
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1286
+hold = "up"
+for = 111
+
+[[input]]
+frame = 1399
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1404
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1409
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1414
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1419
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1424
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1429
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1434
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1439
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1444
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1449
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1454
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1459
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1464
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1469
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1474
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1479
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1484
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1489
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1494
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1499
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1504
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1509
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1514
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1519
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1524
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1529
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1534
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1539
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1544
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1549
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1554
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1559
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1564
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1569
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1574
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1579
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1584
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1589
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1594
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1599
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1604
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1609
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1614
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1619
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1624
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1629
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1634
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1639
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1644
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1649
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1654
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1659
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1664
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1669
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1674
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1679
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1684
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1689
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1694
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1699
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1704
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1709
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1714
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1719
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1724
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1729
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1734
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1739
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1744
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1749
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1754
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1759
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1764
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1769
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1774
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1779
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1784
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1789
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1794
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1799
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1804
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1809
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1814
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1819
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1824
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1829
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1834
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1839
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1844
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1849
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1854
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1859
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1864
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1869
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1874
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1877
+hold = "right"
+for = 3
+
+[[input]]
+frame = 1880
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1880
+hold = "left"
+for = 3
+
+[[input]]
+frame = 1884
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1889
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1894
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1899
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1904
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1909
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1914
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1919
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1924
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1929
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1934
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1939
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1944
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1949
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1954
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1959
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1964
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1969
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1974
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1979
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1984
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1989
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1994
+hold = "up"
+for = 3
+
+[[input]]
+frame = 1999
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2004
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2009
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2014
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2019
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2024
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2029
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2034
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2039
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2046
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2054
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2062
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2069
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2077
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2085
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2093
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2101
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2109
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2116
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2124
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2132
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2139
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2146
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2154
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2161
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2168
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2175
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2181
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2188
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2195
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2201
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2201
+hold = "right"
+for = 3
+
+[[input]]
+frame = 2207
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2213
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2218
+hold = "left"
+for = 3
+
+[[input]]
+frame = 2221
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2225
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2231
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2237
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2242
+hold = "right"
+for = 3
+
+[[input]]
+frame = 2245
+hold = "up"
+for = 6
+
+[[input]]
+frame = 2254
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2259
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2263
+hold = "left"
+for = 3
+
+[[input]]
+frame = 2274
+hold = "up"
+for = 3
+
+[[input]]
+frame = 2279
+hold = "right"
+for = 3
+
+[[input]]
+frame = 2298
+hold = "up"
+for = 3
+
+[[input]]
+frame = 5100
+hold = "cancel"
+for = 300
+
+[[input]]
+frame = 14100
+hold = "cancel"
+for = 300
+
+# Parked by the offices at 2338, still at the wheel.
+[[expect]]
+frame = 2338
+entity = "shift"
+props = { driving = true }
+
+[[expect]]
+frame = 2338
+entity = "car"
+speed_max = 0.05
+
+# From above, over Market Street (its middle at x 272.4), easing toward it.
+[[expect]]
+frame = 5400
+camera_center = [272.400, 241.659]
+camera_tol = 0.5
+
+[[shot]]
+frame = 5400
+reference = "tests/refs/tour_1930.png"
+
+[[shot]]
+frame = 14400
+reference = "tests/refs/tour_2200.png"

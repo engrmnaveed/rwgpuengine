@@ -1,0 +1,32 @@
+# The quay's edge along Harbour Walk, the south edge of the quarter: a stone
+# kerb with iron bollards. Solid: nobody drives into the harbour.
+footprint = [562, 1]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.15, 0.05, 0]
+size = [55.9, 0.9, 0.45]
+color = "#9a968c"
+texture = "concrete"
+repeat = 10
+step = [56.2, 0, 0]
+
+[[shape]]
+kind = "box"
+at = [56.0, 0, 0]
+size = [0.4, 1, 0.6]
+color = "#7a766c"
+texture = "concrete"
+repeat = 9
+step = [56.2, 0, 0]
+
+[[shape]]
+kind = "cylinder"
+at = [7.7, 0.3, 0.45]
+size = [0.4, 0.4, 0.5]
+color = "#23282b"
+texture = "metal"
+repeat = 35
+step = [16, 0, 0]

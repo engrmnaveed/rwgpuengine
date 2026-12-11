@@ -1,0 +1,238 @@
+# A person of the quarter, 1.75 m tall, facing +x at heading 0, skinned: the
+# twelve parts the engine's walk pose swings, each hanging from its parent.
+# Used for the street's pedestrians ([traffic] person_prefab). Each copy is
+# painted from the next palette: shirt, trousers, skin, hair.
+footprint = [1, 1]
+allow = ["W0301", "W0303"]
+palettes = [
+  ["#d19a2e", "#2b3445", "#d9a47e", "#3b2a1e"],
+  ["#3a7bd5", "#3a3a3a", "#8d5a3b", "#151515"],
+  ["#c23b3b", "#6b5a45", "#f0c8a0", "#c8a050"],
+  ["#3f8f5a", "#22283a", "#b98560", "#5a3a22"],
+  ["#7a4f9a", "#30302e", "#e8c09a", "#6a4a2a"],
+  ["#d0d0c8", "#4a3a2a", "#a87050", "#202020"],
+]
+
+[[part]]
+name = "spine"
+pivot = [0.5, 0.5, 0.95]
+
+[[part]]
+name = "head"
+parent = "spine"
+pivot = [0.5, 0.5, 1.45]
+
+[[part]]
+name = "arm_l"
+parent = "spine"
+pivot = [0.5, 0.755, 1.375]
+
+[[part]]
+name = "fore_l"
+parent = "arm_l"
+pivot = [0.5, 0.755, 1.12]
+
+[[part]]
+name = "arm_r"
+parent = "spine"
+pivot = [0.5, 0.245, 1.375]
+
+[[part]]
+name = "fore_r"
+parent = "arm_r"
+pivot = [0.5, 0.245, 1.12]
+
+[[part]]
+name = "thigh_l"
+pivot = [0.5, 0.6, 0.92]
+
+[[part]]
+name = "shin_l"
+parent = "thigh_l"
+pivot = [0.5, 0.6, 0.5]
+
+[[part]]
+name = "foot_l"
+parent = "shin_l"
+pivot = [0.5, 0.6, 0.08]
+
+[[part]]
+name = "thigh_r"
+pivot = [0.5, 0.4, 0.92]
+
+[[part]]
+name = "shin_r"
+parent = "thigh_r"
+pivot = [0.5, 0.4, 0.5]
+
+[[part]]
+name = "foot_r"
+parent = "shin_r"
+pivot = [0.5, 0.4, 0.08]
+
+# Hips (the body itself).
+[[shape]]
+kind = "cylinder"
+at = [0.41, 0.32, 0.86]
+size = [0.18, 0.36, 0.18]
+paint = 1
+
+# Torso and shoulders.
+[[shape]]
+kind = "cylinder"
+at = [0.385, 0.305, 1.0]
+size = [0.23, 0.39, 0.42]
+paint = 0
+part = "spine"
+
+[[shape]]
+kind = "sphere"
+at = [0.385, 0.265, 1.29]
+size = [0.23, 0.47, 0.2]
+paint = 0
+part = "spine"
+
+# Neck, head, hair, eyes, nose.
+[[shape]]
+kind = "cylinder"
+at = [0.45, 0.45, 1.45]
+size = [0.1, 0.1, 0.1]
+paint = 2
+part = "head"
+
+[[shape]]
+kind = "sphere"
+at = [0.4, 0.41, 1.51]
+size = [0.21, 0.18, 0.235]
+paint = 2
+part = "head"
+
+[[shape]]
+kind = "sphere"
+at = [0.385, 0.403, 1.61]
+size = [0.2, 0.194, 0.145]
+paint = 3
+part = "head"
+
+[[shape]]
+kind = "sphere"
+at = [0.588, 0.525, 1.635]
+size = [0.02, 0.022, 0.022]
+color = "#1c1a18"
+part = "head"
+
+[[shape]]
+kind = "sphere"
+at = [0.588, 0.453, 1.635]
+size = [0.02, 0.022, 0.022]
+color = "#1c1a18"
+part = "head"
+
+[[shape]]
+kind = "box"
+at = [0.598, 0.488, 1.595]
+size = [0.025, 0.024, 0.04]
+paint = 2
+part = "head"
+
+# Left leg: thigh, shin, shoe.
+[[shape]]
+kind = "cylinder"
+at = [0.415, 0.52, 0.48]
+size = [0.17, 0.16, 0.46]
+paint = 1
+part = "thigh_l"
+
+[[shape]]
+kind = "cylinder"
+at = [0.435, 0.54, 0.06]
+size = [0.13, 0.125, 0.44]
+paint = 1
+part = "shin_l"
+
+[[shape]]
+kind = "box"
+at = [0.41, 0.535, 0.0]
+size = [0.27, 0.115, 0.085]
+color = "#3a2a20"
+part = "foot_l"
+
+# Right leg.
+[[shape]]
+kind = "cylinder"
+at = [0.415, 0.32, 0.48]
+size = [0.17, 0.16, 0.46]
+paint = 1
+part = "thigh_r"
+
+[[shape]]
+kind = "cylinder"
+at = [0.435, 0.34, 0.06]
+size = [0.13, 0.125, 0.44]
+paint = 1
+part = "shin_r"
+
+[[shape]]
+kind = "box"
+at = [0.41, 0.335, 0.0]
+size = [0.27, 0.115, 0.085]
+color = "#3a2a20"
+part = "foot_r"
+
+# Left arm: shoulder, upper arm, forearm, hand.
+[[shape]]
+kind = "sphere"
+at = [0.445, 0.7, 1.32]
+size = [0.11, 0.11, 0.11]
+paint = 0
+part = "arm_l"
+
+[[shape]]
+kind = "cylinder"
+at = [0.45, 0.705, 1.12]
+size = [0.1, 0.1, 0.26]
+paint = 0
+part = "arm_l"
+
+[[shape]]
+kind = "cylinder"
+at = [0.458, 0.713, 0.85]
+size = [0.084, 0.084, 0.28]
+paint = 2
+part = "fore_l"
+
+[[shape]]
+kind = "sphere"
+at = [0.455, 0.728, 0.755]
+size = [0.09, 0.055, 0.11]
+paint = 2
+part = "fore_l"
+
+# Right arm.
+[[shape]]
+kind = "sphere"
+at = [0.445, 0.19, 1.32]
+size = [0.11, 0.11, 0.11]
+paint = 0
+part = "arm_r"
+
+[[shape]]
+kind = "cylinder"
+at = [0.45, 0.195, 1.12]
+size = [0.1, 0.1, 0.26]
+paint = 0
+part = "arm_r"
+
+[[shape]]
+kind = "cylinder"
+at = [0.458, 0.203, 0.85]
+size = [0.084, 0.084, 0.28]
+paint = 2
+part = "fore_r"
+
+[[shape]]
+kind = "sphere"
+at = [0.455, 0.218, 0.755]
+size = [0.09, 0.055, 0.11]
+paint = 2
+part = "fore_r"

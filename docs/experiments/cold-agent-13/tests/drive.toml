@@ -1,0 +1,125 @@
+[test]
+doc = "Rule 2: beside the van, Confirm gets the courier in; the van speeds up, steers east onto Harbour Walk, brakes; Confirm while it rolls is refused, and at a stand gets him out by the door nearer the job's light."
+scene = "scenes/quarter.toml"
+frames = 720
+
+[[input]]
+frame = 0
+hold = "left"
+for = 30
+
+[[input]]
+frame = 30
+hold = "up"
+for = 30
+
+[[input]]
+frame = 62
+press = "confirm"
+
+[[input]]
+frame = 70
+hold = "up"
+for = 200
+
+[[input]]
+frame = 150
+hold = "right"
+for = 40
+
+[[input]]
+frame = 270
+hold = "down"
+for = 30
+
+[[input]]
+frame = 285
+press = "confirm"
+
+[[input]]
+frame = 400
+press = "confirm"
+
+# Beside the van, Confirm gets him in: the courier is in the van (not drawn).
+[[expect]]
+frame = 63
+event = "custom"
+entity = "courier"
+signal = "gets_in"
+
+[[expect]]
+frame = 63
+entity = "courier"
+enabled = false
+
+[[expect]]
+frame = 63
+entity = "shift"
+props = { driving = true }
+
+[[expect]]
+frame = 63
+sound = "door"
+
+[[expect]]
+frame = 63
+entity = "btn_van"
+text = "OUT"
+
+# It speeds up out of the yard, steers west along Harbour Walk.
+[[expect]]
+frame = 150
+entity = "car"
+speed_min = 6.5
+heading = 90
+
+[[expect]]
+frame = 270
+entity = "car"
+speed_min = 12.5
+speed_max = 13.5
+
+# The engine's note rises with speed; the camera is behind the van (225 - 173.2).
+[[expect]]
+frame = 230
+sound = "engine"
+entity = "car"
+pitch_min = 1.5
+
+[[expect]]
+frame = 230
+camera_turn = 51.8
+
+# Confirm while it still rolls is refused, and says why.
+[[expect]]
+frame = 286
+entity = "hint"
+text = "                  Stop the van to get out"
+
+[[expect]]
+frame = 286
+entity = "shift"
+props = { driving = true }
+
+# Down brakes it to a stand; then Confirm gets him out by the door nearer the
+# job's light (north of the van: the first door is north-east of here).
+[[expect]]
+frame = 400
+entity = "car"
+speed_max = 0.0
+
+[[expect]]
+frame = 401
+event = "custom"
+entity = "courier"
+signal = "gets_out"
+
+[[expect]]
+frame = 401
+entity = "courier"
+enabled = true
+at = [205.1247903365155, 428.70402276356407]
+
+[[expect]]
+entity = "shift"
+props = { driving = false, crashes = 0, repairs = 0, coins = 40 }

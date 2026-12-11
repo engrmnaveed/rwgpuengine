@@ -1,0 +1,86 @@
+[test]
+doc = "Rule 1: the courier turns on the spot, walks at walking pace and is stopped by the depot's wall; the camera sits behind the shoulder."
+scene = "scenes/quarter.toml"
+frames = 420
+
+[[input]]
+frame = 0
+hold = "left"
+for = 60
+
+[[input]]
+frame = 60
+hold = "up"
+for = 180
+
+[[input]]
+frame = 240
+hold = "right"
+for = 30
+
+[[input]]
+frame = 270
+hold = "up"
+for = 150
+
+# Turned on the spot: 60 steps of 3 degrees, from south to north; not moved.
+[[expect]]
+frame = 60
+entity = "courier"
+at = [225.5, 419.5]
+
+[[expect]]
+frame = 60
+entity = "shift"
+props = { aim = 270.0 }
+
+# Walking north at walking pace, the camera behind (turn = 225 - 270).
+[[expect]]
+frame = 120
+entity = "courier"
+speed_min = 1.55
+speed_max = 1.65
+heading = -90
+
+[[expect]]
+frame = 120
+camera_turn = 315
+
+# The depot's wall stops him (his radius, 0.35 m, from its face at y 416.5).
+[[expect]]
+frame = 161
+event = "hit"
+entity = "courier"
+other = "depot"
+at_most = 0
+
+[[expect]]
+frame = 162
+event = "hit"
+entity = "courier"
+other = "depot"
+
+[[expect]]
+frame = 240
+entity = "courier"
+at = [225.5, 416.85]
+speed_max = 0.01
+
+# Turned east, he walks along the wall into the van, which stops him too.
+[[expect]]
+frame = 300
+entity = "courier"
+heading = 0
+speed_min = 1.55
+
+[[expect]]
+frame = 377
+event = "hit"
+entity = "courier"
+other = "car"
+
+# A van of 1200 kg hardly notices a courier of 75 kg: half a millimetre.
+[[expect]]
+frame = 377
+entity = "car"
+at = [229.50041993087802, 419.20020143654125]
