@@ -1443,8 +1443,11 @@ fn gpu(args: &[String]) -> Result {
     let players = root().join("players");
     let b = load_budgets()?;
     let pixels = b.engine("players.pixels_apart").to_string();
-    // The check holds a real GPU's frame to the least limit a template gives.
+    // The check holds a real GPU's frame times to the least limit a template gives
+    // (scaled by RWGPU_TIME_BUDGET_SCALE), retrying up to three times when over.
     let frame_us = b.tightest("players.gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
+    let river_town_frame_us = b.tightest("players.river_town_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
+    let look_frame_us = b.tightest("players.look_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
     // The open world's tolerance (ADR 0037), from its own rows.
     let look_limits = format!(
         "{},{},{}",
@@ -1457,6 +1460,10 @@ fn gpu(args: &[String]) -> Result {
         pixels.as_str(),
         "--frame-budget-us",
         frame_us.as_str(),
+        "--river-town-frame-budget-us",
+        river_town_frame_us.as_str(),
+        "--look-frame-budget-us",
+        look_frame_us.as_str(),
         "--look-limits",
         look_limits.as_str(),
     ];
@@ -1583,18 +1590,22 @@ fn gpu(args: &[String]) -> Result {
     let mut cmd = limits.to_vec();
     cmd.extend_from_slice(&pass);
     let checked = run_in(&root(), &exe.to_string_lossy(), &cmd);
-    // What the check measured: `key value` lines.
+    // What the check measured: `key value [value2 ...]` lines.
     let text = std::fs::read_to_string(&results).unwrap_or_default();
-    let measured = |key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.trim().parse::<i64>().ok());
+    let measured = |key: &str| parse_result_attempts(&text, key).and_then(|v| v.first().copied());
     if let Some(px) = measured("pixels_apart") {
         m.add("players.pixels_apart", px);
     }
     // Only a real GPU is held to the frame times; a software adapter's are printed.
     let real_gpu = measured("real_gpu") == Some(1);
     for row in ["gpu_frame_us", "river_town_gpu_frame_us", "look_gpu_frame_us"] {
-        if let Some(us) = measured(row) {
+        if let Some(attempts) = parse_result_attempts(&text, row) {
             let name = format!("players.{row}");
-            if real_gpu { m.add(&name, us) } else { m.add_printed(&name, us) }
+            if real_gpu {
+                m.add_attempts(&name, attempts);
+            } else {
+                m.add_printed(&name, attempts.into_iter().min().unwrap_or(0));
+            }
         }
     }
     // The open world's tolerance and its GPU memory (ADR 0037).
@@ -1959,9 +1970,32 @@ fn finish_within(mut cmd: Command, seconds: u64) -> Result<std::process::Output>
     })
 }
 
+/// Parse one `key v1 [v2 ...]` line from `gpu_check`'s `results.txt`.
+fn parse_result_attempts(text: &str, key: &str) -> Option<Vec<i64>> {
+    text.lines().find_map(|l| {
+        let rest = l.strip_prefix(key)?;
+        if !rest.starts_with(char::is_whitespace) {
+            return None;
+        }
+        let nums: Vec<i64> = rest.split_whitespace().filter_map(|w| w.parse::<i64>().ok()).collect();
+        (!nums.is_empty()).then_some(nums)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_result_attempts_reads_single_and_multi_attempt_lines() {
+        let text = "gpu_frame_us 1041\nriver_town_gpu_frame_us 16400 321\nlook_gpu_frame_us 21291 13800\n\
+                    look_gpu_memory_bytes 177526052\nreal_gpu 1\n";
+        assert_eq!(parse_result_attempts(text, "gpu_frame_us"), Some(vec![1041]));
+        assert_eq!(parse_result_attempts(text, "river_town_gpu_frame_us"), Some(vec![16400, 321]));
+        assert_eq!(parse_result_attempts(text, "look_gpu_frame_us"), Some(vec![21291, 13800]));
+        assert_eq!(parse_result_attempts(text, "look_gpu"), None, "must not match a prefix of another key");
+        assert_eq!(parse_result_attempts(text, "real_gpu"), Some(vec![1]));
+    }
 
     #[test]
     fn inject_pages_link_adds_relative_anchor_and_rejects_absolute() {
