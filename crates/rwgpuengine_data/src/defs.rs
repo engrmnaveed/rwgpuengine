@@ -120,6 +120,10 @@ pub struct LookDef {
     pub hour: f32,
     /// Minutes of the day a second of steps takes.
     pub minutes_per_second: f32,
+    /// Hour of sunrise (default 6.0).
+    pub sunrise: f32,
+    /// Hour of sunset (default 18.0).
+    pub sunset: f32,
     /// Half-size corner shadow (ambient occlusion).
     pub ao: bool,
     /// Procedural cloud cover (0 = off, 0..=1).
@@ -140,9 +144,15 @@ pub struct LookDef {
 
 impl std::fmt::Debug for LookDef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // Print part-2 and part-3 fields only when non-default so earlier corpus pins hold unchanged.
+        // Print part-2, part-3 and sun-schedule fields only when non-default so earlier corpus pins hold unchanged.
         let mut d = f.debug_struct("LookDef");
         d.field("hour", &self.hour).field("minutes_per_second", &self.minutes_per_second);
+        if (self.sunrise - 6.0).abs() >= 1e-6 {
+            d.field("sunrise", &self.sunrise);
+        }
+        if (self.sunset - 18.0).abs() >= 1e-6 {
+            d.field("sunset", &self.sunset);
+        }
         if self.ao {
             d.field("ao", &self.ao);
         }
@@ -225,8 +235,17 @@ pub struct RoadDef {
     pub pavement: f64,
 }
 
-/// A district plan (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`; ADR 0039).
+/// A named lot reserved for the game's own entities (`[[lot]]`).
 #[derive(Clone, Debug, PartialEq)]
+pub struct LotDef {
+    pub name: String,
+    pub block: [u32; 2],
+    pub index: u32,
+    pub empty: bool,
+}
+
+/// A district plan (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`, `[[lot]]`; ADR 0039).
+#[derive(Clone, PartialEq)]
 pub struct DistrictDef {
     pub name: String,
     pub seed: u64,
@@ -240,7 +259,30 @@ pub struct DistrictDef {
     pub zones: Vec<ZoneDef>,
     pub points: Vec<PointDef>,
     pub roads: Vec<RoadDef>,
+    pub lots: Vec<LotDef>,
     pub span: Span,
+}
+
+impl std::fmt::Debug for DistrictDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Print `lots` only when non-empty so earlier corpus pins hold unchanged.
+        let mut d = f.debug_struct("DistrictDef");
+        d.field("name", &self.name)
+            .field("seed", &self.seed)
+            .field("blocks", &self.blocks)
+            .field("block", &self.block)
+            .field("street", &self.street)
+            .field("pavement", &self.pavement)
+            .field("repeat", &self.repeat)
+            .field("streets", &self.streets)
+            .field("zones", &self.zones)
+            .field("points", &self.points)
+            .field("roads", &self.roads);
+        if !self.lots.is_empty() {
+            d.field("lots", &self.lots);
+        }
+        d.field("span", &self.span).finish()
+    }
 }
 
 impl DistrictDef {
@@ -313,7 +355,18 @@ impl DistrictDef {
                 h.u64(i as u64);
             }
         }
+        if !self.lots.is_empty() {
+            h.u64(self.lots.len() as u64);
+            for l in &self.lots {
+                h.str(&l.name).u32(l.block[0]).u32(l.block[1]).u32(l.index).bool(l.empty);
+            }
+        }
         h.finish()
+    }
+
+    /// Name of a reserved empty lot at `(block, index)`, if any.
+    pub fn empty_lot_name(&self, block: [u32; 2], index: u32) -> Option<&str> {
+        self.lots.iter().find(|l| l.empty && l.block == block && l.index == index).map(|l| l.name.as_str())
     }
 }
 
@@ -1699,6 +1752,8 @@ pub(crate) fn decode_look(t: &Table, span: Span) -> LookDef {
     LookDef {
         hour: f.num("hour") as f32,
         minutes_per_second: f.num("minutes_per_second") as f32,
+        sunrise: f.num("sunrise") as f32,
+        sunset: f.num("sunset") as f32,
         ao: f.bool("ao"),
         clouds: f.num("clouds") as f32,
         bloom: f.num("bloom") as f32,

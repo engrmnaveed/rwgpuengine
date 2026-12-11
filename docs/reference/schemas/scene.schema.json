@@ -99,6 +99,18 @@
           "maximum": 1440.0,
           "description": "Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. Default: 0."
         },
+        "sunrise": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 24.0,
+          "description": "Hour of sunrise (0 to 24, earlier than `sunset`). Default: 6. Default: 6."
+        },
+        "sunset": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 24.0,
+          "description": "Hour of sunset (0 to 24, later than `sunrise`). Default: 18. Default: 18."
+        },
         "ao": {
           "type": "boolean",
           "description": "Half-size corner shadow (12-sample ambient occlusion and bilateral blur at half resolution, quantized to 8 bits). Default: false. Default: false."
@@ -301,6 +313,43 @@
       },
       "maxItems": 256,
       "description": "Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`."
+    },
+    "lot": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "Reserve a named lot of a `[district]` block for the game's own prefabs or yard (e.g. a depot). When `empty = true`, no procedural building or collider is placed on that lot; every other lot in the block keeps its own layout and seed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_/-]+$",
+            "description": "Unique name for this reserved lot (e.g. `depot`)."
+          },
+          "block": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Block [bx, by] containing the lot (0-based)."
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Lot index within the block (`rwgpu inspect --district` lists lot indices)."
+          },
+          "empty": {
+            "type": "boolean",
+            "description": "Leave the lot empty (no procedural building or collider). Default: true. Default: true."
+          }
+        },
+        "required": ["name", "block", "index"],
+        "additionalProperties": false
+      },
+      "maxItems": 256,
+      "description": "Named lots of a `[district]` reserved for the game's own prefabs or yard (left empty when `empty = true`)."
     },
     "traffic": {
       "type": "object",

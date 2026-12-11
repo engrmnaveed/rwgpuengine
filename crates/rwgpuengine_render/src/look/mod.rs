@@ -174,7 +174,7 @@ impl Frame {
     ) -> Frame {
         Frame {
             look,
-            env: Env::at(look.hour),
+            env: Env::at_schedule(look.hour, look.sunrise, look.sunset),
             faces: Vec::new(),
             corners: Vec::new(),
             polygons: Vec::new(),

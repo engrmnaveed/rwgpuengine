@@ -315,6 +315,12 @@ pub static SCENE_FILE: Spec = Spec {
             "Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`.",
         ),
         opt(
+            "lot",
+            Ty::TablesUpTo(&LOT, &limits::DISTRICT_TABLES),
+            None,
+            "Named lots of a `[district]` reserved for the game's own prefabs or yard (left empty when `empty = true`).",
+        ),
+        opt(
             "traffic",
             Ty::Table(&TRAFFIC),
             None,
@@ -920,6 +926,18 @@ pub static LOOK: Spec = Spec {
              hour a second.",
         ),
         opt(
+            "sunrise",
+            Ty::Num { min: 0.0, max: 24.0 },
+            Some("6"),
+            "Hour of sunrise (0 to 24, earlier than `sunset`). Default: 6.",
+        ),
+        opt(
+            "sunset",
+            Ty::Num { min: 0.0, max: 24.0 },
+            Some("18"),
+            "Hour of sunset (0 to 24, later than `sunrise`). Default: 18.",
+        ),
+        opt(
             "ao",
             Ty::Bool,
             Some("false"),
@@ -1063,6 +1081,31 @@ pub static ROAD: Spec = Spec {
             Ty::Num { min: 0.0, max: 20.0 },
             None,
             "Pavement width along each side in metres. Default: `[district] pavement`.",
+        ),
+    ],
+};
+
+pub static LOT: Spec = Spec {
+    id: "lot",
+    title: "[[lot]]",
+    doc: cli_text(
+        "Reserve a named lot of a `[district]` block for the game's own prefabs or yard (e.g. a depot). When \
+          `empty = true`, no procedural building or collider is placed on that lot; every other lot in the block \
+          keeps its own layout and seed.",
+    ),
+    fields: &[
+        req("name", Ty::Name, "Unique name for this reserved lot (e.g. `depot`)."),
+        req("block", Ty::Cell, "Block [bx, by] containing the lot (0-based)."),
+        req(
+            "index",
+            Ty::Int { min: 0, max: 1000 },
+            "Lot index within the block (`rwgpu inspect --district` lists lot indices).",
+        ),
+        opt(
+            "empty",
+            Ty::Bool,
+            Some("true"),
+            "Leave the lot empty (no procedural building or collider). Default: true.",
         ),
     ],
 };

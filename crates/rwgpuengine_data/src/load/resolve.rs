@@ -235,6 +235,22 @@ impl Signals {
 pub(crate) fn scene<'p>(loader: &mut SceneLoader, parsed: &'p Parsed, out: &mut Diags) -> Resolved<'p> {
     let (src, root) = (&parsed.src, &parsed.root);
     let ground = ground::ground(root, src, &mut out.at(At::Ground));
+    if let Some(lt) = root.table("look") {
+        let lf = Fields::new(lt, &schema::LOOK);
+        let sr = lf.num("sunrise");
+        let ss = lf.num("sunset");
+        if sr >= ss {
+            let lspan = root.value_span("look", Span::default());
+            out.at(At::File).push(
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!("[look] `sunrise` ({sr}) must be earlier than `sunset` ({ss})"),
+                )
+                .at(src, lt.value_span("sunrise", lspan))
+                .hint("set `sunrise` below `sunset` (default: 6 and 18)"),
+            );
+        }
+    }
     #[cfg(feature = "district")]
     let district = {
         let empty = Table::default();

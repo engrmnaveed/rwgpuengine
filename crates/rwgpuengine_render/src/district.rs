@@ -277,6 +277,21 @@ impl<'a> Builder<'a> {
         to_world: &dyn Fn([f64; 3]) -> [f64; 3],
         rank: u8,
     ) {
+        self.box_xf_inset(at, size, tilt_x, 0.0, mat, to_world, rank);
+    }
+
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn box_xf_inset(
+        &mut self,
+        at: [f64; 3],
+        size: [f64; 3],
+        tilt_x: f64,
+        front_inset: f64,
+        mat: Mat,
+        to_world: &dyn Fn([f64; 3]) -> [f64; 3],
+        rank: u8,
+    ) {
         let [ax, ay, az] = at;
         let [sx, sy, sz] = size;
         let (sn, cs) = if tilt_x != 0.0 { sin_cos_deg64(tilt_x) } else { (0.0, 1.0) };
@@ -291,7 +306,22 @@ impl<'a> Builder<'a> {
         }
         const QUADS: [[usize; 4]; 6] =
             [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]];
-        for q in QUADS {
+        for (qi, q) in QUADS.iter().enumerate() {
+            if qi == 3 && front_inset > 0.0 && sx > 2.0 * front_inset + 1e-4 {
+                let x0 = ax + front_inset;
+                let x1 = ax + sx - front_inset;
+                self.poly(
+                    &[
+                        to_world([x0, ay, az]),
+                        to_world([x1, ay, az]),
+                        to_world([x1, ay, az + sz]),
+                        to_world([x0, ay, az + sz]),
+                    ],
+                    mat,
+                    rank,
+                );
+                continue;
+            }
             self.poly(&[c[q[0]], c[q[1]], c[q[2]], c[q[3]]], mat, rank);
         }
     }
@@ -381,6 +411,7 @@ impl<'a> Builder<'a> {
         let [sx, sy, sz] = s.size;
         match &s.kind {
             SolidKind::Box { tilt_x } => self.box_xf(s.at, s.size, *tilt_x, s.mat, to_world, rank),
+            SolidKind::CoreBox => self.box_xf_inset(s.at, s.size, 0.0, 0.20, s.mat, to_world, rank),
             SolidKind::Roof { ridge_y } => {
                 let p = |x, y, z| to_world([ax + x * sx, ay + y * sy, az + z * sz]);
                 let (b0, b1, b2, b3) = (p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(1.0, 1.0, 0.0), p(0.0, 1.0, 0.0));
@@ -583,6 +614,9 @@ pub fn build_block_chunk(
     // Buildings: each lot gets its own owner group (starting at 2).
     let lots = lots_of_block(def, bx, by, bent_roads);
     for lot in &lots {
+        if lot.empty {
+            continue;
+        }
         b.group = (2 + lot.index as usize).min(u16::MAX as usize) as u16;
         let solids = building_solids(lot, band);
         for s in &solids {

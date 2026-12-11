@@ -101,6 +101,10 @@ pub struct Instance {
 pub struct Look {
     /// The hour of the day, 0 to 24.
     pub hour: f32,
+    /// Hour of sunrise (default 6.0).
+    pub sunrise: f32,
+    /// Hour of sunset (default 18.0).
+    pub sunset: f32,
     /// Metres a cell: textures repeat and lamps reach in metres.
     pub cell: f32,
     /// Half-size corner shadow (ambient occlusion).
@@ -432,6 +436,8 @@ fn build_inner(
         chunks,
         look: view.look.map(|l| Look {
             hour: l.hour_at(world.frame),
+            sunrise: l.sunrise,
+            sunset: l.sunset,
             cell: l.cell,
             ao: l.ao,
             clouds: l.clouds,

@@ -41,6 +41,8 @@ pub struct LookClock {
     pub hour: f32,
     /// Minutes of the day a step takes (`minutes_per_second / tick_rate`).
     pub minutes_per_step: f64,
+    pub sunrise: f32,
+    pub sunset: f32,
     pub cell: f32,
     pub ao: bool,
     pub clouds: f32,
@@ -80,6 +82,8 @@ impl View {
             look: scene.look.map(|l| LookClock {
                 hour: l.hour,
                 minutes_per_step: f64::from(l.minutes_per_second) / f64::from(project.sim.tick_rate.max(1)),
+                sunrise: l.sunrise,
+                sunset: l.sunset,
                 cell: scene.cell as f32,
                 ao: l.ao,
                 clouds: l.clouds,

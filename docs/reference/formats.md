@@ -76,6 +76,7 @@ A level: ground, entities and the connections between their signals.
 | `zone` | [[zone]] | — | Which blocks carry which kind of building (`rowhouses`, `shops`, `offices`, `park`), in a scene with `[district]`. A later zone wins where two overlap. |
 | `point` | [[point]] | — | Named ground points in metres (`at = [x, y]`) that `[[road]]` lines pass through, in a scene with `[district]`. |
 | `road` | [[road]] | — | Roads as lines between named `[[point]]`s so a street can bend, in a scene with `[district]`. |
+| `lot` | [[lot]] | — | Named lots of a `[district]` reserved for the game's own prefabs or yard (left empty when `empty = true`). |
 | `traffic` | table: traffic | — | Moving cars and pedestrians on the `[district]` road network (ADR 0040): lanes, crossing signals, and physics handover near bodies. Only in an `open-world` project with `[district]`. |
 | `ground` | table: scene.ground | — | A rectangle of floor cells; also the bounds movers stay inside. |
 | `terrain` | [[terrain]] | — | Kinds of ground used by `[ground] map`, one `[[terrain]]` table each (grass, water, ...). |
@@ -102,6 +103,8 @@ How an open world's scene is lit: textures made by rule, the sun and its shadows
 |---|---|---|---|
 | `hour` | number 0–24 | `13` | The hour the scene starts at: 13 is early afternoon, 22 night. |
 | `minutes_per_second` | number 0–1440 | `0` | Minutes of the day that pass in one second of steps (`[sim] tick_rate`): 0 keeps the hour, 60 makes an hour a second. |
+| `sunrise` | number 0–24 | `6` | Hour of sunrise (0 to 24, earlier than `sunset`). Default: 6. |
+| `sunset` | number 0–24 | `18` | Hour of sunset (0 to 24, later than `sunrise`). Default: 18. |
 | `ao` | bool | `false` | Half-size corner shadow (12-sample ambient occlusion and bilateral blur at half resolution, quantized to 8 bits). Default: false. |
 | `clouds` | number 0–1 | `0` | Procedural cloud layer at 1,500 m (0 turns clouds off; 0.55 is a broken-cloud sky). Default: 0. |
 | `bloom` | number 0–2 | `0` | Glow around bright lights above exposed luminance 1.0 (five halvings and back; 0 turns bloom off; 0.28 is the open-world study's strength). Default: 0. |
@@ -722,7 +725,9 @@ browsers through the web players' built-in Web Audio synthesizer.
 
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
 "open-world"` under `[project]`; a cell is a metre and its scenes have a `[look]`: `hour` (13 is early
-afternoon, 22 night), `minutes_per_second` (how fast the day runs; 60 makes an hour a second), and optional
+afternoon, 22 night), `minutes_per_second` (how fast the day runs; 60 makes an hour a second), optional
+`sunrise` (default 6) and `sunset` (default 18; e.g. `sunset = 20` keeps late sun at 18:00 and turns lamps on
+around 20:00), and optional
 switches `ao = true` (half-size corner shadow), `clouds = 0.55` (0..1 procedural cloud deck in sky and
 upward reflections), `bloom = 0.28` (0..2 glow halo around bright lights and windows), `curve = "aces"` (or
 `"reinhard"`), `wet = 1` (0..1 wet streets with procedural puddles and night lamp puddle gleam), `reflect = true`
@@ -738,8 +743,11 @@ frame's hour.
 **Districts (an open world).** A scene in an `open-world` project can describe a district of city blocks with
 `[district]` (`blocks = [cols, rows]`, `block = [w, h]`, `street`, `pavement`, `seed`, optional `repeat` for
 repeating a multi-block tile across a larger city), `[[zone]]` (`rowhouses`, `shops`, `offices`, `park` over
-block ranges `from..to`), `[[point]]` (named coordinates in metres) and `[[road]]` (a bent road connecting two
-or more named points; unknown points are `E0213`). The simulation builds the entire district's building
+block ranges `from..to`), `[[point]]` (named coordinates in metres), `[[road]]` (a bent road connecting two
+or more named points; unknown points are `E0213`), and `[[lot]]` (`name`, `block = [bx, by]`, `index`,
+`empty = true`: reserves a named lot empty for the game's own prefabs or yard with no procedural building or
+collider while every other lot keeps its layout and seed; game code reads it via `district.empty_lot(name)`
+and `rwgpu inspect --district` lists empty lots). The simulation builds the entire district's building
 colliders, kerb posts and road lanes at load time so physics and playtests work in any corner with no camera
 there. Rendering streams block and road chunks by distance in three bands from `template.toml` (`bands = [90,
 260, 900]` m: near with recessed windows, mansards, dormers, bays, shutters, arches, corner turrets and street

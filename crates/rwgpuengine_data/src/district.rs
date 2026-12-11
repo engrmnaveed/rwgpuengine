@@ -169,6 +169,8 @@ pub struct Lot {
     pub facing: u8,
     pub floors: u8,
     pub seed: u32,
+    /// True when reserved empty by a `[[lot]]` table for game-owned prefabs.
+    pub empty: bool,
 }
 
 impl Lot {
@@ -269,9 +271,10 @@ pub fn lots_of_block(def: &DistrictDef, bx: u32, by: u32, bent_roads: &[RoadSegm
             let wide = if gap > 0 && n > bays.0 { n - gap } else { n };
             let fl = (floors.0 + rng.below(floors.1 - floors.0 + 1)) as u8;
             let seed = rng.next_u32();
+            let idx = out.len() as u32;
             let lot = Lot {
                 block: [bx, by],
-                index: out.len() as u32,
+                index: idx,
                 zone,
                 lo: corner,
                 width: f64::from(wide) * BAY,
@@ -279,6 +282,7 @@ pub fn lots_of_block(def: &DistrictDef, bx: u32, by: u32, bent_roads: &[RoadSegm
                 facing,
                 floors: fl,
                 seed,
+                empty: def.empty_lot_name([bx, by], idx).is_some(),
             };
             let (rlo, rhi) = lot.footprint_rect();
             let blocked = bent_roads.iter().any(|seg| seg.hits_rect(rlo, rhi, 0.5));
@@ -436,6 +440,11 @@ impl Mat {
 pub enum SolidKind {
     /// Axis-aligned box in lot-local space (optional pitch `tilt_x` in degrees about x).
     Box { tilt_x: f64 },
+    /// Near-band recessed building core behind `push_near_facade`: same box as
+    /// `Box { tilt_x: 0.0 }` except its `-y` face is inset 0.20 m from the outer
+    /// side walls (`x0` / `x1`, strictly inside the 0.67 m corner piers) so the
+    /// buried front face never touches the `(x0, REC)` / `(x1, REC)` side-wall seams.
+    CoreBox,
     /// Gable roof (`ridge_y`: false = ridge along x, true = ridge along y).
     Roof { ridge_y: bool },
     /// Upright cylinder with `sides` faces.
@@ -478,6 +487,13 @@ pub fn arch_segments() -> [[[f64; 2]; 4]; 6] {
 fn push_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat) {
     if size[0] > 1e-4 && size[1] > 1e-4 && size[2] > 1e-4 {
         out.push(BuildingSolid { kind: SolidKind::Box { tilt_x: 0.0 }, at, size, mat });
+    }
+}
+
+#[inline(never)]
+fn push_core_box(out: &mut Vec<BuildingSolid>, at: [f64; 3], size: [f64; 3], mat: Mat) {
+    if size[0] > 1e-4 && size[1] > 1e-4 && size[2] > 1e-4 {
+        out.push(BuildingSolid { kind: SolidKind::CoreBox, at, size, mat });
     }
 }
 
@@ -681,10 +697,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
             let roof = Mat::of(roof_hex, "tiles", false, 0.0);
             let door = Mat::of(door_hex, "planks", false, 0.0);
 
-            if near {
-                // Core stands `REC` behind front; recessed openings build the front wall.
-                push_box(&mut out, [x0, REC, 0.0], [w, d - REC, h], wall_solid);
-            } else {
+            if !near {
                 push_box(&mut out, [x0, 0.0, 0.0], [w, d, h], wall_tex);
             }
             if near && style == 1 {
@@ -754,6 +767,10 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         },
                         &mut extra,
                     );
+                    // Core stands `REC` behind front; pushed after the facade piers so an
+                    // exposed outer side wall (`-x`/`+x`) wins any depth tie along the
+                    // `(x0, REC)` / `(x1, REC)` seam against the hidden core `-y` face.
+                    push_core_box(&mut out, [x0, REC, 0.0], [w, d - REC, h], wall_solid);
                     // String course and eaves cornice.
                     push_box(&mut out, [x0, -0.06, BAY - 0.16], [w, 0.06, 0.16], trim);
                     push_box(&mut out, [x0, -0.22, h - 0.32], [w, 0.22, 0.32], trim);
@@ -793,9 +810,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
             );
 
             push_box(&mut out, [x0, 0.0, 0.0], [w, d, BAY], front);
-            if near {
-                push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
-            } else {
+            if !near {
                 push_box(&mut out, [x0, 0.0, BAY], [w, d, h - BAY], wall_tex);
             }
             push_box(&mut out, [x0, -0.15, h], [w, d + 0.15, 0.35], cap);
@@ -843,6 +858,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                         },
                         &mut extra,
                     );
+                    push_core_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
                     push_box(&mut out, [x0, -0.30, h - 0.45], [w, 0.30, 0.45], stone);
                     push_box(&mut out, [x0, -0.15, h + 0.35], [w, 0.20, 0.55], stone);
                     let pier = Mat::of("#3a3c3f", "planks", false, 0.0);
@@ -909,12 +925,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
             let low = h - 2.0 * BAY;
 
             push_box(&mut out, [x0, 0.0, 0.0], [w, d, BAY], lobby);
-            if back > 0.0 {
-                push_box(&mut out, [x0, REC, BAY], [w, d - REC, low - BAY], wall_solid);
-                push_box(&mut out, [x0, REC + back, low], [w, d - REC - back, h - low], wall_solid);
-            } else if near {
-                push_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
-            } else {
+            if !near {
                 push_box(&mut out, [x0, 0.0, BAY], [w, d, h - BAY], wall_tex);
             }
             push_box(&mut out, [x0, back - 0.20, h], [w, d - back + 0.20, 0.50], cap);
@@ -975,6 +986,8 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                             },
                             &mut extra,
                         );
+                        push_core_box(&mut out, [x0, REC, BAY], [w, d - REC, low - BAY], wall_solid);
+                        push_core_box(&mut out, [x0, REC + back, low], [w, d - REC - back, h - low], wall_solid);
                         // Terrace slab and rail.
                         push_box(&mut out, [x0, -0.35, low], [w, 0.35, 0.25], cap);
                         push_box(&mut out, [x0, -0.25, low + 1.05], [w, 0.06, 0.06], dark);
@@ -1004,6 +1017,7 @@ pub fn building_solids(lot: &Lot, band: Band) -> Vec<BuildingSolid> {
                             },
                             &mut extra,
                         );
+                        push_core_box(&mut out, [x0, REC, BAY], [w, d - REC, h - BAY], wall_solid);
                     }
                     // Front and back parapets (kept inside `d - 0.22` so never coplanar with lot behind!).
                     push_box(&mut out, [x0, back - 0.20, h + 0.50], [w, 0.20, 0.90], cap);
@@ -1037,6 +1051,9 @@ pub fn corner_turrets(def: &DistrictDef, bx: u32, by: u32, lots: &[Lot]) -> Vec<
         (lo[0] + bw - 2.6, lo[1] + bh - 2.6),
     ] {
         let Some(lot) = lots.iter().find(|l| {
+            if l.empty {
+                return false;
+            }
             let (rlo, rhi) = l.footprint_rect();
             cx >= rlo[0] && cx <= rhi[0] && cy >= rlo[1] && cy <= rhi[1]
         }) else {
@@ -1157,8 +1174,12 @@ mod coplanar {
         let [ax, ay, az] = s.at;
         let [sx, sy, sz] = s.size;
         match &s.kind {
-            SolidKind::Box { tilt_x } => {
-                let (sn, cs) = if *tilt_x != 0.0 { sin_cos_deg64(*tilt_x) } else { (0.0, 1.0) };
+            SolidKind::Box { .. } | SolidKind::CoreBox => {
+                let tilt = match &s.kind {
+                    SolidKind::Box { tilt_x } => *tilt_x,
+                    _ => 0.0,
+                };
+                let (sn, cs) = if tilt != 0.0 { sin_cos_deg64(tilt) } else { (0.0, 1.0) };
                 let my = ay + sy * 0.5;
                 let mz = az + sz * 0.5;
                 let corner = |i: usize| {
@@ -1500,6 +1521,9 @@ mod coplanar {
                 for band in [Band::Near, Band::Full, Band::Bare] {
                     let mut faces = Vec::new();
                     for lot in &lots {
+                        if lot.empty {
+                            continue;
+                        }
                         let solids = building_solids(lot, band);
                         for s in &solids {
                             solid_world_faces(lot.index, s, &|p| lot.world_point(p), &mut faces);
@@ -1667,6 +1691,9 @@ mod coplanar {
                             let lots = lots_of_block(def, bx, by, &bent);
                             let mut out = Vec::new();
                             for lot in &lots {
+                                if lot.empty {
+                                    continue;
+                                }
                                 // Offset district building IDs away from entity IDs.
                                 let id = 0x8000_0000u32 | lot.index;
                                 for s in building_solids(lot, Band::Near) {
@@ -1731,6 +1758,7 @@ mod tests {
                 PointDef { name: "east".into(), at: [520.0, 250.0] },
             ],
             roads: vec![RoadDef { name: "Quay Road".into(), points: vec![0, 1, 2], width: 8.0, pavement: 3.0 }],
+            lots: Vec::new(),
             span: Span::default(),
         }
     }

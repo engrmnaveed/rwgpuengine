@@ -15,7 +15,7 @@ use rwgpuengine_core::text::did_you_mean_in;
 
 use super::order::{At, Diags, Sink};
 use super::scene::SceneLoader;
-use crate::defs::{DistrictDef, EntityDef, PointDef, RoadDef, TrafficDef, ZoneDef, ZoneKind};
+use crate::defs::{DistrictDef, EntityDef, LotDef, PointDef, RoadDef, TrafficDef, ZoneDef, ZoneKind};
 use crate::node::Table;
 use crate::schema::{self, Fields};
 
@@ -24,7 +24,7 @@ use crate::schema::{self, Fields};
 #[inline(never)]
 pub(crate) fn district(root: &Table, src: &SourceFile, default_name: &str, out: &mut Sink) -> Option<Arc<DistrictDef>> {
     let Some(d) = root.table("district") else {
-        for key in ["zone", "point", "road"] {
+        for key in ["zone", "point", "road", "lot"] {
             if let Some(first) = root.array(key).and_then(|a| a.first()) {
                 out.push(
                     Diagnostic::new(
@@ -120,6 +120,8 @@ pub(crate) fn district(root: &Table, src: &SourceFile, default_name: &str, out: 
         }
         None => blocks,
     };
+
+    let basic_ok = ok;
 
     let streets = f.strs("streets");
     if streets.len() as u64 > limits::DISTRICT_TABLES.value {
@@ -268,8 +270,55 @@ pub(crate) fn district(root: &Table, src: &SourceFile, default_name: &str, out: 
         });
     }
 
-    if !ok {
-        return None;
+    let mut lots: Vec<LotDef> = Vec::new();
+    let mut lot_spans: Vec<(Span, Span)> = Vec::new();
+    for node in root.array("lot").unwrap_or(&[]) {
+        let Some(t) = node.as_table() else { continue };
+        let lf = Fields::new(t, &schema::LOT);
+        let name = lf.str("name");
+        let blk = lf.cell("block");
+        let idx = lf.int("index") as u32;
+        let empty = lf.bool("empty");
+        if blk[0] < 0 || blk[1] < 0 || blk[0] as u32 >= blocks[0] || blk[1] as u32 >= blocks[1] {
+            out.push(
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!(
+                        "[[lot]] `{name}` block [{}, {}] is outside [0, 0]..[{}, {}]",
+                        blk[0],
+                        blk[1],
+                        blocks[0] - 1,
+                        blocks[1] - 1
+                    ),
+                )
+                .at(src, t.value_span("block", node.span)),
+            );
+            ok = false;
+            continue;
+        }
+        if lots.iter().any(|l| l.name == name) {
+            out.push(
+                Diagnostic::new(&codes::DUPLICATE_NAME, format!("duplicate [[lot]] name `{name}`"))
+                    .at(src, t.value_span("name", node.span))
+                    .hint("give each [[lot]] a unique name"),
+            );
+            ok = false;
+            continue;
+        }
+        let b = [blk[0] as u32, blk[1] as u32];
+        if lots.iter().any(|l| l.block == b && l.index == idx) {
+            out.push(
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!("[[lot]] `{name}` names block [{}, {}] lot {idx} more than once", b[0], b[1]),
+                )
+                .at(src, t.value_span("index", node.span)),
+            );
+            ok = false;
+            continue;
+        }
+        lots.push(LotDef { name, block: b, index: idx, empty });
+        lot_spans.push((node.span, t.value_span("index", node.span)));
     }
 
     let def = DistrictDef {
@@ -284,8 +333,34 @@ pub(crate) fn district(root: &Table, src: &SourceFile, default_name: &str, out: 
         zones,
         points,
         roads,
+        lots,
         span: dspan,
     };
+
+    if basic_ok && !def.lots.is_empty() {
+        let bent = crate::district::bent_road_segments(&def);
+        for (l, &(_, ispan)) in def.lots.iter().zip(&lot_spans) {
+            let count = crate::district::lots_of_block(&def, l.block[0], l.block[1], &bent).len() as u32;
+            if l.index >= count {
+                out.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!(
+                            "[[lot]] `{}` index {} is out of range for block [{}, {}] (has {count} lots)",
+                            l.name, l.index, l.block[0], l.block[1]
+                        ),
+                    )
+                    .at(src, ispan)
+                    .hint("run `rwgpu inspect --district` to see each block's lot indices"),
+                );
+                ok = false;
+            }
+        }
+    }
+
+    if !ok {
+        return None;
+    }
 
     #[cfg(all(feature = "district", not(target_arch = "wasm32")))]
     for hit in crate::district::check_coplanar_district(&def) {

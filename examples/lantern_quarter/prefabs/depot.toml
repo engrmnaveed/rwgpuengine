@@ -1,0 +1,61 @@
+# The courier depot office on the game-owned "depot" lot: brick and timber kiosk
+# with a pitched slate roof, south-facing doorway, lit window and entrance lantern.
+footprint = [4, 3]
+solid = true
+allow = ["W0301", "W0303"]
+
+# Concrete plinth
+[[shape]]
+kind = "box"
+at = [0.15, 0.15, 0.0]
+size = [3.70, 2.70, 0.24]
+texture = "concrete"
+color = "#7c7870"
+
+# Main brick body
+[[shape]]
+kind = "box"
+at = [0.22, 0.22, 0.25]
+size = [3.56, 2.56, 2.85]
+texture = "brick"
+color = "#9e5e46"
+
+# Pitched slate roof (ridge along x, overhanging slightly within footprint)
+[[shape]]
+kind = "roof"
+at = [0.10, 0.10, 3.12]
+size = [3.80, 2.80, 1.30]
+texture = "tiles"
+color = "#3b434f"
+
+# South-facing timber doorway (facing Harbour Walk, -y side)
+[[shape]]
+kind = "box"
+at = [0.65, 0.14, 0.25]
+size = [1.05, 0.07, 2.15]
+texture = "planks"
+color = "#543822"
+
+# Brass/lantern sconce over doorway
+[[shape]]
+kind = "box"
+at = [1.02, 0.12, 2.52]
+size = [0.32, 0.09, 0.24]
+glow = 12.0
+color = "#ffdf9a"
+
+# Warm lit dispatch window beside doorway (south face)
+[[shape]]
+kind = "box"
+at = [2.10, 0.14, 1.05]
+size = [1.25, 0.07, 1.15]
+glow = 5.0
+color = "#ffd98c"
+
+# Timber fascia sign beam above doorway and window
+[[shape]]
+kind = "box"
+at = [0.40, 0.14, 2.82]
+size = [3.20, 0.07, 0.24]
+texture = "planks"
+color = "#2f3a48"

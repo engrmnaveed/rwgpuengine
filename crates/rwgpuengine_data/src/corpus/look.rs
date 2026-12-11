@@ -68,5 +68,10 @@ pub(super) fn look_cases() -> Vec<Case> {
             "look/part3-wrong",
             open(&format!("{}\n[look]\nhour = 22\nwet = 1.5\nreflect = \"yes\"\nlight = 2\n", base_scene())),
         ),
+        case("look/sun-schedule", open(&format!("{}\n[look]\nhour = 18\nsunrise = 5.5\nsunset = 20\n", base_scene()))),
+        case(
+            "look/sun-schedule-wrong",
+            open(&format!("{}\n[look]\nhour = 18\nsunrise = 20\nsunset = 6\n", base_scene())),
+        ),
     ]
 }

@@ -9,6 +9,8 @@ systems = ["clock", "hud"]
 [look]
 hour = 18.0
 minutes_per_second = 150.0
+sunrise = 6.0
+sunset = 20.0
 ao = true
 clouds = 0.45
 bloom = 0.25
@@ -74,6 +76,12 @@ name = "Quay Road"
 points = ["west_quay", "harbour_bend", "east_quay"]
 width = 8.0
 pavement = 3.0
+
+[[lot]]
+name = "depot"
+block = [2, 0]
+index = 4
+empty = true
 
 [traffic]
 cars = 120
