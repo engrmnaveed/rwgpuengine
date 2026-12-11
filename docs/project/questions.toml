@@ -35,38 +35,6 @@ blocks = "E4"
 record = "handoff/desktop-app/03-feedback-channel.md"
 
 [[question]]
-id = "Q24"
-state = "waiting"
-title = "Publish the project view on the Pages site?"
-context = "Piece D1 built a generated page with the vision, the plan, decisions and the state of GitHub (`cargo xtask site`)."
-recommendation = """
-**Yes**, under `/rwgpuengine/project/` beside the games. D1 is built and its view was served under that
-path from a plain static server. Until the owner says yes it is opened from a local folder.
-"""
-blocks = "the public face of the project"
-
-[[question]]
-id = "Q25"
-state = "waiting"
-title = "A first tagged release on GitHub when E3 is built?"
-context = "The app's update flow needs releases to find. The workspace says 0.1.0 and nothing has been released."
-recommendation = "Yes: `0.2.0`, built by `cargo xtask dist` for three systems, with notes a program can read."
-blocks = "the app's update flow"
-
-[[question]]
-id = "Q19"
-state = "waiting"
-title = "Publish River Town on the Pages site next to Tiny Town?"
-context = "T5 of its [spec](games/river-town.md), left for the end of step 6."
-recommendation = """
-Yes, with the replay fix (E1). The site then shows a second game, with shapes, turned buildings and a
-camera to move. Its exported folder is 951,346 bytes; the Pages workflow would build it through `cargo
-xtask dist` and prove it in a browser under the site's path first, as it does for Tiny Town.
-"""
-blocks = "the public demo of step 6"
-record = "games/river-town.md"
-
-[[question]]
 id = "Q18"
 state = "waiting"
 title = "What River Town's two builders asked for: which is built, and when?"
@@ -136,25 +104,6 @@ so; their pictures are looked at before they are replaced.
 """
 blocks = "nothing"
 record = "games/river-town.md"
-
-[[question]]
-id = "Q36"
-state = "waiting"
-title = "How does a game outside the engine's repository depend on the engine?"
-context = """
-A game with code is a Rust crate that depends on one crate of the engine, `rwgpuengine` (ADR 0034).
-Inside the repository it uses a path; `rwgpu new --code --engine DIR` writes a path too. Outside, the
-choices are: a git dependency on the public repository's default branch (moves under the game at every
-merge), a git dependency on a tag (needs releases, Q25), or crates published on crates.io (needs an
-account of the owner's, and every engine crate published).
-"""
-recommendation = """
-**A git dependency on a release's tag**, written by `rwgpu new --code` from the version it is, once E3
-makes releases (Q25). It needs no account and pins a game to a version, which the studio's update flow
-needs. Publishing on crates.io can come later, when the interface for game code has settled.
-"""
-blocks = "games with code outside the repository"
-record = "decisions/0034-game-code-in-rust.md"
 
 [[question]]
 id = "Q5"
@@ -920,3 +869,56 @@ no less than leaves everywhere, because a shader that discards pixels on every d
 test. A pass of its own for the leaves is the next thing to try, when a game needs them.
 """
 record = "decisions/0042-the-look-part-3-reflections-wet-night-light.md"
+
+[[decision]]
+id = "Q19"
+date = "2026-12-11"
+by = "owner"
+decision = """
+**River Town goes on the Pages site beside Tiny Town and Lantern Quarter** (owner, answering "as recommended"
+to the supervisor's question). The Pages build exports it and proves it in a browser under the site's path
+first, as it does for the other two; its exported folder is 1,382,698 bytes.
+"""
+record = "games/river-town.md"
+
+[[decision]]
+id = "Q24"
+date = "2026-12-11"
+by = "owner"
+decision = """
+**The project view goes on the Pages site**, under `/rwgpuengine/project/` beside the games (owner,
+answering "as recommended"). D1's view, built by `cargo xtask site`, is then read from the site instead of a
+local folder.
+"""
+
+[[decision]]
+id = "Q25"
+date = "2026-12-11"
+by = "owner"
+decision = """
+**A first tagged release, `0.2.0`, when E3 is built** (owner, answering "as recommended"): built by `cargo
+xtask dist` for three systems, with release notes a program can read.
+"""
+
+[[decision]]
+id = "Q36"
+date = "2026-12-11"
+by = "owner"
+decision = """
+**A game outside the engine's repository depends on the engine by a git dependency on a release's tag**
+(owner, answering "as recommended"), written by `rwgpu new --code` from the version it is, once E3 makes
+releases (Q25). It needs no account and pins a game to a version. Publishing on crates.io can come later,
+when the interface for game code has settled.
+"""
+record = "decisions/0034-game-code-in-rust.md"
+
+[[decision]]
+id = "e8-city-builder"
+date = "2026-12-11"
+by = "owner"
+decision = """
+**The city builder is the next template (E8), after Neon's third batch** (owner, choosing it over a
+car-building template, a deeper open world and releases first). Its reach is Cities: Skylines. The
+supervisor writes its study and its reference game's spec; Neon builds it. It starts from what the open
+world built: districts from text, traffic on a road network, streaming and the look.
+"""

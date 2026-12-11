@@ -19,33 +19,6 @@ GitHub App** (it is an action on their account).
 
 **Blocks:** E4. **Pieces that wait for it:** E4 (The intake for reports). **Record:** [handoff/desktop-app/03-feedback-channel.md](handoff/desktop-app/03-feedback-channel.md).
 
-### Q24. Publish the project view on the Pages site?
-
-Piece D1 built a generated page with the vision, the plan, decisions and the state of GitHub (`cargo xtask site`).
-
-_Recommendation:_ **Yes**, under `/rwgpuengine/project/` beside the games. D1 is built and its view was served under that
-path from a plain static server. Until the owner says yes it is opened from a local folder.
-
-**Blocks:** the public face of the project.
-
-### Q25. A first tagged release on GitHub when E3 is built?
-
-The app's update flow needs releases to find. The workspace says 0.1.0 and nothing has been released.
-
-_Recommendation:_ Yes: `0.2.0`, built by `cargo xtask dist` for three systems, with notes a program can read.
-
-**Blocks:** the app's update flow. **Pieces that wait for it:** E3 (Versions and releases).
-
-### Q19. Publish River Town on the Pages site next to Tiny Town?
-
-T5 of its [spec](games/river-town.md), left for the end of step 6.
-
-_Recommendation:_ Yes, with the replay fix (E1). The site then shows a second game, with shapes, turned buildings and a
-camera to move. Its exported folder is 951,346 bytes; the Pages workflow would build it through `cargo
-xtask dist` and prove it in a browser under the site's path first, as it does for Tiny Town.
-
-**Blocks:** the public demo of step 6. **Pieces that wait for it:** E1 (What exists, put in order). **Record:** [games/river-town.md](games/river-town.md).
-
 ### Q18. What River Town's two builders asked for: which is built, and when?
 
 Piece 6.4 and the cold agent of [run 10](experiments/2026-11-30-cold-agent-10.md) hit the same things.
@@ -101,20 +74,6 @@ people in them. The valley's playtests get new numbers on purpose, each looked a
 so; their pictures are looked at before they are replaced.
 
 **Blocks:** nothing. **Record:** [games/river-town.md](games/river-town.md).
-
-### Q36. How does a game outside the engine's repository depend on the engine?
-
-A game with code is a Rust crate that depends on one crate of the engine, `rwgpuengine` (ADR 0034).
-Inside the repository it uses a path; `rwgpu new --code --engine DIR` writes a path too. Outside, the
-choices are: a git dependency on the public repository's default branch (moves under the game at every
-merge), a git dependency on a tag (needs releases, Q25), or crates published on crates.io (needs an
-account of the owner's, and every engine crate published).
-
-_Recommendation:_ **A git dependency on a release's tag**, written by `rwgpu new --code` from the version it is, once E3
-makes releases (Q25). It needs no account and pins a game to a version, which the studio's update flow
-needs. Publishing on crates.io can come later, when the interface for game code has settled.
-
-**Blocks:** games with code outside the repository. **Record:** [decisions/0034-game-code-in-rust.md](decisions/0034-game-code-in-rust.md).
 
 ## Open, decided with later work
 
@@ -238,3 +197,8 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q39 | **Lantern Quarter goes on the Pages site beside Tiny Town once the cold-agent run (E7.9) passes** (owner, answering Lantern Quarter's choice L6 with "Yes, after E7.9"; the others offered were now and not yet). Its exported folder is 1,302,647 bytes (508,981 gzipped) and a frame takes 2.5 to 2.9 ms in Chrome at 1920 x 1080. [record](games/lantern-quarter.md) | 2026-12-10 | owner |
 | Q30-wet | **The wet night's reflections are drawn at full size**, settled by Q30's own rule on the measurements: the wet night takes 3.32 ms at 1920 x 1080 with them, inside the 4 ms of a dry night, so the 5 ms row was not needed; at half size it took 3.34 ms and 4 MB more. Half size stays built, as a fallback. [ADR 0042](decisions/0042-the-look-part-3-reflections-wet-night-light.md) | 2026-12-10 | supervisor |
 | Q33-leaves | **Leaves cut out of cards stay out of the reference game**, by Q33's rule that they come back when they cost less: cards near and crowns far, measured in the study's spikes, cost 0.77 to 0.89 ms more a frame, no less than leaves everywhere, because a shader that discards pixels on every draw loses the early depth test. A pass of its own for the leaves is the next thing to try, when a game needs them. [ADR 0042](decisions/0042-the-look-part-3-reflections-wet-night-light.md) | 2026-12-10 | supervisor |
+| Q19 | **River Town goes on the Pages site beside Tiny Town and Lantern Quarter** (owner, answering "as recommended" to the supervisor's question). The Pages build exports it and proves it in a browser under the site's path first, as it does for the other two; its exported folder is 1,382,698 bytes. [record](games/river-town.md) | 2026-12-11 | owner |
+| Q24 | **The project view goes on the Pages site**, under `/rwgpuengine/project/` beside the games (owner, answering "as recommended"). D1's view, built by `cargo xtask site`, is then read from the site instead of a local folder. | 2026-12-11 | owner |
+| Q25 | **A first tagged release, `0.2.0`, when E3 is built** (owner, answering "as recommended"): built by `cargo xtask dist` for three systems, with release notes a program can read. | 2026-12-11 | owner |
+| Q36 | **A game outside the engine's repository depends on the engine by a git dependency on a release's tag** (owner, answering "as recommended"), written by `rwgpu new --code` from the version it is, once E3 makes releases (Q25). It needs no account and pins a game to a version. Publishing on crates.io can come later, when the interface for game code has settled. [ADR 0034](decisions/0034-game-code-in-rust.md) | 2026-12-11 | owner |
+| e8-city-builder | **The city builder is the next template (E8), after Neon's third batch** (owner, choosing it over a car-building template, a deeper open world and releases first). Its reach is Cities: Skylines. The supervisor writes its study and its reference game's spec; Neon builds it. It starts from what the open world built: districts from text, traffic on a road network, streaming and the look. | 2026-12-11 | owner |
