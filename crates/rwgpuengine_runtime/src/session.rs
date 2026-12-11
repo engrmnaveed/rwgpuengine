@@ -256,12 +256,26 @@ impl Session {
         } else {
             // The world applies the first taps up to its limit and says how
             // many more came (E0305); those are not picked.
-            let seen = self.projected(true);
+            // Check the 2D overlay layer first: HUD controls sit in front of
+            // the world, so held touch pedals and HUD taps avoid rebuilding and
+            // projecting the 3D world on every frame.
+            let overlay = rwgpuengine_render::draw::overlay(&self.world, true);
+            let (w, h) = (self.view.width, self.view.height);
+            let mut seen = None;
             let most = TAPS_PER_STEP.get();
-            let pick_all = |pts: &[(f32, f32)]| -> Vec<Tap> {
+            let mut pick_all = |pts: &[(f32, f32)]| -> Vec<Tap> {
                 pts.iter()
                     .enumerate()
-                    .map(|(i, &(x, y))| if i < most { pick::pick(&seen, x, y) } else { Tap { x, y, ..Tap::default() } })
+                    .map(|(i, &(x, y))| {
+                        if i >= most {
+                            return Tap { x, y, ..Tap::default() };
+                        }
+                        if let Some(tap) = pick::pick_overlay(&overlay, w, h, x, y) {
+                            return tap;
+                        }
+                        let p = seen.get_or_insert_with(|| self.projected(true));
+                        pick::pick(p, x, y)
+                    })
                     .collect()
             };
             (pick_all(&scripted.taps), pick_all(&scripted.held_taps))
