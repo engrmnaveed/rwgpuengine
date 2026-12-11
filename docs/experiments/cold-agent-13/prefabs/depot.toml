@@ -1,0 +1,40 @@
+# The depot's shed at the back of the courier's yard: a long low brick
+# building under a pitched roof, its doors open on the yard, a lamp over the
+# gate. Solid: bodies stop at it.
+footprint = [17, 3]
+solid = true
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0.1, 0.1, 0]
+size = [16.8, 2.8, 3.4]
+color = "#9a5a42"
+texture = "brick"
+
+[[shape]]
+kind = "roof"
+at = [0, 0, 3.4]
+size = [17, 3, 1.2]
+color = "#5a5e66"
+texture = "tiles"
+
+# Three loading doors on the yard side (+y), each a little proud of the wall.
+[[shape]]
+kind = "box"
+at = [2.0, 2.9, 0]
+size = [2.6, 0.05, 2.6]
+color = "#3a4a5a"
+texture = "planks"
+repeat = 3
+step = [5.2, 0, 0]
+
+# A lamp over each door.
+[[shape]]
+kind = "sphere"
+at = [3.1, 2.75, 2.8]
+size = [0.3, 0.2, 0.2]
+color = "#fff1c4"
+glow = 8
+repeat = 3
+step = [5.2, 0, 0]

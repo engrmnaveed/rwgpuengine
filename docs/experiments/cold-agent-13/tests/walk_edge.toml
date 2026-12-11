@@ -1,0 +1,27 @@
+[test]
+doc = "Rule 1: the courier walks out of the yard, across Harbour Walk, to the quay: the edge of the quarter stops him."
+scene = "scenes/quarter.toml"
+frames = 780
+
+[[input]]
+frame = 0
+hold = "up"
+for = 780
+
+[[expect]]
+frame = 626
+event = "hit"
+entity = "courier"
+other = "quay"
+at_most = 0
+
+[[expect]]
+frame = 627
+event = "hit"
+entity = "courier"
+other = "quay"
+
+[[expect]]
+entity = "courier"
+at = [225.5, 436.15]
+speed_max = 0.0

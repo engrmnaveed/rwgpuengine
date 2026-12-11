@@ -1,0 +1,136 @@
+# The courier's small van, 4.4 by 1.8 m, its nose toward +x at heading 0.
+# A body that drives (ADR 0038): stopped by buildings, lamps, trees, cars and
+# people. A lantern glows on its roof so the courier finds it at night.
+footprint = [5, 2]
+allow = ["W0301", "W0303"]
+body = { length = 4.4, width = 1.8, mass = 1200, bounce = 0.15 }
+drive = { power = 6.0, brake = 14.0, top = 16.0, reverse = 5.0, steer = 26.0, grip = 0.35, drag = 0.25 }
+
+# Chassis and the cargo box, in the depot's blue.
+[[shape]]
+kind = "box"
+at = [0.3, 0.1, 0.32]
+size = [4.4, 1.8, 0.7]
+color = "#2c5f93"
+texture = "metal"
+
+[[shape]]
+kind = "box"
+at = [0.34, 0.14, 1.04]
+size = [2.95, 1.72, 0.9]
+color = "#e8e4da"
+texture = "metal"
+
+# An orange stripe along each side of the box.
+[[shape]]
+kind = "box"
+at = [0.5, 0.125, 1.3]
+size = [2.6, 0.02, 0.18]
+color = "#e8742a"
+
+[[shape]]
+kind = "box"
+at = [0.5, 1.855, 1.3]
+size = [2.6, 0.02, 0.18]
+color = "#e8742a"
+
+# The cab: its roof and the sloping windscreen.
+[[shape]]
+kind = "box"
+at = [3.31, 0.18, 1.04]
+size = [0.6, 1.64, 0.72]
+color = "#2c5f93"
+texture = "metal"
+
+[[shape]]
+kind = "wedge"
+at = [3.93, 0.2, 1.04]
+size = [0.62, 1.6, 0.7]
+turn = 180
+color = "#8fb4c8"
+glass = true
+
+# Wheels: cylinders turned 90 degrees about x.
+[[shape]]
+kind = "cylinder"
+at = [0.75, -0.15, 0.19]
+size = [0.64, 0.64, 0.26]
+angle = 90
+axis = "x"
+color = "#1c1c1c"
+
+[[shape]]
+kind = "cylinder"
+at = [0.75, 1.51, 0.19]
+size = [0.64, 0.64, 0.26]
+angle = 90
+axis = "x"
+color = "#1c1c1c"
+
+[[shape]]
+kind = "cylinder"
+at = [3.55, -0.15, 0.19]
+size = [0.64, 0.64, 0.26]
+angle = 90
+axis = "x"
+color = "#1c1c1c"
+
+[[shape]]
+kind = "cylinder"
+at = [3.55, 1.51, 0.19]
+size = [0.64, 0.64, 0.26]
+angle = 90
+axis = "x"
+color = "#1c1c1c"
+
+# Headlights and tail lights.
+[[shape]]
+kind = "box"
+at = [4.7, 0.25, 0.62]
+size = [0.04, 0.32, 0.18]
+color = "#fff4d0"
+glow = 5
+
+[[shape]]
+kind = "box"
+at = [4.7, 1.43, 0.62]
+size = [0.04, 0.32, 0.18]
+color = "#fff4d0"
+glow = 5
+
+[[shape]]
+kind = "box"
+at = [0.26, 0.22, 0.7]
+size = [0.04, 0.26, 0.16]
+color = "#c41a1a"
+glow = 2
+
+[[shape]]
+kind = "box"
+at = [0.26, 1.52, 0.7]
+size = [0.04, 0.26, 0.16]
+color = "#c41a1a"
+glow = 2
+
+# The lantern on the roof: a metal base, a glass that glows, a cap.
+[[shape]]
+kind = "box"
+at = [1.6, 0.85, 1.95]
+size = [0.3, 0.3, 0.06]
+color = "#2b3437"
+texture = "metal"
+
+[[shape]]
+kind = "cylinder"
+at = [1.64, 0.89, 2.01]
+size = [0.22, 0.22, 0.28]
+color = "#ffc860"
+glass = true
+glow = 9
+
+[[shape]]
+kind = "cone"
+at = [1.6, 0.85, 2.29]
+size = [0.3, 0.3, 0.14]
+color = "#2b3437"
+texture = "metal"

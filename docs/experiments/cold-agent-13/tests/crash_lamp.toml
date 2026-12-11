@@ -1,0 +1,95 @@
+[test]
+doc = "Rules 2 and 5: the van, turned too early out of the yard, hits the lamp post at the gate at 6.8 m/s: the repair costs coins (more at speed), the van stands for a moment, then reverses away."
+scene = "scenes/quarter.toml"
+frames = 300
+
+[[input]]
+frame = 0
+hold = "left"
+for = 30
+
+[[input]]
+frame = 30
+hold = "up"
+for = 30
+
+[[input]]
+frame = 62
+press = "confirm"
+
+[[input]]
+frame = 70
+hold = "up"
+for = 180
+
+[[input]]
+frame = 255
+hold = "down"
+for = 45
+
+[[input]]
+frame = 110
+hold = "left"
+for = 34
+
+# The lamp stops the van, and the repair is paid: 2 + 1.1 x 6.8 m/s, rounded: 10 coins.
+[[expect]]
+frame = 153
+event = "custom"
+entity = "car"
+signal = "crash"
+at_most = 0
+
+[[expect]]
+frame = 154
+event = "custom"
+entity = "car"
+signal = "crash"
+
+[[expect]]
+frame = 154
+event = "hit"
+entity = "car"
+
+[[expect]]
+frame = 154
+entity = "shift"
+props = { crashes = 1, repairs = 10, coins = 30 }
+
+[[expect]]
+frame = 154
+sound = "crash"
+
+[[expect]]
+frame = 155
+entity = "hud"
+text = "Coins: 30  18:02"
+
+[[expect]]
+frame = 155
+entity = "hint"
+text = "                Crash! Repairs cost 10 coins"
+
+# The van stands for a moment (90 steps) though Up is held, then goes on.
+[[expect]]
+frame = 200
+entity = "car"
+speed_max = 0.0
+
+[[expect]]
+frame = 240
+entity = "car"
+speed_max = 0.0
+
+# After the moment, Up still presses the van against the post: it does not give.
+[[expect]]
+frame = 250
+entity = "car"
+speed_max = 0.0
+
+# Down reverses it away from the post, facing the way it faced.
+[[expect]]
+frame = 300
+entity = "car"
+speed_min = 3.0
+heading = 37.68376790278621

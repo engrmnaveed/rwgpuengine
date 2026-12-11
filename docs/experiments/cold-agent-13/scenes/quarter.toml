@@ -1,0 +1,207 @@
+[scene]
+name = "The Old Quarter"
+doc = "A port city's old quarter from 18:00 to 06:00: a courier and a small van carry parcels between shops, houses and offices."
+systems = ["controls", "crashes", "jobs", "shift"]
+
+[look]
+hour = 18
+minutes_per_second = 1
+sunrise = 6
+sunset = 20
+ao = true
+clouds = 0.35
+bloom = 0.28
+light = true
+
+[camera]
+view = "perspective"
+center = [228, 419]
+turn = -45
+zoom = 0.6
+
+[district]
+name = "The Old Quarter"
+seed = 7
+blocks = [6, 6]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+streets = [
+  "Ropewalk", "Chandler Row", "Mill Street", "Lantern Lane", "Customs Street", "Tidewater Road", "Harbour Walk",
+  "Anchor Street", "Saltpan Lane", "Weaver Street", "Market Street", "Bell Street", "Cooper Lane", "Quay Street",
+]
+
+[[zone]]
+kind = "shops"
+from = [1, 1]
+to = [4, 4]
+
+[[zone]]
+kind = "offices"
+from = [2, 2]
+to = [3, 3]
+
+[[zone]]
+kind = "park"
+from = [4, 1]
+to = [4, 1]
+
+# The depot: two lots at the south edge, on Harbour Walk, left empty for the
+# courier's yard.
+[[lot]]
+name = "depot"
+block = [2, 5]
+index = 14
+
+[[lot]]
+name = "depot_gate"
+block = [2, 5]
+index = 15
+
+[traffic]
+cars = 120
+people = 300
+green_seconds = 10.0
+person_prefab = "person"
+
+# The edges of the quarter: the old town wall on three sides, the quay on
+# the fourth, and the harbour beyond it. The outer streets reach 7 m past
+# the district's edge.
+[[entity]]
+name = "wall_north"
+prefab = "wall_ew"
+pos = [-8, -8]
+
+[[entity]]
+name = "wall_west"
+prefab = "wall_ns"
+pos = [-8, -7]
+
+[[entity]]
+name = "wall_east"
+prefab = "wall_ns"
+pos = [553, -7]
+
+[[entity]]
+name = "quay"
+prefab = "quay"
+pos = [-8, 437]
+
+[[entity]]
+prefab = "water"
+cells = [[-72, 438], [-8, 438], [56, 438], [120, 438], [184, 438], [248, 438], [312, 438], [376, 438], [440, 438], [504, 438], [568, 438], [632, 438], [-72, 502], [-8, 502], [56, 502], [120, 502], [184, 502], [248, 502], [312, 502], [376, 502], [440, 502], [504, 502], [568, 502], [632, 502]]
+
+# The courier's yard on the two empty lots (x 220.6 to 239.8, y 413 to 422.6).
+[[entity]]
+name = "yard"
+prefab = "yard"
+pos = [221, 414]
+
+[[entity]]
+name = "depot"
+prefab = "depot"
+pos = [222, 414]
+
+[[entity]]
+name = "board"
+prefab = "board"
+pos = [236, 420]
+
+[[entity]]
+name = "car"
+prefab = "car"
+at = [229.5, 419.2]
+heading = 90
+
+[[entity]]
+name = "courier"
+prefab = "courier"
+at = [225.5, 419.5]
+heading = 90
+
+[[entity]]
+name = "beacon"
+prefab = "beacon"
+at = [231.8, 424.6]
+
+# What the game keeps: coins, jobs, repairs, the van, the job on the board.
+# Data only (no picture): game code changes it, playtests read it.
+[[entity]]
+name = "shift"
+props = { coins = 40, start_coins = 40, jobs_done = 0, jobs_offered = 0, earned = 0, repairs = 0, crashes = 0, nudges = 0, takings = 0, driving = false, touched = false, over = false, stage = 0, job_from = -1, job_to = -1, job_base = 0, job_floor = 0, job_grace = 0, job_start = 0, pay = 0, next_offer = 1, stun_until = 0, crash_with = -1, other_speed = 0.0, aim = 90.0, hint = "", hint_until = 0, bakery = -1, owl = -1, out_of_lane = 0, red_light_entries = 0, overlapping = 0, cars_crossed = 0, people_crossed = 0 }
+
+# Top left: the coins and the hour.
+[[entity]]
+name = "hud"
+screen_pos = [6, 6]
+sprite = { shape = "rect", color = "#0c1218b8", size = [216, 24] }
+label = { text = "Coins: {coins}  {clock}", offset = [6, 4], scale = 2, color = "#ffe9b0" }
+props = { coins = 40, clock = "18:00" }
+
+# Top right: the job on the board (right-aligned by game code).
+[[entity]]
+name = "job"
+screen_pos = [340, 6]
+sprite = { shape = "rect", color = "#0c1218b8", size = [294, 36] }
+label = { text = "{l1}\n{l2}\n{l3}", offset = [4, 4], color = "#ffffff" }
+props = { l1 = "", l2 = "", l3 = "" }
+
+# Bottom middle: what just happened, or why nothing did.
+[[entity]]
+name = "hint"
+screen_pos = [134, 318]
+enabled = false
+sprite = { shape = "rect", color = "#0c1218c8", size = [372, 16] }
+label = { text = "{msg}", offset = [6, 4], color = "#ffd27a" }
+props = { msg = "" }
+
+# The depot's count at dawn, shown when the shift is over.
+[[entity]]
+name = "summary"
+screen_pos = [200, 90]
+enabled = false
+sprite = { shape = "rect", color = "#0c1218e0", size = [240, 150] }
+label = { text = "{text}", offset = [12, 12], color = "#ffe9b0", scale = 1 }
+props = { text = "" }
+
+# Touch: a pad of four arrows at the bottom left, the van button at the
+# bottom right (hold an arrow; tap the van button to get in or out; hold
+# MAP to look at the quarter from above).
+[[entity]]
+name = "btn_up"
+prefab = "button"
+screen_pos = [40, 252]
+label = { text = "^", offset = [12, 11] }
+
+[[entity]]
+name = "btn_left"
+prefab = "button"
+screen_pos = [6, 286]
+label = { text = "<", offset = [12, 11] }
+
+[[entity]]
+name = "btn_right"
+prefab = "button"
+screen_pos = [74, 286]
+label = { text = ">", offset = [12, 11] }
+
+[[entity]]
+name = "btn_down"
+prefab = "button"
+screen_pos = [40, 320]
+label = { text = "v", offset = [12, 11] }
+
+[[entity]]
+name = "btn_map"
+prefab = "button"
+screen_pos = [600, 270]
+sprite = { size = [34, 30] }
+label = { text = "MAP", offset = [8, 11] }
+
+[[entity]]
+name = "btn_van"
+prefab = "button"
+screen_pos = [592, 312]
+sprite = { size = [42, 42], color = "#2c5f93d0" }
+label = { text = "{t}", offset = [8, 13], scale = 1 }
+props = { t = " IN" }

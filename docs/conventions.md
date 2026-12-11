@@ -50,6 +50,9 @@ commands, measurements). What is known not to work yet. What is next.
   `web`, `xtask`, `docs`), comma-separated when several.
 - Bodies state measured facts (hashes, sizes, timings) rather than adjectives.
 - One logical step per commit; `cargo xtask ci` passes on every commit.
+- `main` is protected on GitHub (since 2026-12-11): no force push, no deletion, and a commit lands on it
+  only when the six CI jobs (`ci` and `gpu` on three systems) passed on that commit, administrators
+  included. `main` moves by a fast-forward to the head of a pull request whose CI is green.
 
 ## Documents
 

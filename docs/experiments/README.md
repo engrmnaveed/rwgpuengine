@@ -37,4 +37,5 @@ their own task and prompt in their record):
 - [Cold-agent test #10 — 2026-11-30: River Town from its spec](2026-11-30-cold-agent-10.md)
 - [Cold-agent test #11 — 2026-12-06: a forest fire in game code](2026-12-06-cold-agent-11.md)
 - [Cold-agent test #12 — 2026-12-10: Lantern Quarter from its spec (E7.9)](2026-12-10-cold-agent-12.md)
+- [Cold-agent test #13 — 2026-12-11: Lantern Quarter from its spec again (E7.9b)](2026-12-11-cold-agent-13.md)
 <!-- records: end -->

@@ -1,0 +1,3 @@
+# An on-screen touch button (a HUD entity): a dark square. Its label is set
+# on each copy in the scene.
+sprite = { shape = "rect", color = "#101820b0", size = [30, 30] }

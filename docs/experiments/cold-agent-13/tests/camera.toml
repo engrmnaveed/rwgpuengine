@@ -1,0 +1,43 @@
+[test]
+doc = "Camera: it follows behind the courier; a look around (a drag or a two-finger twist in the players, a camera turn here) holds while he stands, and swings back behind him when he moves."
+scene = "scenes/quarter.toml"
+frames = 240
+
+[[input]]
+frame = 20
+camera = { turn = 90 }
+
+[[input]]
+frame = 120
+hold = "up"
+for = 120
+
+# Behind the courier, who faces south (heading 90): turn = 225 - 90.
+[[expect]]
+frame = 10
+camera_turn = 135
+camera_center = [225.5, 422.5]
+
+# Looked around a quarter turn: it stays while he stands still.
+[[expect]]
+frame = 21
+camera_turn = 225
+
+[[expect]]
+frame = 119
+camera_turn = 225
+
+# He walks: the camera swings back behind him, and follows him south.
+[[expect]]
+frame = 130
+camera_turn = 195
+
+[[expect]]
+frame = 150
+camera_turn = 135
+
+[[expect]]
+frame = 240
+camera_turn = 135
+camera_center = [225.5, 425.6378]
+camera_tol = 0.01

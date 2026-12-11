@@ -1,0 +1,11 @@
+# The harbour south of the quay: dark water that shows the sky, in tiles of
+# 64 by 64 m.
+footprint = [64, 64]
+allow = ["W0301", "W0303"]
+
+[[shape]]
+kind = "box"
+at = [0, 0, 0]
+size = [64, 64, 0.02]
+color = "#1e3a48"
+glass = true
