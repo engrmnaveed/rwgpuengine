@@ -1,0 +1,17 @@
+# Study spike (not engine code): what the engine gives a city builder today, measured at a city
+# builder's sizes. It uses the engine's crates by path, unchanged.
+[package]
+name = "engine_today"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+rwgpuengine_data = { path = "../../../../../crates/rwgpuengine_data", features = ["district"] }
+rwgpuengine_sim = { path = "../../../../../crates/rwgpuengine_sim", features = ["district", "physics"] }
+
+[profile.release]
+debug = false
+
+[workspace]
