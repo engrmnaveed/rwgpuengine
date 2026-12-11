@@ -48,9 +48,15 @@ impl World {
                 .u64(t.people.len() as u64);
             for c in &t.cars {
                 h.u32(c.lane).f64(c.s).f64(c.v).u32(c.next).u32(c.handed_over.unwrap_or(u32::MAX));
+                if c.handed_over.is_some() {
+                    h.u32(u32::from(c.still_steps));
+                }
             }
             for p in &t.people {
                 h.u32(p.lane).f64(p.s).f64(p.v).u32(p.next).u32(p.handed_over.unwrap_or(u32::MAX));
+                if p.handed_over.is_some() {
+                    h.u32(u32::from(p.still_steps));
+                }
             }
         }
         // The shape lists, each once (none in a scene without shapes, so

@@ -472,9 +472,10 @@ impl<'w> Step<'w> {
         self.world.walk(id, velocity)
     }
 
-    /// Its velocity in metres a second: a body's; 0 for anything else.
+    /// Its actual ground velocity in metres a second from the last step
+    /// (`0` when blocked against a wall); 0 for anything without a body.
     pub fn velocity(&self, id: EntityId) -> [f64; 2] {
-        self.entity(id).body.as_ref().map_or([0.0, 0.0], |b| b.velocity)
+        self.entity(id).body.as_ref().map_or([0.0, 0.0], |b| b.moved_velocity)
     }
 
     /// Set body `id`'s instantaneous velocity in metres a second.

@@ -152,7 +152,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/car_yard", "46a324d2f627f957"),
     ("examples/street", "538b03b9b3f593b3"),
     ("examples/district", "316e7915b72c928c"),
-    ("examples/lantern_quarter", "ef3b4ca9babcbea8"),
+    ("examples/lantern_quarter", "d0f84ed54fbf4c4b"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),

@@ -408,7 +408,7 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
     if exp.speed_min.is_some() || exp.speed_max.is_some() {
         match &e.body {
             Some(b) => {
-                let speed = (b.velocity[0] * b.velocity[0] + b.velocity[1] * b.velocity[1]).sqrt();
+                let speed = b.speed();
                 if let Some(lo) = exp.speed_min
                     && speed < lo
                 {

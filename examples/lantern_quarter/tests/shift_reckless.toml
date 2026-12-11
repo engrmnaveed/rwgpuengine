@@ -5377,39 +5377,61 @@ frame = 23180
 hold = "up"
 for = 85
 
+[[input]]
+frame = 23335
+hold = "down"
+for = 95
+
+[[input]]
+frame = 23440
+hold = "up"
+for = 110
+
+[[input]]
+frame = 23620
+hold = "down"
+for = 95
+
+[[input]]
+frame = 23725
+hold = "up"
+for = 110
+
 # Back onto x=454.0 centreline and straighten south (clear of both traffic lanes until 06:00).
 [[input]]
-frame = 23315
+frame = 23905
 hold = "down"
 for = 86
 
 [[input]]
-frame = 23342
+frame = 23932
 hold = "right"
 for = 59
 
 [[input]]
-frame = 23401
+frame = 23991
 hold = "up"
 for = 28
 
 [[input]]
-frame = 23480
+frame = 24070
 press = "confirm"
 
 [[input]]
-frame = 23485
+frame = 24075
 hold = "right"
 for = 25
 
 # Four deliveries earned +58 coins, then reckless wall crashes cost -56 coins in repairs (42 coins left).
 [[expect]]
-frame = 23600
+frame = 24200
 entity = "courier"
 props = { jobs_done = 4, earned = 58, repairs_paid = 56, coins = 42 }
+props_at_least = { repairs_paid = 50 }
+props_at_most = { coins = 45 }
 
 [[expect]]
-frame = 23600
+frame = 24200
 event = "custom"
 entity = "courier_car"
 signal = "crash"

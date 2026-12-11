@@ -749,11 +749,15 @@ from a roof.
 
 **Traffic and pedestrians (an open world).** A district scene can add `[traffic]` (`cars`, `people`, optional
 `car_prefab`, `person_prefab`, `green_seconds`, `speed`, `walk_speed`, `seed`). Cars move in lane order along
-the district's road network and wait at red lights or blocked crossings without running full physics (O(1) per
+the district's road network, brake and wait for physics bodies obstructing their lane ahead (such as a parked car
+or pedestrian), and wait at red lights or blocked crossings without running full physics (O(1) per
 car); pedestrians walk along the right-hand pavement strip and cross on green. When a physics body (such as the
 player's car) hits a traffic car or nudges a pedestrian, that actor leaves its lane, becomes a real physics body
 (`traffic_car_N` / `traffic_person_N`) and logs a `hit` event; nudging a pedestrian also slows the car to walking
-pace (2 m/s). Per-step updates are bounded by `TRAFFIC_UPDATES_PER_STEP` (`E0309`). `examples/district` (`streets`
+pace (2 m/s). Once a handed-over car or pedestrian stands still (`< 0.25 m/s` for 2 s) and a nearby lane or
+pavement slot is clear of traffic and other bodies, it returns automatically to its lane and its temporary
+physics body is disabled (no pile-ups, no cleanup needed in game code). Per-step updates are bounded by
+`TRAFFIC_UPDATES_PER_STEP` (`E0309`). `examples/district` (`streets`
 playtest) and `examples/car_yard` (`traffic_handover` playtest) demonstrate street traffic and handover.
 
 **Turning.** `turn = 90` on an entity (or in its prefab) turns it a quarter turn about the vertical, from +x
@@ -782,7 +786,8 @@ by putting it somewhere or, with a `body`, by saying where its driver wants to g
 goes its velocity, then is pushed out of what it overlaps. Solid, pushable and actor things on cells stop it
 (their cells as boxes), so do the ground's edge and other bodies; two bodies push each other apart and trade
 speed by their `mass` (a car of 1200 hardly notices a person of 80), and a body keeps `bounce` of its speed
-into what it hit (0.2). A body is the circle of `radius`, or a box of `length` by `width` metres turned with
+into what it hit (0.2); `world.velocity(id)`, `body.speed()`, `rwgpu inspect` and `[[expect]] speed_min`/`speed_max`
+report the actual movement velocity from the last step (`0 m/s` when pushing a wall). A body is the circle of `radius`, or a box of `length` by `width` metres turned with
 its `heading` (a car, its nose toward +x at heading 0). `drive` makes it drive like a car: game code sets a
 throttle and a steering (`world.drive(id, throttle, steering)`, each -1 to 1; a throttle against the way it
 rolls brakes it, then reverses it), and `power`, `brake`, `top`, `reverse`, `steer`, `grip` and `drag` say
