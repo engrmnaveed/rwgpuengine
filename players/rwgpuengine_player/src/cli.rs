@@ -18,6 +18,7 @@ use rwgpuengine_core::json::Json;
 use rwgpuengine_render::image::encode_png;
 use rwgpuengine_runtime::Game;
 
+use crate::audio::AudioState;
 use crate::clock::{Timings, Watch};
 use crate::gpu::{self, Gpu};
 use crate::play::Player;
@@ -98,6 +99,28 @@ fn windowed(
     );
     o.data.set("presents", timing(&ran.present_us));
     o.data.set("behind", Json::object().with("wakeups", ran.steps.behind).with("steps_let_go", ran.steps.dropped));
+    match &ran.audio {
+        AudioState::Active { device, sample_rate, channels, frames_played, peak_milli } => {
+            o.data.set(
+                "audio",
+                Json::object()
+                    .with("active", true)
+                    .with("device", device.as_str())
+                    .with("sample_rate", u64::from(*sample_rate))
+                    .with("channels", u64::from(*channels))
+                    .with("frames_played", *frames_played)
+                    .with("peak_milli", u64::from(*peak_milli)),
+            );
+            o.line(format!(
+                "  audio       {device} ({sample_rate} Hz, {channels} ch, {frames_played} frames, peak {:.3})",
+                f64::from(*peak_milli) / 1000.0
+            ));
+        }
+        AudioState::Disabled(why) => {
+            o.data.set("audio", Json::object().with("active", false).with("reason", why.as_str()));
+            o.line(format!("  audio       disabled ({why})"));
+        }
+    }
     o.line(format!(
         "  window      {w} x {h} pixels (scale {}), the frame at {} x {}{}",
         ran.scale_factor,

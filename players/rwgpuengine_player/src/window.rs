@@ -19,6 +19,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+use crate::audio::{AudioOut, AudioState};
 use crate::clock::{Steps, Timings, Watch};
 use crate::fit;
 use crate::gpu::{self, Gpu, failed};
@@ -54,6 +55,7 @@ pub struct Ran {
     /// the frame onto it, submitting (µs).
     pub present_us: Timings,
     pub shot: Option<Shot>,
+    pub audio: AudioState,
 }
 
 /// Open a window and play `session` in it until `end` (or until it is closed).
@@ -93,6 +95,7 @@ pub fn play(session: Session, end: Option<u64>, screenshot: bool) -> Result<Ran,
         steps: app.steps,
         present_us: app.present_us,
         shot: app.shot,
+        audio: open.audio.state(),
     })
 }
 
@@ -137,6 +140,7 @@ struct Open {
     readable: bool,
     gpu: Gpu,
     player: Player,
+    audio: AudioOut,
     /// Where the frame goes in the window.
     area: [u32; 4],
 }
@@ -182,8 +186,9 @@ impl App {
         self.steps = Steps::new(session.project.sim.tick_rate);
         self.input.set_drag_pans(play::drag_pans(&session));
         let player = Player::new(session, &gpu.device, self.end);
+        let audio = AudioOut::open();
         let area = fit::letterbox(player.frame_size(), [config.width, config.height]);
-        Ok(Open { window, surface, config, readable, gpu, player, area })
+        Ok(Open { window, surface, config, readable, gpu, player, audio, area })
     }
 
     /// Show the frame on the window. With `capture`, read the shown picture
@@ -265,6 +270,7 @@ impl ApplicationHandler for App {
                 if let Some(open) = self.open.as_mut() {
                     open.player.update(&self.watch);
                     open.player.draw(&open.gpu, &self.watch);
+                    open.audio.sync(&open.player.session.sound_list());
                 }
                 self.present(false);
                 event_loop.set_control_flow(ControlFlow::WaitUntil(self.watch.at(self.steps.next())));
@@ -353,6 +359,7 @@ impl ApplicationHandler for App {
         for _ in 0..due {
             let live = self.input.take_step();
             open.player.step(&live);
+            open.audio.sync(&open.player.session.sound_list());
         }
         let mut show = false;
         if due > 0 || self.camera_moved {

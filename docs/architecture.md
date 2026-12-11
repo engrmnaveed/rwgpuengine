@@ -97,7 +97,7 @@ web host ([ADR 0025](decisions/0025-rwgpu-export-web.md)).
 | `rwgpuengine_web` | the CPU player's wasm C ABI; `use_game` for a game's own module | contain engine logic |
 | `rwgpuengine` | what a game with code depends on, re-exported: the interface, `main` (natively `main_with`), `web_module!` (the CPU module with the game), `testing` | contain engine logic, depend on the players' half |
 | `rwgpuengine_gpu` (players) | the render list drawn with wgpu: frame, copy to bytes, show on a target | open a window, block, decide what a frame looks like (the reference does) |
-| `rwgpuengine_player` (players) | `rwgpu-player`: the window, the clock, keys, taps and camera gestures, `--headless` and `--screenshot`; the web player (`web`, for wasm32) and its page | have a game rule or a visual feature (the engine and the reference do), load a project its own way |
+| `rwgpuengine_player` (players) | `rwgpu-player`: the window, native sound (`audio::Mixer` on `cpal`), the clock, keys, taps and camera gestures, `--headless` and `--screenshot`; the web player (`web`, for wasm32) and its page | have a game rule or a visual feature (the engine and the reference do), load a project its own way |
 | `river_town_player`, `lantern_quarter_player` (players) | Reference games' native and WebGPU players (`river-town-player`, `lantern-quarter-player`, and web modules with their game code; ADR 0034, ADR 0044) | hold anything but the game's start |
 | `gpu_check` (players) | the scenes both renderers draw, the comparison, frame times | be depended on |
 
@@ -418,7 +418,9 @@ the wasm's pixels hash to native `rwgpu shot`'s image hashes. The current finger
   `looping`, plus optional `music`) from driving bodies (`World::drivers`), new `hit` contacts, and game-code calls
   (`Step::play_sound`, `loop_sound`, `set_music`). `Session::sound_list()`, `rwgpu inspect --sounds`, and playtest
   `[[expect]] sound`/`music` read it; both web players (`web/player.js`, `players/rwgpuengine_player/web/player.js`)
-  synthesize it live via Web Audio with zero crate dependencies.
+  synthesize it live via Web Audio with zero crate dependencies, and the native desktop player
+  (`players/rwgpuengine_player/src/audio.rs`) mixes the same voices with owned deterministic math onto `cpal`
+  (native-only, silent with a one-time log when no audio device exists).
 - `Painter` gives the same pixels without owners, for players, through `rwgpuengine_runtime::Presenter`,
   which repaints only when the render list changed. Tests hold the two pixel-identical on every frame of
   every example playtest.

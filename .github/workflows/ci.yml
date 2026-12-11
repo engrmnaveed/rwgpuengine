@@ -79,7 +79,7 @@ jobs:
         if: runner.os == 'Linux'
         # Without `apt-get update` first when the image's package lists still resolve.
         run: |
-          pkgs="mesa-vulkan-drivers libvulkan1 xvfb libxkbcommon-x11-0"
+          pkgs="mesa-vulkan-drivers libvulkan1 xvfb libxkbcommon-x11-0 libasound2-dev"
           sudo apt-get install -y --no-install-recommends $pkgs \
             || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $pkgs; }
       # `--window` adds a playtest replayed in a real window, its picture read

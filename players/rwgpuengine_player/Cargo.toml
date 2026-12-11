@@ -23,8 +23,9 @@ rwgpuengine_render.workspace = true
 rwgpuengine_runtime.workspace = true
 rwgpuengine_gpu.workspace = true
 
-# The native window and command line.
+# The native window, audio output (Q38, ADR 0043), and command line.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal.workspace = true
 rwgpuengine_cli.workspace = true
 winit.workspace = true
 
