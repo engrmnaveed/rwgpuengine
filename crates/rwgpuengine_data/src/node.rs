@@ -6,7 +6,7 @@
 
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::{Diagnostic, SourceFile, Span};
-use toml_edit::{Item, TableLike, Value};
+use toml_edit::{InlineTable, Item, Value};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
@@ -202,13 +202,22 @@ pub fn parse_toml(src: &SourceFile) -> Result<Table, Diagnostic> {
     Ok(convert_table(doc.as_table(), Span::new(0, 0)))
 }
 
-fn convert_table(t: &dyn TableLike, fallback: Span) -> Table {
+fn convert_table(t: &toml_edit::Table, fallback: Span) -> Table {
     let mut entries = Vec::new();
     for (key, item) in t.iter() {
-        let key_span = t.get_key_value(key).and_then(|(k, _)| k.span()).map(Span::from).unwrap_or(fallback);
+        let key_span = t.key(key).and_then(|k| k.span()).map(Span::from).unwrap_or(fallback);
         if let Some(value) = convert_item(item, key_span) {
             entries.push(Entry { key: key.to_string(), key_span, value });
         }
+    }
+    Table { entries }
+}
+
+fn convert_inline_table(t: &InlineTable, fallback: Span) -> Table {
+    let mut entries = Vec::new();
+    for (key, val) in t.iter() {
+        let key_span = t.key(key).and_then(|k| k.span()).map(Span::from).unwrap_or(fallback);
+        entries.push(Entry { key: key.to_string(), key_span, value: convert_value(val, key_span) });
     }
     Table { entries }
 }
@@ -245,7 +254,7 @@ fn convert_value(v: &Value, fallback: Span) -> Node {
         // rwgpu has no date fields; keep the text so type errors can show it.
         Value::Datetime(d) => NodeKind::Str(d.value().to_string()),
         Value::Array(a) => NodeKind::Array(a.iter().map(|x| convert_value(x, span)).collect()),
-        Value::InlineTable(t) => NodeKind::Table(convert_table(t, span)),
+        Value::InlineTable(t) => NodeKind::Table(convert_inline_table(t, span)),
     };
     Node { kind, span }
 }
