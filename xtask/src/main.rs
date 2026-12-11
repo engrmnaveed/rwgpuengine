@@ -711,10 +711,26 @@ fn repo_check() -> Result {
 
 /// The web module, built as a release (this machine's folders remapped) and
 /// checked for paths of this machine.
+///
+/// Built with `cargo rustc --lib --crate-type cdylib` (matching `game_web` and
+/// `xtask/src/web.rs`): `rwgpuengine_web/Cargo.toml` declares both `cdylib` and
+/// `rlib`, and a plain `cargo build` requests both in one `rustc` call, which
+/// causes `rustc` to skip `[profile.web]`'s `lto = true`.
 fn web() -> Result<PathBuf> {
     step("web build");
     let machine = dist::Machine::here(&root())?;
-    let args = ["build", "-p", "rwgpuengine_web", "--target", "wasm32-unknown-unknown", "--profile", "web"];
+    let args = [
+        "rustc",
+        "-p",
+        "rwgpuengine_web",
+        "--lib",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--profile",
+        "web",
+        "--crate-type",
+        "cdylib",
+    ];
     dist::cargo_release(&machine, &root(), &args)?;
     let wasm = root().join("target/wasm32-unknown-unknown/web/rwgpuengine_web.wasm");
     let size = std::fs::metadata(&wasm).map_err(|e| format!("{}: {e}", wasm.display()))?.len();
@@ -730,15 +746,18 @@ fn web_open_world() -> Result<PathBuf> {
     step("web build: the open world's module");
     let machine = dist::Machine::here(&root())?;
     let args = [
-        "build",
+        "rustc",
         "-p",
         "rwgpuengine_web",
+        "--lib",
         "--features",
         "open-world",
         "--target",
         "wasm32-unknown-unknown",
         "--profile",
         "web",
+        "--crate-type",
+        "cdylib",
         "--target-dir",
         "target/open-world",
     ];
