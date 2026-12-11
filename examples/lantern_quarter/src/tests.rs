@@ -301,3 +301,72 @@ fn recorder_replays_boarding_and_driving_to_identical_hash() {
     let courier = s.world.find("courier").unwrap();
     assert_eq!(s.world.get(courier).unwrap().props.get("in_car"), Some(&rwgpuengine::PropValue::Bool(true)));
 }
+
+fn assert_eye_outside_buildings(s: &Session, label: &str) {
+    let Some(eye) = s.camera_eye() else { return };
+    let Some(district) = s.world.district.as_ref() else { return };
+    let cell = s.world.cell;
+    let ex = eye[0] * cell;
+    let ey = eye[1] * cell;
+    let ez = eye[2] * cell;
+    for lot in &district.lots {
+        let inside =
+            ex > lot.lo[0] && ex < lot.hi[0] && ey > lot.lo[1] && ey < lot.hi[1] && ez >= 0.0 && ez < lot.height();
+        assert!(
+            !inside,
+            "{label} frame {}: camera eye [{ex:.2}, {ey:.2}, {ez:.2}] entered building lot {:?}#{} [{:?}..{:?}, h={:.2}] (cam={:?})",
+            s.frame(),
+            lot.block,
+            lot.index,
+            lot.lo,
+            lot.hi,
+            lot.height(),
+            s.camera
+        );
+    }
+}
+
+#[test]
+fn camera_never_enters_a_building_across_lantern_quarter_playtests_and_orbits() {
+    // 1. Check every single frame of walk, drive, deliver, touch_drive and night playtests.
+    let cases: [(&str, &str, &str); 5] = [
+        ("tests/walk.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/walk.toml")),
+        ("tests/drive.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/drive.toml")),
+        ("tests/deliver.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/deliver.toml")),
+        ("tests/touch_drive.toml", include_str!("../scenes/quarter.toml"), include_str!("../tests/touch_drive.toml")),
+        ("tests/night.toml", include_str!("../scenes/night_shots.toml"), include_str!("../tests/night.toml")),
+    ];
+    for (label, scene_toml, playtest_toml) in cases {
+        let mut s = TestWorld::new(scene_toml)
+            .template("open-world")
+            .prefabs_from(env!("CARGO_MANIFEST_DIR"))
+            .start_playtest(playtest_toml, game());
+        let frames = s.script_frames().unwrap_or(0);
+        let idle = LiveInput::default();
+        assert_eye_outside_buildings(&s, label);
+        for _ in 0..frames {
+            s.step(&idle);
+            assert_eye_outside_buildings(&s, label);
+        }
+    }
+
+    // 2. Stand right beside a building wall and orbit 360 degrees: camera pulls in
+    // whenever a building sits behind the courier and never enters any building.
+    let mut s = load_quarter();
+    let courier = s.world.find("courier").unwrap();
+    let wall_lot =
+        *s.world.district.as_ref().unwrap().lots.iter().find(|l| l.block == [2, 0] && l.facing == 0).unwrap();
+    // Place courier 0.6 m south of block (2,0)'s south wall, facing south so the camera wants to sit inside the building.
+    s.world.put_free(courier, [wall_lot.mid[0], wall_lot.lo[1] - 0.6, 0.0]);
+    s.world.get_mut(courier).unwrap().free.as_mut().unwrap().heading = 270.0;
+    let mut min_dist = f32::INFINITY;
+    for step_idx in 0..36 {
+        s.move_camera(&rwgpuengine::CameraMove { view: None, turn: 10.0, zoom: 1.0, pan: [0.0, 0.0] });
+        steps(&mut s, 1);
+        assert_eye_outside_buildings(&s, &format!("wall_orbit_{step_idx}"));
+        if let Some(d) = s.camera.distance {
+            min_dist = min_dist.min(d);
+        }
+    }
+    assert!(min_dist < 4.0, "camera should pull inward when wall is behind actor: min_dist={min_dist}");
+}

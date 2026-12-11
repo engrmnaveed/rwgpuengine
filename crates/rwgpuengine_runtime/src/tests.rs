@@ -22,14 +22,27 @@ fn script_press_and_hold() {
         InputDef { frame: 2, kind: InputKind::Press(Action::Up) },
         InputDef { frame: 5, kind: InputKind::Hold(Action::Left, 3) },
         InputDef { frame: 6, kind: InputKind::Tap(1.0, 2.0) },
+        InputDef { frame: 10, kind: InputKind::HoldTap(56.0, 307.0, 4) },
     ]);
-    let (p, d, t) = s.at(2);
-    assert!(p.contains(Action::Up) && d.contains(Action::Up) && t.is_empty());
-    let (p, d, _) = s.at(5);
-    assert!(p.contains(Action::Left) && d.contains(Action::Left));
-    let (p, d, t) = s.at(6);
-    assert!(!p.contains(Action::Left) && d.contains(Action::Left) && t == vec![(1.0, 2.0)]);
-    assert!(s.at(8).1.is_empty());
+    let f2 = s.at(2);
+    assert!(
+        f2.pressed.contains(Action::Up)
+            && f2.down.contains(Action::Up)
+            && f2.taps.is_empty()
+            && f2.held_taps.is_empty()
+    );
+    let f5 = s.at(5);
+    assert!(f5.pressed.contains(Action::Left) && f5.down.contains(Action::Left));
+    let f6 = s.at(6);
+    assert!(!f6.pressed.contains(Action::Left) && f6.down.contains(Action::Left) && f6.taps == vec![(1.0, 2.0)]);
+    assert!(s.at(8).down.is_empty());
+    // Held tap fires edge `taps` on start frame 10 and `held_taps` across frames 10..14.
+    let f10 = s.at(10);
+    assert_eq!(f10.taps, vec![(56.0, 307.0)]);
+    assert_eq!(f10.held_taps, vec![(56.0, 307.0)]);
+    let f11 = s.at(11);
+    assert!(f11.taps.is_empty() && f11.held_taps == vec![(56.0, 307.0)]);
+    assert!(s.at(14).held_taps.is_empty());
 }
 
 #[test]
@@ -677,4 +690,72 @@ camera_tol = 0.5
     assert!(fail.failures[0].message.contains("props.score <= 1"));
     assert!(fail.failures[1].message.contains("camera_center"));
     assert!(fail.failures[1].message.contains("camera_turn"));
+}
+
+#[test]
+fn follow_camera_applies_distance_tilt_and_pulls_in_for_walls() {
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct FollowWall;
+    impl System for FollowWall {
+        const NAME: &'static str = "follow_wall";
+        const RUNS: Phase = Phase::AfterSignals;
+        fn step(&self, w: &mut Step) {
+            let p = w.find("actor").unwrap();
+            let wide = w.flag(p, "wide").unwrap_or(false);
+            let (dist, tilt) = if wide { (20.0, 32.0) } else { (10.0, 22.0) };
+            // Camera turn 135 looks north (+y), so its eye sits south (-y) of the actor.
+            w.follow_camera_view(w.at(p), Some(135.0), false, Some(dist), Some(tilt));
+        }
+    }
+
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"cam\"\ntemplate = \"open-world\"\n");
+    vfs.insert(
+        "scenes/main.toml",
+        r##"
+[scene]
+name = "cam"
+systems = ["follow_wall"]
+
+[camera]
+view = "perspective"
+center = [10, 10]
+turn = 135
+zoom = 0.6
+
+[ground]
+size = [30, 30]
+
+[[entity]]
+name = "actor"
+at = [10.0, 10.0]
+heading = 90.0
+radius = 0.35
+props = { wide = false }
+
+[[entity]]
+name = "wall"
+pos = [10, 6]
+solid = true
+block = { color = "#888888", height = 8.0 }
+"##,
+    );
+
+    let mut s = Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(FollowWall)).unwrap();
+    s.run_to(1);
+    // Wall spans y in [5.5, 6.5], actor is at y = 10.0, eye points toward -y: camera must pull in < 5 m!
+    let d_wall = s.camera.distance.expect("distance set");
+    assert!(d_wall < 5.0 && d_wall > 2.0, "expected camera pulled in before wall, got {d_wall}");
+    assert!((s.camera.tilt - 22.0).abs() < 1e-4, "expected tilt 22, got {}", s.camera.tilt);
+    let eye = rwgpuengine_render::Projector::new(&s.view, &s.camera).eye().unwrap();
+    assert!(eye[1] > 6.5, "eye must stay outside the wall: eye={eye:?}");
+
+    // Move actor away from the wall and switch to wider car view: distance & tilt expand cleanly.
+    let actor = s.world.find("actor").unwrap();
+    s.world.put_free(actor, [20.0, 20.0, 0.0]);
+    s.world.get_mut(actor).unwrap().props.insert("wide".into(), rwgpuengine_data::PropValue::Bool(true));
+    s.run_to(35);
+    assert!((s.camera.distance.unwrap() - 20.0).abs() < 0.01, "cam={:?}", s.camera);
+    assert!((s.camera.tilt - 32.0).abs() < 0.01, "cam={:?}", s.camera);
 }

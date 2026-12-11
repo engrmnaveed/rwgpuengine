@@ -673,6 +673,7 @@ fn touch_replay(rwgpu: &Path, out: &Path, t: &Json) -> Result<String> {
     let (state, cam) = (s(&j, "state_hash"), camera(j.get("camera")));
     let moves = recorded.iter().filter(|r| r.get("camera").is_some()).count();
     let taps = recorded.iter().filter(|r| r.get("tap").is_some()).count();
+    let holds = recorded.iter().filter(|r| r.get("hold").is_some()).count();
     if state != s(t, "state") || cam != camera(page_camera.as_ref()) {
         return Err(format!(
             "touch: the page ended in state {} with camera {}, its record replayed by `rwgpu run` ({}) in {state} with {cam}",
@@ -684,14 +685,14 @@ fn touch_replay(rwgpu: &Path, out: &Path, t: &Json) -> Result<String> {
     let checks = t.get("checks").and_then(Json::as_array).map_or(0, <[Json]>::len);
     Ok(format!(
         "touch on a phone-sized page: pan, pinch, twist, a tap of two and of three fingers, a pan past the edge, \
-         {checks} checks held; its {moves} camera moves and {taps} taps, replayed by `rwgpu run`, end in the same \
-         state {state} and camera"
+         a held touch button, {checks} checks held; its {moves} camera moves, {taps} taps and {holds} held touch(es), \
+         replayed by `rwgpu run`, end in the same state {state} and camera"
     ))
 }
 
 /// The page's record of its live input as a playtest: one `[[input]]` per
-/// camera move, tap or press, at the frame it happened, its numbers written
-/// as the exact values the page used.
+/// camera move, tap, held touch or press, at the frame it happened, its
+/// numbers written as the exact values the page used.
 pub fn touch_playtest(recorded: &[Json], frames: i64) -> String {
     let num = |j: Option<&Json>| j.and_then(Json::as_f64).map(|v| format!("{v}")).unwrap_or_else(|| "0".into());
     let pair = |j: Option<&Json>| {
@@ -714,6 +715,12 @@ pub fn touch_playtest(recorded: &[Json], frames: i64) -> String {
             ));
         } else if let Some(p) = r.get("tap") {
             out.push_str(&format!("tap = {}\n", pair(Some(p))));
+            if let Some(n) = r.get("for").and_then(Json::as_i64).filter(|&n| n > 1) {
+                out.push_str(&format!("for = {n}\n"));
+            }
+        } else if let Some(a) = r.get("hold").and_then(Json::as_str) {
+            let n = r.get("for").and_then(Json::as_i64).unwrap_or(1);
+            out.push_str(&format!("hold = \"{a}\"\nfor = {n}\n"));
         } else if let Some(a) = r.get("press").and_then(Json::as_str) {
             out.push_str(&format!("press = \"{a}\"\n"));
         }
@@ -911,6 +918,8 @@ mod tests {
             .collect();
         recorded.push(Json::object().with("tap", [304.0f32, 232.0]).with("frame", 3u64));
         recorded.push(Json::object().with("press", "up").with("frame", 4u64));
+        recorded.push(Json::object().with("hold", "right").with("for", 3u64).with("frame", 5u64));
+        recorded.push(Json::object().with("tap", [56.0f32, 307.0]).with("for", 4u64).with("frame", 5u64));
         let text = touch_playtest(&recorded, 9);
         let mut vfs = Vfs::new();
         vfs.insert("tests/touch.toml", text.as_str());
@@ -926,6 +935,8 @@ mod tests {
         }
         assert!(matches!(def.inputs[3].kind, InputKind::Tap(304.0, 232.0)) && def.inputs[3].frame == 3);
         assert!(matches!(def.inputs[4].kind, InputKind::Press(_)) && def.inputs[4].frame == 4);
+        assert!(matches!(def.inputs[5].kind, InputKind::Hold(_, 3)) && def.inputs[5].frame == 5);
+        assert!(matches!(def.inputs[6].kind, InputKind::HoldTap(56.0, 307.0, 4)) && def.inputs[6].frame == 5);
     }
 
     /// The tool must be the crate's exact version: the players' manifest pins

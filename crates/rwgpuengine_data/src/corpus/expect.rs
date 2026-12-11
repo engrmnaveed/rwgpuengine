@@ -88,5 +88,20 @@ camera_tol = 1.5
 "#,
             ),
         ),
+        case(
+            "playtest/tap-held",
+            make(
+                r#"
+[test]
+scene = "scenes/main.toml"
+frames = 20
+
+[[input]]
+frame = 1
+tap = [56, 307]
+for = 10
+"#,
+            ),
+        ),
     ]
 }

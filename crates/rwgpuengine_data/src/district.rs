@@ -207,6 +207,22 @@ impl Lot {
         let p = self.world_point([door_bay * BAY + BAY * 0.5, -1.2, 0.0]);
         [p[0], p[1]]
     }
+
+    /// Total building height in world metres (pavement kerb, stories, and roof envelope).
+    pub fn height(&self) -> f64 {
+        lot_height(self.zone, self.floors)
+    }
+}
+
+/// Conservative roof-top height in world metres for a building of `zone` and `floors`.
+pub fn lot_height(zone: ZoneKind, floors: u8) -> f64 {
+    let roof = match zone {
+        ZoneKind::Rowhouses => 2.75,
+        ZoneKind::Shops => 1.5,
+        ZoneKind::Offices => 3.1,
+        ZoneKind::Park => 0.0,
+    };
+    KERB + f64::from(floors) * BAY + roof
 }
 
 /// All building lots of block `(bx, by)`, clearing any lot overlapped by a bent `[[road]]`.

@@ -180,8 +180,8 @@ pub unsafe extern "C" fn rwgpu_start(
 }
 
 /// One fixed step. `pressed`/`down` are action bit masks (up=1, down=2,
-/// left=4, right=8, confirm=16, cancel=32); `tap` != 0 adds a tap at
-/// (tap_x, tap_y) in frame pixels.
+/// left=4, right=8, confirm=16, cancel=32); `tap` bit 0 adds a tap at
+/// (tap_x, tap_y), and `tap` bit 1 adds a held touch at (tap_x, tap_y) in frame pixels.
 #[unsafe(no_mangle)]
 pub extern "C" fn rwgpu_step(pressed: u32, down: u32, tap: u32, tap_x: f32, tap_y: f32) {
     with(|s| {
@@ -189,7 +189,8 @@ pub extern "C" fn rwgpu_step(pressed: u32, down: u32, tap: u32, tap_x: f32, tap_
             let live = LiveInput {
                 pressed: ActionSet::from_bits(pressed),
                 down: ActionSet::from_bits(down),
-                taps: if tap != 0 { vec![(tap_x, tap_y)] } else { vec![] },
+                taps: if tap & 1 != 0 { vec![(tap_x, tap_y)] } else { vec![] },
+                held_taps: if tap & 2 != 0 { vec![(tap_x, tap_y)] } else { vec![] },
             };
             session.step(&live);
         }

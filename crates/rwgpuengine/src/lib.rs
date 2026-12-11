@@ -171,7 +171,11 @@ pub mod testing {
         /// With every diagnostic, when the world or playtest does not load.
         pub fn start_playtest(mut self, playtest_toml: &str, game: Game) -> Session {
             self.vfs.insert("tests/_recorded.toml", playtest_toml);
-            let cfg = SessionConfig { script: Some("tests/_recorded.toml".into()), ..SessionConfig::default() };
+            let cfg = SessionConfig {
+                scene: Some("scenes/test.toml".into()),
+                script: Some("tests/_recorded.toml".into()),
+                ..SessionConfig::default()
+            };
             match Session::load(&self.vfs, &cfg, game) {
                 Ok(s) => s,
                 Err(diags) => {
@@ -218,7 +222,7 @@ pub mod testing {
         for k in keys {
             set.insert(*k);
         }
-        session.step(&LiveInput { pressed: set, down: set, taps: Vec::new() });
+        session.step(&LiveInput { pressed: set, down: set, ..LiveInput::default() });
     }
 
     /// `n` steps of the whole session with `keys` held down, pressing them on
@@ -230,7 +234,16 @@ pub mod testing {
         }
         for i in 0..n {
             let pressed = if i == 0 { down } else { crate::ActionSet::EMPTY };
-            session.step(&LiveInput { pressed, down, taps: Vec::new() });
+            session.step(&LiveInput { pressed, down, ..LiveInput::default() });
+        }
+    }
+
+    /// `n` steps holding a touch at frame pixel `(x, y)` (firing a tap on the
+    /// first step and `held_taps` across all `n` steps, as `tap = [x, y], for = n`).
+    pub fn hold_tap(session: &mut Session, x: f32, y: f32, n: u64) {
+        for i in 0..n {
+            let taps = if i == 0 { vec![(x, y)] } else { Vec::new() };
+            session.step(&LiveInput { taps, held_taps: vec![(x, y)], ..LiveInput::default() });
         }
     }
 
@@ -240,6 +253,7 @@ pub mod testing {
         pressed: crate::ActionSet,
         down: crate::ActionSet,
         taps: Vec<(f32, f32)>,
+        held_taps: Vec<(f32, f32)>,
     }
 
     /// Records inputs played against a [`Session`] (by keys, taps, camera moves,
@@ -263,7 +277,13 @@ pub mod testing {
         pub fn step(&mut self, session: &mut Session, live: &LiveInput) {
             let frame = session.frame();
             let down = live.down.union(live.pressed);
-            self.frames.push(RecordedStep { frame, pressed: live.pressed, down, taps: live.taps.clone() });
+            self.frames.push(RecordedStep {
+                frame,
+                pressed: live.pressed,
+                down,
+                taps: live.taps.clone(),
+                held_taps: live.held_taps.clone(),
+            });
             self.prev_down = down;
             self.prev_frame = Some(frame);
             session.step(live);
@@ -287,7 +307,7 @@ pub mod testing {
                 d.insert(a);
                 p.insert(a);
             }
-            self.step(session, &LiveInput { pressed: p, down: d, taps: Vec::new() });
+            self.step(session, &LiveInput { pressed: p, down: d, ..LiveInput::default() });
         }
 
         /// Record one step with `keys` pressed (and down).
@@ -296,7 +316,7 @@ pub mod testing {
             for &k in keys {
                 set.insert(k);
             }
-            self.step(session, &LiveInput { pressed: set, down: set, taps: Vec::new() });
+            self.step(session, &LiveInput { pressed: set, down: set, ..LiveInput::default() });
         }
 
         /// Record `n` steps holding `keys` (pressed on the first step).
@@ -307,7 +327,7 @@ pub mod testing {
             }
             for i in 0..n {
                 let pressed = if i == 0 { down } else { crate::ActionSet::EMPTY };
-                self.step(session, &LiveInput { pressed, down, taps: Vec::new() });
+                self.step(session, &LiveInput { pressed, down, ..LiveInput::default() });
             }
         }
 
@@ -322,6 +342,14 @@ pub mod testing {
         /// Record one step with a tap at frame pixel `(x, y)`.
         pub fn tap(&mut self, session: &mut Session, x: f32, y: f32) {
             self.step(session, &LiveInput { taps: vec![(x, y)], ..LiveInput::default() });
+        }
+
+        /// Record `n` steps holding a touch at frame pixel `(x, y)`.
+        pub fn hold_tap(&mut self, session: &mut Session, x: f32, y: f32, n: u64) {
+            for i in 0..n {
+                let taps = if i == 0 { vec![(x, y)] } else { Vec::new() };
+                self.step(session, &LiveInput { taps, held_taps: vec![(x, y)], ..LiveInput::default() });
+            }
         }
 
         /// Apply and record a camera move at `session.frame()`.
@@ -387,11 +415,32 @@ pub mod testing {
                 }
                 flush(&mut run, &mut entries);
             }
+            let mut held_runs: Vec<(u64, u64, f32, f32)> = Vec::new();
             for step in &self.frames {
                 let frame = step.frame;
-                for &(x, y) in &step.taps {
-                    entries.push((frame, 10, format!("[[input]]\nframe = {frame}\ntap = [{x}, {y}]\n")));
+                for &(x, y) in &step.held_taps {
+                    if let Some(run) = held_runs
+                        .iter_mut()
+                        .rev()
+                        .find(|r| r.0 + r.1 == frame && r.2.to_bits() == x.to_bits() && r.3.to_bits() == y.to_bits())
+                    {
+                        run.1 += 1;
+                    } else {
+                        held_runs.push((frame, 1, x, y));
+                    }
                 }
+                for &(x, y) in &step.taps {
+                    let covered = step
+                        .held_taps
+                        .iter()
+                        .any(|&(hx, hy)| hx.to_bits() == x.to_bits() && hy.to_bits() == y.to_bits());
+                    if !covered {
+                        entries.push((frame, 10, format!("[[input]]\nframe = {frame}\ntap = [{x}, {y}]\n")));
+                    }
+                }
+            }
+            for (start, len, x, y) in held_runs {
+                entries.push((start, 10, format!("[[input]]\nframe = {start}\ntap = [{x}, {y}]\nfor = {len}\n")));
             }
             entries.sort_by_key(|(f, ord, _)| (*f, *ord));
             let mut out = String::new();

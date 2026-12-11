@@ -166,6 +166,8 @@ enum Drag {
 #[derive(Clone, Copy, Debug)]
 struct Left {
     start: [f32; 2],
+    /// Current pointer position while held down.
+    cur: [f32; 2],
     /// It went down on the frame, not on a bar: only then can it be a tap.
     inside: bool,
     /// It pans, and has taken the ground this far.
@@ -231,12 +233,19 @@ pub struct Input {
 
 impl Input {
     /// The input for the next step: actions pressed since the last one, those
-    /// held, and the next tap.
+    /// held, the next tap, and any stationary held touch inside the frame.
     pub fn take_step(&mut self) -> LiveInput {
+        let held_taps = match &self.left {
+            Some(l) if l.inside && l.pan.is_none() && !far(l.start, l.cur) => {
+                vec![(l.start[0].floor(), l.start[1].floor())]
+            }
+            _ => Vec::new(),
+        };
         let live = LiveInput {
             pressed: self.pressed,
             down: self.held.union(self.pressed),
             taps: self.taps.pop_front().into_iter().collect(),
+            held_taps,
         };
         self.pressed = ActionSet::EMPTY;
         live
@@ -315,7 +324,7 @@ impl Input {
     pub fn button(&mut self, button: Button, down: bool, at: [f32; 2], inside: bool) -> Option<Gesture> {
         self.cursor = Some(at);
         match (button, down) {
-            (Button::Left, true) => self.left = Some(Left { start: at, inside, pan: None }),
+            (Button::Left, true) => self.left = Some(Left { start: at, cur: at, inside, pan: None }),
             (Button::Left, false) => return self.left_up(at, inside, self.drag_pans),
             (Button::Right, true) => self.drag = Some((if self.shift { Drag::Pan } else { Drag::Turn }, at)),
             (Button::Middle, true) => self.drag = Some((Drag::Pan, at)),
@@ -329,6 +338,7 @@ impl Input {
     /// when drags pan.
     fn left_moved(&mut self, at: [f32; 2], pans: bool) -> Option<Gesture> {
         let left = self.left.as_mut()?;
+        left.cur = at;
         let from = match left.pan {
             Some(from) => from,
             None if pans && far(left.start, at) => left.start,
@@ -409,7 +419,7 @@ impl Input {
         t.most = t.most.max(t.fingers.len());
         match t.fingers.len() {
             1 => {
-                self.left = Some(Left { start: at, inside, pan: None });
+                self.left = Some(Left { start: at, cur: at, inside, pan: None });
                 None
             }
             2 => {
@@ -500,7 +510,7 @@ impl Input {
                 let pan = t.moved.then_some(rest.at);
                 let two = t.two.take();
                 if t.most == 2 {
-                    self.left = Some(Left { start: rest.at, inside: false, pan });
+                    self.left = Some(Left { start: rest.at, cur: rest.at, inside: false, pan });
                 }
                 two.and_then(|two| settle(two, &self.tuning))
             }
@@ -954,5 +964,31 @@ mod tests {
         for gesture in GESTURE_WORDS {
             assert!(help.contains(gesture), "`rwgpu help play` does not say `{gesture}`");
         }
+    }
+
+    #[test]
+    fn stationary_finger_sends_held_taps_until_dragged_or_released() {
+        let mut inp = Input::default();
+        inp.set_drag_pans(true);
+        assert!(inp.finger_down(1, [56.4, 307.8], true).is_none());
+        let s0 = inp.take_step();
+        assert_eq!(s0.held_taps, vec![(56.0, 307.0)]);
+        assert!(s0.taps.is_empty());
+        // Small jitter (< SWIPE_PX) keeps holding the touch.
+        assert!(inp.finger_moved(1, [59.0, 310.0]).is_none());
+        let s1 = inp.take_step();
+        assert_eq!(s1.held_taps, vec![(56.0, 307.0)]);
+        // Dragging past SWIPE_PX transitions to pan and stops held_taps.
+        assert!(inp.finger_moved(1, [80.0, 307.0]).is_some());
+        assert!(inp.take_step().held_taps.is_empty());
+        let _ = inp.finger_up(1, [80.0, 307.0], true);
+
+        // A second stationary hold ends cleanly with a release tap on finger_up.
+        assert!(inp.finger_down(2, [585.2, 336.9], true).is_none());
+        assert_eq!(inp.take_step().held_taps, vec![(585.0, 336.0)]);
+        assert!(inp.finger_up(2, [586.0, 336.5], true).is_none());
+        let end = inp.take_step();
+        assert!(end.held_taps.is_empty());
+        assert_eq!(end.taps, vec![(585.0, 336.0)]);
     }
 }

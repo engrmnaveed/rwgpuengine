@@ -56,7 +56,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000,
-            "description": "With `hold`: number of frames to hold. Default: 1."
+            "description": "With `hold` or `tap`: number of frames to hold. Default: 1."
           },
           "tap": {
             "type": "array",
@@ -65,7 +65,7 @@
             },
             "minItems": 2,
             "maxItems": 2,
-            "description": "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there."
+            "description": "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch across frames."
           },
           "camera": {
             "type": "object",

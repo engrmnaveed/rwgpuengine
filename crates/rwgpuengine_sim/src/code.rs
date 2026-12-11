@@ -503,12 +503,30 @@ impl<'w> Step<'w> {
     /// Ask the session camera to follow `center_m` (world metres) and, optionally,
     /// settle to `turn_deg` (camera turn degrees; `225.0 - heading` sits behind an
     /// actor facing `heading`). When `moving` is true, any manual drag look-around
-    /// swings smoothly back behind the actor.
+    /// swings smoothly back behind the actor. The camera automatically pulls inward
+    /// if a building or tall wall stands between the actor and the eye.
     pub fn follow_camera(&mut self, center_m: [f64; 2], turn_deg: Option<f64>, moving: bool) {
+        self.follow_camera_view(center_m, turn_deg, moving, None, None);
+    }
+
+    /// Like [`Step::follow_camera`], with an optional desired perspective
+    /// `distance_m` (metres from target, e.g. over the shoulder on foot, wider
+    /// behind a car) and `tilt_deg` (degrees above the horizon, clamped to
+    /// `10..=75`). Building occlusion pulls distance inward automatically.
+    pub fn follow_camera_view(
+        &mut self,
+        center_m: [f64; 2],
+        turn_deg: Option<f64>,
+        moving: bool,
+        distance_m: Option<f64>,
+        tilt_deg: Option<f64>,
+    ) {
         let s = self.world.cell;
         let center = [(center_m[0] / s) as f32, (center_m[1] / s) as f32];
         let turn = turn_deg.filter(|t| t.is_finite()).map(|t| t as f32);
-        self.world.set_camera_follow(CameraFollow { center, turn, moving });
+        let distance = distance_m.filter(|d| d.is_finite() && *d > 0.0).map(|d| (d / s) as f32);
+        let tilt = tilt_deg.filter(|t| t.is_finite()).map(|t| t as f32);
+        self.world.set_camera_follow(CameraFollow { center, turn, moving, distance, tilt });
     }
 
     /// Does the physics move it (a free thing with `body`)?

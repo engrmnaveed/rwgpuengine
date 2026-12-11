@@ -29,12 +29,14 @@ pub struct SessionConfig {
     pub seed: Option<u64>,
 }
 
-/// Input from a live player (web, future windowed player), merged with the script.
+/// Input from a live player (web, windowed player), merged with the script.
 #[derive(Clone, Debug, Default)]
 pub struct LiveInput {
     pub pressed: ActionSet,
     pub down: ActionSet,
     pub taps: Vec<(f32, f32)>,
+    /// Screen points held down this step (touch or mouse held still on an on-screen control).
+    pub held_taps: Vec<(f32, f32)>,
 }
 
 /// Scripted input, indexed by frame.
@@ -56,26 +58,32 @@ impl Script {
         })
     }
 
-    /// (pressed, down, taps) for the step taken at `frame`.
-    pub fn at(&self, frame: u64) -> (ActionSet, ActionSet, Vec<(f32, f32)>) {
-        let (mut pressed, mut down, mut taps) = (ActionSet::EMPTY, ActionSet::EMPTY, Vec::new());
+    /// Scripted input for the step taken at `frame`.
+    pub fn at(&self, frame: u64) -> LiveInput {
+        let mut out = LiveInput::default();
         for i in &self.inputs {
             match i.kind {
                 InputKind::Press(a) if i.frame == frame => {
-                    pressed.insert(a);
-                    down.insert(a);
+                    out.pressed.insert(a);
+                    out.down.insert(a);
                 }
                 InputKind::Hold(a, n) if frame >= i.frame && frame < i.frame + n => {
                     if frame == i.frame {
-                        pressed.insert(a);
+                        out.pressed.insert(a);
                     }
-                    down.insert(a);
+                    out.down.insert(a);
                 }
-                InputKind::Tap(x, y) if i.frame == frame => taps.push((x, y)),
+                InputKind::Tap(x, y) if i.frame == frame => out.taps.push((x, y)),
+                InputKind::HoldTap(x, y, n) if frame >= i.frame && frame < i.frame + n => {
+                    if frame == i.frame {
+                        out.taps.push((x, y));
+                    }
+                    out.held_taps.push((x, y));
+                }
                 _ => {}
             }
         }
-        (pressed, down, taps)
+        out
     }
 }
 
@@ -240,45 +248,159 @@ impl Session {
         for m in &moves {
             self.move_camera(m);
         }
-        let (pressed, down, mut taps) = self.script.at(frame);
-        taps.extend(live.taps.iter().copied());
-        let resolved = if taps.is_empty() {
-            Vec::new()
+        let mut scripted = self.script.at(frame);
+        scripted.taps.extend(live.taps.iter().copied());
+        scripted.held_taps.extend(live.held_taps.iter().copied());
+        let (resolved, resolved_held) = if scripted.taps.is_empty() && scripted.held_taps.is_empty() {
+            (Vec::new(), Vec::new())
         } else {
             // The world applies the first taps up to its limit and says how
             // many more came (E0305); those are not picked.
             let seen = self.projected(true);
             let most = TAPS_PER_STEP.get();
-            taps.iter()
-                .enumerate()
-                .map(|(i, &(x, y))| if i < most { pick::pick(&seen, x, y) } else { Tap { x, y, ..Tap::default() } })
-                .collect()
+            let pick_all = |pts: &[(f32, f32)]| -> Vec<Tap> {
+                pts.iter()
+                    .enumerate()
+                    .map(|(i, &(x, y))| if i < most { pick::pick(&seen, x, y) } else { Tap { x, y, ..Tap::default() } })
+                    .collect()
+            };
+            (pick_all(&scripted.taps), pick_all(&scripted.held_taps))
         };
         let input = InputFrame {
-            pressed: pressed.union(live.pressed),
-            down: down.union(live.down).union(live.pressed),
+            pressed: scripted.pressed.union(live.pressed),
+            down: scripted.down.union(live.down).union(live.pressed),
             taps: resolved,
+            held_taps: resolved_held,
         };
         self.world.tick(&input, &mut self.game);
         if let Some(follow) = self.world.camera_follow() {
-            self.camera.center = self.camera_bound.clamp(follow.center);
-            if let Some(target_turn) = follow.turn {
-                if follow.moving && self.camera_look_offset != 0.0 {
-                    let decay = 3.0_f32;
-                    if self.camera_look_offset.abs() <= decay {
-                        self.camera_look_offset = 0.0;
-                    } else if self.camera_look_offset > 0.0 {
-                        self.camera_look_offset -= decay;
-                    } else {
-                        self.camera_look_offset += decay;
-                    }
+            self.apply_camera_follow(follow);
+        }
+    }
+
+    /// Apply game code's per-step camera follow target: center, heading swing,
+    /// perspective tilt/distance, and building occlusion pullback.
+    fn apply_camera_follow(&mut self, follow: rwgpuengine_sim::CameraFollow) {
+        use rwgpuengine_render::camera::{DEFAULT_TILT, clamp_distance, clamp_tilt};
+
+        self.camera.center = self.camera_bound.clamp(follow.center);
+        if let Some(target_turn) = follow.turn {
+            if follow.moving && self.camera_look_offset != 0.0 {
+                let decay = 3.0_f32;
+                if self.camera_look_offset.abs() <= decay {
+                    self.camera_look_offset = 0.0;
+                } else if self.camera_look_offset > 0.0 {
+                    self.camera_look_offset -= decay;
+                } else {
+                    self.camera_look_offset += decay;
                 }
-                let desired = wrap_deg_f32(target_turn + self.camera_look_offset);
-                let diff = wrap_signed_f32(desired - self.camera.turn);
-                let step = if self.world.frame <= 1 { diff } else { diff.clamp(-4.0, 4.0) };
-                self.camera.turn = wrap_deg_f32(self.camera.turn + step);
+            }
+            let desired = wrap_deg_f32(target_turn + self.camera_look_offset);
+            let diff = wrap_signed_f32(desired - self.camera.turn);
+            let step = if self.world.frame <= 1 { diff } else { diff.clamp(-4.0, 4.0) };
+            self.camera.turn = wrap_deg_f32(self.camera.turn + step);
+        }
+        if self.camera.view == rwgpuengine_data::CameraView::Perspective {
+            let target_tilt = clamp_tilt(follow.tilt.unwrap_or(DEFAULT_TILT));
+            self.camera.tilt = if self.world.frame <= 1 {
+                target_tilt
+            } else {
+                clamp_tilt(self.camera.tilt + (target_tilt - self.camera.tilt).clamp(-1.5, 1.5))
+            };
+            let zoom_dist = {
+                let mut base = self.camera;
+                base.distance = None;
+                base.perspective_distance(&self.view)
+            };
+            let desired = follow.distance.map_or(zoom_dist, |d| f64::from(clamp_distance(d).max(2.0)));
+            let prev = self.camera.distance.map_or(zoom_dist, f64::from);
+            let stepped = if self.world.frame <= 1 { desired } else { prev + (desired - prev).clamp(-0.6, 0.6) };
+            let clear = self.clear_follow_distance(stepped);
+            let actual = stepped.min(clear);
+            if follow.distance.is_none() && (actual - zoom_dist).abs() < 1e-4 {
+                self.camera.distance = None;
+            } else {
+                self.camera.distance = Some(clamp_distance(actual as f32));
             }
         }
+    }
+
+    /// Maximum distance along the current perspective follow ray before hitting
+    /// any building lot or tall solid wall, keeping the eye outside buildings.
+    fn clear_follow_distance(&self, max_dist: f64) -> f64 {
+        use rwgpuengine_core::math::{COS_30, SIN_30, SQRT_2, sin_cos_deg64};
+        use rwgpuengine_render::camera::{DEFAULT_TILT, clamp_tilt};
+
+        let (sn, cs) = sin_cos_deg64(f64::from(self.camera.turn));
+        let (sin_t, cos_t) = if (self.camera.tilt - DEFAULT_TILT).abs() < 1e-6 {
+            (SIN_30, COS_30)
+        } else {
+            sin_cos_deg64(f64::from(clamp_tilt(self.camera.tilt)))
+        };
+        let inv_s2 = 1.0 / SQRT_2;
+        let dir = [cos_t * (cs + sn) * inv_s2, cos_t * (cs - sn) * inv_s2, sin_t];
+        let origin = [f64::from(self.camera.center[0]), f64::from(self.camera.center[1]), 0.0];
+        let cell = self.world.cell;
+        let pad = 0.45 / cell;
+        let mut best = max_dist;
+
+        #[cfg(feature = "district")]
+        if let Some(district) = &self.world.district {
+            let end = [origin[0] + dir[0] * max_dist, origin[1] + dir[1] * max_dist];
+            let pad_m = 0.5;
+            let lo_m = [origin[0].min(end[0]) * cell - pad_m, origin[1].min(end[1]) * cell - pad_m];
+            let hi_m = [origin[0].max(end[0]) * cell + pad_m, origin[1].max(end[1]) * cell + pad_m];
+            let (bxs, bys) = district.blocks_overlapping(lo_m, hi_m);
+            for by in bys {
+                for bx in bxs.clone() {
+                    for lot in district.block_lots(bx, by).1 {
+                        let lo = [lot.lo[0] / cell, lot.lo[1] / cell, 0.0];
+                        let hi = [lot.hi[0] / cell, lot.hi[1] / cell, lot.height() / cell];
+                        best = clip_ray_box(origin, dir, lo, hi, pad, best);
+                    }
+                }
+            }
+        }
+
+        // Solid wall blocks and multi-cell solid buildings on the cell grid (via index, O(ray)).
+        let steps = ((max_dist * 2.0).ceil() as usize).clamp(1, 128);
+        let mut last_cell = [i32::MIN, i32::MIN];
+        for i in 1..=steps {
+            let t = max_dist * (i as f64) / (steps as f64);
+            if t > best + pad {
+                break;
+            }
+            let cx = (origin[0] + dir[0] * t).round() as i32;
+            let cy = (origin[1] + dir[1] * t).round() as i32;
+            if [cx, cy] == last_cell {
+                continue;
+            }
+            last_cell = [cx, cy];
+            let Some((id, _)) = self.world.blocker_at([cx, cy], u32::MAX) else { continue };
+            let Some(e) = self.world.get(id) else { continue };
+            if !e.solid || e.free.is_some() {
+                continue;
+            }
+            let height = if let Some(b) = &e.block {
+                f64::from(b.height)
+            } else if e.footprint[0].max(e.footprint[1]) >= 2
+                && let Some(si) = e.shapes
+                && let Some(list) = self.world.shapes.get(si as usize)
+            {
+                list.iter().fold(0.0_f64, |acc, s| acc.max(f64::from(s.at[2] + s.size[2])))
+            } else {
+                0.0
+            };
+            if height < 2.0 {
+                continue;
+            }
+            let ([ex, ey], [fw, fh]) = (e.cell(), e.footprint);
+            let lo = [f64::from(ex) - 0.5, f64::from(ey) - 0.5, 0.0];
+            let hi = [lo[0] + f64::from(fw.max(1)), lo[1] + f64::from(fh.max(1)), height];
+            best = clip_ray_box(origin, dir, lo, hi, pad, best);
+        }
+
+        best
     }
 
     /// Name what the event log writes in full from now on (ADR 0027): each
@@ -378,6 +500,11 @@ impl Session {
     /// behind the camera.
     pub fn screen_point(&self, p: [f32; 3]) -> Option<[f32; 2]> {
         Projector::new(&self.view, &self.camera).screen(p)
+    }
+
+    /// World-unit eye position of a perspective camera (`None` for iso).
+    pub fn camera_eye(&self) -> Option<[f64; 3]> {
+        Projector::new(&self.view, &self.camera).eye()
     }
 
     /// What the current frame draws: the list every renderer reads.
@@ -522,17 +649,22 @@ impl Session {
         self.scene.systems.iter().filter(|n| self.game.systems().iter().any(|(s, _)| s == n)).cloned().collect()
     }
 
-    /// The camera as it is now: `{ view, center, turn, zoom, bound }`, where
-    /// `bound` is `[min_x, min_y, max_x, max_y]`, the rectangle the center
-    /// stays in.
+    /// The camera as it is now: `{ view, center, turn, zoom, bound }`, plus
+    /// `tilt` / `distance` when non-default.
     pub fn camera_json(&self) -> Json {
         let (c, b) = (&self.camera, &self.camera_bound);
-        Json::object()
+        let mut obj = Json::object()
             .with("view", c.view.name())
             .with("center", c.center)
             .with("turn", c.turn as f64)
-            .with("zoom", c.zoom as f64)
-            .with("bound", [b.min[0], b.min[1], b.max[0], b.max[1]])
+            .with("zoom", c.zoom as f64);
+        if (c.tilt - rwgpuengine_render::camera::DEFAULT_TILT).abs() >= 1e-6 {
+            obj = obj.with("tilt", c.tilt as f64);
+        }
+        if let Some(d) = c.distance {
+            obj = obj.with("distance", d as f64);
+        }
+        obj.with("bound", [b.min[0], b.min[1], b.max[0], b.max[1]])
     }
 
     pub fn hash_hex(&self) -> String {
@@ -735,4 +867,49 @@ fn wrap_signed_f32(d: f32) -> f32 {
         return 0.0;
     }
     d - 360.0 * ((d + 180.0) / 360.0).floor()
+}
+
+/// First intersection distance `t` in `[0, max_t]` of `origin + t * dir` with
+/// axis-aligned box `[lo, hi]`, or `None` if it misses.
+fn ray_hit_box(origin: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3], max_t: f64) -> Option<f64> {
+    let mut tmin = 0.0_f64;
+    let mut tmax = max_t;
+    for i in 0..3 {
+        if dir[i].abs() <= 1e-12 {
+            if origin[i] < lo[i] || origin[i] > hi[i] {
+                return None;
+            }
+        } else {
+            let inv = 1.0 / dir[i];
+            let mut t0 = (lo[i] - origin[i]) * inv;
+            let mut t1 = (hi[i] - origin[i]) * inv;
+            if t0 > t1 {
+                std::mem::swap(&mut t0, &mut t1);
+            }
+            tmin = tmin.max(t0);
+            tmax = tmax.min(t1);
+            if tmin > tmax {
+                return None;
+            }
+        }
+    }
+    Some(tmin)
+}
+
+/// Clamp `best` so the eye along `origin + t * dir` never enters `[lo, hi]`,
+/// keeping `pad` clearance whenever `origin` itself is outside the padded box.
+fn clip_ray_box(origin: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3], pad: f64, best: f64) -> f64 {
+    let lo_p = [lo[0] - pad, lo[1] - pad, lo[2]];
+    let hi_p = [hi[0] + pad, hi[1] + pad, hi[2] + pad];
+    if let Some(t) = ray_hit_box(origin, dir, lo_p, hi_p, best) {
+        if t > 1e-6 {
+            return best.min(t);
+        }
+        if let Some(exact) = ray_hit_box(origin, dir, lo, hi, best)
+            && exact > 1e-6
+        {
+            return best.min(exact * 0.5);
+        }
+    }
+    best
 }

@@ -29,6 +29,7 @@ let pausedByError = false;  // resume automatically once the files are fixed
 let pressed = 0;           // actions pressed since the last step
 const held = new Set();    // actions currently held
 const taps = [];           // queued taps, in frame pixels
+let heldTap = null;        // stationary held touch on canvas, in frame pixels
 let lastEventFrame = 0;
 let bundleHash = '';
 let stepMs = 1000 / 60;
@@ -164,7 +165,13 @@ function step() {
   let down = pressed;
   for (const a of held) down |= ACTION[a];
   const tap = taps.shift();
-  w.rwgpu_step(pressed, down, tap ? 1 : 0, tap ? tap[0] : 0, tap ? tap[1] : 0);
+  if (tap) {
+    w.rwgpu_step(pressed, down, 1, tap[0], tap[1]);
+  } else if (heldTap) {
+    w.rwgpu_step(pressed, down, 2, heldTap[0], heldTap[1]);
+  } else {
+    w.rwgpu_step(pressed, down, 0, 0, 0);
+  }
   pressed = 0;
 }
 
@@ -268,21 +275,42 @@ async function main() {
 
   for (const b of document.querySelectorAll('.pad button')) {
     const a = b.dataset.action;
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); pressed |= ACTION[a]; held.add(a); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => held.delete(a));
+    for (const ev of ['touchstart', 'touchmove']) b.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    b.addEventListener('pointerdown', (e) => {
+      unlockAudio();
+      e.preventDefault();
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      b.classList.add('down');
+      pressed |= ACTION[a];
+      held.add(a);
+    });
+    const up = () => { b.classList.remove('down'); held.delete(a); };
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
   }
+  addEventListener('blur', () => { held.clear(); heldTap = null; });
 
-  // Touch first: a short touch is a tap, a drag is a swipe. Swipes map to
-  // the iso axes: up-right = up (-y), down-left = down (+y),
-  // up-left = left (-x), down-right = right (+x).
+  // Touch first: a short touch is a tap, a still held touch sends held_taps,
+  // a drag is a swipe. Swipes map to the iso axes: up-right = up (-y),
+  // down-left = down (+y), up-left = left (-x), down-right = right (+x).
   const canvas = $('screen');
   let start0 = null;
   const toFrame = (e) => {
     const r = canvas.getBoundingClientRect();
     return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
   };
-  canvas.addEventListener('pointerdown', (e) => { unlockAudio(); start0 = toFrame(e); });
+  canvas.addEventListener('pointerdown', (e) => {
+    unlockAudio();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    start0 = toFrame(e);
+    heldTap = [Math.floor(start0[0]), Math.floor(start0[1])];
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!start0 || !heldTap) return;
+    const [x1, y1] = toFrame(e);
+    if (Math.hypot(x1 - start0[0], y1 - start0[1]) >= 12) heldTap = null;
+  });
   canvas.addEventListener('pointerup', (e) => {
+    heldTap = null;
     if (!start0) return;
     const [x0, y0] = start0, [x1, y1] = toFrame(e);
     start0 = null;
@@ -292,6 +320,9 @@ async function main() {
     pressed |= ACTION[a];
     if (paused) { step(); draw(); }
   });
+  for (const ev of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(ev, () => { start0 = null; heldTap = null; });
+  }
 
   // Data edits reload instantly under `rwgpu serve`: poll the bundle hash.
   if (project.reload) setInterval(async () => {

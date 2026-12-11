@@ -15,7 +15,7 @@
 import init, * as rw from './rwgpu_web.js';
 
 const PIXELS = 1, FINISHED = 2, LOST = 4, DREW = 8;
-const PAD = { left: 'KeyA', up: 'KeyW', down: 'KeyS', right: 'KeyD' };
+const PAD = { left: 'KeyA', up: 'KeyW', down: 'KeyS', right: 'KeyD', confirm: 'Enter' };
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -467,6 +467,7 @@ page.geometry = () => {
     scrollY, scale: window.visualViewport ? visualViewport.scale : 1, touchAction: getComputedStyle(canvas).touchAction };
 };
 page.screenPoint = (x, y) => JSON.parse(rw.screen_point(x, y, 0));
+page.touchStep = () => stepped(rw.step_once());
 page.touchState = () => ({ camera: JSON.parse(rw.camera()), camera_text: rw.camera(), frame: rw.frame(), state: rw.state_hash(),
   spawned: JSON.parse(rw.events(0)).filter((e) => e.kind === 'spawned').length, recorded: JSON.parse(rw.recorded()) });
 
@@ -523,8 +524,16 @@ async function main() {
 
   for (const b of document.querySelectorAll('.pad button')) {
     const code = PAD[b.dataset.action];
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); rw.key(code, true, false); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => rw.key(code, false, false));
+    for (const ev of ['touchstart', 'touchmove']) b.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    b.addEventListener('pointerdown', (e) => {
+      ensureAudio(true);
+      e.preventDefault();
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      b.classList.add('down');
+      rw.key(code, true, false);
+    });
+    const up = () => { b.classList.remove('down'); rw.key(code, false, false); };
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
   }
   // The camera's buttons, outside the frame: the keys Q, E, V and Home, for a player with no keyboard.
   for (const b of document.querySelectorAll('.camera button')) {

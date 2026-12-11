@@ -272,7 +272,19 @@ impl System for Controls {
             }
         }
 
-        let down = input.down;
+        let mut down = input.down;
+        for &(name, action) in &[
+            ("btn_up", Action::Up),
+            ("btn_down", Action::Down),
+            ("btn_left", Action::Left),
+            ("btn_right", Action::Right),
+        ] {
+            if let Some(id) = world.find(name)
+                && input.held_taps.iter().any(|t| t.hit == Some(id))
+            {
+                down.insert(action);
+            }
+        }
         if in_car {
             // Keep disabled courier co-located with the car for proximity checks.
             let cp = world.at(car);
@@ -607,7 +619,7 @@ impl System for Hud {
             }
         }
 
-        // Camera follows behind the courier's shoulder on foot, behind the car at the wheel,
+        // Camera follows over the courier's shoulder on foot and wider behind the car at the wheel,
         // unless the scene marks `fixed_camera = true` (e.g. `night_shots.toml`).
         if !world.flag(courier, "fixed_camera").unwrap_or(false) {
             let focus_id = if in_car { world.find("courier_car").unwrap_or(courier) } else { courier };
@@ -616,10 +628,12 @@ impl System for Hud {
             let vel = world.velocity(focus_id);
             let moving = speed_of(vel) > 0.25
                 || world.input().down.contains(Action::Left)
-                || world.input().down.contains(Action::Right);
+                || world.input().down.contains(Action::Right)
+                || !world.input().held_taps.is_empty();
             // Perspective camera looks along `225 - turn`, so `turn = wrap(225 - heading)` sits behind.
             let target_turn = wrap_deg(225.0 - h);
-            world.follow_camera(pos, Some(target_turn), moving);
+            let (distance, tilt) = if in_car { (19.0, 29.0) } else { (10.5, 22.0) };
+            world.follow_camera_view(pos, Some(target_turn), moving, Some(distance), Some(tilt));
         }
     }
 }

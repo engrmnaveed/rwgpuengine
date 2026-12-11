@@ -1133,6 +1133,13 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
         }
         out.push(Scene { name: format!("district: street at {hour} h"), list, source: None });
     }
+    // Custom perspective tilt & distance (over-the-shoulder low tilt and steep wide follow).
+    for (tag, tilt, dist) in [("shoulder 22deg 11m", 22.0f32, 11.0f32), ("steep 48deg 24m", 48.0, 24.0)] {
+        let mut list = street.clone();
+        list.camera.tilt = tilt;
+        list.camera.distance = Some(dist);
+        out.push(Scene { name: format!("district: camera {tag}"), list, source: None });
+    }
     // Street-level crossing with live traffic cars, pedestrians and glowing crossing lights (ADR 0040).
     let mut ts = session(&vfs, Some("tests/streets.toml")).map_err(|e| format!("district/streets: {e}"))?;
     ts.run_to(120);

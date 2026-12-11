@@ -1594,8 +1594,13 @@ pub static INPUT: Spec = Spec {
         req("frame", FRAME, "Frame at which the input happens."),
         opt("press", Ty::Enum(ACTIONS), None, "Press and release an action within the frame."),
         opt("hold", Ty::Enum(ACTIONS), None, "Hold an action down for `for` frames."),
-        opt("for", Ty::Int { min: 1, max: 1_000_000 }, Some("1"), "With `hold`: number of frames to hold."),
-        opt("tap", Ty::Vec2, None, "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there."),
+        opt("for", Ty::Int { min: 1, max: 1_000_000 }, Some("1"), "With `hold` or `tap`: number of frames to hold."),
+        opt(
+            "tap",
+            Ty::Vec2,
+            None,
+            "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch across frames.",
+        ),
         opt(
             "camera",
             Ty::Table(&INPUT_CAMERA),

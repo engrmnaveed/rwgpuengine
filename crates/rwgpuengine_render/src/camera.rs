@@ -24,6 +24,11 @@ use crate::view::{View, start_center};
 
 pub const ZOOM_MIN: f32 = 0.125;
 pub const ZOOM_MAX: f32 = 16.0;
+pub const DEFAULT_TILT: f32 = 30.0;
+pub const TILT_MIN: f32 = 10.0;
+pub const TILT_MAX: f32 = 75.0;
+pub const DISTANCE_MIN: f32 = 0.15;
+pub const DISTANCE_MAX: f32 = 500.0;
 
 /// Sub-pixel steps per pixel: projected corners snap to this grid.
 pub(crate) const SUB: f64 = 256.0;
@@ -45,13 +50,34 @@ pub struct Camera {
     /// Degrees turned about the vertical line through `center`, in 0..360.
     pub turn: f32,
     pub zoom: f32,
+    /// Perspective elevation above the horizon in degrees (default 30, clamped 10..=75).
+    pub tilt: f32,
+    /// Optional perspective eye distance in world units (`None`: derived from `zoom`).
+    pub distance: Option<f32>,
 }
 
 impl Camera {
     /// The camera a scene starts with.
     pub fn new(scene: &SceneDef) -> Camera {
         let c = &scene.camera;
-        Camera { view: c.view, center: start_center(scene), turn: wrap_degrees(c.turn), zoom: clamp_zoom(c.zoom) }
+        Camera {
+            view: c.view,
+            center: start_center(scene),
+            turn: wrap_degrees(c.turn),
+            zoom: clamp_zoom(c.zoom),
+            tilt: DEFAULT_TILT,
+            distance: None,
+        }
+    }
+
+    /// Perspective eye distance in world units for `view` (using `distance` if set, else `zoom`).
+    pub fn perspective_distance(&self, view: &View) -> f64 {
+        if let Some(d) = self.distance {
+            return f64::from(clamp_distance(d));
+        }
+        let focal = f64::from(view.height) / 2.0 / TAN_22_5;
+        let half_w = f64::from(view.tile_w) / 2.0;
+        focal / (SQRT_2 * half_w * f64::from(self.zoom))
     }
 
     /// Apply one move: view, then turn, zoom and pan.
@@ -147,6 +173,14 @@ fn clamp_zoom(z: f32) -> f32 {
     if z.is_finite() { z.clamp(ZOOM_MIN, ZOOM_MAX) } else { 1.0 }
 }
 
+pub fn clamp_tilt(t: f32) -> f32 {
+    if t.is_finite() { t.clamp(TILT_MIN, TILT_MAX) } else { DEFAULT_TILT }
+}
+
+pub fn clamp_distance(d: f32) -> f32 {
+    if d.is_finite() { d.clamp(DISTANCE_MIN, DISTANCE_MAX) } else { 15.0 }
+}
+
 /// Which side of things the camera sees.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Eye {
@@ -236,14 +270,28 @@ impl Projector {
             }
             CameraView::Perspective => {
                 let focal = h / 2.0 / TAN_22_5;
-                let dist = focal / (SQRT_2 * half_w * zoom);
-                let (near, far) = (dist / 16.0, dist * 64.0);
+                let (dist, far) = match cam.distance {
+                    None => {
+                        let d = focal / (SQRT_2 * half_w * zoom);
+                        (d, d * 64.0)
+                    }
+                    Some(d) => {
+                        let d = f64::from(clamp_distance(d));
+                        (d, (d * 64.0).max(1200.0))
+                    }
+                };
+                let near = dist / 16.0;
+                let (sin_t, cos_t) = if (cam.tilt - DEFAULT_TILT).abs() < 1e-6 {
+                    (SIN_30, COS_30)
+                } else {
+                    sin_cos_deg64(f64::from(clamp_tilt(cam.tilt)))
+                };
                 // View axes over (wx, wy, wz, 1): right, up, and w = distance in front of the eye.
                 let r = [across[0] / SQRT_2, across[1] / SQRT_2];
                 let t = [along[0] / SQRT_2, along[1] / SQRT_2];
                 let right = [r[0], r[1], 0.0, -dot2(r)];
-                let up = [-SIN_30 * t[0], -SIN_30 * t[1], COS_30, SIN_30 * dot2(t)];
-                let w_row = [-COS_30 * t[0], -COS_30 * t[1], -SIN_30, dist + COS_30 * dot2(t)];
+                let up = [-sin_t * t[0], -sin_t * t[1], cos_t, sin_t * dot2(t)];
+                let w_row = [-cos_t * t[0], -cos_t * t[1], -sin_t, dist + cos_t * dot2(t)];
                 let mut m = [[0.0; 4]; 4];
                 for i in 0..4 {
                     m[0][i] = px * w_row[i] + focal * right[i];
@@ -252,10 +300,10 @@ impl Projector {
                 }
                 m[2][3] = -near;
                 planes[1] = [0.0, 0.0, -1.0, -near / far];
-                let reach = dist * COS_30 / SQRT_2;
+                let reach = dist * cos_t / SQRT_2;
                 Projector {
                     m,
-                    eye: Eye::Point([cx + reach * along[0], cy + reach * along[1], dist * SIN_30]),
+                    eye: Eye::Point([cx + reach * along[0], cy + reach * along[1], dist * sin_t]),
                     near: Some(near),
                     iso_depth_per_unit: 0.0,
                     card_k: focal / (SQRT_2 * half_w),
@@ -547,7 +595,7 @@ mod tests {
     }
 
     fn cam(view: CameraView, turn: f32, zoom: f32) -> Camera {
-        Camera { view, center: [4.5, 3.5], turn, zoom }
+        Camera { view, center: [4.5, 3.5], turn, zoom, tilt: DEFAULT_TILT, distance: None }
     }
 
     #[test]
@@ -570,7 +618,10 @@ mod tests {
         let c = [3.3f32, 2.1f32];
         let origin = [(320.0 - (c[0] - c[1]) * 32.0 + 0.5).floor(), (240.0 - (c[0] + c[1]) * 16.0 + 0.5).floor()];
         v.pivot = [origin[0] + (c[0] - c[1]) * 32.0, origin[1] + (c[0] + c[1]) * 16.0];
-        let p = Projector::new(&v, &Camera { view: CameraView::Iso, center: c, turn: 0.0, zoom: 1.0 });
+        let p = Projector::new(
+            &v,
+            &Camera { view: CameraView::Iso, center: c, turn: 0.0, zoom: 1.0, tilt: DEFAULT_TILT, distance: None },
+        );
         assert_eq!(p.screen([0.0, 0.0, 0.0]), Some(origin));
         assert_eq!(p.screen([5.0, 2.0, 1.0]), Some([origin[0] + 96.0, origin[1] + 112.0 - 32.0]));
     }
@@ -706,5 +757,24 @@ mod tests {
         let mut c = cam(CameraView::Iso, 0.0, 1.0);
         c.apply_within(&CameraMove { view: None, turn: 90.0, zoom: 2.0, pan: [20.0, 1.0] }, &b);
         assert_eq!((c.turn, c.zoom, c.center), (90.0, 2.0, [9.5, 4.5]));
+    }
+
+    #[test]
+    fn perspective_tilt_and_distance_move_eye_and_keep_center_at_pivot() {
+        let v = view();
+        let mut c = cam(CameraView::Perspective, 45.0, 1.0);
+        c.tilt = 20.0;
+        c.distance = Some(12.0);
+        let p = Projector::new(&v, &c);
+        let [sx, sy] = p.screen([4.5, 3.5, 0.0]).unwrap();
+        assert!((sx - 320.0).abs() < 1e-2 && (sy - 240.0).abs() < 1e-2, "center drifted: {sx} {sy}");
+        let eye = p.eye().unwrap();
+        let dx = eye[0] - 4.5;
+        let dy = eye[1] - 3.5;
+        let dz = eye[2];
+        let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+        assert!((dist - 12.0).abs() < 1e-6, "eye distance mismatch: {dist}");
+        let (sn20, _) = sin_cos_deg64(20.0);
+        assert!((dz - 12.0 * sn20).abs() < 1e-6, "eye z mismatch: {dz}");
     }
 }

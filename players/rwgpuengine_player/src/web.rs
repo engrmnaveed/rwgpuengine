@@ -212,11 +212,30 @@ impl Web {
     fn take_step(&mut self) -> LiveInput {
         let live = self.input.take_step();
         if self.record.is_some() {
+            let frame = self.play.as_ref().map_or(0, |p| p.session().frame());
             for &(x, y) in &live.taps {
                 self.note(Json::object().with("tap", [x, y]));
             }
-            for name in live.pressed.names() {
-                self.note(Json::object().with("press", name));
+            for a in live.down.iter() {
+                let name = a.name();
+                let fresh = live.pressed.contains(a);
+                let mut extended = false;
+                if !fresh
+                    && let Some(r) = self.record.as_mut()
+                    && let Some(prev) = r.iter_mut().rev().find(|entry| {
+                        entry.get("hold").and_then(Json::as_str) == Some(name)
+                            && entry.get("frame").and_then(Json::as_i64).unwrap_or(-1)
+                                + entry.get("for").and_then(Json::as_i64).unwrap_or(0)
+                                == frame as i64
+                    })
+                {
+                    let n = prev.get("for").and_then(Json::as_i64).unwrap_or(1) + 1;
+                    prev.set("for", n);
+                    extended = true;
+                }
+                if !extended {
+                    self.note(Json::object().with("hold", name).with("for", 1u64));
+                }
             }
         }
         live

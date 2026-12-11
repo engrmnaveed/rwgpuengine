@@ -762,8 +762,10 @@ each at a named place of the step. The project is then also a Rust crate, in the
   past the step's limit, E0307), `blocker(cell, id)`,
   `taken(cell)`, `copy_on(cell, prefabs)`, `inside(cell)`, `terrain(cell)`, `roads()` (`toward`, `distance`,
   `beside`, `is_road`), `random(n)`.
-  **Input:** `input().taps` are this step's taps, each with `hit` (the entity tapped, if any) and `ground`
-  (the ground cell, when nothing was hit); `input().pressed` and `input().down` the actions. A tap that a
+  **Input:** `input().taps` are this step's edge taps, each with `hit` (the entity tapped, if any) and `ground`
+  (the ground cell, when nothing was hit); `input().held_taps` are screen points held down this step (a stationary
+  finger on an on-screen control, or a playtest's `[[input]] tap = [x, y]` with `for = N`); `input().pressed` and
+  `input().down` are the actions (keyboard or player pad buttons, held continuously while pressed). A tap that a
   system reads still makes the entity emit `tapped`, which no `[[connect]]` needs to listen to.
   `cargo doc --open` documents every call (`rwgpuengine`).
 - **What it changes, only through `world`:** `put(id, cell)` (logs `moved`; a free thing goes to the cell's
@@ -771,7 +773,9 @@ each at a named place of the step. The project is then also a Rust crate, in the
   `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn), `drive(id, throttle,
   steering)`, `walk(id, [vx, vy])` and `set_velocity(id, [vx, vy])` (what a body's driver wants, kept until
   changed, or instantaneous speed cap/stop after a crash),
-  `follow_camera(center_m, turn_deg, moving)` (moves the session camera to follow an actor; `turn = 225.0 - heading`
+  `follow_camera(center_m, turn_deg, moving)` and `follow_camera_view(center_m, turn_deg, moving, distance_m, tilt_deg)`
+  (moves the session camera to follow an actor with optional perspective distance and elevation tilt 10..=75 deg,
+  automatically pulling inward when a building or tall wall stands between the actor and the eye; `turn = 225.0 - heading`
   sits behind an actor facing `heading`, and manual look-around swings back when `moving` is true),
   `set(id, prop, value)` (a prop
   keeps its type; a change emits `changed` when a `[[connect]]` listens), `enable(id, on)`, `turn(id,
@@ -920,12 +924,14 @@ and `[sim] tick_rate = 60`.
   - In `rwgpuengine`'s ground plane, increasing `heading` rotates clockwise from `+x` toward `+y` (to screen
     **right** when viewed from behind). Use `steering = axis(down, Action::Right, Action::Left)` for cars and
     `heading += turn * step_deg` on foot so `Up`/`Down`/`Left`/`Right` match on foot and at the wheel.
-  - Perspective view looks along `225.0 - camera.turn`. Call `world.follow_camera(pos, Some(wrap(225.0 - heading)), moving)`
-    from `AfterSignals` to sit smoothly behind the courier or car; player drag/two-finger twists look around
-    and swing back behind the actor once `moving` is true.
-  - Put HUD panels on `screen_pos` entities with `label = {{ text = "Coins: {{coins}}  {{clock}}" }}` and add an
-    on-screen `screen_pos` button (e.g. `btn_car`) checked via `input.taps.iter().any(|t| t.hit == Some(btn))`
-    so every action is reachable by touch alone.
+  - Perspective view looks along `225.0 - camera.turn`. Call `world.follow_camera_view(pos, Some(wrap(225.0 - heading)), moving, Some(dist), Some(tilt))`
+    from `AfterSignals` to sit over the shoulder on foot (e.g. `10.5 m`, `22°`) and wider behind the car (e.g. `19.0 m`, `29°`);
+    building walls automatically pull the camera inward so the eye never enters a building, and player drag/two-finger twists
+    swing back behind the actor once `moving` is true.
+  - Put HUD panels on `screen_pos` entities with `label = {{ text = "Coins: {{coins}}  {{clock}}" }}`, check tap buttons
+    via `input.taps.iter().any(|t| t.hit == Some(btn))`, and check held touch pedals/buttons via
+    `input.held_taps.iter().any(|t| t.hit == Some(btn))` (played in scripts with `[[input]] tap = [x, y], for = N`; the
+    players' `.pad` buttons also send held `input.down` actions by touch alone).
 - **Sounds, music and playtests:**
   - Cars with `drive` automatically emit a speed-pitched `"engine"` sound; collisions emit `"hit"`. Game code
     adds chimes/events with `world.play_sound("deliver", 0.85, 1.25, Some(courier))` and background music with
@@ -1077,7 +1083,7 @@ game code moves (`at`, `heading`). See the Recipes.
 | **Text beyond printable ASCII** (accents, other scripts, emoji), fonts and text styles | One built-in pixel font: printable ASCII, a color and an integer `scale`. Other characters draw as a box (W0207). |
 | **Image sprites, meshes from files, recorded audio files** | Solids written as text (`[[shape]]`: `box`, `roof`, `wedge`, `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `loft`, at any `angle`), grouped, mirrored and repeated, painted per copy from `palettes`, with `[[part]]` + `parent` skeletal skinning for walking people (`rwgpu shot --pose` for explicit poses); procedural sounds and music via the `SoundList` (`inspect --sounds`, `[[expect]] sound`/`music`, Web Audio in browsers); flat sprites (`circle`, `rect`, `diamond`), colors, blocks, tiles and text. |
 | **Changing an entity's look at runtime** (color, size, highlighting the chosen tool) | Looks are fixed per entity. Put a second entity on the same spot (a highlight frame under a button, a lit lamp over an unlit one) and `enable`/`disable` it; one `actions` list can switch both. Text can change through `{prop}` placeholders. Game code does the same: `enable(id, false)`, then `spawn` the other look's prefab on its cell (a new entity, without the old one's name). |
-| **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"); with a `body`, game code says where its driver wants to go and the physics moves it (see "Bodies"). The camera turns about the vertical axis, zooms and pans (`[camera]`, `[[input]] camera`); it cannot tilt: the perspective view is always 30 degrees above the horizon. |
+| **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera from data** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"); with a `body`, game code says where its driver wants to go and the physics moves it (see "Bodies"). Data camera moves (`[camera]`, `[[input]] camera`) turn about the vertical axis, zoom and pan at 30 degrees above the horizon; game code can set perspective elevation tilt (`10..=75` deg) and distance per step via `follow_camera_view`. |
 | **Jumps, slopes, things that tumble, stack or hang from joints** (a ramp to jump, a crate that topples, a car on a hill) | Bodies move on level ground (`body`, see "Bodies"): they drive, walk, collide and slide, and nothing leaves the ground or turns over. Fake a jump in game code with `put_at` and a shape's height, or keep the ground level and say so in the game. |
 | **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path, or any rule that asks where things are, is game code's: see "Game code in Rust" (the road network answers the way along roads, `copy_on` what stands on a cell). |
 | **Dragging** (drag to build a row, drag to move a building) | Taps only: one tap, one `spawn`. Moving a building is clear (disable) and build again. |

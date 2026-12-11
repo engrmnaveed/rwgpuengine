@@ -505,8 +505,8 @@ One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at
 | `frame` | integer ≥ 0 | **required** | Frame at which the input happens. |
 | `press` | up \| down \| left \| right \| confirm \| cancel | — | Press and release an action within the frame. |
 | `hold` | up \| down \| left \| right \| confirm \| cancel | — | Hold an action down for `for` frames. |
-| `for` | integer ≥ 1 | `1` | With `hold`: number of frames to hold. |
-| `tap` | [x, y] | — | Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. |
+| `for` | integer ≥ 1 | `1` | With `hold` or `tap`: number of frames to hold. |
+| `tap` | [x, y] | — | Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch across frames. |
 | `camera` | table: playtest.input.camera | — | Move the camera: `{ turn = 90 }`, `{ zoom = 2 }`, `{ pan = [1, 0] }`, `{ view = "perspective" }`, or several at once. What a later tap hits depends on it. |
 
 ### `camera`

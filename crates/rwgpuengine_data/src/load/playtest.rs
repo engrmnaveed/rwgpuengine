@@ -73,11 +73,11 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
             );
             continue;
         }
-        if t.has("for") && !t.has("hold") {
+        if t.has("for") && !t.has("hold") && !t.has("tap") {
             diags.push(
-                Diagnostic::new(&codes::INVALID_VALUE, "`for` only applies to `hold`")
+                Diagnostic::new(&codes::INVALID_VALUE, "`for` only applies to `hold` or `tap`")
                     .at(&src, t.key_span("for", node.span))
-                    .hint("use `hold = \"...\"` with `for`, or remove `for`"),
+                    .hint("use `hold = \"...\"` or `tap = [x, y]` with `for`, or remove `for`"),
             );
         }
         if let Some(input) = defs::decode_input(t) {
