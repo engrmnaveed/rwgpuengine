@@ -152,7 +152,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/car_yard", "46a324d2f627f957"),
     ("examples/street", "538b03b9b3f593b3"),
     ("examples/district", "316e7915b72c928c"),
-    ("examples/lantern_quarter", "3941f126f7b0042b"),
+    ("examples/lantern_quarter", "ef3b4ca9babcbea8"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -863,4 +863,8 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("sound/bounds-without-sound", "f42eb8a5b3f7b6d7"),
     ("sound/inverted-bounds", "4799f23c60ac80ac"),
     ("sound/conflict", "9a227e1dbc55d6d5"),
+    // Body speed, camera, and numeric prop-bound expectations:
+    ("expect/speed-camera-props-valid", "c80e5ae2ad6f3ee0"),
+    ("expect/speed-and-props-invalid", "5ed7c923b0a584ad"),
+    ("expect/camera-invalid", "6e0313d05cb58e66"),
 ];

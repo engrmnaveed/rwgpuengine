@@ -1570,6 +1570,17 @@ pub struct ExpectDef {
     pub pitch_max: Option<f64>,
     /// Expected active background music track name (`""` for none).
     pub music: Option<String>,
+    /// Lower bounds on numeric props of `entity`.
+    pub props_at_least: Vec<(String, PropValue)>,
+    /// Upper bounds on numeric props of `entity`.
+    pub props_at_most: Vec<(String, PropValue)>,
+    /// Minimum/maximum ground speed of `entity`'s body in m/s.
+    pub speed_min: Option<f64>,
+    pub speed_max: Option<f64>,
+    /// Expected camera center `[x, y]`, turn in degrees, and tolerance (default 1.0).
+    pub camera_center: Option<[f64; 2]>,
+    pub camera_turn: Option<f64>,
+    pub camera_tol: Option<f64>,
 }
 
 /// As derived, with optional newer fields only where written: the loader's
@@ -1619,6 +1630,27 @@ impl std::fmt::Debug for ExpectDef {
         }
         if let Some(m) = &self.music {
             d.field("music", m);
+        }
+        if !self.props_at_least.is_empty() {
+            d.field("props_at_least", &self.props_at_least);
+        }
+        if !self.props_at_most.is_empty() {
+            d.field("props_at_most", &self.props_at_most);
+        }
+        if let Some(v) = &self.speed_min {
+            d.field("speed_min", v);
+        }
+        if let Some(v) = &self.speed_max {
+            d.field("speed_max", v);
+        }
+        if let Some(c) = &self.camera_center {
+            d.field("camera_center", c);
+        }
+        if let Some(t) = &self.camera_turn {
+            d.field("camera_turn", t);
+        }
+        if let Some(tol) = &self.camera_tol {
+            d.field("camera_tol", tol);
         }
         d.finish()
     }
@@ -1992,6 +2024,13 @@ pub(crate) fn decode_expect(t: &Table, span: Span, line: usize) -> ExpectDef {
         pitch_min: e.opt_num("pitch_min"),
         pitch_max: e.opt_num("pitch_max"),
         music: e.opt_str("music"),
+        props_at_least: e.table("props_at_least").map(decode_props).unwrap_or_default(),
+        props_at_most: e.table("props_at_most").map(decode_props).unwrap_or_default(),
+        speed_min: e.opt_num("speed_min"),
+        speed_max: e.opt_num("speed_max"),
+        camera_center: e.opt_vec2_f64("camera_center"),
+        camera_turn: e.opt_num("camera_turn"),
+        camera_tol: e.opt_num("camera_tol"),
     }
 }
 

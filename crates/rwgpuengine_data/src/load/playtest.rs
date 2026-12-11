@@ -98,6 +98,73 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
     for node in root.array("expect").unwrap_or(&[]) {
         let Some(t) = node.as_table() else { continue };
         let line = src.locate(node.span.start).0;
+        if t.has("camera_center") || t.has("camera_turn") {
+            let mixed: Vec<&str> = [
+                "entity",
+                "prefab",
+                "event",
+                "sound",
+                "music",
+                "pos",
+                "at",
+                "heading",
+                "enabled",
+                "solid",
+                "props",
+                "props_at_least",
+                "props_at_most",
+                "speed_min",
+                "speed_max",
+                "text",
+                "count",
+                "other",
+                "at_least",
+                "at_most",
+                "signal",
+                "reason",
+                "changed",
+                "volume_min",
+                "volume_max",
+                "pitch_min",
+                "pitch_max",
+            ]
+            .into_iter()
+            .filter(|k| t.has(k))
+            .collect();
+            if !mixed.is_empty() {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("[[expect]] with camera keys cannot use `{}`", mixed.join("`, `")),
+                    )
+                    .at(&src, node.span)
+                    .hint("split it into separate [[expect]] tables"),
+                );
+                continue;
+            }
+            if let Some(f) = t.int("frame")
+                && f as u64 > frames
+            {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("expect at frame {f} is after the last frame ({frames})"),
+                    )
+                    .at(&src, t.value_span("frame", node.span)),
+                );
+            }
+            expects.push(defs::decode_expect(t, node.span, line));
+            continue;
+        }
+        if t.has("camera_tol") {
+            diags.push(
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    "`camera_tol` only applies with `camera_center` or `camera_turn`",
+                )
+                .at(&src, t.key_span("camera_tol", node.span)),
+            );
+        }
         if t.has("sound") || t.has("music") {
             let sound_bounds = ["volume_min", "volume_max", "pitch_min", "pitch_max"];
             if !t.has("sound") {
@@ -164,8 +231,21 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
         }
         if t.has("prefab") && t.has("event") {
             // Events about a prefab: `count`/`pos` belong to copy counts.
-            let wrong: Vec<&str> =
-                ["count", "pos", "enabled", "solid", "props", "text"].into_iter().filter(|k| t.has(k)).collect();
+            let wrong: Vec<&str> = [
+                "count",
+                "pos",
+                "enabled",
+                "solid",
+                "props",
+                "props_at_least",
+                "props_at_most",
+                "speed_min",
+                "speed_max",
+                "text",
+            ]
+            .into_iter()
+            .filter(|k| t.has(k))
+            .collect();
             if !wrong.is_empty() {
                 diags.push(
                     Diagnostic::new(
@@ -183,10 +263,22 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                 continue;
             }
         } else if t.has("prefab") {
-            let extra: Vec<&str> = ["entity", "enabled", "solid", "props", "text", "at", "heading"]
-                .into_iter()
-                .filter(|k| t.has(k))
-                .collect();
+            let extra: Vec<&str> = [
+                "entity",
+                "enabled",
+                "solid",
+                "props",
+                "props_at_least",
+                "props_at_most",
+                "speed_min",
+                "speed_max",
+                "text",
+                "at",
+                "heading",
+            ]
+            .into_iter()
+            .filter(|k| t.has(k))
+            .collect();
             if !extra.is_empty() {
                 diags.push(
                     Diagnostic::new(
@@ -210,8 +302,22 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
             expects.push(defs::decode_expect(t, node.span, line));
             continue;
         }
-        let state_keys: Vec<&str> =
-            ["pos", "enabled", "solid", "props", "text", "at", "heading"].into_iter().filter(|k| t.has(k)).collect();
+        let state_keys: Vec<&str> = [
+            "pos",
+            "enabled",
+            "solid",
+            "props",
+            "props_at_least",
+            "props_at_most",
+            "speed_min",
+            "speed_max",
+            "text",
+            "at",
+            "heading",
+        ]
+        .into_iter()
+        .filter(|k| t.has(k))
+        .collect();
         if !t.has("event") && (!t.has("entity") || state_keys.is_empty()) {
             diags.push(Diagnostic::new(&codes::INVALID_VALUE, "[[expect]] checks nothing").at(&src, node.span).hint(
                 "use `entity` with `pos`/`at`/`heading`/`enabled`/`solid`/`props`/`text`, `prefab` with `count`, or \
@@ -261,6 +367,42 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                     .hint("add `event = \"blocked\"`, or remove `reason`"),
             );
         }
+        if let (Some(lo), Some(hi)) = (t.num("speed_min"), t.num("speed_max"))
+            && lo > hi
+        {
+            diags.push(
+                Diagnostic::new(&codes::INVALID_VALUE, format!("`speed_min = {lo}` is more than `speed_max = {hi}`"))
+                    .at(&src, t.value_span("speed_min", node.span)),
+            );
+        }
+        let exp = defs::decode_expect(t, node.span, line);
+        for (field_name, map) in [("props_at_least", &exp.props_at_least), ("props_at_most", &exp.props_at_most)] {
+            for (k, v) in map {
+                if v.as_num().is_none() {
+                    diags.push(
+                        Diagnostic::new(
+                            &codes::INVALID_VALUE,
+                            format!("[[expect]] `{field_name}.{k}` must be a number, found {}", v.type_name()),
+                        )
+                        .at(&src, t.value_span(field_name, node.span)),
+                    );
+                }
+            }
+        }
+        for (k, lo_v) in &exp.props_at_least {
+            let hi = exp.props_at_most.iter().find(|(mk, _)| mk == k).and_then(|(_, v)| v.as_num());
+            if let (Some(lo), Some(hi)) = (lo_v.as_num(), hi)
+                && lo > hi
+            {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("`props_at_least.{k} = {lo}` is more than `props_at_most.{k} = {hi}`"),
+                    )
+                    .at(&src, t.value_span("props_at_least", node.span)),
+                );
+            }
+        }
         if let Some(f) = t.int("frame")
             && f as u64 > frames
         {
@@ -272,7 +414,7 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                 .at(&src, t.value_span("frame", node.span)),
             );
         }
-        expects.push(defs::decode_expect(t, node.span, line));
+        expects.push(exp);
     }
 
     let mut shots = Vec::new();
@@ -392,6 +534,47 @@ pub(crate) fn expectations(
                 ),
                 Some(_) => {}
             }
+        }
+        for (field_name, map) in [("props_at_least", &exp.props_at_least), ("props_at_most", &exp.props_at_most)] {
+            for (k, v) in map {
+                if v.as_num().is_none() {
+                    continue;
+                }
+                match target.prop(k) {
+                    None => diagnostics.push(unknown_prop(
+                        target,
+                        k,
+                        &format!("[[expect]] {field_name}"),
+                        &def.src,
+                        exp.span,
+                    )),
+                    Some(cur) if cur.as_num().is_none() => diagnostics.push(
+                        Diagnostic::new(
+                            &codes::PROP_TYPE,
+                            format!(
+                                "[[expect]] {field_name}.{k} expects a number, but `{}`.{k} is {}",
+                                target.name.as_deref().unwrap_or("?"),
+                                cur.type_name()
+                            ),
+                        )
+                        .at(&def.src, exp.span),
+                    ),
+                    Some(_) => {}
+                }
+            }
+        }
+        if (exp.speed_min.is_some() || exp.speed_max.is_some()) && target.body.is_none() {
+            diagnostics.push(
+                Diagnostic::new(
+                    &codes::INVALID_VALUE,
+                    format!(
+                        "[[expect]] `speed_min`/`speed_max` checks a body's speed, but `{}` has no `body`",
+                        target.name.as_deref().unwrap_or("?")
+                    ),
+                )
+                .at(&def.src, at)
+                .hint("add a `body` component to the entity, or remove `speed_min`/`speed_max`"),
+            );
         }
         if exp.text.is_some() && target.label.is_none() {
             diagnostics.push(

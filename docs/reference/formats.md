@@ -534,6 +534,10 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `enabled` | bool | — | Expected enabled state. |
 | `solid` | bool | — | Expected solid state. |
 | `props` | table | — | Expected values of these props (others are ignored). |
+| `props_at_least` | table | — | Lower bounds on numeric props of `entity` (each actual value must be at least the bound). |
+| `props_at_most` | table | — | Upper bounds on numeric props of `entity` (each actual value must be at most the bound). |
+| `speed_min` | number 0–1000000 | — | Minimum ground speed of `entity`'s body in m/s. |
+| `speed_max` | number 0–1000000 | — | Maximum ground speed of `entity`'s body in m/s. |
 | `text` | string | — | Expected label text as shown, with placeholders filled in (`"Coins: 3/3"`). |
 | `prefab` | name | — | Without `event`: count the enabled entities made from this prefab (placed or spawned), optionally only those at `pos`, checked with `count` (at least one when absent). With `event`: only count events about the prefab: its spawns, refused spawns (`blocked`) and skipped spawns, and events whose subject is a copy of it (`event = "skipped", prefab = "barn"` = barn spawns stopped by a `when`). |
 | `count` | integer ≥ 0 | — | With `prefab`: exactly this many. `count = 0` with `pos` asserts nothing of that prefab stands there. |
@@ -550,6 +554,9 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `pitch_min` | number 0–16 | — | With `sound`: minimum pitch multiplier. |
 | `pitch_max` | number 0–16 | — | With `sound`: maximum pitch multiplier. |
 | `music` | string | — | Check the active background music track in the sound list at `frame` (empty string `""` asserts none). |
+| `camera_center` | [x, y] | — | Expected camera center `[x, y]` in world units at `frame` (within `camera_tol`, default 1.0). |
+| `camera_turn` | number | — | Expected camera turn angle in degrees at `frame` (wrapped mod 360, within `camera_tol`, default 1.0). |
+| `camera_tol` | number 0–10000 | — | Tolerance for `camera_center` (world units) and `camera_turn` (degrees). Default: 1.0. |
 
 ### `[[shot]]`
 

@@ -1,5 +1,5 @@
-use rwgpuengine::testing::{TestWorld, hold, steps, tap_on};
-use rwgpuengine::{Action, InputFrame, Session, System};
+use rwgpuengine::testing::{Recorder, TestWorld, hold, press, steps, tap_on};
+use rwgpuengine::{Action, InputFrame, LiveInput, Session, System};
 
 use crate::{Clock, Controls, Jobs, Repairs, game};
 
@@ -265,4 +265,39 @@ fn system_names_match_scene_contract() {
     let g = game();
     let names: Vec<&str> = g.systems().into_iter().map(|(n, _)| n).collect();
     assert_eq!(names, vec![Controls::NAME, Repairs::NAME, Jobs::NAME, Clock::NAME, crate::Hud::NAME]);
+}
+
+#[test]
+fn recorder_replays_boarding_and_driving_to_identical_hash() {
+    let mut live = load_quarter();
+    let mut rec = Recorder::new();
+    // Board with press, drive east, steer north, and come to a stop.
+    rec.press(&mut live, &[Action::Confirm]);
+    rec.idle(&mut live, 4);
+    rec.hold(&mut live, &[Action::Up], 90);
+    for _ in 0..20 {
+        rec.step_down(&mut live, &[Action::Up, Action::Right], &[]);
+    }
+    rec.hold(&mut live, &[Action::Down], 40);
+    let end_frame = live.frame();
+    let live_hash = live.hash_hex();
+    let live_cam = live.camera;
+
+    let toml = rec.to_playtest_toml("scenes/test.toml", "Recorded drive", end_frame);
+    let mut replay = TestWorld::new(include_str!("../scenes/quarter.toml"))
+        .template("open-world")
+        .prefabs_from(env!("CARGO_MANIFEST_DIR"))
+        .start_playtest(&toml, game());
+    replay.run_to(end_frame);
+    assert_eq!(replay.hash_hex(), live_hash);
+    assert_eq!(replay.camera, live_cam);
+
+    // Confirm press() and LiveInput work directly too.
+    let mut s = load_quarter();
+    press(&mut s, &[Action::Confirm]);
+    let mut input = LiveInput::default();
+    input.down.insert(Action::Up);
+    s.step(&input);
+    let courier = s.world.find("courier").unwrap();
+    assert_eq!(s.world.get(courier).unwrap().props.get("in_car"), Some(&rwgpuengine::PropValue::Bool(true)));
 }

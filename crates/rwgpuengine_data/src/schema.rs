@@ -1665,6 +1665,30 @@ pub static EXPECT: Spec = Spec {
         opt("enabled", Ty::Bool, None, "Expected enabled state."),
         opt("solid", Ty::Bool, None, "Expected solid state."),
         opt("props", Ty::Props, None, "Expected values of these props (others are ignored)."),
+        opt(
+            "props_at_least",
+            Ty::Props,
+            None,
+            "Lower bounds on numeric props of `entity` (each actual value must be at least the bound).",
+        ),
+        opt(
+            "props_at_most",
+            Ty::Props,
+            None,
+            "Upper bounds on numeric props of `entity` (each actual value must be at most the bound).",
+        ),
+        opt(
+            "speed_min",
+            Ty::Num { min: 0.0, max: 1_000_000.0 },
+            None,
+            "Minimum ground speed of `entity`'s body in m/s.",
+        ),
+        opt(
+            "speed_max",
+            Ty::Num { min: 0.0, max: 1_000_000.0 },
+            None,
+            "Maximum ground speed of `entity`'s body in m/s.",
+        ),
         opt("text", Ty::Str, None, "Expected label text as shown, with placeholders filled in (`\"Coins: 3/3\"`)."),
         opt(
             "prefab",
@@ -1734,6 +1758,24 @@ pub static EXPECT: Spec = Spec {
             Ty::Str,
             None,
             "Check the active background music track in the sound list at `frame` (empty string `\"\"` asserts none).",
+        ),
+        opt(
+            "camera_center",
+            Ty::Vec2,
+            None,
+            "Expected camera center `[x, y]` in world units at `frame` (within `camera_tol`, default 1.0).",
+        ),
+        opt(
+            "camera_turn",
+            ANY_NUM,
+            None,
+            "Expected camera turn angle in degrees at `frame` (wrapped mod 360, within `camera_tol`, default 1.0).",
+        ),
+        opt(
+            "camera_tol",
+            Ty::Num { min: 0.0, max: 10_000.0 },
+            None,
+            "Tolerance for `camera_center` (world units) and `camera_turn` (degrees). Default: 1.0.",
         ),
     ],
 };

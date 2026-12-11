@@ -714,6 +714,10 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
 - **Prove a crash** (a body): `[[expect]] event = "hit"`, `entity = "car"`, `other = "east_wall"` with
   `at_least = 1`; `at_most = 0` a frame earlier pins the moment. `cargo run -- run . --input tests/x.toml
   --events` lists every `hit` with its step and speed.
+- **Prove speed, camera, and numeric ranges**: `[[expect]] entity = "car"` with `speed_min` / `speed_max`
+  (ground speed in m/s) and `props_at_least = {{ coins = 50 }}` / `props_at_most = {{ repairs_paid = 0 }}`;
+  `[[expect]] camera_center = [x, y]`, `camera_turn = 225`, `camera_tol = 1.0` (wrapped mod 360) checks the
+  camera without naming an entity.
 
 ## Game code in Rust
 
@@ -787,7 +791,11 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - **Unit tests** build a small world from text and call one system (`testing::call`; a system that reads
   input: `testing::call_with(&system, &mut s.world, &testing::tap_on(id))`, or `tap_ground(cell)`; a seed:
   `[scene] seed = N` in the test's scene; an open world's bodies or `[look]`:
-  `TestWorld::new(scene).template("open-world")`):
+  `TestWorld::new(scene).template("open-world")`). Step a full session with `testing::press(&mut s, &[Action::Confirm])`,
+  `testing::hold(&mut s, &[Action::Up], 60)` (which sets `pressed` on its first step, matching playtest holds),
+  or `LiveInput` directly. To generate a playtest from a key-driven test or autopilot without writing `[[input]]`
+  tables by hand, drive the session through `testing::Recorder` (`rec.press`, `rec.hold`, `rec.step_down`,
+  `rec.tap`, `rec.camera`) and call `rec.to_playtest_toml(scene, doc, frames)` (or `rec.to_inputs_toml()`):
 
 ```rust
 // src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`
