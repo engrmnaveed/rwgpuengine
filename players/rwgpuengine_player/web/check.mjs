@@ -174,10 +174,18 @@ async function launch(program, flags) {
         let timer;
         return Promise.race([exited, new Promise((ok) => { timer = setTimeout(ok, ms); })]).finally(() => clearTimeout(timer));
       };
-      await quit(5000);
-      if (child.exitCode === null) { child.kill(); await quit(5000); }
+      await quit(1000);
+      if (child.exitCode === null && child.signalCode === null) { child.kill(); await quit(1000); }
+      if (child.exitCode === null && child.signalCode === null && process.platform !== 'win32') {
+        child.kill('SIGKILL');
+        await quit(1000);
+      }
+      // Release the DevTools and stderr pipes so an orphaned helper cannot hold Node's exit open.
+      w.destroy();
+      r.destroy();
+      child.stderr.destroy();
       // On Windows Chrome's crash handler can hold the folder a moment longer; it is under <out>, which is ignored.
-      try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (_) { /* left */ }
+      try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch (_) { /* left */ }
     },
   };
 }
@@ -468,9 +476,12 @@ async function main() {
   // A profile folder an earlier run could not remove may still be held: what is written here is new anyway.
   try { rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (_) { /* left */ }
   mkdirSync(out, { recursive: true });
+  const downloadRaw = new Map();
   const download = WEB_FILES.map((name) => {
     const bytes = readFileSync(join(player, name));
-    return { name, bytes: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length };
+    const gzip = gzipSync(bytes, { level: 9 }).length;
+    downloadRaw.set(name, { raw: bytes, gzip });
+    return { name, bytes: bytes.length, gzip };
   });
   const result = {
     browser: null, program: basename(program), flags, download,
@@ -561,7 +572,8 @@ async function main() {
           const bytes = readFileSync(p);
           const part = sizes[WEB_FILES.includes(f) ? 'player' : 'game'];
           part.bytes += bytes.length;
-          part.gzip += gzipSync(bytes, { level: 9 }).length;
+          const cached = downloadRaw.get(f);
+          part.gzip += cached && bytes.equals(cached.raw) ? cached.gzip : gzipSync(bytes, { level: 9 }).length;
         }
         result.served.push({ example: name, base, requests: server.site.answered.length, bad, unused: server.site.unused(), sizes });
         log(`${name}: ${server.site.answered.length} requests under ${base}${bad.length ? ', not answered: ' + bad.join(', ') : ''}`);

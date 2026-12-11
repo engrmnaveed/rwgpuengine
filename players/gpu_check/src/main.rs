@@ -643,10 +643,14 @@ fn run() -> Result<bool, String> {
             "the web player's frames against the reference (limit: {} pixels apart, all of them on an edge)",
             a.max_pixels
         );
-        let (count, worst, ok) = web::check(&root(), &a, dir)?;
+        let web::WebReport { count, worst, ok, per_file } = web::check(&root(), &a, dir)?;
         println!("{count} pictures; the most pixels apart in one: {worst}");
         std::fs::create_dir_all(&a.out).map_err(|e| format!("{}: {e}", a.out.display()))?;
-        std::fs::write(a.out.join("web-results.txt"), format!("pixels_apart {worst}\n")).map_err(|e| e.to_string())?;
+        let mut out_text = format!("pixels_apart {worst}\n");
+        for (file, apart) in &per_file {
+            out_text.push_str(&format!("picture {file} {apart}\n"));
+        }
+        std::fs::write(a.out.join("web-results.txt"), out_text).map_err(|e| e.to_string())?;
         println!("\nweb frames: {}", if ok { "all green" } else { "FAILED" });
         return Ok(ok);
     }

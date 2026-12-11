@@ -1790,9 +1790,12 @@ fn player_programs(
             None => (rwgpu.clone(), player.clone()),
         }
     };
-    let json = |program: &str, args: &[&str], path: Option<&Path>| -> Result<Json> {
+    let json = |program: &str, args: &[&str], path: Option<&Path>, native_only: bool| -> Result<Json> {
         let mut cmd = Command::new(program);
         cmd.args(args).current_dir(root());
+        if native_only {
+            cmd.env("RWGPU_TEST_NATIVE_ONLY", "1");
+        }
         if let Some(dir) = path {
             let mut dirs = vec![dir.to_path_buf()];
             dirs.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
@@ -1812,11 +1815,14 @@ fn player_programs(
     let mut expected = Vec::new();
     for example in EXAMPLES {
         let (command, program) = programs(example);
-        let tests = json(&command, &["test", example, "--json"], None)?;
+        // `cargo xtask ci` proves every game's CPU wasm32 parity; here we collect
+        // native hashes and hold both the native GPU player and the WebGPU
+        // wasm32 browser player (WebGPU + CPU fallback) to them.
+        let tests = json(&command, &["test", example, "--json"], None, true)?;
         let shown = Path::new(&program).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         for t in tests.get("tests").and_then(Json::as_array).unwrap_or(&[]) {
             let (path, hash) = (field(t, "path").unwrap_or_default(), field(t, "state_hash").unwrap_or_default());
-            let got = json(&program, &[example, "--input", &path, "--headless", "--json"], None)?;
+            let got = json(&program, &[example, "--input", &path, "--headless", "--json"], None, false)?;
             let ok = field(&got, "state_hash").as_deref() == Some(hash.as_str())
                 && field(&got, "frame") == field(t, "frames");
             eprintln!(
@@ -1836,7 +1842,7 @@ fn player_programs(
     // The last playtest of an example without game code: what the generic player plays.
     let last = expected.iter().rev().find(|e| game_code(e.example).is_none()).cloned().ok_or("no example playtests")?;
     let (example, path, hash) = (last.example, last.test, last.state);
-    let got = json(&rwgpu, &["play", example, "--input", &path, "--headless", "--json"], Some(&bin))?;
+    let got = json(&rwgpu, &["play", example, "--input", &path, "--headless", "--json"], Some(&bin), false)?;
     if field(&got, "state_hash").as_deref() != Some(hash.as_str()) {
         return Err(format!("`rwgpu play` (the player found on PATH) did not reach {hash}: {}", got.to_pretty()));
     }
@@ -1850,7 +1856,8 @@ fn player_programs(
     let reference = root().join("target/player/reference.png");
     let _ = std::fs::remove_file(&shot);
     let start = Instant::now();
-    let got = json(&player, &[example, "--input", &path, "--screenshot", &shot.to_string_lossy(), "--json"], None)?;
+    let got =
+        json(&player, &[example, "--input", &path, "--screenshot", &shot.to_string_lossy(), "--json"], None, false)?;
     let took = start.elapsed().as_secs_f64();
     let window_json = got.get("window").map(Json::to_compact).unwrap_or_default();
     if field(&got, "state_hash").as_deref() != Some(hash.as_str())
@@ -1860,7 +1867,7 @@ fn player_programs(
     }
     eprintln!("ok   {example}/{path} in a window ({took:.1} s): state {hash}; window {window_json}");
     let scene_test = format!("{example}/{path}");
-    json(&rwgpu, &["shot", &scene_test, "--out", &reference.to_string_lossy(), "--json"], None)?;
+    json(&rwgpu, &["shot", &scene_test, "--out", &reference.to_string_lossy(), "--json"], None, false)?;
     let read = |p: &Path| -> Result<rwgpuengine_render::image::Image> {
         let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
         rwgpuengine_render::image::decode_png(&bytes)

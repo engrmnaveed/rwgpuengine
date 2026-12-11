@@ -20,12 +20,22 @@ use rwgpuengine_runtime::{Session, SessionConfig};
 
 use crate::{Args, compare, look_compare, write_pictures};
 
+/// Summary of `gpu_check --web-frames`.
+pub struct WebReport {
+    pub count: usize,
+    pub worst: usize,
+    pub ok: bool,
+    pub per_file: Vec<(String, usize)>,
+}
+
 /// Compare every picture listed in `dir/frames.txt`. Prints a line per
-/// picture; returns (pictures, the most pixels apart in one, all green).
-pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), String> {
+/// picture; returns the summary and per-picture `(file, apart)` (look frames
+/// report `0`).
+pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<WebReport, String> {
     let list = dir.join("frames.txt");
     let text = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
     let (mut count, mut worst, mut ok) = (0, 0, true);
+    let mut per_file = Vec::new();
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         let words: Vec<&str> = line.split_whitespace().collect();
         let &[example, test, frame, width, height, file] = words.as_slice() else {
@@ -77,13 +87,13 @@ pub fn check(root: &Path, a: &Args, dir: &Path) -> Result<(usize, usize, bool), 
             write_pictures(&a.out, &format!("web_{label}"), &reference, &got, &mask)?;
         }
         count += 1;
-        if look.is_none() {
-            worst = worst.max(outcome.differing);
-        }
+        let apart_count = if look.is_none() { outcome.differing } else { 0 };
+        worst = worst.max(apart_count);
+        per_file.push((file.to_string(), apart_count));
         ok &= good;
     }
     if count == 0 {
         return Err(format!("{}: no pictures to compare", list.display()));
     }
-    Ok((count, worst, ok))
+    Ok(WebReport { count, worst, ok, per_file })
 }
