@@ -1,0 +1,22 @@
+# Study spike (not engine code): a city builder's simulation, owned and integer-only. A road network
+# the player draws on cells, the graph derived from it, routes, lane traffic with routes, edits and
+# re-routing, citizens who commute, lots that grow by rule, coverage by road distance, a budget.
+# No dependency but the engine's rwgpuengine_core (its RNG and hash), unchanged.
+[package]
+name = "city_sim"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rwgpuengine_core = { path = "../../../../../crates/rwgpuengine_core" }
+
+[profile.release]
+debug = false
+strip = true
+panic = "abort"
+
+[workspace]

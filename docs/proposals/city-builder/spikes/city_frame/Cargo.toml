@@ -1,0 +1,24 @@
+# Study spike (not engine code): a city of many buildings on the engine's own district streaming
+# and wgpu renderer, seen from a city builder's camera. It uses the players' crates by path,
+# unchanged; build it with the players' lock file copied beside it (`cp ../../../../../players/Cargo.lock .`)
+# so it gets the same wgpu, and with a target folder outside the repository.
+[package]
+name = "city_frame"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Listed first on purpose: Cargo finds a path dependency's workspace from the roots it has already
+# read, so the players' crate must be read before any crate of crates/ (whose root is the
+# repository's); under its own name it would be read after them and fail to inherit `wgpu`.
+aa_players_gpu = { package = "rwgpuengine_gpu", path = "../../../../../players/rwgpuengine_gpu" }
+rwgpuengine_data = { path = "../../../../../crates/rwgpuengine_data" }
+rwgpuengine_render = { path = "../../../../../crates/rwgpuengine_render", features = ["look", "district"] }
+rwgpuengine_runtime = { path = "../../../../../crates/rwgpuengine_runtime", features = ["look", "physics", "district"] }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "metal", "dx12", "wgsl"] }
+
+[profile.release]
+debug = false
+
+[workspace]
