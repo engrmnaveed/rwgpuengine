@@ -364,3 +364,124 @@ action = "toggle"
     assert_eq!(w.by_name("job").unwrap().props.get("huts").and_then(|p| p.as_num()), Some(huts));
     assert!(w.events.all().iter().filter(|e| e.kind == EventKind::Counted).count() > 20);
 }
+
+#[cfg(feature = "district")]
+#[test]
+fn hostile_handed_over_traffic_with_no_free_slots_reaches_the_traffic_limit() {
+    use rwgpuengine_core::limits::TRAFFIC_UPDATES_PER_STEP;
+
+    // First probe the 2x2 district's lanes so we can saturate every lane and
+    // pavement with parked bodies: every traffic car and person hands over and
+    // no candidate return slot is free anywhere in the district.
+    let base = r##"
+[scene]
+name = "gridlock"
+
+[district]
+name = "Gridlock"
+seed = 1
+blocks = [2, 2]
+block = [32.0, 32.0]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [1, 1]
+
+[traffic]
+cars = 120
+people = 450
+green_seconds = 12.0
+speed = 9.0
+walk_speed = 1.4
+seed = 5
+"##;
+    let load_open = |scene: &str| -> World {
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"gridlock\"\ntemplate = \"open-world\"\n");
+        vfs.insert("scenes/main.toml", scene);
+        let mut loader = SceneLoader::new(&vfs);
+        let def = loader.load_scene("scenes/main.toml").unwrap_or_else(|| panic!("{:#?}", loader.diags));
+        World::new(&def, 7)
+    };
+
+    let probe = load_open(base);
+    let dw = probe.district.as_ref().unwrap();
+    let mut scene = base.to_string();
+    let mut parked = 0usize;
+    let mut placed: Vec<[f64; 2]> = Vec::new();
+    let mut try_park = |p: [f64; 2], radius: f64| {
+        // Keep parked bodies non-overlapping so they stay stationary on their
+        // lanes/pavements while leaving zero clear car or pedestrian return slots.
+        if placed.iter().all(|q| (q[0] - p[0]).hypot(q[1] - p[1]) >= radius * 2.05) {
+            placed.push(p);
+            scene.push_str(&format!(
+                "\n[[entity]]\nat = [{:.2}, {:.2}]\nradius = {radius:.2}\nbody = {{ mass = 100000, bounce = 0.0 }}\n",
+                p[0], p[1]
+            ));
+            parked += 1;
+        }
+    };
+    for lane in &dw.lanes {
+        if lane.length < 8.0 || lane.end_crossing == u32::MAX {
+            continue;
+        }
+        // Centerline bodies (radius 2.0 -> blocks 12.8 m per body) every 7 m,
+        // pavement bodies (radius 1.5 -> blocks 6.7 m per body) every 5.5 m.
+        let mut s = 2.0;
+        while s < lane.length {
+            try_park(lane.point_at(s), 2.0);
+            s += 7.0;
+        }
+        let mut ps = 1.5;
+        while ps < lane.length {
+            try_park(lane.pavement_point_at(ps), 1.5);
+            ps += 5.5;
+        }
+    }
+    assert!(parked >= 150, "expected many parked bodies, built {parked}");
+
+    let mut w = load_open(&scene);
+    // Hand over every traffic car and person so every actor is waiting to return
+    // with zero free slots anywhere in the district.
+    w.handover_all_traffic_for_test();
+    let mut hit_e0309 = false;
+    for _ in 0..140 {
+        w.tick(&InputFrame::default(), &mut NoSystems);
+        if w.limits_hit().iter().any(|h| h.limit == &TRAFFIC_UPDATES_PER_STEP) {
+            hit_e0309 = true;
+            break;
+        }
+    }
+    let t = w.traffic.as_ref().unwrap();
+    let handed_cars = t.cars.iter().filter(|c| c.handed_over.is_some()).count();
+    let handed_people = t.people.iter().filter(|p| p.handed_over.is_some()).count();
+    assert_eq!(handed_cars, t.cars.len(), "every traffic car should be handed over ({handed_cars}/{})", t.cars.len());
+    assert_eq!(
+        handed_people,
+        t.people.len(),
+        "every traffic person should be handed over ({handed_people}/{})",
+        t.people.len()
+    );
+    assert!(
+        hit_e0309,
+        "hostile handed-over traffic with {parked} parked bodies must hit TRAFFIC_UPDATES_PER_STEP (E0309); limits_hit={:?}",
+        w.limits_hit()
+    );
+    assert!(errors(&w).iter().any(|c| c == "E0309"), "expected E0309 error event, got {:?}", errors(&w));
+    // Take one more hostile step right at the limit to confirm it stays bounded and loses no actor.
+    w.tick(&InputFrame::default(), &mut NoSystems);
+    let t_after = w.traffic.as_ref().unwrap();
+    assert_eq!(
+        t_after.cars.iter().filter(|c| c.handed_over.is_some()).count(),
+        t_after.cars.len(),
+        "cutting the step must not drop any waiting handed-over car"
+    );
+    assert_eq!(
+        t_after.people.iter().filter(|p| p.handed_over.is_some()).count(),
+        t_after.people.len(),
+        "cutting the step must not drop any waiting handed-over person"
+    );
+}

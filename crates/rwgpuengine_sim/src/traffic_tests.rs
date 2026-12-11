@@ -652,3 +652,55 @@ fn traffic_parked_car_and_returned_handovers_stay_clean() {
 fn one_hour_traffic_with_parked_car_and_handovers() {
     run_parked_and_handover_traffic_for(216_000);
 }
+
+#[test]
+fn returning_traffic_index_matches_scan_on_grid_and_diagonal_roads() {
+    // A 3x3 district with a diagonal [[road]] and parked bodies along both grid
+    // and diagonal lanes: checking mode verifies every car-slot and person-slot
+    // index query against the full body scan.
+    let diag_extra = r##"
+[[point]]
+name = "sw"
+at = [10.0, 10.0]
+
+[[point]]
+name = "ne"
+at = [170.0, 170.0]
+
+[[road]]
+name = "diag"
+points = ["sw", "ne"]
+width = 14.0
+"##;
+    let probe = load_world(&traffic_scene([3, 3], 60, 120, diag_extra), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let t0 = probe.traffic.as_ref().unwrap();
+    let mut extras = diag_extra.to_string();
+    // Park cars right on the first 6 traffic cars and 6 pedestrians so they hand
+    // over and have to search around parked blockers to find free return slots.
+    for (k, c) in t0.cars.iter().take(6).enumerate() {
+        let l = &dw.lanes[c.lane as usize];
+        let p = l.point_at(c.s);
+        extras.push_str(&format!(
+            "\n[[entity]]\nname = \"blocker_c{k}\"\nprefab = \"player_car\"\nat = [{:.3}, {:.3}]\nheading = {:.3}\n",
+            p[0], p[1], l.heading
+        ));
+    }
+    for (k, p) in t0.people.iter().take(6).enumerate() {
+        let l = &dw.lanes[p.lane as usize];
+        let pt = l.pavement_point_at(p.s);
+        extras.push_str(&format!(
+            "\n[[entity]]\nname = \"blocker_p{k}\"\nat = [{:.3}, {:.3}]\nradius = 1.2\nbody = {{ mass = 500 }}\n",
+            pt[0], pt[1]
+        ));
+    }
+    let mut world = load_world(&traffic_scene([3, 3], 60, 120, &extras), 7);
+    world.check_against_scans(true);
+    let empty = InputFrame::default();
+    for _ in 0..240 {
+        world.tick(&empty, &mut NoSystems);
+    }
+    let t = world.traffic.as_ref().unwrap();
+    assert!(t.stats.handovers >= 6, "expected multiple handovers, got {}", t.stats.handovers);
+    assert!(world.limits_hit().is_empty(), "small test must not hit any limit: {:?}", world.limits_hit());
+}

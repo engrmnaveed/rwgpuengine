@@ -693,12 +693,13 @@ cell`, metres a cell). `rwgpu explain limits` lists every limit.
 
 **Traffic exceeded the per-step update limit** (`traffic-limit`, error)
 
-The street traffic simulation (ADR 0040) updated more than 50000 traffic
-cars and pedestrians in one step. The remaining agents wait until the next
-step, and an `error` event says where it stopped.
+The street traffic simulation (ADR 0040) did more than 50000 updates and
+lane-slot checks for traffic cars, pedestrians and returning handed-over
+actors in one step. The remaining traffic work waits until the next step, and
+an `error` event says where it stopped.
 
-Fix: use fewer cars and people in `[traffic]`. `rwgpu explain limits` lists
-every limit.
+Fix: use fewer cars and people in `[traffic]`, or leave clear lanes so
+handed-over traffic can return. `rwgpu explain limits` lists every limit.
 
 ## W0301
 

@@ -165,15 +165,15 @@ pub const CONTACT_TESTS_PER_STEP: Limit = Limit {
     ),
 };
 
-/// Traffic cars and pedestrians updated in one step (ADR 0040).
+/// Traffic cars and pedestrians updated, and slot checks for returning traffic, in one step (ADR 0040).
 pub const TRAFFIC_UPDATES_PER_STEP: Limit = Limit {
     name: "traffic updates per step",
     value: 50_000,
     applies: Applies::Step,
     code: Some(&codes::TRAFFIC_LIMIT),
     doc: crate::cli_text(
-        "Traffic cars and pedestrians updated in one step. Past it, the rest of the step's traffic updates \
-          stop with an `error` event.",
+        "Traffic cars and pedestrians updated, and lane-slot or body checks for returning traffic, in one step. Past \
+          it, the rest of the step's traffic work stops with an `error` event.",
     ),
 };
 

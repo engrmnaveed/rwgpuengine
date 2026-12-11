@@ -593,7 +593,15 @@ impl World {
     /// The enabled entities with a behavior, in id order: who takes a turn
     /// in that part of the step.
     fn enabled_with(&self, kind: Kind) -> Vec<EntityId> {
-        let ids = self.index.enabled_with(kind);
+        let mut ids = Vec::new();
+        self.enabled_with_into(kind, &mut ids);
+        ids
+    }
+
+    /// Fill `out` with the enabled entities with a behavior, in id order,
+    /// reusing its allocation and checking against a scan in checking builds.
+    fn enabled_with_into(&self, kind: Kind, out: &mut Vec<EntityId>) {
+        self.index.enabled_with_into(kind, out);
         if self.checking() {
             let scanned = scan::ids_with(&self.entities, |e| {
                 e.enabled
@@ -605,9 +613,8 @@ impl World {
                         Kind::Body => e.body.is_some() && e.free.is_some(),
                     }
             });
-            assert_eq!(ids, scanned, "the index and the scan disagree on the enabled entities with a {kind:?}");
+            assert_eq!(out, &scanned, "the index and the scan disagree on the enabled entities with a {kind:?}");
         }
-        ids
     }
 
     /// Hold the index to the scans. While on, every answer the index gives

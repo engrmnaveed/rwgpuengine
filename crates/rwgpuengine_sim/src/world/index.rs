@@ -438,6 +438,20 @@ impl Index {
         out.dedup();
     }
 
+    /// Enabled physics bodies entered on the cells from `lo` to `hi` (both
+    /// included), except `except`, each once in id order, into `out`.
+    #[cfg(feature = "district")]
+    pub fn bodies_on(&self, lo: [i32; 2], hi: [i32; 2], except: EntityId, out: &mut Vec<EntityId>) {
+        out.clear();
+        for y in lo[1]..=hi[1] {
+            for x in lo[0]..=hi[0] {
+                out.extend(self.cells.at([x, y]).filter(|id| *id != except && self.facts[*id as usize].has(PHYS)));
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+    }
+
     /// The number of a prefab the index has seen a copy of.
     pub fn prefab(&self, name: &str) -> Option<u32> {
         self.prefabs.get(name).copied()
@@ -463,10 +477,11 @@ impl Index {
         }));
     }
 
-    /// The enabled entities with a behavior, in id order: who takes a turn
-    /// in that part of the step.
-    pub fn enabled_with(&self, kind: Kind) -> Vec<EntityId> {
-        self.all_with(kind).iter().copied().filter(|id| self.facts[*id as usize].has(ENABLED)).collect()
+    /// Fill `out` with the enabled entities with a behavior, in id order,
+    /// reusing its allocation.
+    pub fn enabled_with_into(&self, kind: Kind, out: &mut Vec<EntityId>) {
+        out.clear();
+        out.extend(self.all_with(kind).iter().copied().filter(|id| self.facts[*id as usize].has(ENABLED)));
     }
 
     /// The entities with a behavior, enabled or not, in id order.

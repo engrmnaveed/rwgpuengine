@@ -826,6 +826,24 @@ impl World {
         }
     }
 
+    /// Test helper: hand over every active traffic car and pedestrian to physics
+    /// so scale tests can exercise the return path with every actor waiting.
+    #[cfg(all(test, feature = "district"))]
+    pub(crate) fn handover_all_traffic_for_test(&mut self) {
+        let Some(district) = self.district.clone() else { return };
+        let Some(striker) = self.entities.iter().find(|e| e.enabled && e.body.is_some()).map(|e| e.id) else {
+            return;
+        };
+        let n_cars = self.traffic.as_ref().map_or(0, |t| t.cars.len());
+        let n_people = self.traffic.as_ref().map_or(0, |t| t.people.len());
+        for cid in 0..n_cars as u32 {
+            self.handover_traffic_car(striker, cid, &district, [1.0, 0.0], 0.0);
+        }
+        for pid in 0..n_people as u32 {
+            self.handover_traffic_person(striker, pid, &district, [1.0, 0.0], 0.0);
+        }
+    }
+
     /// One more contact tested in this step: false, with an `error` event,
     /// once the step has tested [`CONTACT_TESTS_PER_STEP`].
     fn count_contact(&mut self, id: EntityId, other: EntityId) -> bool {
