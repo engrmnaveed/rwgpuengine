@@ -630,7 +630,7 @@ single values are in the tables above.
 | systems a scene runs | 32 | load | E0209 | Names in a scene's `systems`: the systems of game code that run in it. |
 | rules and names in a place | 16 | load | E0209 | Tables in one prefab's `place`, and names in one of their `on` or `touching` lists: each is looked at for the cells beside a copy at every spawn. A file with a longer list is not read past its schema check. |
 | blocks in a district | 16384 | load | E0209 | Blocks of one `[district]` (`blocks` x by y, up to 128 x 128): the simulation holds every block's colliders and lanes whole. A larger district is not built. |
-| zones, points and roads in a district | 256 | load | E0209 | `[[zone]]`, `[[point]]` and `[[road]]` tables in one scene, points in one road, and names in `[district] streets`, each counted apart. A file with more is not read past its schema check. |
+| zones, points, roads and lots in a district | 256 | load | E0209 | `[[zone]]`, `[[point]]`, `[[road]]` and `[[lot]]` tables in one scene, points in one road, and names in `[district] streets`, each counted apart. A file with more is not read past its schema check. |
 | traffic cars in a scene | 20000 | load | E0209 | Cars declared in `[traffic] cars`. A scene with more is refused at load before building the traffic. |
 | traffic people in a scene | 50000 | load | E0209 | Pedestrians declared in `[traffic] people`. A scene with more is refused at load before building the traffic. |
 | "did you mean" hints per file | 300 | load | — | Unknown names in one file (an entity, prefab, prop or terrain) that get a "did you mean": each is compared with every name there is. Past them, the hint says where the names are. Not an error. |

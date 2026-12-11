@@ -291,8 +291,8 @@ The message says which limit and by how much:
 - a prefab's `place` of more than 16 rules, or a list of more than 16 names
   in one of them;
 - a district of more than 16384 blocks (`blocks` x by y), or of more than 256
-  `[[zone]]`, `[[point]]` or `[[road]]` tables, points in a road, or street
-  names;
+  `[[zone]]`, `[[point]]`, `[[road]]` or `[[lot]]` tables, points in a road, or
+  street names;
 - a `[traffic]` table of more than 20000 cars or more than 50000 people.
 
 The limits keep `rwgpu check`, loading and the first step of a game short
