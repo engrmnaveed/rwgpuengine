@@ -99,6 +99,7 @@ pub static ROWS: &[Row] = &[
     row("time", "lantern_quarter_step_us", Home::Template, Gate::Ci, true),
     row("players", "look_gpu_frame_us", Home::Template, Gate::Gpu, true),
     row("players", "look_gpu_memory_bytes", Home::Template, Gate::Gpu, false),
+    row("players", "drive_gpu_memory_bytes", Home::Template, Gate::Gpu, false),
     row("players", "lantern_quarter_folder_bytes", Home::Template, Gate::Gpu, false),
     row("players", "look_structure_pixels_apart", Home::Template, Gate::Gpu, false),
     row("players", "look_far_ppm", Home::Template, Gate::Gpu, false),

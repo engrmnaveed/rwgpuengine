@@ -21,6 +21,7 @@ use crate::schema::{self, Fields};
 
 /// Decode and validate `[district]` plus its `[[zone]]`, `[[point]]` and
 /// `[[road]]` tables.
+#[inline(never)]
 pub(crate) fn district(root: &Table, src: &SourceFile, default_name: &str, out: &mut Sink) -> Option<Arc<DistrictDef>> {
     let Some(d) = root.table("district") else {
         for key in ["zone", "point", "road"] {

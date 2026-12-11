@@ -26,6 +26,8 @@ pub fn prop_json(v: &PropValue) -> Json {
 }
 
 /// One entity with every component it has. Absent components are omitted.
+#[cold]
+#[inline(never)]
 pub fn entity_json(world: &World, e: &Entity) -> Json {
     let mut j = Json::object()
         .with("id", e.id)

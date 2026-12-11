@@ -9,7 +9,7 @@
 //! cargo xtask web       build rwgpuengine_web.wasm (web profile): the CPU player
 //! cargo xtask web-player  build the WebGPU web player into target/web-player
 //!                       (the players' half; installs the pinned wasm-bindgen
-//!                       tool into target/tools the first time)
+//!                       tool into players/target-tools the first time)
 //! cargo xtask smoke     the first-milestone command chain on a fresh project
 //! cargo xtask budgets   measure and enforce budgets.toml
 //! cargo xtask docs      regenerate every generated page: docs/reference, the
@@ -254,6 +254,11 @@ fn game_code(example: &str) -> Option<&'static GameCode> {
 /// A command of the agent's half built in debug, as `cargo build` leaves it.
 fn debug_command(name: &str) -> PathBuf {
     root().join("target/debug").join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+}
+
+/// A command of the agent's half built in release, as `cargo build --release` leaves it.
+fn release_command(name: &str) -> PathBuf {
+    root().join("target/release").join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
 /// An example's folder name: `river_town` for `examples/river_town`.
@@ -1448,7 +1453,13 @@ fn gpu(args: &[String]) -> Result {
         }
     }
     // The open world's tolerance and its GPU memory (ADR 0037).
-    for row in ["look_structure_pixels_apart", "look_far_ppm", "look_mean_milli", "look_gpu_memory_bytes"] {
+    for row in [
+        "look_structure_pixels_apart",
+        "look_far_ppm",
+        "look_mean_milli",
+        "look_gpu_memory_bytes",
+        "drive_gpu_memory_bytes",
+    ] {
         if let Some(v) = measured(row) {
             m.add(&format!("players.{row}"), v);
         }
@@ -1481,16 +1492,16 @@ fn gpu(args: &[String]) -> Result {
             m.add("players.web_download_bytes", download);
             if let Ok(expected) = &played {
                 // Who plays what: the engine's player and `rwgpu` the examples without code, each game's
-                // own player and command the game's.
+                // own player and command the game's (built in release for fast `shot` / `serve`).
                 let mut runs = vec![web::Run {
                     player: dir.clone(),
-                    command: debug_command("rwgpu"),
+                    command: release_command("rwgpu"),
                     expected: expected.iter().filter(|e| game_code(e.example).is_none()).cloned().collect(),
                 }];
                 for (g, gdir) in &games {
                     runs.push(web::Run {
                         player: gdir.clone(),
-                        command: debug_command(g.command),
+                        command: release_command(g.command),
                         expected: expected.iter().filter(|e| e.example == g.example).cloned().collect(),
                     });
                 }
@@ -1564,16 +1575,20 @@ fn export_folders(runs: &[web::Run], machine: &dist::Machine) -> Result<PathBuf>
     let top = root().join("target/web-check-export");
     let _ = std::fs::remove_dir_all(&top);
     let (folders, named) = (top.join("folders"), top.join("named"));
+    // Non-code examples are exported by the debug `rwgpu` so the lookup of the
+    // workspace's `target/web-player` (`SOURCE_TREE`) is proved without `--web-player`.
+    let debug_rwgpu = debug_command("rwgpu");
     for example in EXAMPLES {
         let name = example_name(example);
         let run =
             runs.iter().find(|r| r.expected.iter().any(|e| e.example == example)).ok_or("an example no run plays")?;
         let json = match game_code(example) {
-            None => export_web(&run.command, example, &folders.join(name), None)?,
+            None => export_web(&debug_rwgpu, example, &folders.join(name), None)?,
             Some(_) => export_web(&run.command, example, &folders.join(name), Some(("--web-player", &run.player)))?,
         };
         expect_player(&json, "webgpu", &run.player)?;
-        export_web(&run.command, example, &named.join(name), Some(("--web-player", &run.player)))?;
+        let export_cmd = if game_code(example).is_none() { &debug_rwgpu } else { &run.command };
+        export_web(export_cmd, example, &named.join(name), Some(("--web-player", &run.player)))?;
         let files = same_folders(&folders.join(name), &named.join(name))?;
         dist::check_artifacts(machine, &root(), &files)?;
     }
@@ -1597,16 +1612,21 @@ fn player_programs(
     step("players: the rwgpu-player program against `rwgpu test`");
     let bin = built.join("release");
     let player = bin.join(format!("rwgpu-player{}", std::env::consts::EXE_SUFFIX)).to_string_lossy().into_owned();
-    run("cargo", &["build", "--quiet", "--bin", "rwgpu"])?;
-    let rwgpu = debug_command("rwgpu").to_string_lossy().into_owned();
-    // A game with code: its own command for `test`, its own player for the replay.
+    // Build all five commands in release in one parallel Cargo invocation so
+    // `test` and `shot` on long open-world playtests (43,200 frames) run in
+    // seconds instead of minutes; keep debug `rwgpu` only for `export_folders`'s
+    // workspace-player lookup (`SOURCE_TREE`).
+    let mut rel_args = vec!["build", "--release", "--quiet", "-p", "rwgpuengine_cli", "--bin", "rwgpu"];
     for g in &GAMES {
-        run("cargo", &["build", "--quiet", "-p", g.package, "--bin", g.command])?;
+        rel_args.extend(["-p", g.package, "--bin", g.command]);
     }
+    run("cargo", &rel_args)?;
+    run("cargo", &["build", "--quiet", "--bin", "rwgpu"])?;
+    let rwgpu = release_command("rwgpu").to_string_lossy().into_owned();
     let programs = |example: &str| -> (String, String) {
         match game_code(example) {
             Some(g) => (
-                debug_command(g.command).to_string_lossy().into_owned(),
+                release_command(g.command).to_string_lossy().into_owned(),
                 bin.join(format!("{}{}", g.player_program, std::env::consts::EXE_SUFFIX))
                     .to_string_lossy()
                     .into_owned(),

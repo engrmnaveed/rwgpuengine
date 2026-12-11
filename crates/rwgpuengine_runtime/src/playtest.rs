@@ -38,6 +38,7 @@ pub struct PlaytestRun {
 }
 
 /// Run a playtest to its last frame. `Err` if it cannot be loaded.
+#[inline(never)]
 pub fn run_playtest(vfs: &Vfs, path: &str, game: Game) -> Result<PlaytestRun, Vec<Diagnostic>> {
     let cfg = SessionConfig { script: Some(path.to_string()), ..SessionConfig::default() };
     let mut session = Session::load(vfs, &cfg, game)?;
@@ -122,6 +123,8 @@ fn fmt_point(p: [f64; 3]) -> String {
 }
 
 /// `None` if the expectation holds, else an E0401 with notes.
+#[cold]
+#[inline(never)]
 fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u64) -> Option<Diagnostic> {
     let world = &session.world;
     let inspect_hint = |entity: Option<&str>| {

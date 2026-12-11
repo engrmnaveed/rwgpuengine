@@ -88,7 +88,15 @@ impl Vfs {
 
 fn walk(root: &Path, dir: &Path, vfs: &mut Vfs) -> std::io::Result<()> {
     let mut entries: Vec<_> = std::fs::read_dir(dir)?.collect::<Result<_, _>>()?;
-    entries.sort_by_key(|e| e.file_name());
+    // Small per-directory entry count; insertion sort keeps deterministic order
+    // without instantiating `slice::sort_by_key::<DirEntry>`.
+    for i in 1..entries.len() {
+        let mut j = i;
+        while j > 0 && entries[j - 1].file_name() > entries[j].file_name() {
+            entries.swap(j - 1, j);
+            j -= 1;
+        }
+    }
     for entry in entries {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();

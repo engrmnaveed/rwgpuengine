@@ -137,11 +137,18 @@ pub struct Diagnostic {
 
 impl Diagnostic {
     /// A diagnostic with the code's default severity.
+    #[cold]
     pub fn new(code: &'static CodeInfo, message: impl Into<String>) -> Diagnostic {
+        Self::new_inner(code, message.into())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn new_inner(code: &'static CodeInfo, message: String) -> Diagnostic {
         Diagnostic {
             code: code.code,
             severity: code.severity,
-            message: message.into(),
+            message,
             file: None,
             line: None,
             column: None,
@@ -153,12 +160,16 @@ impl Diagnostic {
     }
 
     /// Attach a file path without a position.
+    #[cold]
+    #[inline(never)]
     pub fn in_file(mut self, path: &str) -> Diagnostic {
         self.file = Some(path.to_string());
         self
     }
 
     /// Attach the file, line/column and source line for `span` in `src`.
+    #[cold]
+    #[inline(never)]
     pub fn at(mut self, src: &SourceFile, span: Span) -> Diagnostic {
         let (line, col) = src.locate(span.start);
         let line_text = src.line_text(line);
@@ -177,23 +188,41 @@ impl Diagnostic {
         self
     }
 
-    pub fn hint(mut self, hint: impl Into<String>) -> Diagnostic {
-        self.hint = Some(hint.into());
+    #[cold]
+    pub fn hint(self, hint: impl Into<String>) -> Diagnostic {
+        self.hint_inner(hint.into())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn hint_inner(mut self, hint: String) -> Diagnostic {
+        self.hint = Some(hint);
         self
     }
 
+    #[cold]
+    #[inline(never)]
     pub fn maybe_hint(self, hint: Option<String>) -> Diagnostic {
         match hint {
-            Some(h) => self.hint(h),
+            Some(h) => self.hint_inner(h),
             None => self,
         }
     }
 
-    pub fn note(mut self, note: impl Into<String>) -> Diagnostic {
-        self.notes.push(note.into());
+    #[cold]
+    pub fn note(self, note: impl Into<String>) -> Diagnostic {
+        self.note_inner(note.into())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn note_inner(mut self, note: String) -> Diagnostic {
+        self.notes.push(note);
         self
     }
 
+    #[cold]
+    #[inline(never)]
     pub fn severity(mut self, severity: Severity) -> Diagnostic {
         self.severity = severity;
         self
@@ -204,6 +233,8 @@ impl Diagnostic {
     }
 
     /// `file:line:column`, or as much of it as is known.
+    #[cold]
+    #[inline(never)]
     pub fn location(&self) -> Option<String> {
         let file = self.file.as_ref()?;
         Some(match (self.line, self.column) {
@@ -213,6 +244,8 @@ impl Diagnostic {
         })
     }
 
+    #[cold]
+    #[inline(never)]
     pub fn to_json(&self) -> Json {
         let mut j = Json::object()
             .with("code", self.code)
@@ -236,6 +269,8 @@ impl Diagnostic {
     ///    | ^^^^^
     ///    = help: did you mean `sprite`?
     /// ```
+    #[cold]
+    #[inline(never)]
     pub fn render_human(&self) -> String {
         let mut out = format!("{}[{}]: {}\n", self.severity.as_str(), self.code, self.message);
         let gutter = self.line.map_or(1, |l| l.to_string().len());

@@ -740,6 +740,25 @@ fn run() -> Result<bool, String> {
         }
     }
     if a.only.is_none() && a.random == 0 {
+        match drive_memory_check(&gpu, 20) {
+            Ok(drive) => {
+                let peak = drive.peak_gpu();
+                results.push_str(&format!("drive_gpu_memory_bytes {peak}\n"));
+                if !drive.flat() {
+                    println!(
+                        "FAILED: two-lap drive memory grew after lap 1 (GPU {} -> {}, CPU {} -> {})",
+                        drive.l1.peak_gpu, drive.l2.peak_gpu, drive.l1.peak_cpu, drive.l2.peak_cpu
+                    );
+                    ok = false;
+                }
+            }
+            Err(e) => {
+                println!("\ntwo-lap drive memory: FAILED: {e}");
+                ok = false;
+            }
+        }
+    }
+    if a.only.is_none() && a.random == 0 {
         match present_check(&gpu, &scenes) {
             Ok(()) => println!(
                 "\nshowing the frame: its own size gives its bytes; twice the size gives each pixel four times; an \
@@ -841,6 +860,11 @@ fn present_check(gpu: &Gpu, scenes: &[Scene]) -> Result<(), String> {
 
 /// The options ADR 0021 chose between, measured on this adapter: pixels
 /// apart over all scenes, and the frame time of the town.
+///
+/// The CPU reference does not depend on GPU `Options`, and the study measures
+/// structure differences (`differing`, `inside`, i.e. flat geometry without the
+/// look pass), so each scene's CPU reference is rendered once and reused across
+/// all eight GPU option variants.
 fn study(gpu: &Gpu, scenes: &[Scene], a: &Args) -> Result<(), String> {
     let chosen = Options::default();
     let variants: [(&str, Options); 8] = [
@@ -853,11 +877,40 @@ fn study(gpu: &Gpu, scenes: &[Scene], a: &Args) -> Result<(), String> {
         ("iso corner columns: projected by the GPU", Options { columns: Columns::Projected, ..chosen }),
         ("chosen, again", chosen),
     ];
+    let refs: Vec<(String, RenderList, Projected, Frame)> = scenes
+        .iter()
+        .map(|s| {
+            let mut list = s.list.clone();
+            list.look = None;
+            let seen = project(&list);
+            let frame = render(&seen);
+            (s.name.clone(), list, seen, frame)
+        })
+        .collect();
     let boxes = if gpu.real() { 50_000 } else { 5_000 };
     println!("\noptions on this adapter: pixels apart over {} scenes, and a frame of {boxes} boxes", scenes.len());
     println!("{:<44} {:>8} {:>10} {:>8} {:>12}", "option", "apart", "not edge", "scenes", "frame ms");
     for (name, options) in variants {
-        let rows = check(gpu, options, scenes, a, false)?;
+        let mut renderer = Renderer::new(&gpu.device, options);
+        let mut rows = Vec::with_capacity(refs.len());
+        for (scene_name, list, seen, frame) in &refs {
+            let got = gpu_frame(gpu, &mut renderer, list)?;
+            if got.len() != frame.rgba.len() {
+                return Err(format!(
+                    "{scene_name}: the GPU frame has {} bytes, the reference {}",
+                    got.len(),
+                    frame.rgba.len()
+                ));
+            }
+            let outcome = compare(seen, frame, &got);
+            rows.push(Row {
+                name: scene_name.clone(),
+                differing: outcome.differing,
+                inside: outcome.inside,
+                ok: outcome.inside == 0 && outcome.differing <= a.max_pixels,
+                look: None,
+            });
+        }
         let frame = if a.timing { format!("{:.3}", town_times(gpu, options, boxes, false)?.0) } else { "-".into() };
         println!(
             "{name:<44} {:>8} {:>10} {:>8} {frame:>12}",
@@ -924,7 +977,7 @@ fn process_rss_bytes() -> Option<u64> {
 /// - two-lap scripted drive across a 24x20 multi-district city proving CPU,
 ///   GPU and process memory stay flat after lap 1 and peak < 400 MB.
 fn district_bench(gpu: &Gpu) -> Result<bool, String> {
-    use rwgpuengine_data::{CameraMove, CameraView, Vfs};
+    use rwgpuengine_data::Vfs;
     use rwgpuengine_render::RenderList;
     use rwgpuengine_runtime::{Game, Session, SessionConfig};
 
@@ -1025,16 +1078,63 @@ fn district_bench(gpu: &Gpu) -> Result<bool, String> {
     }
 
     // 4. Multi-district scripted drive: 24 x 20 blocks (16 districts, ~11,000 buildings), two full laps.
+    let drive = drive_memory_check(gpu, 40)?;
+    let ok = t_total_first.as_secs_f64() * 1e3 <= 1000.0
+        && step_ms <= 0.5
+        && worst_hd_ms <= 4.0
+        && peak_hd_mem <= 400 * 1024 * 1024
+        && drive.flat()
+        && drive.peak_gpu() <= 400 * 1024 * 1024;
+    println!("\ndistrict bench: {}", if ok { "ALL WITHIN BUDGETS" } else { "CHECK LIMITS" });
+    Ok(ok)
+}
+
+/// One lap's peak memory readings during the multi-district streaming drive.
+struct LapMemory {
+    peak_cpu: usize,
+    peak_gpu: u64,
+    peak_chunk_gpu: u64,
+    peak_chunks: usize,
+    avg_ms: f64,
+    rss: Option<u64>,
+}
+
+/// Two-lap drive memory result: lap 2 must not grow past lap 1 on CPU or GPU.
+struct DriveMemory {
+    l1: LapMemory,
+    l2: LapMemory,
+}
+
+impl DriveMemory {
+    fn flat(&self) -> bool {
+        self.l2.peak_gpu <= self.l1.peak_gpu && self.l2.peak_cpu <= self.l1.peak_cpu
+    }
+
+    fn peak_gpu(&self) -> u64 {
+        self.l1.peak_gpu.max(self.l2.peak_gpu)
+    }
+}
+
+/// Two full laps across a 24 x 20 multi-district city (16 districts, ~11,000
+/// buildings), streaming district chunks in and evicting them on every hop.
+/// Proves CPU and GPU chunk memory stay flat after lap 1 and measures the peak
+/// GPU memory held across the drive (`players.drive_gpu_memory_bytes`).
+fn drive_memory_check(gpu: &Gpu, stops: usize) -> Result<DriveMemory, String> {
+    use rwgpuengine_data::{CameraMove, CameraView, Vfs};
+    use rwgpuengine_runtime::{Game, Session, SessionConfig};
+
+    let dir = root().join("examples/district");
+    let vfs = Vfs::from_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut city_scene = vfs.get("scenes/district.toml").ok_or("no scenes/district.toml")?.to_string();
     city_scene = city_scene.replace("blocks = [6, 5]", "blocks = [24, 20]\nrepeat = [6, 5]");
     let mut vfs_city = vfs.clone();
     vfs_city.insert("scenes/district.toml", city_scene);
+    let cfg = SessionConfig::default();
     let t_city0 = Instant::now();
     let mut city = Session::load(&vfs_city, &cfg, Game::default()).map_err(|d| format!("load city: {d:?}"))?;
     let t_city_load = t_city0.elapsed();
     let size = city.world.district.as_ref().unwrap().def.size();
     let mut city_r = Renderer::new(&gpu.device, Options::default());
-    let stops = 40usize;
     let stop_xy = |k: usize| -> [f32; 2] {
         let t = (k % (stops / 2)) as f64 / (stops / 2) as f64;
         if k < stops / 2 {
@@ -1043,8 +1143,8 @@ fn district_bench(gpu: &Gpu) -> Result<bool, String> {
             [(size[0] - 80.0 - t * (size[0] - 160.0)) as f32, (size[1] - 120.0 - t * (size[1] - 240.0)) as f32]
         }
     };
-    let run_lap = |city: &mut Session, city_r: &mut Renderer| -> (usize, u64, u64, usize, f64, Option<u64>) {
-        let (mut peak_cpu, mut peak_gpu, mut peak_chunk_gpu, mut peak_n) = (0usize, 0u64, 0u64, 0usize);
+    let run_lap = |city: &mut Session, city_r: &mut Renderer| -> LapMemory {
+        let (mut peak_cpu, mut peak_gpu, mut peak_chunk_gpu, mut peak_chunks) = (0usize, 0u64, 0u64, 0usize);
         let t0 = Instant::now();
         for k in 0..stops {
             let target = stop_xy(k);
@@ -1060,43 +1160,40 @@ fn district_bench(gpu: &Gpu) -> Result<bool, String> {
             peak_cpu = peak_cpu.max(city.stream_stats().active_bytes);
             peak_gpu = peak_gpu.max(city_r.memory_bytes());
             peak_chunk_gpu = peak_chunk_gpu.max(city_r.chunk_memory_bytes());
-            peak_n = peak_n.max(city_r.chunk_count());
+            peak_chunks = peak_chunks.max(city_r.chunk_count());
         }
         let avg_ms = t0.elapsed().as_secs_f64() * 1e3 / stops as f64;
-        (peak_cpu, peak_gpu, peak_chunk_gpu, peak_n, avg_ms, process_rss_bytes())
+        LapMemory { peak_cpu, peak_gpu, peak_chunk_gpu, peak_chunks, avg_ms, rss: process_rss_bytes() }
     };
-    let (l1_cpu, l1_gpu, l1_cgpu, l1_n, l1_ms, l1_rss) = run_lap(&mut city, &mut city_r);
-    let (l2_cpu, l2_gpu, l2_cgpu, l2_n, l2_ms, l2_rss) = run_lap(&mut city, &mut city_r);
+    let l1 = run_lap(&mut city, &mut city_r);
+    let l2 = run_lap(&mut city, &mut city_r);
     println!(
-        "\n24x20 multi-district drive ({:.0} x {:.0} m, {} buildings, load {:.1} ms):",
+        "\n24x20 multi-district drive ({:.0} x {:.0} m, {} buildings, {} stops/lap, load {:.1} ms):",
         size[0],
         size[1],
         city.world.district.as_ref().unwrap().lots.len(),
+        stops,
         t_city_load.as_secs_f64() * 1e3
     );
     println!(
-        "  Lap 1: peak CPU chunks {:.2} MB | peak GPU mem {:.2} MB (chunks {:.2} MB, {l1_n} chunks) | RSS {:.2} MB | {l1_ms:.2} ms/stop",
-        l1_cpu as f64 / (1024.0 * 1024.0),
-        l1_gpu as f64 / (1024.0 * 1024.0),
-        l1_cgpu as f64 / (1024.0 * 1024.0),
-        l1_rss.unwrap_or(0) as f64 / (1024.0 * 1024.0)
+        "  Lap 1: peak CPU chunks {:.2} MB | peak GPU mem {:.2} MB (chunks {:.2} MB, {} chunks) | RSS {:.2} MB | {:.2} ms/stop",
+        l1.peak_cpu as f64 / (1024.0 * 1024.0),
+        l1.peak_gpu as f64 / (1024.0 * 1024.0),
+        l1.peak_chunk_gpu as f64 / (1024.0 * 1024.0),
+        l1.peak_chunks,
+        l1.rss.unwrap_or(0) as f64 / (1024.0 * 1024.0),
+        l1.avg_ms
     );
     println!(
-        "  Lap 2: peak CPU chunks {:.2} MB | peak GPU mem {:.2} MB (chunks {:.2} MB, {l2_n} chunks) | RSS {:.2} MB | {l2_ms:.2} ms/stop",
-        l2_cpu as f64 / (1024.0 * 1024.0),
-        l2_gpu as f64 / (1024.0 * 1024.0),
-        l2_cgpu as f64 / (1024.0 * 1024.0),
-        l2_rss.unwrap_or(0) as f64 / (1024.0 * 1024.0)
+        "  Lap 2: peak CPU chunks {:.2} MB | peak GPU mem {:.2} MB (chunks {:.2} MB, {} chunks) | RSS {:.2} MB | {:.2} ms/stop",
+        l2.peak_cpu as f64 / (1024.0 * 1024.0),
+        l2.peak_gpu as f64 / (1024.0 * 1024.0),
+        l2.peak_chunk_gpu as f64 / (1024.0 * 1024.0),
+        l2.peak_chunks,
+        l2.rss.unwrap_or(0) as f64 / (1024.0 * 1024.0),
+        l2.avg_ms
     );
-    let ok = t_total_first.as_secs_f64() * 1e3 <= 1000.0
-        && step_ms <= 0.5
-        && worst_hd_ms <= 4.0
-        && peak_hd_mem <= 400 * 1024 * 1024
-        && l2_gpu <= l1_gpu
-        && l2_cpu <= l1_cpu
-        && l2_gpu <= 400 * 1024 * 1024;
-    println!("\ndistrict bench: {}", if ok { "ALL WITHIN BUDGETS" } else { "CHECK LIMITS" });
-    Ok(ok)
+    Ok(DriveMemory { l1, l2 })
 }
 
 /// Measure each part of N4 (ADR 0041) on the 6x5 district at 1920 x 1080

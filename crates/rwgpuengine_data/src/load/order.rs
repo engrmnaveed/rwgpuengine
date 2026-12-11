@@ -124,6 +124,8 @@ impl Diags {
         Sink { diags: self, at }
     }
 
+    #[cold]
+    #[inline(never)]
     pub fn extend(&mut self, at: At, diags: impl IntoIterator<Item = Diagnostic>) {
         self.items.extend(diags.into_iter().map(|d| (at, d)));
     }
@@ -165,6 +167,8 @@ pub(crate) struct Sink<'a> {
 }
 
 impl Sink<'_> {
+    #[cold]
+    #[inline(never)]
     pub fn push(&mut self, d: Diagnostic) {
         self.diags.items.push((self.at, d));
     }

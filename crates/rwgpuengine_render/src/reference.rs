@@ -302,11 +302,44 @@ pub fn project(list: &RenderList) -> Projected {
     out.solid = order.len();
     let mut glass: Vec<u32> =
         (0..out.world).filter(enabled).filter(|i| out.items[*i].translucent).map(|i| i as u32).collect();
-    glass.sort_by(|a, b| out.items[*b as usize].sort.total_cmp(&out.items[*a as usize].sort));
+    sort_glass(&mut glass, &out.items);
     order.extend(glass);
     order.extend((out.world..out.items.len()).filter(enabled).map(|i| i as u32));
     out.order = order;
     out
+}
+
+/// Deterministic O(n log n) heapsort of translucent item indices: far to near
+/// (`sort` descending), preserving ascending index order on ties, without
+/// pulling `slice::sort_by` (driftsort + quicksort) into `opt-level = 3` builds.
+#[inline(never)]
+fn sort_glass(glass: &mut [u32], items: &[Item]) {
+    let later = |a: u32, b: u32| {
+        items[b as usize].sort.total_cmp(&items[a as usize].sort).then_with(|| a.cmp(&b)) == std::cmp::Ordering::Greater
+    };
+    let sift = |s: &mut [u32], mut root: usize, end: usize| {
+        loop {
+            let left = root * 2 + 1;
+            if left >= end {
+                break;
+            }
+            let right = left + 1;
+            let best = if right < end && later(s[right], s[left]) { right } else { left };
+            if !later(s[best], s[root]) {
+                break;
+            }
+            s.swap(root, best);
+            root = best;
+        }
+    };
+    let n = glass.len();
+    for start in (0..n / 2).rev() {
+        sift(glass, start, n);
+    }
+    for end in (1..n).rev() {
+        glass.swap(0, end);
+        sift(glass, 0, end);
+    }
 }
 
 impl Projected {
@@ -1226,5 +1259,30 @@ mod tests {
         assert!(nearer(d, 0, next, 2) && !nearer(next, 0, d, 2));
         // Level faces a real step apart are ordered by depth, whatever their rank.
         assert!(nearer(0.1, 1, 0.1001, 2) && !nearer(0.1001, 2, 0.1, 1));
+    }
+
+    #[test]
+    fn glass_sort_matches_stable_descending_sort() {
+        let mut rng = Rng::new(42);
+        for n in [0usize, 1, 2, 3, 7, 32, 128] {
+            let items: Vec<Item> = (0..n)
+                .map(|_| Item {
+                    entity: None,
+                    part: Part::Ground,
+                    cell: [0, 0],
+                    enabled: true,
+                    bounds: Rect::EMPTY,
+                    out_of_range: false,
+                    translucent: true,
+                    sort: rng.range_i32(-5, 5) as f32,
+                    kind: Kind::Solid { tris: (0, 0) },
+                })
+                .collect();
+            let mut got: Vec<u32> = (0..n as u32).collect();
+            let mut want = got.clone();
+            sort_glass(&mut got, &items);
+            want.sort_by(|a, b| items[*b as usize].sort.total_cmp(&items[*a as usize].sort));
+            assert_eq!(got, want, "n={n}");
+        }
     }
 }

@@ -59,24 +59,20 @@ opt-level = 2
 [profile.release]
 debug = false
 strip = true
-# One unit + fat LTO, with the CLI crate size-optimized: keeps `rwgpu` well under
-# 3,000,000 bytes on all three platforms with no timed budget row slower (ADR 0037).
+# One unit + fat LTO + panic = abort, with only the CLI crate size-optimized:
+# keeps `rwgpu` well under 3,000,000 bytes on all three platforms while every
+# loader, simulation and render crate runs at full opt-level = 3 (ADR 0037).
 codegen-units = 1
 lto = true
+panic = "abort"
 
 [profile.release.package.rwgpuengine_cli]
-# Size-optimize the CLI, loader/schema data, and runtime glue crates; keep core,
-# sim, and render at opt-level = 3 so every simulation and frame budget stays full speed.
+# Size-optimize only the CLI crate; keep core, data, sim, render, and runtime at
+# opt-level = 3 so every load, simulation and frame budget stays full speed.
 # `strip = true` is repeated on `rwgpuengine_cli` because a package override on the
 # binary's own package resets `strip` to `debuginfo` unless stated explicitly.
 opt-level = "z"
 strip = true
-
-[profile.release.package.rwgpuengine_data]
-opt-level = "z"
-
-[profile.release.package.rwgpuengine_runtime]
-opt-level = "z"
 
 # Browser build (cargo xtask web): size-first, except the hot path
 # (ADR 0017). Measured on Tiny Town (640x480, browser): "s" 674,719 bytes and

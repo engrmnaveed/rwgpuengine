@@ -51,14 +51,16 @@ fn tool_missing(message: String, version: &str) -> String {
 }
 
 /// The `wasm-bindgen` tool of exactly `version`: `WASM_BINDGEN`, then the one
-/// xtask installed in `target/tools/`, then `PATH`. When none is that version
-/// it is installed into `target/tools/` (once; about 25 s on an Apple M5 Pro,
-/// longer on a slower machine), never anywhere else.
+/// xtask installed in `players/target-tools/` (or legacy `target/tools/`), then
+/// `PATH`. Installed outside `target/` so CI's target-dir cleaner keeps it
+/// cached between runs.
 pub fn bindgen_tool(version: &str) -> Result<PathBuf> {
     let exe = format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX);
-    let home = root().join("target/tools").join(format!("wasm-bindgen-{version}"));
+    let home = root().join("players/target-tools").join(format!("wasm-bindgen-{version}"));
+    let legacy = root().join("target/tools").join(format!("wasm-bindgen-{version}"));
     let mut candidates: Vec<PathBuf> = std::env::var_os("WASM_BINDGEN").map(PathBuf::from).into_iter().collect();
     candidates.push(home.join("bin").join(&exe));
+    candidates.push(legacy.join("bin").join(&exe));
     candidates.push(PathBuf::from(&exe));
     let want = format!("wasm-bindgen {version}");
     let version_of = |p: &Path| {
