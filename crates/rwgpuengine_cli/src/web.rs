@@ -293,6 +293,15 @@ pub fn holds(kind: Kind, place: &Path) -> bool {
     }
 }
 
+/// Whether a player of `kind` for `template` is installed in the default search
+/// locations (next to `rwgpu`, or in the workspace build for debug binaries).
+/// Used by `rwgpu version --json` so apps can report installed players.
+pub fn has_installed(kind: Kind, template: &str) -> bool {
+    let program = program_dir();
+    let (all, _) = places(&Named::default(), program.as_deref(), SOURCE_TREE.map(Path::new), template);
+    all.iter().any(|(k, p)| *k == kind && holds(*k, p))
+}
+
 /// The web player for `serve` and `export web` of a project of `template`:
 /// the one place a flag or a variable names, or the first player found
 /// (WebGPU first). None found is E0008, with the way to get one.

@@ -74,15 +74,35 @@ pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
     }
     if let Some(engine) = &project.engine {
         let running = rwgpuengine_core::ENGINE_VERSION;
-        if !(running == engine || running.starts_with(&format!("{engine}."))) {
-            diags.push(
-                Diagnostic::new(
-                    &codes::ENGINE_MISMATCH,
-                    format!("project targets rwgpu {engine}, but this is rwgpu {running}"),
-                )
-                .at(&src, span_of("project", "engine"))
-                .hint(format!("set `engine = \"{}\"` once the project works with this version", major_minor(running))),
-            );
+        match rwgpuengine_core::parse_engine_version(engine) {
+            None => {
+                diags.push(
+                    Diagnostic::new(
+                        &codes::INVALID_VALUE,
+                        format!("invalid `engine` version `{engine}` (expected MAJOR.MINOR.PATCH or MAJOR.MINOR)"),
+                    )
+                    .at(&src, span_of("project", "engine"))
+                    .hint(format!("set `engine = \"{running}\"`")),
+                );
+            }
+            Some((maj, min, patch)) => {
+                let (r_maj, r_min, r_patch) =
+                    rwgpuengine_core::parse_engine_version(running).unwrap_or((0, 0, Some(0)));
+                let matches = match patch {
+                    Some(p) => (maj, min, Some(p)) == (r_maj, r_min, r_patch),
+                    None => (maj, min) == (r_maj, r_min),
+                };
+                if !matches {
+                    diags.push(
+                        Diagnostic::new(
+                            &codes::ENGINE_MISMATCH,
+                            format!("project targets rwgpu {engine}, but this is rwgpu {running}"),
+                        )
+                        .at(&src, span_of("project", "engine"))
+                        .hint(format!("set `engine = \"{running}\"` once the project works with this version")),
+                    );
+                }
+            }
         }
     }
     let has_errors = diags.iter().any(Diagnostic::is_error);

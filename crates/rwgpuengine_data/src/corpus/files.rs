@@ -21,6 +21,8 @@ pub(super) const PROJECT_FILES: &[(&str, &str)] = &[
     ("engine-mismatch", "[project]\nname = \"t\"\nengine = \"9.9\"\n"),
     ("engine-match", "[project]\nname = \"t\"\nengine = \"0.1\"\n"),
     ("engine-patch", "[project]\nname = \"t\"\nengine = \"0.1.0\"\n"),
+    ("engine-patch-mismatch", "[project]\nname = \"t\"\nengine = \"0.1.1\"\n"),
+    ("engine-invalid", "[project]\nname = \"t\"\nengine = \"not-a-version\"\n"),
     ("engine-and-main-missing", "[project]\nname = \"t\"\nengine = \"0.2\"\nmain_scene = \"scenes/nope.toml\"\n"),
     ("display-ok", "[project]\nname = \"t\"\n\n[display]\nwidth = 320\nheight = 240\nbackground = \"#000\"\n"),
     ("project-not-a-table", "project = \"t\"\n"),

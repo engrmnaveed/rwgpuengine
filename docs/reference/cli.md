@@ -19,7 +19,7 @@ Every command accepts `--json` and then prints exactly one JSON object on stdout
 | [`rwgpu export TARGET [PATH] [FLAGS]`](#rwgpu-export) | Write a project as a folder that any static web host can serve |
 | [`rwgpu play [PATH] [FLAGS]`](#rwgpu-play) | Play a project in a window, drawn with the GPU (needs the native player) |
 | [`rwgpu help [COMMAND] [FLAGS]`](#rwgpu-help) | Show help for rwgpu or a command |
-| [`rwgpu version [FLAGS]`](#rwgpu-version) | Print the rwgpu version |
+| [`rwgpu version [FLAGS]`](#rwgpu-version) | Print the rwgpu version (and with --json, everything an app needs to know) |
 
 ## rwgpu new
 
@@ -387,13 +387,16 @@ Examples:
 ## rwgpu version
 
 ```text
-rwgpu version — Print the rwgpu version
+rwgpu version — Print the rwgpu version (and with --json, everything an app needs to know)
 
 Usage: rwgpu version [FLAGS]
 
 Flags:
   --json             Print one JSON object on stdout instead of text.
 
+`rwgpu version --json` reports `version`, `major`/`minor`/`patch`, `tag`, `repository`, `platform`/`os`/`arch`, `json_format`, `release_notes_format`, `templates`, installed `players` (`native`, `webgpu`, `cpu_web`, `cpu_web_open_world`), and `diagnostic_codes`.
+
 Examples:
+  rwgpu version
   rwgpu version --json
 ```
