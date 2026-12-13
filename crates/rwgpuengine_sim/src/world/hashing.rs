@@ -58,6 +58,9 @@ impl World {
                     h.u32(u32::from(p.still_steps));
                 }
             }
+            if t.return_in_people || t.return_cursor != 0 {
+                h.u8(0xA8).bool(t.return_in_people).u64(t.return_cursor as u64);
+            }
         }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.

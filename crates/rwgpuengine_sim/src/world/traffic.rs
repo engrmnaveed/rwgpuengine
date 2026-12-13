@@ -137,12 +137,15 @@ pub struct TrafficWorld {
     scored_lanes_buf: Vec<(f64, u32, f64)>,
     /// Reused scratch buffer of nearby physics body IDs from the cell index.
     near_bodies_buf: Vec<EntityId>,
-    /// Reused scratch buffer for waiting handed-over actor IDs.
-    keep_buf: Vec<u32>,
     /// IDs of traffic cars currently handed over to physics (usually empty).
     handed_cars: Vec<u32>,
     /// IDs of pedestrians currently handed over to physics (usually empty).
     handed_people: Vec<u32>,
+    /// Resume cursor when `TRAFFIC_UPDATES_PER_STEP` cuts `return_handed_over`:
+    /// `false` indexes `handed_cars`, `true` indexes `handed_people`. Reset to
+    /// `(false, 0)` whenever a pass finishes without cutting.
+    pub(crate) return_in_people: bool,
+    pub(crate) return_cursor: usize,
 }
 
 impl TrafficWorld {
@@ -250,9 +253,10 @@ impl TrafficWorld {
             cand_lanes_buf: Vec::new(),
             scored_lanes_buf: Vec::new(),
             near_bodies_buf: Vec::new(),
-            keep_buf: Vec::new(),
             handed_cars: Vec::new(),
             handed_people: Vec::new(),
+            return_in_people: false,
+            return_cursor: 0,
         }
     }
 
@@ -632,172 +636,171 @@ impl World {
         updates: &mut u64,
         limit: u64,
     ) -> bool {
-        if traffic.handed_cars.is_empty() && traffic.handed_people.is_empty() {
+        let n_cars = traffic.handed_cars.len();
+        let n_people = traffic.handed_people.len();
+        let total = n_cars + n_people;
+        if total == 0 {
+            traffic.return_in_people = false;
+            traffic.return_cursor = 0;
             return false;
         }
+        let start = if !traffic.return_in_people {
+            if traffic.return_cursor < n_cars {
+                traffic.return_cursor
+            } else if n_people > 0 {
+                n_cars
+            } else {
+                0
+            }
+        } else if traffic.return_cursor < n_people {
+            n_cars + traffic.return_cursor
+        } else {
+            0
+        };
         let mut cand_lanes = std::mem::take(&mut traffic.cand_lanes_buf);
         let mut scored = std::mem::take(&mut traffic.scored_lanes_buf);
         let mut near = std::mem::take(&mut traffic.near_bodies_buf);
-        let mut keep = std::mem::take(&mut traffic.keep_buf);
+        let mut handed_cars = std::mem::take(&mut traffic.handed_cars);
+        let mut handed_people = std::mem::take(&mut traffic.handed_people);
         let cell = self.cell;
         let mut cut = false;
+        let mut stop_pos = 0usize;
 
-        // 1. Handed-over cars.
-        let mut handed_cars = std::mem::take(&mut traffic.handed_cars);
-        keep.clear();
-        let mut ci = 0;
-        while ci < handed_cars.len() {
+        for k in 0..total {
+            let pos = (start + k) % total;
             *updates += 1;
             if *updates > limit {
-                keep.extend_from_slice(&handed_cars[ci..]);
                 cut = true;
+                stop_pos = if k == 0 { (pos + 1) % total } else { pos };
                 break;
             }
-            let car_id = handed_cars[ci];
-            let c = traffic.cars[car_id as usize];
-            let Some(eid) = c.handed_over else {
-                ci += 1;
-                continue;
-            };
-            let Some((at, heading, spd)) = self.entities.get(eid as usize).and_then(|e| {
-                let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
-                Some(([f.at[0], f.at[1]], f.heading, b.speed()))
-            }) else {
-                ci += 1;
-                continue;
-            };
-            let still = if spd < RETURN_STILL_SPEED { c.still_steps.saturating_add(1) } else { 0 };
-            traffic.cars[car_id as usize].still_steps = still;
-            if still < RETURN_STILL_STEPS {
-                keep.push(car_id);
-                ci += 1;
-                continue;
-            }
-            score_return_lanes(district, at, c.lane, Some(heading), &mut cand_lanes, &mut scored);
-            let mut rejoined = None;
-            'find_car: for &(_, li, base_s) in &scored {
-                let lane = &district.lanes[li as usize];
-                let max_s = (lane.length - 1.0).max(1.0);
-                let mut clear_s = [0.0f64; 3];
-                let mut clear_n = 0usize;
-                for off in [0.0, 7.5, -7.5] {
-                    *updates += 1;
-                    if *updates > limit {
-                        cut = true;
-                        break 'find_car;
-                    }
-                    let s = (base_s + off).clamp(1.0, max_s);
-                    if traffic.lane_cars_clear(li, s) {
-                        clear_s[clear_n] = s;
-                        clear_n += 1;
-                    }
-                }
-                if clear_n == 0 {
+            if pos < n_cars {
+                let car_id = handed_cars[pos];
+                let c = traffic.cars[car_id as usize];
+                let Some(eid) = c.handed_over else {
+                    handed_cars[pos] = u32::MAX;
+                    continue;
+                };
+                let Some((at, heading, spd)) = self.entities.get(eid as usize).and_then(|e| {
+                    let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
+                    Some(([f.at[0], f.at[1]], f.heading, b.speed()))
+                }) else {
+                    handed_cars[pos] = u32::MAX;
+                    continue;
+                };
+                let still = if spd < RETURN_STILL_SPEED { c.still_steps.saturating_add(1) } else { 0 };
+                if still < RETURN_STILL_STEPS {
+                    traffic.cars[car_id as usize].still_steps = still;
                     continue;
                 }
-                let mut s_min = clear_s[0];
-                let mut s_max = clear_s[0];
-                for &s in &clear_s[1..clear_n] {
-                    s_min = s_min.min(s);
-                    s_max = s_max.max(s);
-                }
-                let (lo, hi, cells) = car_span_cells(lane, s_min, s_max, cell);
-                *updates += cells.div_ceil(8).max(1);
-                if *updates > limit {
-                    cut = true;
-                    break 'find_car;
-                }
-                self.index.bodies_on(lo, hi, eid, &mut near);
-                *updates += near.len() as u64;
-                if *updates > limit {
-                    cut = true;
-                    break 'find_car;
-                }
-                for &s in &clear_s[..clear_n] {
-                    let mut bodies_clear = true;
-                    for &oid in &near {
+                score_return_lanes(district, at, c.lane, Some(heading), &mut cand_lanes, &mut scored);
+                let mut rejoined = None;
+                'find_car: for &(_, li, base_s) in &scored {
+                    let lane = &district.lanes[li as usize];
+                    let max_s = (lane.length - 1.0).max(1.0);
+                    let mut clear_s = [0.0f64; 3];
+                    let mut clear_n = 0usize;
+                    for off in [0.0, 7.5, -7.5] {
                         *updates += 1;
                         if *updates > limit {
                             cut = true;
                             break 'find_car;
                         }
-                        if body_on_lane(&self.entities[oid as usize], lane)
-                            .is_some_and(|(sb, sf)| sf > s - CAR_SLOT_S && sb < s + CAR_SLOT_S)
-                        {
-                            bodies_clear = false;
-                            break;
+                        let s = (base_s + off).clamp(1.0, max_s);
+                        if traffic.lane_cars_clear(li, s) {
+                            clear_s[clear_n] = s;
+                            clear_n += 1;
                         }
                     }
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if self.checking() {
-                        let scanned = scan_car_slot_clear(&self.entities, eid, lane, s);
-                        assert_eq!(
-                            bodies_clear, scanned,
-                            "traffic return car-slot index and body scan disagree on car #{car_id} lane {li} s={s}"
-                        );
+                    if clear_n == 0 {
+                        continue;
                     }
-                    if bodies_clear {
-                        rejoined = Some((li, s));
+                    let mut s_min = clear_s[0];
+                    let mut s_max = clear_s[0];
+                    for &s in &clear_s[1..clear_n] {
+                        s_min = s_min.min(s);
+                        s_max = s_max.max(s);
+                    }
+                    let (lo, hi, cells) = car_span_cells(lane, s_min, s_max, cell);
+                    *updates += cells.div_ceil(8).max(1);
+                    if *updates > limit {
+                        cut = true;
                         break 'find_car;
                     }
+                    self.index.bodies_on(lo, hi, eid, &mut near);
+                    *updates += near.len() as u64;
+                    if *updates > limit {
+                        cut = true;
+                        break 'find_car;
+                    }
+                    for &s in &clear_s[..clear_n] {
+                        let mut bodies_clear = true;
+                        for &oid in &near {
+                            *updates += 1;
+                            if *updates > limit {
+                                cut = true;
+                                break 'find_car;
+                            }
+                            if body_on_lane(&self.entities[oid as usize], lane)
+                                .is_some_and(|(sb, sf)| sf > s - CAR_SLOT_S && sb < s + CAR_SLOT_S)
+                            {
+                                bodies_clear = false;
+                                break;
+                            }
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        if self.checking() {
+                            let scanned = scan_car_slot_clear(&self.entities, eid, lane, s);
+                            assert_eq!(
+                                bodies_clear, scanned,
+                                "traffic return car-slot index and body scan disagree on car #{car_id} lane {li} s={s}"
+                            );
+                        }
+                        if bodies_clear {
+                            rejoined = Some((li, s));
+                            break 'find_car;
+                        }
+                    }
                 }
-            }
-            if cut {
-                keep.extend_from_slice(&handed_cars[ci..]);
-                break;
-            }
-            if let Some((li, s)) = rejoined {
-                self.disable_handed_entity(eid);
-                traffic.cars[car_id as usize] = TrafficCar {
-                    id: car_id,
-                    lane: li,
-                    s,
-                    v: 0.0,
-                    next: NO_NEXT,
-                    palette: c.palette,
-                    handed_over: None,
-                    still_steps: 0,
-                };
-                traffic.insert_car_sorted(li, car_id, s);
-            } else {
-                keep.push(car_id);
-            }
-            ci += 1;
-        }
-        handed_cars.clear();
-        handed_cars.extend_from_slice(&keep);
-        traffic.handed_cars = handed_cars;
-
-        // 2. Handed-over pedestrians.
-        if !cut && !traffic.handed_people.is_empty() {
-            let mut handed_people = std::mem::take(&mut traffic.handed_people);
-            keep.clear();
-            let mut pi = 0;
-            while pi < handed_people.len() {
-                *updates += 1;
-                if *updates > limit {
-                    keep.extend_from_slice(&handed_people[pi..]);
-                    cut = true;
+                if cut {
+                    stop_pos = if k == 0 { (pos + 1) % total } else { pos };
                     break;
                 }
+                if let Some((li, s)) = rejoined {
+                    self.disable_handed_entity(eid);
+                    traffic.cars[car_id as usize] = TrafficCar {
+                        id: car_id,
+                        lane: li,
+                        s,
+                        v: 0.0,
+                        next: NO_NEXT,
+                        palette: c.palette,
+                        handed_over: None,
+                        still_steps: 0,
+                    };
+                    traffic.insert_car_sorted(li, car_id, s);
+                    handed_cars[pos] = u32::MAX;
+                } else {
+                    traffic.cars[car_id as usize].still_steps = still;
+                }
+            } else {
+                let pi = pos - n_cars;
                 let person_id = handed_people[pi];
                 let p = traffic.people[person_id as usize];
                 let Some(eid) = p.handed_over else {
-                    pi += 1;
+                    handed_people[pi] = u32::MAX;
                     continue;
                 };
                 let Some((at, spd, stride)) = self.entities.get(eid as usize).and_then(|e| {
                     let (f, b) = (e.enabled.then_some(e.free?)?, e.body.as_deref()?);
                     Some(([f.at[0], f.at[1]], b.speed(), b.stride))
                 }) else {
-                    pi += 1;
+                    handed_people[pi] = u32::MAX;
                     continue;
                 };
                 let still = if spd < RETURN_STILL_SPEED { p.still_steps.saturating_add(1) } else { 0 };
-                traffic.people[person_id as usize].still_steps = still;
                 if still < RETURN_STILL_STEPS {
-                    keep.push(person_id);
-                    pi += 1;
+                    traffic.people[person_id as usize].still_steps = still;
                     continue;
                 }
                 score_return_lanes(district, at, p.lane, None, &mut cand_lanes, &mut scored);
@@ -859,7 +862,7 @@ impl World {
                     }
                 }
                 if cut {
-                    keep.extend_from_slice(&handed_people[pi..]);
+                    stop_pos = if k == 0 { (pos + 1) % total } else { pos };
                     break;
                 }
                 if let Some((li, s)) = rejoined {
@@ -876,20 +879,41 @@ impl World {
                         still_steps: 0,
                     };
                     traffic.lane_people[li as usize].push(person_id);
+                    handed_people[pi] = u32::MAX;
                 } else {
-                    keep.push(person_id);
+                    traffic.people[person_id as usize].still_steps = still;
                 }
-                pi += 1;
             }
-            handed_people.clear();
-            handed_people.extend_from_slice(&keep);
-            traffic.handed_people = handed_people;
         }
 
+        if !cut {
+            traffic.return_in_people = false;
+            traffic.return_cursor = 0;
+        } else if stop_pos < n_cars {
+            traffic.return_in_people = false;
+            traffic.return_cursor = handed_cars[..stop_pos].iter().filter(|&&id| id != u32::MAX).count();
+        } else {
+            traffic.return_in_people = true;
+            traffic.return_cursor = handed_people[..stop_pos - n_cars].iter().filter(|&&id| id != u32::MAX).count();
+        }
+        handed_cars.retain(|&id| id != u32::MAX);
+        handed_people.retain(|&id| id != u32::MAX);
+        if traffic.return_in_people && traffic.return_cursor >= handed_people.len() {
+            traffic.return_in_people = false;
+            traffic.return_cursor = 0;
+        } else if !traffic.return_in_people && traffic.return_cursor >= handed_cars.len() {
+            if !handed_people.is_empty() {
+                traffic.return_in_people = true;
+                traffic.return_cursor = 0;
+            } else {
+                traffic.return_cursor = 0;
+            }
+        }
+        traffic.handed_cars = handed_cars;
+        traffic.handed_people = handed_people;
         traffic.cand_lanes_buf = cand_lanes;
         traffic.scored_lanes_buf = scored;
         traffic.near_bodies_buf = near;
-        traffic.keep_buf = keep;
         cut
     }
 

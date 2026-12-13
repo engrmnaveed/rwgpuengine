@@ -471,8 +471,33 @@ seed = 5
         w.limits_hit()
     );
     assert!(errors(&w).iter().any(|c| c == "E0309"), "expected E0309 error event, got {:?}", errors(&w));
-    // Take one more hostile step right at the limit to confirm it stays bounded and loses no actor.
-    w.tick(&InputFrame::default(), &mut NoSystems);
+    // Record every actor's `still_steps` right after the first cut step.
+    // Because the step cut inside `return_handed_over`, actors at the tail were
+    // not yet visited on that frame; the cursor must resume where the cut
+    // stopped so every waiting car and pedestrian is visited within a small
+    // bounded number of steps (never starving the tail).
+    let (cars_at_cut, people_at_cut): (Vec<u16>, Vec<u16>) = {
+        let t0 = w.traffic.as_ref().unwrap();
+        (t0.cars.iter().map(|c| c.still_steps).collect(), t0.people.iter().map(|p| p.still_steps).collect())
+    };
+    let mut visited_all_in = None;
+    for extra in 1..=30 {
+        w.tick(&InputFrame::default(), &mut NoSystems);
+        let t_now = w.traffic.as_ref().unwrap();
+        let all_cars = t_now.cars.iter().enumerate().all(|(i, c)| c.still_steps > cars_at_cut[i]);
+        let all_people = t_now.people.iter().enumerate().all(|(i, p)| p.still_steps > people_at_cut[i]);
+        if all_cars && all_people {
+            visited_all_in = Some(extra);
+            break;
+        }
+    }
+    let steps_to_visit_all = visited_all_in.expect(
+        "cursor must visit every waiting handed-over car and pedestrian within 30 cut steps without starving the tail",
+    );
+    assert!(
+        steps_to_visit_all > 1,
+        "a single cut step should not have visited every actor (needed {steps_to_visit_all} steps)"
+    );
     let t_after = w.traffic.as_ref().unwrap();
     assert_eq!(
         t_after.cars.iter().filter(|c| c.handed_over.is_some()).count(),
