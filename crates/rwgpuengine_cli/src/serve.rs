@@ -34,6 +34,10 @@ enum Site {
 }
 
 pub fn serve(p: &Parsed) -> Outcome {
+    serve_with(p, &rwgpuengine_runtime::Game::data_only)
+}
+
+pub fn serve_with(p: &Parsed, games: &crate::GameFactory) -> Outcome {
     let port = match p.number("--port") {
         Ok(v) => v.unwrap_or(4410),
         Err(d) => return Outcome::usage(d),
@@ -64,7 +68,9 @@ pub fn serve(p: &Parsed) -> Outcome {
                 Err(d) => return Outcome::failed(vec![d]),
             };
             let template = rwgpuengine_data::load_project(&loc.vfs).0.map_or_else(String::new, |p| p.template);
-            let player = match web::find_player(p, &template) {
+            let game_handle = games();
+            let game_name = (!game_handle.is_data_only()).then(|| game_handle.name().to_string());
+            let player = match web::find_player_for(p, &template, &loc.root, &loc.vfs, game_name.as_deref()) {
                 Ok(player) => player,
                 Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
                 Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),

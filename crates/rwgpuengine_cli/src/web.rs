@@ -311,6 +311,119 @@ pub fn find_player(p: &Parsed, template: &str) -> Result<Player, Diagnostic> {
     }
 }
 
+/// Like [`find_player`], but for a project with Rust game code (`scenes` naming
+/// systems or run from the game's own command `game_name`) finds the game's own
+/// CPU web module without requiring `--wasm`:
+/// 1. Explicit `--web-player` / `--wasm` / env vars always win.
+/// 2. A module next to the running binary (`<template>.wasm` or `<crate>.wasm`)
+///    that carries game code (`module_has_game != Some(false)`).
+/// 3. The game's own built module under `target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`
+///    (from `CARGO_TARGET_DIR`, `<root>/target`, or the workspace target dir).
+/// 4. If run from the game's own command and `<root>/Cargo.toml` exists, builds
+///    the game's wasm32 release module via [`crate::targets::build`].
+pub fn find_player_for(
+    p: &Parsed,
+    template: &str,
+    root: &Path,
+    vfs: &Vfs,
+    game_name: Option<&str>,
+) -> Result<Player, Diagnostic> {
+    let named = Named::from(p)?;
+    let explicit = named.web_player.is_some()
+        || named.wasm.is_some()
+        || named.web_player_env.is_some()
+        || named.wasm_env.is_some();
+    let has_code = game_name.is_some() || !scenes_with_code(vfs).is_empty();
+    if explicit || !has_code {
+        return find_player(p, template);
+    }
+    let program = program_dir();
+    let (module_name, _) = cpu_module(template);
+    if let Some(dir) = &program {
+        let beside = dir.join(module_name);
+        if beside.is_file()
+            && std::fs::read(&beside).ok().is_some_and(|b| module_has_game(&b) != Some(false))
+        {
+            return Ok(Player { kind: Kind::Cpu, place: beside, missed: Vec::new() });
+        }
+    }
+    if let Some(place) = find_game_module(root, program.as_deref(), game_name) {
+        return Ok(Player { kind: Kind::Cpu, place, missed: Vec::new() });
+    }
+    if game_name.is_some() && root.join("Cargo.toml").is_file() {
+        match crate::targets::build(root) {
+            Ok(place) if place.is_file() => {
+                return Ok(Player { kind: Kind::Cpu, place, missed: Vec::new() });
+            }
+            Err(why) => {
+                return Err(Diagnostic::new(
+                    &codes::WEB_PLAYER_NOT_FOUND,
+                    format!("could not build the game's web module: {why}"),
+                )
+                .hint(
+                    "install `rustup target add wasm32-unknown-unknown`, or build the module and pass `--wasm FILE`",
+                ));
+            }
+            Ok(_) => {}
+        }
+    }
+    find_player(p, template)
+}
+
+/// Library stem (`[lib] name`, else `[package] name` from `Cargo.toml`, else
+/// `game_name`), with hyphens turned into underscores as cargo names `.wasm` files.
+fn crate_lib_stem(root: &Path, game_name: Option<&str>) -> Option<String> {
+    let manifest = root.join("Cargo.toml");
+    if let Ok(text) = std::fs::read_to_string(&manifest) {
+        let src = rwgpuengine_core::diag::SourceFile::new("Cargo.toml", text);
+        if let Ok(table) = rwgpuengine_data::node::parse_toml(&src) {
+            let name = table
+                .table("lib")
+                .and_then(|l| l.str("name"))
+                .or_else(|| table.table("package").and_then(|p| p.str("name")));
+            if let Some(n) = name {
+                return Some(n.replace('-', "_"));
+            }
+        }
+    }
+    game_name.map(|n| n.replace('-', "_"))
+}
+
+/// Look for a game crate's own compiled `.wasm` module (`web` profile before
+/// `release`, matching what `cargo run -- test .` builds).
+pub fn find_game_module(root: &Path, program: Option<&Path>, game_name: Option<&str>) -> Option<PathBuf> {
+    let stem = crate_lib_stem(root, game_name)?;
+    let filename = format!("{stem}.wasm");
+    if let Some(dir) = program {
+        let beside = dir.join(&filename);
+        if beside.is_file() {
+            return Some(beside);
+        }
+    }
+    let mut target_dirs: Vec<PathBuf> = Vec::new();
+    if let Some(env_dir) = std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()) {
+        target_dirs.push(PathBuf::from(env_dir));
+    }
+    target_dirs.push(root.join("target"));
+    if let Some(dir) = program
+        && let Some(parent) = dir.parent()
+    {
+        target_dirs.push(parent.to_path_buf());
+    }
+    if let Some(tree) = SOURCE_TREE {
+        target_dirs.push(crate::out::normalize(&Path::new(tree).join("target")));
+    }
+    for dir in target_dirs {
+        for profile in ["web", "release"] {
+            let cand = dir.join("wasm32-unknown-unknown").join(profile).join(&filename);
+            if cand.is_file() {
+                return Some(cand);
+            }
+        }
+    }
+    None
+}
+
 fn player_missing(places: &[(Kind, PathBuf)], how: Option<String>) -> Diagnostic {
     let build = "from a clone of the rwgpuengine repository, `cargo xtask dist` builds `rwgpu` with both players next \
                  to it (target/release/; `--agent`: the CPU player only)";

@@ -67,9 +67,11 @@ macro_rules! player_lookup {
 with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in \
 one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world \
 rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: \
---web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. With none, `web-player` next to rwgpu, then (from the \
-source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; \
-`cargo xtask dist` puts both players next to the release rwgpu."
+--web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. For a project with Rust game code, when no flag or \
+variable is given, the game's own built module (`target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`, or next \
+to the binary) is picked automatically (and built on demand by the game's own command). Otherwise, `web-player` next \
+to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none \
+is found; `cargo xtask dist` puts both players next to the release rwgpu."
     };
 }
 
