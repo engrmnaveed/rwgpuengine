@@ -761,3 +761,165 @@ block = { color = "#888888", height = 8.0 }
     assert!((s.camera.distance.unwrap() - 20.0).abs() < 0.01, "cam={:?}", s.camera);
     assert!((s.camera.tilt - 32.0).abs() < 0.01, "cam={:?}", s.camera);
 }
+
+#[test]
+fn follow_camera_pull_in_respects_building_height_under_high_camera() {
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct FollowHigh;
+    impl System for FollowHigh {
+        const NAME: &'static str = "follow_high";
+        const RUNS: Phase = Phase::AfterSignals;
+        fn step(&self, w: &mut Step) {
+            let p = w.find("actor").unwrap();
+            let dist = w.number(p, "dist").unwrap_or(170.0);
+            let tilt = w.number(p, "tilt").unwrap_or(58.0);
+            // Turn 135 looks toward +y, so the eye sits toward -y (behind the actor).
+            w.follow_camera_view(w.at(p), Some(135.0), false, Some(dist), Some(tilt));
+        }
+    }
+
+    let make_scene = |shed_height: f64, dist: f64, tilt: f64| -> Session {
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"high\"\ntemplate = \"open-world\"\n");
+        vfs.insert(
+            "scenes/main.toml",
+            format!(
+                r##"
+[scene]
+name = "high"
+systems = ["follow_high"]
+
+[camera]
+view = "perspective"
+center = [225.5, 419.5]
+turn = 135
+zoom = 0.6
+
+[ground]
+size = [260, 440]
+
+[[entity]]
+name = "actor"
+at = [225.5, 419.5]
+heading = 90.0
+radius = 0.35
+props = {{ dist = {dist}, tilt = {tilt} }}
+
+[[entity]]
+name = "shed"
+pos = [222, 414]
+footprint = [17, 3]
+solid = true
+[[entity.shape]]
+kind = "box"
+at = [0.0, 0.0, 0.0]
+size = [17.0, 3.0, {shed_height}]
+color = "#9a5a42"
+"##
+            ),
+        );
+        Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(FollowHigh)).unwrap()
+    };
+
+    // 1. Shed 4.6 m tall standing 3.0 m behind actor (y in [413.5, 416.5], actor at y = 419.5)
+    //    under a high 170 m camera at 58 deg: the 3D ray crosses y = 416.5 at z = 4.80 m > 4.6 m,
+    //    so it clears the roof and must NOT pull in.
+    let mut high = make_scene(4.6, 170.0, 58.0);
+    high.run_to(1);
+    assert!(
+        (high.camera.distance.unwrap() - 170.0).abs() < 0.01,
+        "high camera clearing a 4.6 m shed must stay at 170 m, got {:?}",
+        high.camera
+    );
+
+    // 2. Same 4.6 m shed, low 20 deg follow camera at 15 m: ray crosses y = 416.5 at z = 1.09 m < 4.6 m,
+    //    so the shed stands between target and eye and MUST pull the camera in.
+    let mut low = make_scene(4.6, 15.0, 20.0);
+    low.run_to(1);
+    let d_low = low.camera.distance.unwrap();
+    assert!(d_low < 4.0 && d_low > 1.5, "low camera blocked by 4.6 m shed must pull in, got {d_low}");
+    let eye_low = low.camera_eye().unwrap();
+    assert!(eye_low[1] > 416.5, "eye must stay outside the shed: {eye_low:?}");
+
+    // 3. Tall 12 m building at the same 3.0 m behind actor even at 58 deg: ray crosses y = 416.5 at
+    //    z = 4.80 m < 12.0 m, so it genuinely intersects the building and MUST pull in.
+    let mut tall = make_scene(12.0, 170.0, 58.0);
+    tall.run_to(1);
+    let d_tall = tall.camera.distance.unwrap();
+    assert!(d_tall < 6.0 && d_tall > 2.0, "tall 12 m building blocking 58 deg ray must pull in, got {d_tall}");
+    let eye_tall = tall.camera_eye().unwrap();
+    assert!(eye_tall[1] > 416.5, "eye must stay outside the tall building: {eye_tall:?}");
+
+    // 4. District building behind the actor: high 58 deg camera clearing the roof stays at 170 m,
+    //    while a low 20 deg camera whose ray hits the building wall pulls in and keeps the eye outside.
+    #[cfg(feature = "district")]
+    {
+        let district_scene = |dist: f64, tilt: f64| -> Session {
+            let mut vfs = Vfs::new();
+            vfs.insert("rwgpu.toml", "[project]\nname = \"dhigh\"\ntemplate = \"open-world\"\n");
+            vfs.insert(
+                "scenes/main.toml",
+                format!(
+                    r##"
+[scene]
+name = "dhigh"
+systems = ["follow_high"]
+
+[camera]
+view = "perspective"
+center = [30.0, 30.0]
+turn = 135
+zoom = 0.6
+
+[district]
+name = "Test"
+seed = 1
+blocks = [2, 2]
+block = [40.0, 40.0]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [1, 1]
+
+[[entity]]
+name = "actor"
+at = [30.0, 30.0]
+heading = 90.0
+radius = 0.35
+props = {{ dist = {dist}, tilt = {tilt} }}
+"##
+                ),
+            );
+            Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(FollowHigh)).unwrap()
+        };
+        let mut s_hi = district_scene(170.0, 58.0);
+        let lot = s_hi.world.district.as_ref().unwrap().lots[0];
+        let h = lot.height();
+        // Stand just outside the lot's 58-degree height clearance (+0.15 m past h / tan(58 deg)):
+        // old padded ray-box clipped this by +0.45 m, whereas the exact 3D ray clears the roof.
+        let (sin_58, cos_58) = rwgpuengine_core::math::sin_cos_deg64(58.0);
+        let clear_dy = h * (cos_58 / sin_58) + 0.15;
+        let actor_pos = [lot.mid[0], lot.hi[1] + clear_dy, 0.0];
+        let aid = s_hi.world.find("actor").unwrap();
+        s_hi.world.put_free(aid, actor_pos);
+        s_hi.run_to(1);
+        assert!(
+            (s_hi.camera.distance.unwrap() - 170.0).abs() < 0.01,
+            "high 58 deg camera clearing district lot (h={h:.2} m, dy={clear_dy:.2} m) must stay at 170 m, got {:?}",
+            s_hi.camera
+        );
+
+        let mut s_lo = district_scene(15.0, 20.0);
+        let aid_lo = s_lo.world.find("actor").unwrap();
+        s_lo.world.put_free(aid_lo, actor_pos);
+        s_lo.run_to(1);
+        let d_lo = s_lo.camera.distance.unwrap();
+        assert!(d_lo < 15.0, "low 20 deg camera blocked by district lot must pull in, got {d_lo}");
+        let eye_lo = s_lo.camera_eye().unwrap();
+        assert!(eye_lo[1] >= lot.hi[1] || eye_lo[2] >= h, "eye must stay outside lot: eye={eye_lo:?}");
+    }
+}
