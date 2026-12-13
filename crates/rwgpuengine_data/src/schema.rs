@@ -363,7 +363,8 @@ pub static SCENE: Spec = Spec {
             Ty::Names(&limits::SCENE_SYSTEMS),
             None,
             "The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). \
-             Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none.",
+             Only the game's own command has them: plain `rwgpu check` validates the files without running them, \
+             while `rwgpu run`, `shot`, `inspect` and `test` refuse such a scene (E0210). Default: none.",
         ),
     ],
 };
@@ -1912,6 +1913,7 @@ pub static ALL_SPECS: &[&Spec] = &[
     &ZONE,
     &POINT,
     &ROAD,
+    &LOT,
     &TRAFFIC,
     &ENTITY,
     &CONNECT,
@@ -2907,6 +2909,10 @@ mod tests {
         assert_eq!(find_spec("[ground]").map(|s| s.id), Some("scene.ground"));
         assert_eq!(find_spec("ground").map(|s| s.id), Some("scene.ground"));
         assert_eq!(find_spec("connect").map(|s| s.id), Some("connect"));
+        for name in ["district", "zone", "point", "road", "lot"] {
+            assert_eq!(find_spec(name).map(|s| s.id), Some(name), "find_spec({name})");
+        }
+        assert_eq!(find_spec("[[lot]]").map(|s| s.id), Some("lot"));
     }
 
     #[test]

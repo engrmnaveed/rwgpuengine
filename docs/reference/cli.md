@@ -12,7 +12,7 @@ Every command accepts `--json` and then prints exactly one JSON object on stdout
 | [`rwgpu shot [PATH] [FLAGS]`](#rwgpu-shot) | Render a frame to PNG, with a text report of what is drawn where |
 | [`rwgpu inspect [PATH] [FLAGS]`](#rwgpu-inspect) | Dump the world state at a frame as JSON (or a table) |
 | [`rwgpu test [PATH] [FLAGS]`](#rwgpu-test) | Run playtests: scripted input, expectations and reference screenshots |
-| [`rwgpu explain [TOPIC] [FLAGS]`](#rwgpu-explain) | Explain a diagnostic code, a file format/component, or a command |
+| [`rwgpu explain [TOPIC] [FLAGS]`](#rwgpu-explain) | Explain a diagnostic code, a guide topic, a file format/component, or a command |
 | [`rwgpu schema [KIND] [FLAGS]`](#rwgpu-schema) | Print the JSON Schema of a file format |
 | [`rwgpu docs [FLAGS]`](#rwgpu-docs) | Print the reference docs for this exact rwgpu version |
 | [`rwgpu serve [PATH] [FLAGS]`](#rwgpu-serve) | Serve the web player for a project (reloads when files change) |
@@ -206,22 +206,23 @@ Examples:
 ## rwgpu explain
 
 ```text
-rwgpu explain — Explain a diagnostic code, a file format/component, or a command
+rwgpu explain — Explain a diagnostic code, a guide topic, a file format/component, or a command
 
 Usage: rwgpu explain [TOPIC] [FLAGS]
 
 Arguments:
-  [TOPIC]      A code (E0103), a component or format (sprite, entity, connect, playtest) or a command. Omit to list topics.
+  [TOPIC]      A guide (limits, events, runtime, formats, codes), a code (E0103), a component or format (sprite, entity, lot, connect, playtest) or a command. Omit to list topics.
 
 Flags:
   --json             Print one JSON object on stdout instead of text.
 
-Like `rustc --explain`, for rwgpu's codes and file formats.
+Like `rustc --explain`, for rwgpu's guides, diagnostic codes and file formats.
 
 Examples:
   rwgpu explain
+  rwgpu explain runtime
+  rwgpu explain lot
   rwgpu explain E0201
-  rwgpu explain sprite
   rwgpu explain trigger --json
 ```
 

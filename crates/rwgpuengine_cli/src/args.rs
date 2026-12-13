@@ -357,14 +357,21 @@ pub static COMMANDS: &[Command] = &[
     },
     Command {
         name: "explain",
-        summary: "Explain a diagnostic code, a file format/component, or a command",
+        summary: "Explain a diagnostic code, a guide topic, a file format/component, or a command",
         args: &[(
             "[TOPIC]",
-            "A code (E0103), a component or format (sprite, entity, connect, playtest) or a command. Omit to list topics.",
+            "A guide (limits, events, runtime, formats, codes), a code (E0103), a component or format (sprite, \
+             entity, lot, connect, playtest) or a command. Omit to list topics.",
         )],
         flags: &[JSON],
-        details: "Like `rustc --explain`, for rwgpu's codes and file formats.",
-        examples: &["rwgpu explain", "rwgpu explain E0201", "rwgpu explain sprite", "rwgpu explain trigger --json"],
+        details: "Like `rustc --explain`, for rwgpu's guides, diagnostic codes and file formats.",
+        examples: &[
+            "rwgpu explain",
+            "rwgpu explain runtime",
+            "rwgpu explain lot",
+            "rwgpu explain E0201",
+            "rwgpu explain trigger --json",
+        ],
     },
     Command {
         name: "schema",
