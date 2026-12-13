@@ -311,6 +311,13 @@ pub static COMMANDS: &[Command] = &[
                  ends, signals), edges (endpoints, cells, speed), directed lanes (stable cell+direction keys), and \
                  connected components. Prints only the network (add --entity for the entity table).",
             ),
+            flag(
+                "--route",
+                Some("X1,Y1:X2,Y2"),
+                "Find the fastest A* route between two grid cells on the city road graph (ADR 0047; also accepts \
+                 `X1,Y1->X2,Y2`). Prints only the route: cost, distance, travel time, expanded nodes and each lane \
+                 leg (add --entity for the entity table).",
+            ),
             flag("--since", Some("N"), "With --events: only events from frame N on."),
             WATCH,
             flag(
@@ -333,6 +340,7 @@ pub static COMMANDS: &[Command] = &[
             "rwgpu inspect --json",
             "rwgpu inspect --district",
             "rwgpu inspect --network",
+            "rwgpu inspect --route 1,3:5,3",
             "rwgpu inspect --input tests/walkthrough.toml --frame 60 --entity player --events",
             "rwgpu inspect --input tests/build.toml --frame 120 --place house@3,2",
             "rwgpu inspect --place workshop@3,2,90",

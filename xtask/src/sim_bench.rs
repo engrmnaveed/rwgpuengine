@@ -440,6 +440,9 @@ pub fn run(args: &[String]) -> Result {
     if kinds.len() == 1 && kinds[0] == "network" {
         return run_network_bench();
     }
+    if kinds.len() == 1 && kinds[0] == "routes" {
+        return run_routes_bench();
+    }
     if kinds.is_empty() {
         kinds = KINDS.iter().map(|k| k.to_string()).collect();
     }
@@ -739,5 +742,114 @@ fn run_network_bench() -> Result {
         world.network().lanes.len(),
         world.network().component_count,
     );
+    Ok(())
+}
+
+/// Measure E8.2 A* single-trip time (2,000 random reachable trips per map),
+/// 16-route per-step budget cost, and Dijkstra field time across 1 km to 8 km
+/// city grids (ADR 0047).
+fn run_routes_bench() -> Result {
+    use rwgpuengine_sim::{PathResult, RoadGraph, Router};
+
+    println!("--- city A* routes & Dijkstra benchmark (E8.2, ADR 0047) ---");
+    println!(
+        "{:<6} {:>8} {:>8} {:>10} {:>10} {:>10} {:>10} {:>11} {:>11}",
+        "map", "nodes", "edges", "mean us", "median us", "p99 us", "16/step ms", "mean exp", "field ms"
+    );
+
+    let mut router = Router::new();
+    let mut path_buf = Vec::new();
+    let mut field_buf = Vec::new();
+    let mut dijkstra = Router::new();
+
+    for (label, blocks) in [("1 km", 16), ("2 km", 32), ("4 km", 64), ("8 km", 128)] {
+        let (side, speeds) = city_road_grid(blocks, 7);
+        let graph = RoadGraph::from_grid(side, side, &speeds, 8.0);
+        let n_nodes = graph.nodes.len() as u32;
+        router.reserve_for(graph.nodes.len());
+
+        // Pre-pick 2,000 random reachable node pairs on the main component.
+        let mut rng = Rng::new(42);
+        let mut pairs = Vec::with_capacity(2_000);
+        while pairs.len() < 2_000 {
+            let a = rng.below(n_nodes);
+            let b = rng.below(n_nodes);
+            if a != b && graph.connected(a, b) {
+                pairs.push((a, b));
+            }
+        }
+
+        // Warm up once.
+        for &(a, b) in &pairs[..32] {
+            let _ = router.path_nodes(&graph, a, b, usize::MAX, &mut path_buf);
+        }
+
+        let mut times_us = Vec::with_capacity(pairs.len());
+        let mut expanded_sum = 0u64;
+        for &(a, b) in &pairs {
+            let t0 = Instant::now();
+            let res = router.path_nodes(&graph, a, b, usize::MAX, &mut path_buf);
+            let dt_us = t0.elapsed().as_nanos() as f64 * 1e-3;
+            match res {
+                PathResult::Found { expanded, .. } => {
+                    expanded_sum += expanded as u64;
+                    times_us.push(dt_us);
+                }
+                other => return Err(format!("expected connected pair ({a}, {b}) to route, got {other:?}")),
+            }
+        }
+        let mean_us = times_us.iter().sum::<f64>() / times_us.len() as f64;
+        times_us.sort_by(|a, b| a.total_cmp(b));
+        let med_us = times_us[times_us.len() / 2];
+        let p99_us = times_us[(times_us.len() * 99) / 100];
+        let mean_exp = expanded_sum as f64 / pairs.len() as f64;
+
+        // Time a 16-route per-step budget batch (median of 15 batches).
+        let mut batch_ms = Vec::with_capacity(15);
+        for b_idx in 0..15 {
+            let start = b_idx * 16;
+            let t0 = Instant::now();
+            for &(a, b) in &pairs[start..start + 16] {
+                let res = router.path_nodes(&graph, a, b, usize::MAX, &mut path_buf);
+                std::hint::black_box(res);
+            }
+            batch_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        batch_ms.sort_by(|a, b| a.total_cmp(b));
+        let budget_16_ms = batch_ms[batch_ms.len() / 2];
+
+        // Dijkstra field from the middle node (median of 5) + verify A* == Dijkstra on 50 random starts.
+        let center = (n_nodes / 2).min(n_nodes - 1);
+        let mut field_times = Vec::with_capacity(5);
+        for _ in 0..5 {
+            let t0 = Instant::now();
+            dijkstra.dijkstra_field(&graph, center, &mut field_buf);
+            field_times.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        field_times.sort_by(|a, b| a.total_cmp(b));
+        let field_ms = field_times[field_times.len() / 2];
+        for &(from, _) in pairs.iter().take(50) {
+            let expected = (field_buf[from as usize] != i64::MAX).then_some(field_buf[from as usize]);
+            let got = match router.cost_nodes(&graph, from, center, usize::MAX) {
+                PathResult::Found { cost, .. } => Some(cost),
+                _ => None,
+            };
+            if got != expected {
+                return Err(format!("A* ({got:?}) != Dijkstra ({expected:?}) for {from} -> {center}"));
+            }
+        }
+
+        println!(
+            "{label:<6} {:>8} {:>8} {:>10.2} {:>10.2} {:>10.2} {:>10.3} {:>11.1} {:>11.3}",
+            graph.nodes.len(),
+            graph.edges.len(),
+            mean_us,
+            med_us,
+            p99_us,
+            budget_16_ms,
+            mean_exp,
+            field_ms
+        );
+    }
     Ok(())
 }

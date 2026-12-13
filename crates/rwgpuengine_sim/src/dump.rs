@@ -479,6 +479,91 @@ pub fn network_json(world: &World) -> Json {
     }
 }
 
+/// A single A* route query for `inspect --route FROM:TO` (ADR 0047).
+#[cold]
+#[inline(never)]
+#[cfg(feature = "city")]
+pub fn route_json(world: &World, from: [i32; 2], to: [i32; 2]) -> Json {
+    let net = world.network();
+    if net.is_empty() {
+        return Json::object()
+            .with("found", false)
+            .with("from", from)
+            .with("to", to)
+            .with("reason", "no enabled road prefabs in this scene");
+    }
+    let Some(from_node) = net.resolve_cell(from) else {
+        return Json::object()
+            .with("found", false)
+            .with("from", from)
+            .with("to", to)
+            .with("reason", format!("start cell {:?} is not on or beside a road", from));
+    };
+    let Some(to_node) = net.resolve_cell(to) else {
+        return Json::object()
+            .with("found", false)
+            .with("from", from)
+            .with("to", to)
+            .with("reason", format!("goal cell {:?} is not on or beside a road", to));
+    };
+    let mut router = crate::Router::new();
+    let (outcome, _) = router.route_nodes(net, from_node, to_node, usize::MAX);
+    match outcome {
+        crate::RouteOutcome::Found(r) => {
+            let mut path = Vec::with_capacity(r.lanes.len() + 1);
+            path.push(Json::from(r.from_cell));
+            let lanes: Vec<Json> = r
+                .lanes
+                .iter()
+                .map(|&lid| {
+                    let l = &net.lanes[lid as usize];
+                    path.push(Json::from(net.nodes[l.to as usize].cell));
+                    Json::object()
+                        .with("id", lid)
+                        .with("start", l.key.start)
+                        .with("dir", l.key.dir_name())
+                        .with("edge", l.edge)
+                        .with("from", l.from)
+                        .with("to", l.to)
+                        .with("cells", l.cells)
+                        .with("length_m", l.length_m)
+                        .with("speed_kmh", u32::from(l.speed_kmh))
+                        .with("travel_cost", l.travel_cost)
+                })
+                .collect();
+            Json::object()
+                .with("found", true)
+                .with("from", from)
+                .with("to", to)
+                .with("from_node", r.from_node)
+                .with("to_node", r.to_node)
+                .with("from_cell", r.from_cell)
+                .with("to_cell", r.to_cell)
+                .with("cost", r.cost)
+                .with("cells", r.cells)
+                .with("distance_m", r.distance_m)
+                .with("travel_seconds", r.travel_seconds)
+                .with("nodes_expanded", r.nodes_expanded)
+                .with("lanes", lanes)
+                .with("path", path)
+        }
+        crate::RouteOutcome::NoRoute => Json::object()
+            .with("found", false)
+            .with("from", from)
+            .with("to", to)
+            .with("from_node", from_node)
+            .with("to_node", to_node)
+            .with("from_cell", net.nodes[from_node as usize].cell)
+            .with("to_cell", net.nodes[to_node as usize].cell)
+            .with("reason", "no connected road path between these cells"),
+        crate::RouteOutcome::Cut => Json::object()
+            .with("found", false)
+            .with("from", from)
+            .with("to", to)
+            .with("reason", "route search cut by node limit"),
+    }
+}
+
 /// Summary fields shared by `run` and `inspect`. `event_counts` is every
 /// event that happened, written or not; `events_omitted` (counted, not
 /// written: over a step's budget, ADR 0027) and `events_dropped` (written,

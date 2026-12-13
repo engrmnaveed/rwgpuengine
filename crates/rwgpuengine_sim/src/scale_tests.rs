@@ -510,3 +510,81 @@ seed = 5
         "cutting the step must not drop any waiting handed-over person"
     );
 }
+
+#[cfg(feature = "city")]
+#[test]
+fn hostile_route_flood_hits_route_nodes_per_step_e0310_and_resumes_next_step() {
+    use crate::{Game, Phase, RouteOutcome, Step, System};
+    use rwgpuengine_core::limits::ROUTE_NODES_PER_STEP;
+
+    // Build a 16 x 16 block grid (49 x 49 cells, pitch 3 -> 289 crossing nodes) where a
+    // fast perimeter road makes A* expand ~200+ nodes per opposite-corner trip.
+    let pitch = 3;
+    let blocks = 16;
+    let side = blocks * pitch + 1;
+    let mut scene = format!(
+        "[scene]\ncell = 8.0\nsystems = [\"flood\"]\n\n[ground]\nsize = [{side}, {side}]\n\n\
+         [[entity]]\nname = \"hud\"\nprops = {{ cut = 0, solved = 0 }}\n"
+    );
+    for y in 0..side {
+        for x in 0..side {
+            if x % pitch == 0 || y % pitch == 0 {
+                // Slow interior grid (10 km/h) with one 200 km/h stub forces A* heuristic
+                // (scaled by max_speed_kmh = 200) to expand nearly the whole graph per trip.
+                let prefab = if x == 0 && y <= pitch { "fast" } else { "slow" };
+                scene.push_str(&format!("\n[[entity]]\nprefab = \"{prefab}\"\npos = [{x}, {y}]\n"));
+            }
+        }
+    }
+    let prefabs = [
+        ("slow", "tile = { color = \"#555\" }\nroad = { speed = 10 }\n"),
+        ("fast", "tile = { color = \"#222\" }\nroad = { speed = 200 }\n"),
+    ];
+
+    struct Flood;
+    impl System for Flood {
+        const NAME: &'static str = "flood";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, s: &mut Step) {
+            let hud = s.find("hud").unwrap();
+            let mut solved = 0i64;
+            let mut cut = 0i64;
+            // On frame 0 ask for 2,000 cross-map routes in one step -> hits 250,000 expanded nodes.
+            // On frame 1 ask for 1 route -> succeeds cleanly.
+            let count = if s.frame() == 0 { 2_000 } else { 1 };
+            for _ in 0..count {
+                match s.route([48, 48], [0, 48]) {
+                    RouteOutcome::Found(_) => solved += 1,
+                    RouteOutcome::Cut => cut += 1,
+                    RouteOutcome::NoRoute => panic!("connected grid must route"),
+                }
+            }
+            s.set(hud, "solved", solved);
+            s.set(hud, "cut", cut);
+        }
+    }
+
+    let mut w = world(&scene, &prefabs);
+    let mut game = Game::new("flood").system(Flood);
+    game.select(&["flood".into()]).unwrap();
+    game.start(&mut w);
+
+    w.tick(&InputFrame::default(), &mut game);
+    let hud0 = w.by_name("hud").unwrap();
+    let solved0 = hud0.props.get("solved").and_then(|v| v.as_num()).unwrap_or(0.0);
+    let cut0 = hud0.props.get("cut").and_then(|v| v.as_num()).unwrap_or(0.0);
+    assert!(solved0 > 0.0, "some routes should solve before the node limit is reached");
+    assert!(cut0 > 0.0, "remaining routes in the flooded step must return RouteOutcome::Cut");
+    assert!(
+        w.limits_hit().iter().any(|h| h.limit == &ROUTE_NODES_PER_STEP),
+        "expected ROUTE_NODES_PER_STEP in limits_hit, got {:?}",
+        w.limits_hit()
+    );
+    assert!(errors(&w).iter().any(|c| c == "E0310"), "expected E0310 error event, got {:?}", errors(&w));
+
+    // Next step resets the per-step node counter and routes cleanly again.
+    w.tick(&InputFrame::default(), &mut game);
+    let hud1 = w.by_name("hud").unwrap();
+    assert_eq!(hud1.props.get("solved").and_then(|v| v.as_num()), Some(1.0));
+    assert_eq!(hud1.props.get("cut").and_then(|v| v.as_num()), Some(0.0));
+}

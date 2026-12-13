@@ -612,6 +612,11 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
         Some(Ok(q)) => Some(q),
         Some(Err(why)) => return Outcome::usage(args::bad_arg(format!("--place: {why}"), None)),
     };
+    let route = match p.value("--route").map(parse_route_arg) {
+        None => None,
+        Some(Ok(r)) => Some(r),
+        Some(Err(why)) => return Outcome::usage(args::bad_arg(format!("--route: {why}"), None)),
+    };
     let opts = InspectOptions {
         entity: p.value("--entity").map(str::to_string),
         component: p.value("--component").map(str::to_string),
@@ -619,6 +624,7 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
         since,
         place,
         sounds: p.has("--sounds"),
+        route,
     };
     let data = session.inspect(&opts);
     let mut o = Outcome::new(true).with_root(&loc.root);
@@ -631,8 +637,8 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
         session.world.seed,
         session.hash_hex()
     ));
-    // `--place`, `--district` or `--network` alone answers one question: leave the entity table out.
-    let table = !((p.has("--place") || p.has("--district") || p.has("--network"))
+    // `--place`, `--district`, `--network` or `--route` alone answers one question: leave the entity table out.
+    let table = !((p.has("--place") || p.has("--district") || p.has("--network") || p.has("--route"))
         && p.value("--entity").is_none()
         && p.value("--component").is_none());
     for e in data.get("entities").and_then(Json::as_array).unwrap_or(&[]).iter().filter(|_| table) {
@@ -750,6 +756,9 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
     } else if p.has("--network") {
         o.line("network: none (no enabled road prefabs in this scene)");
     }
+    if let Some(route_obj) = data.get("route") {
+        format_route(&mut o, route_obj);
+    }
     if let Some(sounds_obj) = data.get("sounds") {
         let items = sounds_obj.get("sounds").and_then(Json::as_array).unwrap_or(&[]);
         let music = sounds_obj.get("music").and_then(Json::as_str);
@@ -776,6 +785,70 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
     }
     o.data = data;
     o.settle()
+}
+
+/// Parse `X1,Y1:X2,Y2` or `X1,Y1->X2,Y2` for `inspect --route`.
+fn parse_route_arg(raw: &str) -> Result<([i32; 2], [i32; 2]), String> {
+    let (a, b) = raw
+        .split_once("->")
+        .or_else(|| raw.split_once(':'))
+        .ok_or_else(|| format!("expected `X1,Y1:X2,Y2` or `X1,Y1->X2,Y2`, got `{raw}`"))?;
+    let parse_cell = |s: &str| -> Result<[i32; 2], String> {
+        let (x, y) = s.trim().split_once(',').ok_or_else(|| format!("expected cell `X,Y`, got `{}`", s.trim()))?;
+        let xi = x.trim().parse::<i32>().map_err(|e| format!("bad x `{}`: {e}", x.trim()))?;
+        let yi = y.trim().parse::<i32>().map_err(|e| format!("bad y `{}`: {e}", y.trim()))?;
+        Ok([xi, yi])
+    };
+    Ok((parse_cell(a)?, parse_cell(b)?))
+}
+
+/// Format a city route JSON payload for human-readable `rwgpu inspect --route` output.
+#[cold]
+#[inline(never)]
+fn format_route(o: &mut Outcome, r: &Json) {
+    let pair_i = |v: Option<&Json>| -> [i64; 2] {
+        let a = v.and_then(Json::as_array);
+        [
+            a.and_then(|x| x.first()).and_then(Json::as_i64).unwrap_or(0),
+            a.and_then(|x| x.get(1)).and_then(Json::as_i64).unwrap_or(0),
+        ]
+    };
+    let from = pair_i(r.get("from"));
+    let to = pair_i(r.get("to"));
+    if r.get("found").and_then(Json::as_bool) != Some(true) {
+        let why = r.get("reason").and_then(Json::as_str).unwrap_or("no route");
+        o.line(format!("route [{}, {}] -> [{}, {}]: none ({why})", from[0], from[1], to[0], to[1]));
+        return;
+    }
+    let from_c = pair_i(r.get("from_cell"));
+    let to_c = pair_i(r.get("to_cell"));
+    let from_n = r.get("from_node").and_then(Json::as_i64).unwrap_or(0);
+    let to_n = r.get("to_node").and_then(Json::as_i64).unwrap_or(0);
+    let cost = r.get("cost").and_then(Json::as_i64).unwrap_or(0);
+    let cells = r.get("cells").and_then(Json::as_i64).unwrap_or(0);
+    let dist = r.get("distance_m").and_then(Json::as_f64).unwrap_or(0.0);
+    let secs = r.get("travel_seconds").and_then(Json::as_f64).unwrap_or(0.0);
+    let exp = r.get("nodes_expanded").and_then(Json::as_i64).unwrap_or(0);
+    let lanes = r.get("lanes").and_then(Json::as_array).unwrap_or(&[]);
+    o.line(format!(
+        "route n{from_n} [{}, {}] -> n{to_n} [{}, {}]: {} lane(s), {cells} cells ({dist:.1} m), {secs:.3} s \
+         (cost {cost}, {exp} nodes expanded)",
+        from_c[0],
+        from_c[1],
+        to_c[0],
+        to_c[1],
+        lanes.len()
+    ));
+    for l in lanes {
+        let id = l.get("id").and_then(Json::as_i64).unwrap_or(0);
+        let start = pair_i(l.get("start"));
+        let dir = l.get("dir").and_then(Json::as_str).unwrap_or("?");
+        let f = l.get("from").and_then(Json::as_i64).unwrap_or(0);
+        let t = l.get("to").and_then(Json::as_i64).unwrap_or(0);
+        let len = l.get("length_m").and_then(Json::as_f64).unwrap_or(0.0);
+        let spd = l.get("speed_kmh").and_then(Json::as_i64).unwrap_or(0);
+        o.line(format!("  l{id:<4} key=({}, {}, {dir})  n{f} -> n{t}  {len:.1} m  {spd} km/h", start[0], start[1]));
+    }
 }
 
 /// Format a city road-network JSON payload for human-readable `rwgpu inspect` output.
@@ -1808,6 +1881,42 @@ cells = [[9, 1], [9, 2], [9, 3]]
         let ex_r = explain(&args::parse(&["explain".into(), "road".into()]).unwrap());
         assert!(ex_r.ok);
         assert!(ex_r.text.contains("[[road]]"));
+
+        // `inspect --route` accepts both `:` and `->` separators and prints legs in text & JSON.
+        let r_colon = inspect(
+            &args::parse(&["inspect".into(), path_s.clone(), "--route".into(), "1,3:5,3".into()]).unwrap(),
+            &rwgpuengine_runtime::Game::data_only,
+        );
+        assert!(r_colon.ok, "inspect --route failed: {:?}", r_colon.diagnostics);
+        assert!(r_colon.text.contains("route "), "missing route line:\n{}", r_colon.text);
+        assert!(r_colon.text.contains("75 km/h"), "missing speed:\n{}", r_colon.text);
+        assert_eq!(r_colon.data.pointer("route/found").and_then(Json::as_bool), Some(true));
+        assert_eq!(r_colon.data.pointer("route/cells").and_then(Json::as_i64), Some(4));
+        assert_eq!(r_colon.data.pointer("route/lanes").and_then(Json::as_array).map(|a| a.len()), Some(2));
+
+        let r_arrow = inspect(
+            &args::parse(&["inspect".into(), path_s.clone(), "--route".into(), "1,3->3,5".into()]).unwrap(),
+            &rwgpuengine_runtime::Game::data_only,
+        );
+        assert!(r_arrow.ok);
+        assert_eq!(r_arrow.data.pointer("route/found").and_then(Json::as_bool), Some(true));
+        assert_eq!(r_arrow.data.pointer("route/cells").and_then(Json::as_i64), Some(4));
+
+        // Disconnected component returns found=false cleanly.
+        let r_disc = inspect(
+            &args::parse(&["inspect".into(), path_s.clone(), "--route".into(), "1,3:9,1".into()]).unwrap(),
+            &rwgpuengine_runtime::Game::data_only,
+        );
+        assert!(r_disc.ok);
+        assert_eq!(r_disc.data.pointer("route/found").and_then(Json::as_bool), Some(false));
+        assert!(r_disc.text.contains("none ("), "missing no-route text:\n{}", r_disc.text);
+
+        // Malformed --route is a usage error.
+        let r_bad = inspect(
+            &args::parse(&["inspect".into(), path_s, "--route".into(), "bad".into()]).unwrap(),
+            &rwgpuengine_runtime::Game::data_only,
+        );
+        assert!(!r_bad.ok);
 
         let _ = std::fs::remove_dir_all(&base);
     }
