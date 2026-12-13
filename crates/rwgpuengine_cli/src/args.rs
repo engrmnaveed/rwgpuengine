@@ -335,11 +335,23 @@ pub static COMMANDS: &[Command] = &[
         flags: &[
             flag("--filter", Some("TEXT"), "Only playtests whose name contains TEXT."),
             flag("--update-refs", None, "Write reference images from the current output instead of comparing."),
+            flag(
+                "--native",
+                None,
+                "Run native playtests only, without comparing final states against the game's web module.",
+            ),
             JSON,
         ],
         details: "Runs every tests/*.toml. Failed expectations are E0401 with the entity's recent events; image \
-                  mismatches are E0402 and write the actual and diff images under out/tests/.",
-        examples: &["rwgpu test", "rwgpu test --filter walk --json", "rwgpu test --update-refs"],
+                  mismatches are E0402 and write the actual and diff images under out/tests/. For a game with Rust \
+                  code, every playtest is also run in its wasm32 web module to verify matching state hashes unless \
+                  `--native` is passed.",
+        examples: &[
+            "rwgpu test",
+            "rwgpu test --filter walk --json",
+            "rwgpu test --update-refs",
+            "rwgpu test --native --json",
+        ],
     },
     Command {
         name: "explain",

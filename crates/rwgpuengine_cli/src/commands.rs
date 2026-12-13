@@ -1078,10 +1078,10 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
         o.diagnostics.extend(diags);
     }
     // A game's own command: every playtest again in the game's web module,
-    // unless `RWGPU_TEST_NATIVE_ONLY=1` asks for native hashes only (used by
-    // `cargo xtask gpu`, which tests the game's WebGPU wasm32 player in Chrome
-    // and runs alongside `cargo xtask ci`'s CPU wasm32 check).
-    let native_only = std::env::var_os("RWGPU_TEST_NATIVE_ONLY").is_some_and(|v| v == "1");
+    // unless `--native` asks for native hashes only (e.g. `cargo xtask gpu`,
+    // which holds the game's WebGPU wasm32 player in Chrome to them while
+    // `cargo xtask ci` checks the CPU web module).
+    let native_only = p.has("--native");
     if !games().is_data_only() && !hashes.is_empty() && !native_only {
         let (found, summary) = crate::targets::compare(&loc, &hashes);
         let differ = found.iter().filter(|d| d.code == codes::TARGETS_DIFFER.code).count();
@@ -1516,6 +1516,34 @@ to = [1, 0]
         assert!(plain_out.text.contains("pass --district"));
         assert!(plain_out.data.get("district").is_some());
 
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_native_flag_skips_wasm_comparison() {
+        struct Noop;
+        impl rwgpuengine_sim::System for Noop {
+            const NAME: &'static str = "noop";
+            const RUNS: rwgpuengine_sim::Phase = rwgpuengine_sim::Phase::AfterInput;
+            fn step(&self, _: &mut rwgpuengine_sim::Step<'_>) {}
+        }
+        let base = std::env::temp_dir().join(format!("rwgpu-test-native-flag-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("scenes")).unwrap();
+        std::fs::create_dir_all(base.join("tests")).unwrap();
+        std::fs::write(base.join("rwgpu.toml"), "[project]\nname = \"n\"\n").unwrap();
+        std::fs::write(base.join("scenes/main.toml"), "[scene]\nname = \"n\"\nsystems = [\"noop\"]\n").unwrap();
+        std::fs::write(base.join("tests/smoke.toml"), "[test]\nscene = \"scenes/main.toml\"\nframes = 2\n").unwrap();
+
+        let path_s = base.to_string_lossy().into_owned();
+        let parsed = args::parse(&["test".into(), path_s, "--native".into(), "--json".into()]).unwrap();
+        let out = test(&parsed, &|| rwgpuengine_runtime::Game::data_only().system(Noop));
+        assert!(out.ok, "test --native failed: {:?}", out.diagnostics);
+        assert_eq!(out.data.get("passed").and_then(Json::as_f64), Some(1.0));
+        assert!(out.data.get("wasm32").is_none(), "--native must skip the wasm32 target comparison");
+
+        let help = args::command_text(args::find("test").unwrap());
+        assert!(help.contains("--native"), "help for `test` must document --native");
         let _ = std::fs::remove_dir_all(&base);
     }
 }
