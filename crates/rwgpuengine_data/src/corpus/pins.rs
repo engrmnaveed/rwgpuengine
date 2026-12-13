@@ -862,6 +862,9 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("traffic/over-cars", "dabea4b31bc66f59"),
     ("traffic/over-people", "68d69ffba0d0375b"),
     ("traffic/bad-params", "2df992ef0e54372e"),
+    ("traffic/expect-handed-valid", "2d4ef79fca38c364"),
+    ("traffic/expect-handed-out-of-range", "ca454d6c5e580a59"),
+    ("traffic/expect-handed-no-traffic", "99015c6747f6bf0c"),
     // Sound and music expectations (ADR 0043):
     ("sound/valid", "a9b9f76d8c2e31a6"),
     ("sound/bounds-without-sound", "f42eb8a5b3f7b6d7"),

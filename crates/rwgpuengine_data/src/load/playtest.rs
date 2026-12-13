@@ -498,10 +498,35 @@ pub(crate) fn expectations(
                     .hint(hint),
             );
         }
+        let has_name =
+            |name: &str| names.contains(name) || scene.traffic.as_ref().is_some_and(|t| t.owns_entity_name(name));
+        let traffic_hint = |name: &str| -> Option<String> {
+            let t = scene.traffic.as_ref()?;
+            if name.starts_with("traffic_car_") {
+                if t.cars == 0 {
+                    Some("`[traffic]` has `cars = 0`, so no `traffic_car_N` entities exist".into())
+                } else {
+                    Some(format!("`[traffic]` creates `traffic_car_0`..`traffic_car_{}` ({} cars)", t.cars - 1, t.cars))
+                }
+            } else if name.starts_with("traffic_person_") {
+                if t.people == 0 {
+                    Some("`[traffic]` has `people = 0`, so no `traffic_person_N` entities exist".into())
+                } else {
+                    Some(format!(
+                        "`[traffic]` creates `traffic_person_0`..`traffic_person_{}` ({} people)",
+                        t.people - 1,
+                        t.people
+                    ))
+                }
+            } else {
+                None
+            }
+        };
         if let Some(name) = &exp.other
-            && !names.contains(name)
+            && !has_name(name)
         {
-            let hint = did_you_mean_in(&def.src, name, names.iter())
+            let hint = traffic_hint(name)
+                .or_else(|| did_you_mean_in(&def.src, name, names.iter()))
                 .unwrap_or_else(|| format!("{scene_path} has no entity named `{name}`"));
             diagnostics.push(
                 Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("[[expect]] `other` names unknown entity `{name}`"))
@@ -510,9 +535,10 @@ pub(crate) fn expectations(
             );
         }
         if let Some(name) = &exp.entity
-            && !names.contains(name)
+            && !has_name(name)
         {
-            let hint = did_you_mean_in(&def.src, name, names.iter())
+            let hint = traffic_hint(name)
+                .or_else(|| did_you_mean_in(&def.src, name, names.iter()))
                 .unwrap_or_else(|| format!("{scene_path} has no entity named `{name}`"));
             diagnostics.push(
                 Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("[[expect]] names unknown entity `{name}`"))

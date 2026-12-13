@@ -405,6 +405,22 @@ pub struct TrafficDef {
     pub span: Span,
 }
 
+impl TrafficDef {
+    /// True when `name` is a runtime entity name `[traffic]` can create on
+    /// handover: `traffic_car_<id>` (`0..cars`) or `traffic_person_<id>`
+    /// (`0..people`), with no leading zeros.
+    pub fn owns_entity_name(&self, name: &str) -> bool {
+        let in_range = |rest: &str, max: u32| {
+            !rest.is_empty()
+                && rest.bytes().all(|b| b.is_ascii_digit())
+                && (rest.len() == 1 || !rest.starts_with('0'))
+                && rest.parse::<u32>().is_ok_and(|id| id < max)
+        };
+        name.strip_prefix("traffic_car_").is_some_and(|r| in_range(r, self.cars))
+            || name.strip_prefix("traffic_person_").is_some_and(|r| in_range(r, self.people))
+    }
+}
+
 #[derive(Clone)]
 pub struct SceneDef {
     pub path: String,

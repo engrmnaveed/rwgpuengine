@@ -1017,3 +1017,136 @@ at_least = 1
     assert_eq!(bad_run.failures.len(), 1);
     assert!(bad_run.failures[0].message.contains("against 'lamp'"), "msg={}", bad_run.failures[0].message);
 }
+
+#[cfg(feature = "district")]
+#[test]
+fn playtest_check_and_test_agree_on_handed_over_traffic_entities() {
+    use rwgpuengine_data::check_project;
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct DriveForward;
+    impl System for DriveForward {
+        const NAME: &'static str = "drive_forward";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, w: &mut Step) {
+            if let Some(id) = w.find("player_car") {
+                w.drive(id, 1.0, 0.0);
+            }
+        }
+    }
+
+    let base = r#"
+[scene]
+name = "crash_car"
+systems = ["drive_forward"]
+
+[district]
+name = "Crash"
+seed = 7
+blocks = [4, 4]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [3, 3]
+
+[traffic]
+cars = 40
+people = 60
+green_seconds = 12.0
+speed = 9.0
+walk_speed = 1.4
+seed = 5
+"#;
+    let mut probe_vfs = Vfs::new();
+    probe_vfs.insert("rwgpu.toml", "[project]\nname = \"tc\"\ntemplate = \"open-world\"\n");
+    probe_vfs.insert("scenes/main.toml", base);
+    let probe = Session::load(&probe_vfs, &SessionConfig::default(), Game::new("tc").system(DriveForward)).unwrap();
+    let dw = probe.world.district.as_ref().unwrap();
+    let target = probe.world.traffic.as_ref().unwrap().cars[0];
+    let lane = &dw.lanes[target.lane as usize];
+    let ahead_s = (target.s + 10.0).min(lane.length - 4.0);
+    let p = lane.point_at(ahead_s);
+
+    let scene = format!(
+        "{base}\n[[entity]]\nname = \"player_car\"\nat = [{:.3}, {:.3}]\nheading = {:.3}\nbody = {{ length = 4.4, width = 1.8, mass = 1200 }}\ndrive = {{ power = 12.0, brake = 14.0, top = 20.0, reverse = 6.0, steer = 24.0, grip = 0.85, drag = 0.4 }}\n",
+        p[0],
+        p[1],
+        (lane.heading + 180.0) % 360.0
+    );
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"tc\"\ntemplate = \"open-world\"\n");
+    vfs.insert("scenes/main.toml", scene);
+    vfs.insert(
+        "tests/ok.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 120
+
+[[expect]]
+frame = 120
+event = "hit"
+entity = "traffic_car_0"
+other = "player_car"
+against = "traffic_car"
+at_least = 1
+
+[[expect]]
+frame = 120
+entity = "traffic_car_0"
+enabled = true
+
+[[expect]]
+frame = 120
+event = "hit"
+entity = "traffic_car_1"
+at_most = 0
+"#,
+    );
+    // check_project must accept valid traffic_car_0 / traffic_car_1 names (no E0202).
+    let checked = check_project(&vfs);
+    assert!(checked.ok(), "check_project must accept valid traffic entity names: {:?}", checked.diagnostics);
+
+    // run_playtest passes when traffic_car_0 hands over and traffic_car_1 does not.
+    let ok_run = run_playtest(&vfs, "tests/ok.toml", Game::new("tc").system(DriveForward)).unwrap();
+    assert!(ok_run.failures.is_empty(), "ok playtest failed: {:?}", ok_run.failures);
+
+    // Unhanded traffic_car_1 must NOT falsely match traffic_car_0's hit, and state checks report E0401.
+    vfs.insert(
+        "tests/unhanded.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 120
+
+[[expect]]
+frame = 120
+event = "hit"
+entity = "traffic_car_1"
+at_least = 1
+
+[[expect]]
+frame = 120
+entity = "traffic_car_1"
+enabled = true
+"#,
+    );
+    let bad_run = run_playtest(&vfs, "tests/unhanded.toml", Game::new("tc").system(DriveForward)).unwrap();
+    assert_eq!(bad_run.failures.len(), 2, "expected 2 failures for unhanded traffic_car_1: {:?}", bad_run.failures);
+    assert_eq!(bad_run.failures[0].code, "E0401");
+    assert_eq!(bad_run.failures[1].code, "E0401");
+    assert!(bad_run.failures[1].message.contains("has not handed over"));
+
+    // Out-of-range traffic_car_40 (cars = 40 -> valid 0..39) is refused by check_project with E0202.
+    vfs.insert(
+        "tests/out_of_range.toml",
+        "[test]\nscene = \"scenes/main.toml\"\nframes = 10\n\n[[expect]]\nframe = 10\nevent = \"hit\"\nentity = \"traffic_car_40\"\n",
+    );
+    let checked2 = check_project(&vfs);
+    assert!(!checked2.ok());
+    assert!(checked2.diagnostics.iter().any(|d| d.code == "E0202"), "{:?}", checked2.diagnostics);
+}
