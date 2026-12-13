@@ -63,6 +63,7 @@ mod md;
 mod narrative;
 mod pdf;
 mod project;
+mod release;
 mod repo;
 mod river_town;
 mod shape_bench;
@@ -95,6 +96,9 @@ fn main() -> ExitCode {
         "wasm-check" => wasm_check(),
         "export-check" => export_check(),
         "starter-check" => starter_code_check(),
+        "release-check" => release_check(),
+        "release-pack" => release::pack(rest),
+        "release-notes" => release::assemble_notes(rest),
         "pages" => pages(rest),
         "render-bench" => render_bench(),
         "look-bench" => look_bench(),
@@ -112,6 +116,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "usage: cargo xtask <ci | repo-check | dist [--agent] | web | web-player | smoke | budgets | \
                  docs [--check] | links | site [--out DIR | --check] | handoff-pdf | wasm-check | export-check | \
+                 release-check | release-pack [--out DIR] [--version V] [--agent] | release-notes | \
                  pages [--out DIR] [--base /PATH/] | \
                  gpu [--fast | --study | --window] [-- <options of players/gpu_check>] | \
                  sim-bench [town | plates | wired | build ...] [N ...] [--steps S] [--all] [--loader] | \
@@ -193,7 +198,21 @@ fn ci() -> Result {
     wasm_check()?;
     export_check()?;
     starter_code_check()?;
+    release_check()?;
     eprintln!("\nci: all green");
+    Ok(())
+}
+
+/// Validate machine-readable release notes (`releases/*.toml`) and test
+/// `scripts/fetch-release.mjs` (E3's `done_when`) against a fake release folder
+/// using the release `rwgpu` binary.
+fn release_check() -> Result {
+    release::check(&root())?;
+    if node("the release fetch check")? {
+        let cli = release_cli()?;
+        let cli_s = cli.to_string_lossy().into_owned();
+        run("node", &["scripts/test-fetch-release.mjs", "--rwgpu", &cli_s])?;
+    }
     Ok(())
 }
 
