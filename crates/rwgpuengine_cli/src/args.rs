@@ -304,6 +304,13 @@ pub static COMMANDS: &[Command] = &[
                 "List the `[district]` layout in full: street names (with axis and coordinate), lots (door, zone, \
                  facing), posts, lanes and crossings. Prints only the district (add --entity for the entity table).",
             ),
+            flag(
+                "--network",
+                None,
+                "Print the city road graph derived from `road` prefabs (ADR 0046): nodes (crossings, bends, dead \
+                 ends, signals), edges (endpoints, cells, speed), directed lanes (stable cell+direction keys), and \
+                 connected components. Prints only the network (add --entity for the entity table).",
+            ),
             flag("--since", Some("N"), "With --events: only events from frame N on."),
             WATCH,
             flag(
@@ -325,6 +332,7 @@ pub static COMMANDS: &[Command] = &[
         examples: &[
             "rwgpu inspect --json",
             "rwgpu inspect --district",
+            "rwgpu inspect --network",
             "rwgpu inspect --input tests/walkthrough.toml --frame 60 --entity player --events",
             "rwgpu inspect --input tests/build.toml --frame 120 --place house@3,2",
             "rwgpu inspect --place workshop@3,2,90",

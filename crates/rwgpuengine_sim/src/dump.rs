@@ -186,6 +186,10 @@ pub fn entity_json(world: &World, e: &Entity) -> Json {
     if let Some(p) = &e.screen_pos {
         j.set("screen_pos", vec_json(p));
     }
+    #[cfg(feature = "city")]
+    if let Some(r) = e.road {
+        j.set("road", Json::object().with("speed", u32::from(r.speed)));
+    }
     let mut props = Json::object();
     for (k, v) in &e.props {
         props.set(k, prop_json(v));
@@ -388,6 +392,90 @@ pub fn district_json(world: &World) -> Json {
             out.set("empty_lots", empty);
         }
         out.with("posts", posts).with("lanes", lanes).with("crossings", crossings)
+    }
+}
+
+/// The derived city road graph for `inspect --network` (ADR 0046).
+/// Returns `Json::Null` when no enabled `road` prefabs exist in the world.
+#[cold]
+#[inline(never)]
+pub fn network_json(world: &World) -> Json {
+    #[cfg(not(feature = "city"))]
+    {
+        let _ = world;
+        Json::Null
+    }
+    #[cfg(feature = "city")]
+    {
+        let net = world.network();
+        if net.is_empty() {
+            return Json::Null;
+        }
+        let nodes: Vec<Json> = net
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(id, n)| {
+                Json::object()
+                    .with("id", id as u32)
+                    .with("cell", n.cell)
+                    .with("edges", n.edges().iter().copied().map(Json::from).collect::<Vec<_>>())
+                    .with("out_lanes", n.out_lanes().iter().copied().map(Json::from).collect::<Vec<_>>())
+                    .with("signal", n.signal)
+                    .with("component", n.component)
+            })
+            .collect();
+        let edges: Vec<Json> = net
+            .edges
+            .iter()
+            .enumerate()
+            .map(|(id, e)| {
+                Json::object()
+                    .with("id", id as u32)
+                    .with("a", e.a)
+                    .with("b", e.b)
+                    .with("cells", e.cells)
+                    .with("length_m", f64::from(e.cells) * net.cell_m)
+                    .with("speed_kmh", u32::from(e.speed_kmh))
+                    .with("horizontal", e.horizontal)
+                    .with("lanes", vec![Json::from(e.lane_ab), Json::from(e.lane_ba)])
+            })
+            .collect();
+        let lanes: Vec<Json> = net
+            .lanes
+            .iter()
+            .enumerate()
+            .map(|(id, l)| {
+                Json::object()
+                    .with("id", id as u32)
+                    .with("start", l.key.start)
+                    .with("dir", l.key.dir_name())
+                    .with("edge", l.edge)
+                    .with("from", l.from)
+                    .with("to", l.to)
+                    .with("cells", l.cells)
+                    .with("length_m", l.length_m)
+                    .with("speed_kmh", u32::from(l.speed_kmh))
+            })
+            .collect();
+        let components: Vec<Json> = net
+            .components_summary()
+            .into_iter()
+            .map(|c| Json::object().with("id", c.id).with("nodes", c.nodes).with("edges", c.edges))
+            .collect();
+        Json::object()
+            .with("cell_m", net.cell_m)
+            .with("road_cells", net.road_cells)
+            .with("version", net.version)
+            .with("node_count", net.nodes.len())
+            .with("signal_count", net.signal_count())
+            .with("edge_count", net.edges.len())
+            .with("lane_count", net.lanes.len())
+            .with("component_count", net.component_count)
+            .with("components", components)
+            .with("nodes", nodes)
+            .with("edges", edges)
+            .with("lanes", lanes)
     }
 }
 

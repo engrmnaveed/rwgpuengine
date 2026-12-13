@@ -27,6 +27,8 @@ rwgpuengine_web.workspace = true
 # its own command and in its web module (whose CPU module otherwise plays
 # only the grid builder's games).
 open-world = ["rwgpuengine_runtime/look", "rwgpuengine_runtime/physics", "rwgpuengine_runtime/district", "rwgpuengine_web/open-world"]
+# City-builder road graph and network simulation (ADR 0046).
+city = ["rwgpuengine_runtime/city", "rwgpuengine_web/city"]
 
 [lints]
 workspace = true

@@ -142,6 +142,12 @@
 /// (16 bones, ok), `model/skeleton-17` (17 bones, E0209), and `model/walk-*`
 /// (W0211 alone, with another code, allowed, on `[traffic] person_prefab`, and
 /// clean with named walk parts); all earlier pins hold.
+///
+/// City road prefabs (piece E8.1, ADR 0046): `road` is a key of a prefab file,
+/// so the two unknown-key hints on prefab files (`files/prefab-unused-invalid`
+/// and `files/prefab-invalid-from-prefab`) now end with `..., place, road`.
+/// `EntityDef` prints `road` only where set, so every other pin holds. Six
+/// `city/road-*` cases came with it.
 pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/coin_vault", "b7e48e8a696ae553"),
     ("examples/iso_garden", "c84862e5a560d2ec"),
@@ -447,10 +453,10 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("ties/prefabs", "19aa1200e1ac2d77"),
     ("files/prefab-syntax", "451102ab2f2a041a"),
     ("files/prefab-unknown-key-used-twice", "d391fd06071e35cd"),
-    ("files/prefab-unused-invalid", "272ddfd3520737d1"),
+    ("files/prefab-unused-invalid", "3c1eec53467aa08d"),
     ("files/prefab-empty", "c377855d158e3968"),
     ("files/prefab-subfolder", "aa6caac048b0e61d"),
-    ("files/prefab-invalid-from-prefab", "888e03ca7a2c4eee"),
+    ("files/prefab-invalid-from-prefab", "68e6ef81fd72138a"),
     ("files/spawn-screen-prefab", "ab4f0b7d6dd7dea0"),
     ("files/spawn-screen-prefab-cost", "4254e5348cfa14fa"),
     ("files/spawn-prefab-checks", "afb27f5e3917cf60"),
@@ -879,4 +885,11 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("playtest/tap-held", "854efbedd05873ed"),
     ("expect/hit-against-valid", "d815680c8859523e"),
     ("expect/hit-against-invalid", "9bcc5074445b1eb0"),
+    // City road prefabs (E8.1, ADR 0046):
+    ("city/road-valid", "f56d24af732dbd05"),
+    ("city/road-speed-too-low", "e647f5529f9cc697"),
+    ("city/road-speed-too-high", "db354afeb5c11f44"),
+    ("city/road-unknown-key", "025b05587a459549"),
+    ("city/road-on-free-entity", "9957d6e589888f9d"),
+    ("city/road-on-screen-entity", "9df196ca6621ee32"),
 ];

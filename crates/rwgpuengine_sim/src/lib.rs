@@ -22,6 +22,10 @@ pub use input::{ActionSet, InputFrame, Tap};
 pub use sound::{SoundItem, SoundList};
 #[cfg(feature = "district")]
 pub use world::district::{Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider};
+#[cfg(feature = "city")]
+pub use world::network::{
+    BuildScratch, ComponentInfo, LaneKey, NONE_NODE, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode,
+};
 #[cfg(feature = "district")]
 pub use world::traffic::{TrafficAudit, TrafficCar, TrafficPerson, TrafficStats, TrafficWorld};
 pub use world::{
@@ -40,6 +44,8 @@ mod district_tests;
 mod equivalence;
 #[cfg(test)]
 mod free_tests;
+#[cfg(all(test, feature = "city"))]
+mod network_tests;
 #[cfg(test)]
 mod oracle;
 #[cfg(all(test, feature = "physics"))]

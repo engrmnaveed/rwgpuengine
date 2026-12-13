@@ -12,6 +12,8 @@ use super::order::{At, Diags};
 use super::parse::{self, Parsed};
 use super::resolve::{self, Resolved};
 use super::vfs::Vfs;
+#[cfg(feature = "city")]
+use crate::defs::RoadPrefabDef;
 use crate::defs::{self, EntityDef, Origin, PlaceDef, SceneDef};
 use crate::node::Table;
 use crate::schema::{self, Fields};
@@ -25,6 +27,9 @@ pub(crate) struct Prefab {
     pub shapes: Option<crate::shapes::ShapeLists>,
     /// Its `place` rules, decoded once.
     pub place: Option<Arc<[PlaceDef]>>,
+    /// Its `road` properties for the city road graph, decoded once (ADR 0046).
+    #[cfg(feature = "city")]
+    pub road: Option<RoadPrefabDef>,
 }
 
 /// Loads scenes, resolving prefabs (each prefab file is parsed and reported
@@ -88,7 +93,15 @@ impl<'a> SceneLoader<'a> {
         }
         let failed = self.diags[before..].iter().any(Diagnostic::is_error);
         let place = defs::decode_place(root.get("place"));
-        (!failed).then_some(Prefab { table: root, shapes, place })
+        #[cfg(feature = "city")]
+        let road = defs::decode_prefab_road(root.table("road"));
+        (!failed).then_some(Prefab {
+            table: root,
+            shapes,
+            place,
+            #[cfg(feature = "city")]
+            road,
+        })
     }
 
     pub fn prefab_exists(&self, name: &str) -> bool {
@@ -185,7 +198,15 @@ impl<'a> SceneLoader<'a> {
         let p = self.prefab_at(name, out, at)?;
         let palette = Fields::new(&p.table, &schema::ENTITY).opt_int("palette");
         let shapes = p.shapes.as_ref().map(|l| crate::shapes::painted(l, palette, 0));
-        let mut def = defs::decode_entity(&p.table, [0.0, 0.0, 0.0], origin, shapes, p.place.clone());
+        let mut def = defs::decode_entity(
+            &p.table,
+            [0.0, 0.0, 0.0],
+            origin,
+            shapes,
+            p.place.clone(),
+            #[cfg(feature = "city")]
+            p.road,
+        );
         def.prefab = Some(name.to_string());
         Some(def)
     }

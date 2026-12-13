@@ -796,6 +796,19 @@
         }
       ],
       "description": "Where a `spawn` may place a copy, besides inside the ground on free cells: `place = { on = [\"river\"], touching = [\"road\", \"bridge\"] }`. A list of such tables is several rules, and every one must hold."
+    },
+    "road": {
+      "type": "object",
+      "description": "Marks this prefab as a road cell for the city road graph (ADR 0046): `road = { speed = 50 }` (km/h). Enabled copies' covered cells derive crossings, edges and directed lanes automatically after each step.",
+      "properties": {
+        "speed": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 200,
+          "description": "Speed limit in km/h (5 to 200; default 50 for a street, e.g. 75 for an avenue). Adjacent straight runs split into separate edges where speed changes. Default: 50."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

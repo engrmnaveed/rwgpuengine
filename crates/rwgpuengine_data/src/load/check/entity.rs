@@ -85,6 +85,8 @@ pub(crate) fn free(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, cel
         ("block", def.block.is_some()),
         ("screen_pos", def.screen_pos.is_some()),
         ("turn", def.turn != 0),
+        #[cfg(feature = "city")]
+        ("road", def.road.is_some()),
     ]
     .into_iter()
     .filter(|(_, has)| *has)
@@ -334,6 +336,8 @@ pub(crate) fn rules(def: &EntityDef, t: &Table, span: Span, src: &SourceFile, ou
             ("trigger", def.trigger.is_some()),
             ("solid", def.solid),
             ("pushable", def.pushable),
+            #[cfg(feature = "city")]
+            ("road", def.road.is_some()),
         ]
         .into_iter()
         .filter(|(_, has)| *has)

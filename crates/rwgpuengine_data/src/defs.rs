@@ -697,6 +697,18 @@ pub struct EntityDef {
     pub body: Option<BodyDef>,
     /// `drive`: its body drives like a car (ADR 0038).
     pub drive: Option<DriveDef>,
+    /// `road`: its prefab marks enabled copies as road cells for the city road graph (ADR 0046).
+    #[cfg(feature = "city")]
+    pub road: Option<RoadPrefabDef>,
+}
+
+/// A prefab's `road` table: marks enabled copies as road cells for the city
+/// road graph (ADR 0046).
+#[cfg(feature = "city")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RoadPrefabDef {
+    /// Speed limit in km/h (5..=200, default 50).
+    pub speed: u16,
 }
 
 /// A free thing's physical body (`body`, ADR 0038).
@@ -823,6 +835,10 @@ impl std::fmt::Debug for EntityDef {
         }
         if let Some(v) = &self.drive {
             d.field("drive", v);
+        }
+        #[cfg(feature = "city")]
+        if let Some(r) = &self.road {
+            d.field("road", r);
         }
         d.finish()
     }
@@ -1873,6 +1889,14 @@ fn place_rules(n: Option<&Node>) -> Vec<PlaceDef> {
     }
 }
 
+/// A prefab's `road` table: speed limit in km/h (ADR 0046).
+#[cfg(feature = "city")]
+pub(crate) fn decode_prefab_road(t: Option<&Table>) -> Option<RoadPrefabDef> {
+    let t = t?;
+    let f = Fields::new(t, &schema::PREFAB_ROAD);
+    Some(RoadPrefabDef { speed: f.int("speed").clamp(5, 200) as u16 })
+}
+
 /// Decode an entity from its merged (prefab + overrides) table. `shapes` is
 /// its shape list and `place` its prefab's rules, each decoded once for
 /// every entity that shares it.
@@ -1882,6 +1906,7 @@ pub(crate) fn decode_entity(
     origin: Origin,
     shapes: Option<Arc<[ShapeDef]>>,
     place: Option<Arc<[PlaceDef]>>,
+    #[cfg(feature = "city")] road: Option<RoadPrefabDef>,
 ) -> EntityDef {
     let f = Fields::new(t, &schema::ENTITY);
     let comp = |key: &str| f.table(key);
@@ -1984,6 +2009,8 @@ pub(crate) fn decode_entity(
                 drag: d.num("drag"),
             }
         }),
+        #[cfg(feature = "city")]
+        road,
     }
 }
 

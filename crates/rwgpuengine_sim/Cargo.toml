@@ -19,6 +19,8 @@ rwgpuengine_data.workspace = true
 physics = []
 # A district from text held whole in the simulation (colliders, lanes; ADR 0039).
 district = ["rwgpuengine_data/district"]
+# City road graph derived from road prefabs (ADR 0046).
+city = ["rwgpuengine_data/city"]
 
 [lints]
 workspace = true

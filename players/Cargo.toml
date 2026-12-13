@@ -22,7 +22,7 @@ publish = false
 [workspace.dependencies]
 # The agent's half, by path: the render list and the reference renderer.
 rwgpuengine_core = { path = "../crates/rwgpuengine_core" }
-rwgpuengine_data = { path = "../crates/rwgpuengine_data" }
+rwgpuengine_data = { path = "../crates/rwgpuengine_data", default-features = false, features = ["district"] }
 # The players draw the open world's look and districts (ADR 0037, ADR 0039): the GPU is held to the
 # reference's, and the browser's fallback paints it.
 rwgpuengine_render = { path = "../crates/rwgpuengine_render", features = ["look", "district"] }

@@ -21,6 +21,8 @@ rwgpuengine_runtime.workspace = true
 # The open world's module (ADR 0037, ADR 0039): the look, the physics and districts built in.
 # Without it, the grid builder's module, which plays no open world.
 open-world = ["rwgpuengine_runtime/look", "rwgpuengine_runtime/physics", "rwgpuengine_runtime/district"]
+# City-builder simulation support (ADR 0046); off in grid-builder and open-world modules.
+city = ["rwgpuengine_runtime/city"]
 
 [lints]
 workspace = true

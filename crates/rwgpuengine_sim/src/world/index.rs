@@ -44,6 +44,9 @@ const FREE: u16 = 1 << 9;
 /// A free thing with a body the physics moves (ADR 0038): what other bodies
 /// collide with, beside the blockers on cells.
 const PHYS: u16 = 1 << 10;
+/// An entity from a `road` prefab on cells (ADR 0046).
+#[cfg(feature = "city")]
+const CITY_ROAD: u16 = 1 << 11;
 /// What holds a plate ([`Entity::holds_plates`]).
 const WEIGHT: u16 = ACTOR | PUSHABLE;
 /// The bits that decide, with the cell and the footprint, where an entity is entered.
@@ -77,24 +80,44 @@ struct Fact {
     /// Its prefab's number in [`Index::prefabs`], or `NO_PREFAB`.
     prefab: u32,
     bits: u16,
+    /// Road speed in km/h (`0` when not a city road; occupies the 2 trailing padding bytes).
+    #[cfg(feature = "city")]
+    road_speed: u16,
 }
 
 impl Fact {
     /// An entity the index has not been told about: nowhere, nothing.
-    const UNKNOWN: Fact = Fact { cell: [0, 0], footprint: [0, 0], prefab: NO_PREFAB, bits: 0 };
+    const UNKNOWN: Fact = Fact {
+        cell: [0, 0],
+        footprint: [0, 0],
+        prefab: NO_PREFAB,
+        bits: 0,
+        #[cfg(feature = "city")]
+        road_speed: 0,
+    };
 
     fn of(e: &Entity, prefab: u32, cell: f64) -> Fact {
         if let Some(f) = &e.free {
             let (lo, size) = rwgpuengine_data::free_cells(f.at, f.radius, cell);
             let enabled = if e.enabled { ENABLED } else { 0 };
             let bits = enabled | FREE | if e.body.is_some() { PHYS } else { 0 };
-            return Fact { cell: lo, footprint: size, prefab, bits };
+            return Fact {
+                cell: lo,
+                footprint: size,
+                prefab,
+                bits,
+                #[cfg(feature = "city")]
+                road_speed: 0,
+            };
         }
         let actor = e.mover.is_some() || e.patrol.is_some() || e.wander.is_some();
         let drawn =
             e.tile.is_some() || e.block.is_some() || e.shapes.is_some() || e.sprite.is_some() || e.label.is_some();
         let body = e.screen_pos.is_none() && (drawn || e.trigger.is_some() || e.solid || e.pushable || actor);
-        let bits = [
+        #[cfg(feature = "city")]
+        let road_speed = e.road.filter(|_| e.screen_pos.is_none()).map_or(0, |r| r.speed);
+        #[cfg_attr(not(feature = "city"), allow(unused_mut))]
+        let mut bits = [
             (e.enabled, ENABLED),
             (body, BODY),
             (e.solid || e.pushable, SOLID),
@@ -107,7 +130,18 @@ impl Fact {
         ]
         .into_iter()
         .fold(0, |bits, (on, bit)| if on { bits | bit } else { bits });
-        Fact { cell: e.cell(), footprint: e.footprint, prefab, bits }
+        #[cfg(feature = "city")]
+        if road_speed > 0 {
+            bits |= CITY_ROAD;
+        }
+        Fact {
+            cell: e.cell(),
+            footprint: e.footprint,
+            prefab,
+            bits,
+            #[cfg(feature = "city")]
+            road_speed,
+        }
     }
 
     fn has(self, bits: u16) -> bool {
@@ -171,6 +205,13 @@ pub(super) struct Index {
     /// cells, whether it is enabled, or whether it is a road at all. The
     /// road network keeps its distance fields while this stays the same.
     road_changes: u64,
+    /// Entities carrying `road` on cells, enabled or not, in id order (ADR 0046).
+    #[cfg(feature = "city")]
+    city_roads: Vec<EntityId>,
+    /// How many times any city road entity changed (added, moved, enabled/disabled,
+    /// footprint or speed changed). The city road graph rebuilds when this advances.
+    #[cfg(feature = "city")]
+    city_road_changes: u64,
 }
 
 /// How large the index is (`World::index_stats`).
@@ -202,6 +243,10 @@ impl Index {
             roads: Vec::new(),
             cell,
             road_changes: 0,
+            #[cfg(feature = "city")]
+            city_roads: Vec::new(),
+            #[cfg(feature = "city")]
+            city_road_changes: 0,
         };
         for e in entities {
             index.enter(e);
@@ -293,6 +338,36 @@ impl Index {
         &self.roads
     }
 
+    /// Entities carrying `road` on cells, enabled or not, in id order (ADR 0046).
+    #[cfg(feature = "city")]
+    pub fn city_roads(&self) -> &[EntityId] {
+        &self.city_roads
+    }
+
+    /// Visit every enabled city-road entity's `(cell, footprint, speed_kmh)` from
+    /// the compact 24-byte `Fact` table without reading `World::entities` (ADR 0026, ADR 0046).
+    #[cfg(feature = "city")]
+    pub fn for_each_enabled_city_road(&self, mut f: impl FnMut([i32; 2], [i32; 2], u16)) {
+        for &id in &self.city_roads {
+            let fact = self.facts[id as usize];
+            if fact.has(ENABLED) && fact.road_speed > 0 {
+                f(fact.cell, fact.footprint, fact.road_speed);
+            }
+        }
+    }
+
+    /// How many times a city road entity changed (ADR 0046).
+    #[cfg(feature = "city")]
+    pub fn city_road_changes(&self) -> u64 {
+        self.city_road_changes
+    }
+
+    /// Preserve `city_road_changes` across an index rebuild.
+    #[cfg(feature = "city")]
+    pub fn continue_city_road_changes(&mut self, n: u64) {
+        self.city_road_changes = n;
+    }
+
     /// Bring everything kept about entity `id` up to date with `e`, whatever
     /// changed: where it is, whether it is enabled, what it is.
     pub fn resync(&mut self, id: EntityId, e: &Entity) {
@@ -340,6 +415,29 @@ impl Index {
         if self.is_road(old.prefab) || self.is_road(new.prefab) {
             self.road_changes += 1;
         }
+        #[cfg(feature = "city")]
+        {
+            if new.has(CITY_ROAD) != old.has(CITY_ROAD) {
+                if new.has(CITY_ROAD) {
+                    if self.city_roads.last().is_none_or(|&last| id > last) {
+                        self.city_roads.push(id);
+                    } else if let Err(at) = self.city_roads.binary_search(&id) {
+                        self.city_roads.insert(at, id);
+                    }
+                } else if let Ok(at) = self.city_roads.binary_search(&id) {
+                    self.city_roads.remove(at);
+                }
+            }
+            if (old.has(CITY_ROAD) || new.has(CITY_ROAD))
+                && (old.has(ENABLED) != new.has(ENABLED)
+                    || old.has(CITY_ROAD) != new.has(CITY_ROAD)
+                    || old.cell != new.cell
+                    || old.footprint != new.footprint
+                    || old.road_speed != new.road_speed)
+            {
+                self.city_road_changes += 1;
+            }
+        }
         self.facts[id as usize] = new;
     }
 
@@ -354,6 +452,10 @@ impl Index {
         self.replace(id, old, new);
         if self.is_road(old.prefab) {
             self.road_changes += 1;
+        }
+        #[cfg(feature = "city")]
+        if old.has(CITY_ROAD) && old.has(ENABLED) {
+            self.city_road_changes += 1;
         }
         self.facts[id as usize] = new;
     }
@@ -523,7 +625,12 @@ impl Index {
         };
         let (mine, theirs) = (names(self), names(other));
         for (id, (a, b)) in self.facts.iter().zip(&other.facts).enumerate() {
+            #[cfg(feature = "city")]
+            let same_road = a.road_speed == b.road_speed;
+            #[cfg(not(feature = "city"))]
+            let same_road = true;
             let same = (a.cell, a.footprint, a.bits) == (b.cell, b.footprint, b.bits)
+                && same_road
                 && mine.get(a.prefab as usize) == theirs.get(b.prefab as usize);
             if !same {
                 return Some(format!("entity #{id} is known as {a:?}, expected {b:?}"));
@@ -533,6 +640,10 @@ impl Index {
             if self.with[i] != other.with[i] {
                 return Some(format!("the {kind:?} list is {:?}, expected {:?}", self.with[i], other.with[i]));
             }
+        }
+        #[cfg(feature = "city")]
+        if self.city_roads != other.city_roads {
+            return Some(format!("the city_roads list is {:?}, expected {:?}", self.city_roads, other.city_roads));
         }
         let counted = |index: &Index| -> BTreeMap<String, u32> {
             let all = index.prefabs.iter().map(|(k, n)| (k.clone(), index.copies[*n as usize]));

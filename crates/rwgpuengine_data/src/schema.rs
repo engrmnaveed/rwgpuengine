@@ -620,7 +620,32 @@ pub static PREFAB_FILE: Spec = Spec {
              `place = { on = [\"river\"], touching = [\"road\", \"bridge\"] }`. A list of such tables is \
              several rules, and every one must hold.",
         ),
+        #[cfg(feature = "city")]
+        opt(
+            "road",
+            Ty::Table(&PREFAB_ROAD),
+            None,
+            "Marks this prefab as a road cell for the city road graph (ADR 0046): `road = { speed = 50 }` (km/h). \
+             Enabled copies' covered cells derive crossings, edges and directed lanes automatically after each step.",
+        ),
     ],
+};
+
+#[cfg(feature = "city")]
+pub static PREFAB_ROAD: Spec = Spec {
+    id: "prefab.road",
+    title: "prefab road",
+    doc: cli_text(
+        "Marks a prefab as a road cell for the city road graph (ADR 0046): every enabled copy's covered cells \
+         become road cells with this speed limit in km/h. Only on a thing on cells (not with `at` or `screen_pos`).",
+    ),
+    fields: &[opt(
+        "speed",
+        Ty::Int { min: 5, max: 200 },
+        Some("50"),
+        "Speed limit in km/h (5 to 200; default 50 for a street, e.g. 75 for an avenue). \
+         Adjacent straight runs split into separate edges where speed changes.",
+    )],
 };
 
 pub static PLACE: Spec = Spec {
@@ -1924,6 +1949,8 @@ pub static ALL_SPECS: &[&Spec] = &[
     &CONDITION,
     &PREFAB_FILE,
     &PLACE,
+    #[cfg(feature = "city")]
+    &PREFAB_ROAD,
     &TILE,
     &BLOCK,
     &SHAPE,
