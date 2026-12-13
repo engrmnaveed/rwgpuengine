@@ -421,7 +421,7 @@ impl World {
                     let it = Outline::Box { mid: lot.mid, half: lot.half, axis: [1.0, 0.0] };
                     if let Some((n, depth)) = touch(me, it) {
                         let key_lo = 0x8000_0000u32 | ((base + k as u32) & 0x3FFF_FFFF);
-                        let what = format!("building {}.{}", lot.block[0], lot.block[1]);
+                        let what = format!("building {}.{}#{}", lot.block[0], lot.block[1], lot.index);
                         self.push_off_static(id, key_lo, n, depth, "building", &what);
                     }
                 }
@@ -438,7 +438,7 @@ impl World {
                     let it = Outline::Circle { mid: post.at, r: post.radius };
                     if let Some((n, depth)) = touch(me, it) {
                         let key_lo = 0xC000_0000u32 | ((pbase + k as u32) & 0x3FFF_FFFF);
-                        let what = format!("{kind_word} {}.{}", post.block[0], post.block[1]);
+                        let what = format!("{kind_word} {}.{}#{k}", post.block[0], post.block[1]);
                         self.push_off_static(id, key_lo, n, depth, kind_word, &what);
                     }
                 }
@@ -505,7 +505,7 @@ impl World {
             return;
         }
         let msg = format!("{} hit {what} at {speed:.1} m/s", self.describe(id));
-        let data = Json::object().with("speed", speed).with("against", against);
+        let data = Json::object().with("speed", speed).with("against", against).with("what", what);
         self.write(EventKind::Hit, Some(id), None, msg, data);
     }
 

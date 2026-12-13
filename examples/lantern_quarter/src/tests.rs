@@ -1407,6 +1407,13 @@ mod shift_autopilot {
              signal = \"crash\"\n\
              at_least = 5\n\
              \n\
+             [[expect]]\n\
+             frame = {check_frame}\n\
+             event = \"hit\"\n\
+             entity = \"courier_car\"\n\
+             against = \"building\"\n\
+             at_least = 4\n\
+             \n\
              # At 06:00 (frame 43,200), the depot count ends near starting 40 (barely breaks even).\n\
              [[expect]]\n\
              frame = 43200\n\

@@ -1601,6 +1601,8 @@ pub struct ExpectDef {
     pub signal: Option<String>,
     /// With `event = "blocked"`: solid, actor, edge, area or cooldown.
     pub reason: Option<String>,
+    /// With `event = "hit"`: thing, body, edge, building, lamp, tree, traffic_car or traffic_person.
+    pub against: Option<String>,
     /// With `event`: the event's other party (blocker, actor, emitter).
     pub other: Option<String>,
     /// With `event = "action"`: only actions that changed something (or not).
@@ -1705,6 +1707,9 @@ impl std::fmt::Debug for ExpectDef {
         }
         if let Some(tol) = &self.camera_tol {
             d.field("camera_tol", tol);
+        }
+        if let Some(a) = &self.against {
+            d.field("against", a);
         }
         d.finish()
     }
@@ -2060,6 +2065,7 @@ pub(crate) fn decode_expect(t: &Table, span: Span, line: usize) -> ExpectDef {
         event: e.opt_str("event"),
         signal: e.opt_str("signal"),
         reason: e.opt_str("reason"),
+        against: e.opt_str("against"),
         changed: e.table.bool("changed"),
         other: e.opt_str("other"),
         at_most: e.opt_int("at_most").map(|v| v as u64),

@@ -122,6 +122,7 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                 "at_most",
                 "signal",
                 "reason",
+                "against",
                 "changed",
                 "volume_min",
                 "volume_max",
@@ -290,7 +291,7 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                 );
                 continue;
             }
-            for key in ["other", "at_most", "at_least", "signal", "reason"] {
+            for key in ["other", "at_most", "at_least", "signal", "reason", "against"] {
                 if t.has(key) {
                     diags.push(
                         Diagnostic::new(&codes::INVALID_VALUE, format!("`{key}` only applies to event expectations"))
@@ -365,6 +366,13 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
                 Diagnostic::new(&codes::INVALID_VALUE, "`reason` only applies to `event = \"blocked\"`")
                     .at(&src, t.key_span("reason", node.span))
                     .hint("add `event = \"blocked\"`, or remove `reason`"),
+            );
+        }
+        if t.has("against") && t.str("event") != Some("hit") {
+            diags.push(
+                Diagnostic::new(&codes::INVALID_VALUE, "`against` only applies to `event = \"hit\"`")
+                    .at(&src, t.key_span("against", node.span))
+                    .hint("add `event = \"hit\"`, or remove `against`"),
             );
         }
         if let (Some(lo), Some(hi)) = (t.num("speed_min"), t.num("speed_max"))

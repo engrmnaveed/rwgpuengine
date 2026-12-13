@@ -89,6 +89,7 @@ frame = 520
 event = "hit"
 entity = "courier_car"
 other = "depot_lamp"
+against = "thing"
 at_least = 1
 
 [[expect]]

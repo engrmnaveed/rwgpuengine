@@ -152,7 +152,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/car_yard", "46a324d2f627f957"),
     ("examples/street", "538b03b9b3f593b3"),
     ("examples/district", "316e7915b72c928c"),
-    ("examples/lantern_quarter", "71be62ad8cb939d9"),
+    ("examples/lantern_quarter", "173c36f0bf97046d"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -872,4 +872,6 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("expect/speed-and-props-invalid", "5ed7c923b0a584ad"),
     ("expect/camera-invalid", "6e0313d05cb58e66"),
     ("playtest/tap-held", "854efbedd05873ed"),
+    ("expect/hit-against-valid", "d815680c8859523e"),
+    ("expect/hit-against-invalid", "9bcc5074445b1eb0"),
 ];

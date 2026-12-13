@@ -103,5 +103,51 @@ for = 10
 "#,
             ),
         ),
+        case(
+            "expect/hit-against-valid",
+            make(
+                r#"
+[test]
+scene = "scenes/main.toml"
+frames = 10
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "cab"
+against = "lamp"
+at_least = 1
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "cab"
+against = "building"
+at_most = 0
+"#,
+            ),
+        ),
+        case(
+            "expect/hit-against-invalid",
+            make(
+                r#"
+[test]
+scene = "scenes/main.toml"
+frames = 10
+
+[[expect]]
+frame = 10
+event = "blocked"
+entity = "cab"
+against = "lamp"
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "cab"
+against = "kerb"
+"#,
+            ),
+        ),
     ]
 }

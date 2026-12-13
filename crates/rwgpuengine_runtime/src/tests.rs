@@ -923,3 +923,97 @@ props = {{ dist = {dist}, tilt = {tilt} }}
         assert!(eye_lo[1] >= lot.hi[1] || eye_lo[2] >= h, "eye must stay outside lot: eye={eye_lo:?}");
     }
 }
+
+#[cfg(feature = "district")]
+#[test]
+fn playtest_expects_filter_hits_by_against() {
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct WalkNorth;
+    impl System for WalkNorth {
+        const NAME: &'static str = "walk_north";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, w: &mut Step) {
+            if let Some(id) = w.find("runner") {
+                w.walk(id, [0.0, 4.0]);
+            }
+        }
+    }
+
+    let base_scene = r#"
+[scene]
+name = "hits"
+systems = ["walk_north"]
+
+[district]
+name = "Hits"
+seed = 7
+blocks = [2, 2]
+block = [51.2, 38.4]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [1, 1]
+"#;
+    let mut probe_vfs = Vfs::new();
+    probe_vfs.insert("rwgpu.toml", "[project]\nname = \"h\"\ntemplate = \"open-world\"\n");
+    probe_vfs.insert("scenes/main.toml", base_scene);
+    let probe = Session::load(&probe_vfs, &SessionConfig::default(), Game::new("h").system(WalkNorth)).unwrap();
+    let lot = probe.world.district.as_ref().unwrap().lots.iter().find(|l| l.facing == 0).unwrap();
+
+    let scene = format!(
+        "{base_scene}\n[[entity]]\nname = \"runner\"\nat = [{:.3}, {:.3}]\nheading = 90.0\nradius = 0.35\nbody = {{ mass = 75 }}\n",
+        lot.mid[0],
+        lot.lo[1] - 1.5
+    );
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"h\"\ntemplate = \"open-world\"\n");
+    vfs.insert("scenes/main.toml", scene);
+    vfs.insert(
+        "tests/ok.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 40
+
+[[expect]]
+frame = 40
+event = "hit"
+entity = "runner"
+against = "building"
+at_least = 1
+
+[[expect]]
+frame = 40
+event = "hit"
+entity = "runner"
+against = "lamp"
+at_most = 0
+"#,
+    );
+    vfs.insert(
+        "tests/wrong_against.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 40
+
+[[expect]]
+frame = 40
+event = "hit"
+entity = "runner"
+against = "lamp"
+at_least = 1
+"#,
+    );
+
+    let ok_run = run_playtest(&vfs, "tests/ok.toml", Game::new("h").system(WalkNorth)).unwrap();
+    assert!(ok_run.failures.is_empty(), "expected building hit and 0 lamp hits: {:?}", ok_run.failures);
+
+    let bad_run = run_playtest(&vfs, "tests/wrong_against.toml", Game::new("h").system(WalkNorth)).unwrap();
+    assert_eq!(bad_run.failures.len(), 1);
+    assert!(bad_run.failures[0].message.contains("against 'lamp'"), "msg={}", bad_run.failures[0].message);
+}

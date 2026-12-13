@@ -250,13 +250,17 @@ pub const EVENT_DOCS: &[EventDoc] = &[
     },
     EventDoc {
         kind: EventKind::Hit,
-        subject: "the body that hit (of two bodies, the one going faster into the other)",
-        other: "what it hit: a solid, pushable or actor thing on cells, or another body; none for the ground's edge",
-        fields: "speed, against",
+        subject: "the body that hit (of two bodies, the one going faster into the other; for traffic handovers, the \
+                  handed-over traffic actor)",
+        other: "what it hit: a solid, pushable or actor thing on cells, or another body; none for a district \
+                building, lamp, tree or the ground's edge",
+        fields: "speed, against; what (for district buildings, lamps and trees); handover, lane (for traffic \
+                 handovers)",
         meaning: "A body (ADR 0038) ran into something it was not touching a step before, at `speed` metres a \
-                  second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body` or `edge`. \
-                  Leaning on a wall or pushing a body along writes nothing more; bouncing off and coming back is \
-                  a new hit.",
+                  second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body`, `edge`, \
+                  `building`, `lamp`, `tree`, `traffic_car` or `traffic_person`. District buildings and posts also \
+                  record `what` (e.g. `building 2.0#4`, `lamp 2.0#1`, `tree 1.2#0`). Leaning on a wall or pushing a \
+                  body along writes nothing more; bouncing off and coming back is a new hit.",
     },
 ];
 
