@@ -19,15 +19,25 @@ use rwgpuengine_data::{DistrictDef, ZoneKind};
 /// One building lot collider in world metres.
 #[derive(Clone, Copy, Debug)]
 pub struct LotCollider {
+    /// Minimum corner `[x, y]` of the building footprint in metres.
     pub lo: [f64; 2],
+    /// Maximum corner `[x, y]` of the building footprint in metres.
     pub hi: [f64; 2],
+    /// Footprint centre `[x, y]` in metres.
     pub mid: [f64; 2],
+    /// Footprint half-extents `[hx, hy]` in metres.
     pub half: [f64; 2],
+    /// Street-side front door point `[x, y]` on the pavement in metres.
     pub door: [f64; 2],
+    /// Block coordinate `[bx, by]` containing this lot.
     pub block: [u32; 2],
+    /// Lot slot index within the block (`0..`).
     pub index: u32,
+    /// Zone kind (`rowhouses`, `shops`, `offices`, `park`) of the block.
     pub zone: ZoneKind,
+    /// Street side the door faces: `0` = south (`-y`), `1` = east (`+x`), `2` = north (`+y`), `3` = west (`-x`).
     pub facing: u8,
+    /// Number of storeys in this building.
     pub floors: u8,
 }
 
@@ -41,34 +51,53 @@ impl LotCollider {
 /// One named lot reserved empty for game-owned prefabs or yard furniture (`[[lot]]`).
 #[derive(Clone, Debug)]
 pub struct EmptyLot {
+    /// Lot name from `[[lot]] name`.
     pub name: String,
+    /// Minimum corner `[x, y]` of the lot rectangle in metres.
     pub lo: [f64; 2],
+    /// Maximum corner `[x, y]` of the lot rectangle in metres.
     pub hi: [f64; 2],
+    /// Centre `[x, y]` of the lot rectangle in metres.
     pub mid: [f64; 2],
+    /// Half-extents `[hx, hy]` of the lot rectangle in metres.
     pub half: [f64; 2],
+    /// Street-side entry point `[x, y]` on the pavement in metres.
     pub door: [f64; 2],
+    /// Block coordinate `[bx, by]` containing this lot.
     pub block: [u32; 2],
+    /// Lot slot index within the block (`0..`).
     pub index: u32,
+    /// Street side this lot faces: `0` = south (`-y`), `1` = east (`+x`), `2` = north (`+y`), `3` = west (`-x`).
     pub facing: u8,
 }
 
 /// One street lamp or tree trunk collider in world metres.
 #[derive(Clone, Copy, Debug)]
 pub struct PostCollider {
+    /// World centre `[x, y]` of the post in metres.
     pub at: [f64; 2],
+    /// Solid collision radius in metres.
     pub radius: f64,
+    /// Whether this post is a street lamp or a tree.
     pub kind: PostKind,
+    /// Block coordinate `[bx, by]` owning this post.
     pub block: [u32; 2],
+    /// Post index within the block.
     pub index: u32,
 }
 
 /// One directed traffic lane between two crossings or road vertices.
 #[derive(Clone, Copy, Debug)]
 pub struct Lane {
+    /// Unique lane index into [`DistrictWorld::lanes`].
     pub id: u32,
+    /// Start point `[x, y]` of the lane centreline in metres.
     pub from: [f64; 2],
+    /// End point `[x, y]` of the lane centreline in metres.
     pub to: [f64; 2],
+    /// Unit direction vector `[dx, dy]` along the lane from `from` to `to`.
     pub dir: [f64; 2],
+    /// Total length of the lane in metres.
     pub length: f64,
     /// Heading in degrees (`atan2_deg(dir.y, dir.x)`), precomputed with owned math.
     pub heading: f64,
@@ -102,7 +131,9 @@ impl Lane {
 /// One road crossing (junction) where lanes meet and signals alternate.
 #[derive(Clone, Debug)]
 pub struct Crossing {
+    /// Unique crossing index into [`DistrictWorld::crossings`].
     pub id: u32,
+    /// World centre `[x, y]` of the junction in metres.
     pub at: [f64; 2],
     /// Outgoing lane indices from this crossing (in deterministic order).
     pub out: Vec<u32>,
@@ -121,11 +152,15 @@ impl Crossing {
 /// The whole district held by the simulation.
 #[derive(Clone, Debug)]
 pub struct DistrictWorld {
+    /// Parsed district plan from `[district]`, `[[zone]]`, `[[point]]`, `[[road]]`, and `[[lot]]`.
     pub def: Arc<DistrictDef>,
+    /// Straight segments derived from bent `[[road]]` polylines.
     pub bent_roads: Vec<RoadSegment>,
+    /// All building lot colliders across the district, grouped per block.
     pub lots: Vec<LotCollider>,
     /// Named lots left empty by `[[lot]]` for game-owned prefabs (no building collider).
     pub empty_lots: Vec<EmptyLot>,
+    /// All kerbside street lamps and tree colliders across the district, grouped per block.
     pub posts: Vec<PostCollider>,
     /// Per block `by * blocks[0] + bx`: slice in `lots`.
     block_lots: Vec<Range<u32>>,
@@ -133,8 +168,11 @@ pub struct DistrictWorld {
     block_posts: Vec<Range<u32>>,
     /// Per block `by * blocks[0] + bx`: lane IDs whose corridor overlaps this block.
     block_lanes: Vec<Vec<u32>>,
+    /// Directed road lanes connecting crossings and bent road segments.
     pub lanes: Vec<Lane>,
+    /// Road crossings (junctions) where lanes meet and traffic signals alternate.
     pub crossings: Vec<Crossing>,
+    /// Deterministic hash of the district definition (`def.hash()`).
     pub hash: u64,
 }
 
