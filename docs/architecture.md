@@ -695,6 +695,24 @@ is never rendered wrongly; `cargo xtask docs --check` runs it on every living pa
 for the same files, uses relative addresses only, and loads nothing from another host: its only request
 off its own folder goes to `api.github.com`, and the page says so in one line when that fails.
 
+## Versions and releases
+
+Release artifacts and compatibility promises follow [ADR 0045](decisions/0045-versions-and-releases.md)
+(proposed, piece E3):
+
+- `[project] engine` in `rwgpu.toml` is validated down to the patch (`MAJOR.MINOR.PATCH`; legacy `MAJOR.MINOR`
+  accepted) by `rwgpuengine_core::parse_engine_version` (`E0105` malformed, `W0205` mismatch), and
+  `rwgpu new --code` pins out-of-repo Rust game code to tag `v<ENGINE_VERSION>` (Q36).
+- `rwgpu version --json` reports `version`, `major`/`minor`/`patch`, `tag`, `repository`, `platform`/`os`/`arch`,
+  `json_format`, `release_notes_format`, `templates`, installed `players`, and `diagnostic_codes`.
+- `releases/<version>.toml` holds machine-readable release notes (`fixes`, `limits_lifted`, `adds`,
+  `changes_state_hashes`, `hash_changes`, `[[migration]]`), validated by `cargo xtask release-check` (in
+  `cargo xtask ci`) and compiled by `cargo xtask release-notes` into `release-notes.json`, `release-notes.md`,
+  and `SHA256SUMS.txt`.
+- `.github/workflows/release.yml` runs `cargo xtask release-pack` on Linux, macOS, and Windows plus
+  `scripts/test-fetch-release.mjs` as a dry run on every pull request; publishing runs only on manual
+  `workflow_dispatch` from `main`.
+
 ## Known limits
 
 What the engine does not do yet, each waiting for a reference game that needs it (guardrail 2). The list an

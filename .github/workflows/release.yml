@@ -1,0 +1,176 @@
+# Release build dry run and manual release publishing (E3, ADR 0045, Q25).
+#
+# - On every pull request (and manual dry runs): builds `cargo xtask dist` via
+#   `cargo xtask release-pack` on Ubuntu, macOS, and Windows (checking zero
+#   local paths in every binary/module), packs platform archives with SHA-256
+#   checksums, unpacks and runs `rwgpu version --json`, assembles
+#   `release-notes.json` / `release-notes.md` / `SHA256SUMS.txt`, and tests
+#   `scripts/fetch-release.mjs` end-to-end against the assembled release folder.
+# - Publishing (`publish` job) runs ONLY on `workflow_dispatch` with
+#   `publish = true` from `main`. Pull requests never push tags or create
+#   releases.
+name: release
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (MAJOR.MINOR.PATCH, e.g. 0.2.0); must match Cargo.toml and releases/<version>.toml when publishing"
+        required: false
+        default: ""
+        type: string
+      publish:
+        description: "Create git tag v<version> and GitHub Release (only allowed on main)"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x86_64
+          - os: macos-latest
+            platform: macos-aarch64
+          - os: windows-latest
+            platform: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.platform }}
+          workspaces: |
+            . -> target
+            players -> target-release
+            players -> target-web
+          cache-directories: players/target-tools
+      - name: Node version
+        run: node --version
+      - name: Install Linux player build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pkgs="libxkbcommon-x11-0 libasound2-dev"
+          sudo apt-get install -y --no-install-recommends $pkgs \
+            || { sudo apt-get update -q || true; sudo apt-get install -y --no-install-recommends $pkgs; }
+      - name: Pack release archive (zero local paths, unpacked version smoke test)
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-0.2.0}"
+          cargo xtask release-pack --out target/release-bundle --version "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-bundle-${{ matrix.platform }}
+          path: target/release-bundle
+          retention-days: 7
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-verify
+      - name: Node version
+        run: node --version
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: release-bundle-*
+          path: target/release-downloads
+          merge-multiple: true
+      - name: Assemble release notes and verify 3-OS checksums
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-0.2.0}"
+          NOTES="releases/${VERSION}.toml"
+          cargo xtask release-notes --notes "$NOTES" --bundle-dir target/release-downloads --out target/release-assembled
+          cp target/release-downloads/rwgpu-"${VERSION}"-*.tar.gz target/release-assembled/
+          cp target/release-downloads/rwgpu-"${VERSION}"-*.zip target/release-assembled/
+          ls -la target/release-assembled
+      - name: Prove E3 fetch-release script against assembled 3-OS release folder
+        shell: bash
+        run: |
+          node scripts/test-fetch-release.mjs --bundle-dir target/release-assembled
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assembled
+          path: target/release-assembled
+          retention-days: 14
+
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          name: release-assembled
+          path: target/release-assembled
+      - name: Verify Cargo.toml version and release date before publishing
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            echo "error: inputs.version is required when publish=true" >&2
+            exit 1
+          fi
+          CARGO_VER=$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)
+          if [ "$CARGO_VER" != "$VERSION" ]; then
+            echo "error: Cargo.toml version ($CARGO_VER) does not match inputs.version ($VERSION)" >&2
+            exit 1
+          fi
+          if grep -q '^date = "unreleased"' "releases/${VERSION}.toml"; then
+            echo "error: releases/${VERSION}.toml still has date = \"unreleased\"" >&2
+            exit 1
+          fi
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          TAG="v${VERSION}"
+          gh release create "$TAG" \
+            --target "${GITHUB_SHA}" \
+            --title "rwgpuengine ${VERSION}" \
+            --notes-file target/release-assembled/release-notes.md \
+            target/release-assembled/rwgpu-"${VERSION}"-*.tar.gz \
+            target/release-assembled/rwgpu-"${VERSION}"-*.zip \
+            target/release-assembled/release-notes.json \
+            target/release-assembled/release-notes.toml \
+            target/release-assembled/SHA256SUMS.txt
