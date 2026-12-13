@@ -704,3 +704,43 @@ width = 14.0
     assert!(t.stats.handovers >= 6, "expected multiple handovers, got {}", t.stats.handovers);
     assert!(world.limits_hit().is_empty(), "small test must not hit any limit: {:?}", world.limits_hit());
 }
+
+#[test]
+fn handed_over_car_enters_index_with_body_reach_and_near_finds_it() {
+    let probe = load_world(&traffic_scene([6, 5], 120, 60, ""), 7);
+    let dw = probe.district.as_ref().unwrap();
+    let target = probe.traffic.as_ref().unwrap().cars[0];
+    let lane = &dw.lanes[target.lane as usize];
+    let ahead_s = (target.s + 10.0).min(lane.length - 4.0);
+    let p = lane.point_at(ahead_s);
+    let player_toml = format!(
+        "[[entity]]\nname = \"player_car\"\nprefab = \"player_car\"\nat = [{:.3}, {:.3}]\nheading = {:.3}\n",
+        p[0],
+        p[1],
+        (lane.heading + 180.0) % 360.0,
+    );
+    let mut world = load_world(&traffic_scene([6, 5], 120, 60, &player_toml), 7);
+    world.check_against_scans(true);
+    let mut driver = StraightDrive { throttle: 1.0 };
+    let empty = InputFrame::default();
+    let mut car_eid = None;
+    for _ in 0..180 {
+        world.tick(&empty, &mut driver);
+        if let Some(eid) = world.traffic.as_ref().unwrap().cars[0].handed_over {
+            car_eid = Some(eid);
+            break;
+        }
+    }
+    let car_eid = car_eid.expect("head-on player car should hand over traffic_car_0");
+    let e = world.get(car_eid).unwrap();
+    let f = e.free.expect("handed-over car is free");
+    let b = e.body.as_ref().expect("handed-over car has a body");
+    assert_eq!(b.def.size(), Some([4.4, 1.8]));
+    let reach = b.def.reach(0.0);
+    assert_eq!(f.radius, reach, "handed-over car must enter the index with its half-diagonal reach");
+    assert!((reach - (4.4_f64.hypot(1.8) * 0.5)).abs() < 1e-12);
+    // Query 1.8 m from the car's centre with a 0.5 m radius: a wrong 0.25 m index
+    // radius would miss the car here, whereas its real ~2.38 m reach finds it.
+    let near = world.near([f.at[0] + 1.8, f.at[1]], 0.5).expect("near query within limit");
+    assert!(near.contains(&car_eid), "near() must find handed-over traffic car #{car_eid} across its full reach");
+}

@@ -488,10 +488,9 @@ fn car_span_cells(lane: &Lane, s_min: f64, s_max: f64, cell: f64) -> ([i32; 2], 
     let d = lane.dir;
     // On a diagonal bent road, a rotated box's Minkowski corner reaches up to
     // `(sqrt(2) - 1) * radius` past the axis-aligned entry box; `FREE_BODY_CELLS`
-    // bounds every free body's radius to at most `7.5 * cell`. Handed-over
-    // traffic cars also keep a 0.25 m index radius while their box half-diagonal
-    // is 2.38 m (`+2.2 m` slack covers the difference so index and scan agree).
-    let diag_pad = (d[0].abs() + d[1].abs() - 1.0).max(0.0) * 7.5 * cell + 2.2;
+    // bounds every free body's radius to at most `7.5 * cell`. Every box body
+    // enters the index with its half-diagonal reach, so no extra pad is needed.
+    let diag_pad = (d[0].abs() + d[1].abs() - 1.0).max(0.0) * 7.5 * cell;
     let hx = CAR_SLOT_S * d[0].abs() + CAR_SLOT_LAT * d[1].abs() + diag_pad;
     let hy = CAR_SLOT_S * d[1].abs() + CAR_SLOT_LAT * d[0].abs() + diag_pad;
     let lo = cell_of([p0[0].min(p1[0]) - hx, p0[1].min(p1[1]) - hy], cell).map(|v| v.saturating_sub(1));

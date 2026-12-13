@@ -652,6 +652,12 @@ impl World {
         free: super::Free,
         body: super::Body,
     ) -> Option<EntityId> {
+        debug_assert!(
+            body.def.size().is_none() || free.radius == body.def.reach(free.radius),
+            "box body '{name}' must enter the index with its half-diagonal reach ({}), not {}",
+            body.def.reach(free.radius),
+            free.radius,
+        );
         let cell = self.cell;
         let pos = [(free.at[0] / cell) as f32, (free.at[1] / cell) as f32, (free.at[2] / cell) as f32];
         if let Some(&eid) = self.names.get(name) {
@@ -740,7 +746,7 @@ impl World {
             prefab,
             car_fp,
             shape_idx,
-            super::Free { at: [pos[0], pos[1], 0.0], heading: lane.heading, radius: 0.25 },
+            super::Free { at: [pos[0], pos[1], 0.0], heading: lane.heading, radius: body_def.reach(0.0) },
             super::Body {
                 def: body_def,
                 drive: Some(drive_def),
@@ -994,5 +1000,39 @@ impl World {
         let scanned =
             touching(&mut self.entities.iter().filter(|e| e.id != id && (is_body(e) || is_blocker(e))).map(|e| e.id));
         assert_eq!(found, scanned, "the index and the scan disagree on what body #{id} touches");
+    }
+}
+
+#[cfg(all(test, debug_assertions, feature = "district"))]
+mod radius_assert_tests {
+    use rwgpuengine_data::{BodyDef, SceneLoader, Vfs};
+
+    use crate::world::{Body, Free, World};
+
+    #[test]
+    #[should_panic(expected = "half-diagonal reach")]
+    fn upsert_traffic_entity_panics_on_wrong_box_radius() {
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"t\"\ntemplate = \"open-world\"\n");
+        vfs.insert("scenes/main.toml", "[scene]\nname = \"t\"\n");
+        let mut loader = SceneLoader::new(&vfs);
+        let def = loader.load_scene("scenes/main.toml").unwrap();
+        let mut w = World::new(&def, 1);
+        let body_def = BodyDef { length: Some(4.4), width: Some(1.8), mass: 1200.0, bounce: 0.2 };
+        w.upsert_traffic_entity(
+            "traffic_car_0",
+            None,
+            [5, 5],
+            0,
+            Free { at: [10.0, 10.0, 0.0], heading: 0.0, radius: 0.25 },
+            Body {
+                def: body_def,
+                drive: None,
+                velocity: [0.0, 0.0],
+                moved_velocity: [0.0, 0.0],
+                wish: [0.0, 0.0],
+                stride: 0.0,
+            },
+        );
     }
 }
