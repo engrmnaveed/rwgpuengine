@@ -873,6 +873,20 @@ fn format_network(o: &mut Outcome, net: &Json, full: bool) {
         "network: {cells} road cells ({cell_m:.1} m/cell), {node_count} nodes ({signals} lights), {edge_count} edges, \
          {lane_count} lanes, {comp_count} component(s)"
     ));
+    if let Some(tr) = net.get("traffic") {
+        let driving = tr.get("driving").and_then(Json::as_i64).unwrap_or(0);
+        let cap = tr.get("drawn_cap").and_then(Json::as_i64).unwrap_or(0);
+        let timed = tr.get("timed").and_then(Json::as_i64).unwrap_or(0);
+        let arrived = tr.get("arrived").and_then(Json::as_i64).unwrap_or(0);
+        let timed_arrived = tr.get("timed_arrived").and_then(Json::as_i64).unwrap_or(0);
+        let rerouted = tr.get("rerouted").and_then(Json::as_i64).unwrap_or(0);
+        let evicted = tr.get("evicted").and_then(Json::as_i64).unwrap_or(0);
+        let stranded = tr.get("stranded").and_then(Json::as_i64).unwrap_or(0);
+        o.line(format!(
+            "  traffic: {driving} driving (cap {cap}), {timed} timed, {arrived} arrived (+{timed_arrived} timed), \
+             {rerouted} rerouted, {evicted} evicted, {stranded} stranded"
+        ));
+    }
     if !full {
         return;
     }

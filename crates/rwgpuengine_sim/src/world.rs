@@ -28,6 +28,8 @@ use crate::input::InputFrame;
 mod actions;
 mod by_code;
 mod cells;
+#[cfg(feature = "city")]
+pub mod city_traffic;
 mod counting;
 #[cfg(feature = "district")]
 pub mod district;
@@ -268,6 +270,9 @@ pub struct World {
     /// Per-step route budget and deterministic FIFO queue (hashed when active; ADR 0047).
     #[cfg(feature = "city")]
     route_queue: routes::RouteQueue,
+    /// Routed city traffic on `network` (hashed when active; ADR 0048).
+    #[cfg(feature = "city")]
+    city_traffic: city_traffic::CityTraffic,
     /// Game code runs in this scene ([`World::set_code_runs`]): messages say
     /// that a signal no `[[connect]]` hears may be the code's.
     code_runs: bool,
@@ -389,6 +394,8 @@ impl World {
             router: routes::Router::new(),
             #[cfg(feature = "city")]
             route_queue: routes::RouteQueue::default(),
+            #[cfg(feature = "city")]
+            city_traffic: city_traffic::CityTraffic::new(60),
             code_runs: false,
             check: false,
             drivers: Vec::new(),
@@ -560,6 +567,8 @@ impl World {
         if let Some(t) = self.traffic.as_mut() {
             t.green_frames = ((t.def.green_seconds * f64::from(hz)).round() as u64).max(1);
         }
+        #[cfg(feature = "city")]
+        self.city_traffic.set_tick_rate(hz);
     }
 
     /// Say that game code runs in this scene (`Game::start`). It changes only
@@ -718,6 +727,7 @@ impl World {
         }
         self.network.rebuild_from_index(&self.index, self.bounds, self.cell, &mut self.network_scratch);
         self.network_at = changes;
+        self.sync_city_traffic_to_network();
         #[cfg(any(test, debug_assertions))]
         if self.checking() || cfg!(debug_assertions) {
             let mut fresh = network::RoadGraph::empty(self.cell);
@@ -815,7 +825,10 @@ impl World {
         self.apply_input(input);
         systems.run(Phase::AfterInput, self, input);
         #[cfg(feature = "city")]
-        self.process_route_queue();
+        {
+            self.sync_network();
+            self.process_route_queue();
+        }
         self.run_movers(input);
         self.run_patrols();
         self.run_wanders();
@@ -823,6 +836,9 @@ impl World {
         // nearby traffic meets bodies in the same step and hands over on contact.
         #[cfg(feature = "district")]
         self.run_traffic();
+        // Routed traffic on the city road graph (ADR 0048).
+        #[cfg(feature = "city")]
+        self.run_city_traffic();
         // Bodies (ADR 0038): a program without the physics plays no body
         // (`rwgpuengine_data::in_template` keeps them in open worlds).
         #[cfg(feature = "physics")]

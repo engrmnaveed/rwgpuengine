@@ -213,8 +213,9 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `taps.rs`, `movement.rs`, `triggers.rs`, `signals.rs`, `actions.rs` | the parts of a step |
 | `placement.rs`, `payment.rs`, `counting.rs` | `spawn` and `can_place` (the cells, then a prefab's `place` rules), a spawn's cost, `counts` props |
 | `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
-| `network.rs` | city road graph derived from `road` prefabs (`city` feature): crossings, edges, directed lanes with stable `LaneKey`, connected components, rebuilt once per step from index facts (ADR 0046) |
+| `network.rs` | city road graph derived from `road` prefabs (`city` feature): crossings, edges, directed lanes with stable `LaneKey`, connected components, rebuilt from index facts (ADR 0046) |
 | `routes.rs` | city A* routing on `RoadGraph` (`city` feature): whole-number travel costs, reusable `Router`, FIFO `RouteQueue` (default 16/step), Dijkstra reference field, `ROUTE_NODES_PER_STEP` limit (`E0310`, ADR 0047) |
+| `city_traffic.rs` | routed city traffic on `RoadGraph` (`city` feature): split hot/cold `f64` car-following, timed signals, lazy re-routing on road edit, drawn-car cap with `TimedTrip` fallback, invariant audit (ADR 0048) |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
 | `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` events and per-step `Hit` list (`Step::hits`, ADR 0038, ADR 0040, ADR 0044) |
@@ -269,7 +270,7 @@ panics where they differ.
    `pushable` pushes it one cell if the cell beyond is free (ADR 0012).
 4. **patrols** — step toward the next path cell every `step_frames`.
 5. **wanderers** — one RNG draw each, in entity order.
-6. **traffic** — on a district scene with `[traffic]`, cars advance along lanes in front-to-back order (stopping for the car ahead and red lights) and pedestrians walk along pavements, within `TRAFFIC_UPDATES_PER_STEP` ([ADR 0040](decisions/0040-traffic-and-people-on-the-road-network.md)).
+6. **traffic** — on a district scene with `[traffic]`, cars advance along lanes in front-to-back order (stopping for the car ahead and red lights) and pedestrians walk along pavements, within `TRAFFIC_UPDATES_PER_STEP` ([ADR 0040](decisions/0040-traffic-and-people-on-the-road-network.md)); when feature `city` is active, queued city routes are processed after `AfterInput` ([ADR 0047](decisions/0047-city-routes-astar-and-budget.md)) and routed city traffic steps along `RoadGraph` lanes with timed signals, lazy re-routing and timed trips above `drawn_cap` ([ADR 0048](decisions/0048-city-traffic-with-routes.md)).
 7. **bodies** — every enabled body goes (a car answers its throttle and steering, any other body goes
    toward the velocity game code wants), then is pushed out of what it overlaps, twice: blockers on cells,
    district lots/posts, traffic cars/pedestrians (handing struck traffic over to real `Body` entities),
@@ -317,6 +318,7 @@ A game file must not be able to make one step do unbounded work, or the world gr
 | cells game code's questions "who is near" look at per step | 250,000 | E0307 |
 | contacts the bodies test per step | 500,000 | E0308 |
 | traffic cars and pedestrians updated per step | 50,000 | E0309 |
+| city A\* route nodes expanded per step | 250,000 | E0310 |
 
 A step that reaches one stops there (`World::cut_step`): the signals still queued are dropped and an `error`
 event says what was cut off. The last three stop only their own work: the road network and `near` answer

@@ -383,6 +383,49 @@ impl<'w> Step<'w> {
         self.world.set_route_budget(budget);
     }
 
+    /// Routed city traffic on `network()` (ADR 0048).
+    #[cfg(feature = "city")]
+    pub fn city_traffic(&self) -> &crate::CityTraffic {
+        self.world.city_traffic()
+    }
+
+    /// Configure the drawn-car cap for city traffic (`0..=100,000`, default 16,384).
+    #[cfg(feature = "city")]
+    pub fn set_city_traffic_cap(&mut self, cap: usize) {
+        self.world.set_city_traffic_cap(cap);
+    }
+
+    /// Configure the green-phase duration at signalled city crossings (seconds, default 12.0).
+    #[cfg(feature = "city")]
+    pub fn set_city_traffic_green_seconds(&mut self, seconds: f64) {
+        self.world.set_city_traffic_green_seconds(seconds);
+    }
+
+    /// Route from `from` to `to` and start a city trip (drawn car while under
+    /// `drawn_cap`, timed trip above it; ADR 0048).
+    #[cfg(feature = "city")]
+    pub fn spawn_city_trip(&mut self, from: [i32; 2], to: [i32; 2], who: u32) -> crate::TripStart {
+        self.world.spawn_city_trip(from, to, who)
+    }
+
+    /// Start a city trip on an already-solved [`CityRoute`](crate::CityRoute).
+    #[cfg(feature = "city")]
+    pub fn spawn_city_trip_on_route(&mut self, route: &crate::CityRoute, who: u32) -> crate::TripStart {
+        self.world.spawn_city_trip_on_route(route, who)
+    }
+
+    /// City trips that arrived during the latest step: `(who, dest_cell)`.
+    #[cfg(feature = "city")]
+    pub fn city_traffic_arrivals(&self) -> &[(u32, [i32; 2])] {
+        self.world.city_traffic_arrivals()
+    }
+
+    /// Run the invariant audit on city traffic against the current road graph.
+    #[cfg(feature = "city")]
+    pub fn audit_city_traffic(&self) -> crate::CityTrafficAudit {
+        self.world.audit_city_traffic()
+    }
+
     // ---- props
 
     pub fn prop(&self, id: EntityId, name: &str) -> Option<&PropValue> {
