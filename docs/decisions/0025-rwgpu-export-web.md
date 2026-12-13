@@ -236,3 +236,33 @@ Alternatives, not taken:
 A game needs more than one folder can give (several games on one page, files a host must rewrite), a host
 needs headers the folder cannot set, caching causes a real mismatch, the WebGPU player's files change (the
 lists in `web.rs`), or the owner decides Q11 (embedding a player in `rwgpu`).
+
+## Amended 2026-12-14: River Town and the project view on the Pages site (Q19, Q24)
+
+The owner approved adding River Town (`Q19`) and the project view (`Q24`) to the GitHub Pages site on
+2026-12-11 (piece N23).
+
+1. **Four parts in `cargo xtask pages`.** Beside Tiny Town at `<out>/` and Lantern Quarter at
+   `<out>/lantern-quarter/` (Q39), `cargo xtask pages` exports River Town at `<out>/river-town/` (built with
+   `river-town` release CLI and `river_town_player`'s WebGPU web player, verified by byte-identical second
+   export) and writes the project view from `cargo xtask site` at `<out>/project/` (verified first with
+   `site::check`).
+2. **Relative links across all four.** After checking byte-identical game exports and `site::check`,
+   `cargo xtask pages` injects relative navigation links between all four parts (`inject_pages_links` in each
+   game's `<header>` and `inject_project_pages_links` in every HTML page under `project/`, scaling `../` by
+   page depth), leaving standalone `rwgpu export web` and standalone `cargo xtask site` unchanged. Every file
+   across all four parts is then scanned for local machine paths (`dist::check_artifacts`).
+3. **Browser proof under `/rwgpuengine/` and `/`.** Before anything is published, headless Chrome proves all
+   four parts from `web/static-host.mjs`:
+   - Tiny Town (5 playtests), River Town (9 playtests), and Lantern Quarter (8 playtests) each reach
+     `rwgpu test`'s state on both WebGPU (held to the reference picture) and CPU fallback, with every request
+     answered HTTP 200 under the base path and every exported file used.
+   - `web/site-check.mjs` opens every HTML page of `project/` (57 pages), forces lazy images eager to verify
+     every image decodes, checks every stylesheet and relative cross-link across all four parts, and intercepts
+     all network requests to prove that every local request stays under the base path with HTTP 200 and no
+     external request leaves for any host other than `api.github.com`.
+4. **Manual publishing unchanged.** `.github/workflows/pages.yml` keeps `on: workflow_dispatch` only; only the
+   supervisor runs it after the merge.
+5. **Measured folder sizes (Apple M5 Pro, 2026-12-14):** Tiny Town (`/`) 1,201,137 bytes (6 files), River Town
+   (`river-town/`) 1,366,467 bytes (6 files), Lantern Quarter (`lantern-quarter/`) 1,327,609 bytes (6 files),
+   and project view (`project/`) ~1.09 MB (59 files, 57 HTML), total ~4.98 MB.

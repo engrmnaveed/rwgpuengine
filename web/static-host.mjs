@@ -19,7 +19,8 @@ import { extname, join } from 'node:path';
 export async function host(folder, base, { wasmType = 'application/wasm' } = {}) {
   if (!base.startsWith('/') || !base.endsWith('/')) throw new Error(`a base path starts and ends with /: ${base}`);
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': wasmType,
-    '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+    '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.css': 'text/css; charset=utf-8',
+    '.png': 'image/png', '.svg': 'image/svg+xml' };
   const answered = [];
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://host').pathname);

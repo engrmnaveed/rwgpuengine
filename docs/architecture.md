@@ -636,7 +636,10 @@ finds the player for `serve` and for `export web` ([ADR 0025](decisions/0025-rwg
 never writes outside `--out`; `rwgpu serve --site DIR` serves such a folder as a host would. Each folder is
 played from a plain static host (`web/static-host.mjs`) at `/` and under `/rwgpuengine/`: with the CPU player
 under Node in `cargo xtask ci` (`web/export-check.mjs`), with the WebGPU player in a headless Chrome on both
-paths in `cargo xtask gpu`; `cargo xtask pages` proves the folder the Pages workflow publishes the same way.
+paths in `cargo xtask gpu`; `cargo xtask pages` proves the four-part folder the Pages workflow publishes
+(Tiny Town at `/`, River Town at `river-town/`, Lantern Quarter at `lantern-quarter/`, and the project view
+at `project/`, with mutual relative links) the same way, plus `web/site-check.mjs` across every page of
+`project/`.
 
 ## Extension points
 
