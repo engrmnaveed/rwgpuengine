@@ -1235,8 +1235,9 @@ pub fn explain(p: &Parsed) -> Outcome {
         .chain(schema::ALL_SPECS.iter().map(|s| s.id))
         .chain(COMMANDS.iter().map(|c| c.name))
         .collect();
-    let hint = did_you_mean(topic, candidates)
-        .unwrap_or_else(|| "try a guide like runtime, a code like E0201, a component like sprite, or a command like shot".into());
+    let hint = did_you_mean(topic, candidates).unwrap_or_else(|| {
+        "try a guide like runtime, a code like E0201, a component like sprite, or a command like shot".into()
+    });
     Outcome::usage(args::bad_arg(format!("nothing to explain for `{topic}`"), Some(hint)))
 }
 
@@ -1245,7 +1246,10 @@ fn explain_topics() -> Outcome {
     let guides: &[(&str, &str)] = &[
         ("limits", "what this version cannot do, workarounds, and every load/step limit"),
         ("events", "event kinds: subject, other party, fields"),
-        ("runtime", "frames, coordinates, camera, step order, shapes, models, look, districts, traffic, bodies, signals, drawing"),
+        (
+            "runtime",
+            "frames, coordinates, camera, step order, shapes, models, look, districts, traffic, bodies, signals, drawing",
+        ),
         ("formats", "all TOML file format tables and runtime rules together"),
         ("codes", "table of every diagnostic code (E.... / W....)"),
     ];

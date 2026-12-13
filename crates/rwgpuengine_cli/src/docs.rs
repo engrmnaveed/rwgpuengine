@@ -1320,8 +1320,18 @@ solid = true
             assert!(list.text.contains(expected), "topic list missing `{expected}`");
         }
         for topic in [
-            "district", "zone", "point", "road", "lot", "[[lot]]", "[district]", "limits", "events", "runtime",
-            "formats", "codes",
+            "district",
+            "zone",
+            "point",
+            "road",
+            "lot",
+            "[[lot]]",
+            "[district]",
+            "limits",
+            "events",
+            "runtime",
+            "formats",
+            "codes",
         ] {
             let out = run_explain(&["explain", topic]);
             assert!(out.ok, "rwgpu explain {topic} failed: {:?}", out.diagnostics);
@@ -1430,7 +1440,8 @@ solid = true
                 let raw = &block[..block.find("```").expect("closing fence")];
                 let snippet: String = raw.lines().map(str::trim_start).collect::<Vec<_>>().join("\n");
                 let src = SourceFile::new(format!("{label}#block-{blocks}"), snippet.clone());
-                let table = parse_toml(&src).unwrap_or_else(|d| panic!("{label} block {blocks} invalid TOML:\n{snippet}\n{d:?}"));
+                let table = parse_toml(&src)
+                    .unwrap_or_else(|d| panic!("{label} block {blocks} invalid TOML:\n{snippet}\n{d:?}"));
                 let first_line = snippet.lines().next().unwrap_or("");
                 let spec: &'static Spec = if first_line.contains("prefabs/")
                     || table.entries.iter().any(|e| matches!(e.key.as_str(), "footprint" | "shape" | "body" | "drive"))
@@ -1477,8 +1488,7 @@ solid = true
                 rest = &rest[pos + "[[expect]]".len()..];
                 if let Some(after) = rest.strip_prefix(' ') {
                     // `[[expect]] key = ...` or `[[expect]] key`
-                    let key: String =
-                        after.chars().take_while(|c| c.is_ascii_lowercase() || *c == '_').collect();
+                    let key: String = after.chars().take_while(|c| c.is_ascii_lowercase() || *c == '_').collect();
                     if !key.is_empty() {
                         assert!(
                             schema::EXPECT.field(&key).is_some(),

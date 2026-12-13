@@ -341,9 +341,7 @@ pub fn find_player_for(
     let (module_name, _) = cpu_module(template);
     if let Some(dir) = &program {
         let beside = dir.join(module_name);
-        if beside.is_file()
-            && std::fs::read(&beside).ok().is_some_and(|b| module_has_game(&b) != Some(false))
-        {
+        if beside.is_file() && std::fs::read(&beside).ok().is_some_and(|b| module_has_game(&b) != Some(false)) {
             return Ok(Player { kind: Kind::Cpu, place: beside, missed: Vec::new() });
         }
     }
