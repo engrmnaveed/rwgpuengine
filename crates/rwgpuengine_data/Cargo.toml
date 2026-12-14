@@ -17,8 +17,11 @@ toml_edit.workspace = true
 # coplanar-buildings check. On in `rwgpu`, the players and the open world's
 # web module; off in the grid builder's web module (workspace dependency sets
 # `default-features = false`).
-default = ["district"]
+# City-builder road prefabs and network data (ADR 0046): on in `rwgpu` and
+# unit tests; off in the grid builder's, open world's and players' modules.
+default = ["district", "city"]
 district = []
+city = []
 
 [lints]
 workspace = true

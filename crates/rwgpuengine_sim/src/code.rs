@@ -331,6 +331,12 @@ impl<'w> Step<'w> {
         self.world.traffic.as_ref()
     }
 
+    /// The derived city road graph from enabled `road` prefabs (ADR 0046).
+    #[cfg(feature = "city")]
+    pub fn network(&self) -> &crate::RoadGraph {
+        self.world.network()
+    }
+
     // ---- props
 
     pub fn prop(&self, id: EntityId, name: &str) -> Option<&PropValue> {

@@ -168,6 +168,11 @@ impl World {
                     h.u8(17).f64(d.power).f64(d.brake).f64(d.top).f64(d.reverse).f64(d.steer).f64(d.grip).f64(d.drag);
                 }
             }
+            // City road prefab properties (ADR 0046), only where present.
+            #[cfg(feature = "city")]
+            if let Some(r) = e.road {
+                h.u8(18).u32(u32::from(r.speed));
+            }
             for (k, v) in &e.props {
                 h.str(k);
                 match v {

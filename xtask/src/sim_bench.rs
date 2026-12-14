@@ -437,6 +437,9 @@ pub fn run(args: &[String]) -> Result {
     if kinds.len() == 1 && kinds[0] == "traffic" {
         return run_traffic_bench();
     }
+    if kinds.len() == 1 && kinds[0] == "network" {
+        return run_network_bench();
+    }
     if kinds.is_empty() {
         kinds = KINDS.iter().map(|k| k.to_string()).collect();
     }
@@ -572,6 +575,169 @@ fn run_traffic_bench() -> Result {
         max_overlap,
         a.red_light_entries,
         hash::hex(w.state_hash())
+    );
+    Ok(())
+}
+
+/// Generate the city-builder study's road grid of `blocks x blocks` blocks
+/// (pitch 8 cells of 8 m, avenue every 4th line at 75 km/h, street at 50 km/h,
+/// ~1 in 12 street segments omitted for dead ends, Ts and bends; seed 7).
+fn city_road_grid(blocks: i32, seed: u64) -> (i32, Vec<u16>) {
+    const PITCH: i32 = 8;
+    let side = blocks * PITCH + 1;
+    let mut speeds = vec![0u16; (side * side) as usize];
+    for y in 0..side {
+        let y_ave = y % (PITCH * 4) == 0;
+        let y_road = y % PITCH == 0;
+        for x in 0..side {
+            let x_ave = x % (PITCH * 4) == 0;
+            let x_road = x % PITCH == 0;
+            if x_road || y_road {
+                speeds[(y * side + x) as usize] = if x_ave || y_ave { 75 } else { 50 };
+            }
+        }
+    }
+    let mut rng = Rng::new(seed);
+    for line in 0..=blocks {
+        for seg in 0..blocks {
+            for horizontal in [true, false] {
+                if line % 4 == 0 || rng.below(12) != 0 {
+                    continue;
+                }
+                for k in 1..PITCH {
+                    let along = seg * PITCH + k;
+                    let [x, y] = if horizontal { [along, line * PITCH] } else { [line * PITCH, along] };
+                    speeds[(y * side + x) as usize] = 0;
+                }
+            }
+        }
+    }
+    (side, speeds)
+}
+
+/// Measure E8.1 road graph derivation from cells on 1 km, 2 km, 4 km and 8 km
+/// city grids, plus `O(cars log lanes)` lane-key re-lookup and a full `World`
+/// edit + `sync_network` step on the 8 km map (ADR 0046).
+fn run_network_bench() -> Result {
+    use rwgpuengine_sim::{BuildScratch, LaneKey, RoadGraph};
+
+    println!("--- city road graph from cells benchmark (E8.1, ADR 0046) ---");
+    println!(
+        "{:<6} {:>7} {:>9} {:>8} {:>8} {:>8} {:>6} {:>10} {:>10} {:>11} {:>11}",
+        "map",
+        "side",
+        "road_cells",
+        "nodes",
+        "edges",
+        "lanes",
+        "comps",
+        "median ms",
+        "fastest ms",
+        "16k keys ms",
+        "100k keys ms"
+    );
+
+    let mut scratch = BuildScratch::default();
+    for (label, blocks) in [("1 km", 16), ("2 km", 32), ("4 km", 64), ("8 km", 128)] {
+        let (side, speeds) = city_road_grid(blocks, 7);
+        // Warm up once.
+        let graph = RoadGraph::from_grid_with_scratch(side, side, &speeds, 8.0, &mut scratch);
+        let mut times = Vec::with_capacity(15);
+        for _ in 0..15 {
+            let t0 = Instant::now();
+            let g = RoadGraph::from_grid_with_scratch(side, side, &speeds, 8.0, &mut scratch);
+            std::hint::black_box(&g);
+            times.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.sort_by(|a, b| a.total_cmp(b));
+        let med_ms = times[times.len() / 2];
+        let min_ms = times[0];
+
+        // Measure O(cars log lanes) lane-key re-lookup after a rebuild.
+        let lookup_ms = |n_cars: usize| -> f64 {
+            let mut rng = Rng::new(99);
+            let n_lanes = graph.lanes.len() as u32;
+            let keys: Vec<LaneKey> = (0..n_cars).map(|_| graph.lanes[rng.below(n_lanes) as usize].key).collect();
+            let mut runs = Vec::with_capacity(9);
+            for _ in 0..9 {
+                let t0 = Instant::now();
+                let mut found = 0usize;
+                for &k in &keys {
+                    if graph.lane_by_key(k).is_some() {
+                        found += 1;
+                    }
+                }
+                std::hint::black_box(found);
+                assert_eq!(found, n_cars);
+                runs.push(t0.elapsed().as_secs_f64() * 1000.0);
+            }
+            runs.sort_by(|a, b| a.total_cmp(b));
+            runs[runs.len() / 2]
+        };
+        let keys_16k = lookup_ms(16_384);
+        let keys_100k = lookup_ms(100_000);
+        println!(
+            "{label:<6} {:>7} {:>9} {:>8} {:>8} {:>8} {:>6} {:>10.3} {:>10.3} {:>11.3} {:>11.3}",
+            format!("{side}x{side}"),
+            graph.road_cells,
+            graph.nodes.len(),
+            graph.edges.len(),
+            graph.lanes.len(),
+            graph.component_count,
+            med_ms,
+            min_ms,
+            keys_16k,
+            keys_100k
+        );
+    }
+
+    // Also measure a real World with 8 km road entities (~233,634 entities) rebuilding on a 1-cell edit.
+    let (side, speeds) = city_road_grid(128, 7);
+    let mut scene = load(
+        format!(
+            "[scene]\ncell = 8.0\n\n[ground]\nsize = [{side}, {side}]\n\n\
+             [[entity]]\nprefab = \"street\"\npos = [0, 0]\n\n\
+             [[entity]]\nprefab = \"avenue\"\npos = [0, 0]\n"
+        ),
+        &[
+            ("street", "tile = { color = \"#555\" }\nroad = { speed = 50 }\n"),
+            ("avenue", "tile = { color = \"#333\" }\nroad = { speed = 75 }\n"),
+        ],
+    )?;
+    let street_def = scene.entities[0].clone();
+    let avenue_def = scene.entities[1].clone();
+    scene.entities.clear();
+    for y in 0..side {
+        for x in 0..side {
+            let s = speeds[(y * side + x) as usize];
+            if s != 0 {
+                let tpl = if s == 75 { &avenue_def } else { &street_def };
+                scene.entities.push(at(tpl, x as usize, y as usize));
+            }
+        }
+    }
+    let mut world = World::new(&scene, 7);
+    let input = InputFrame::default();
+    let edit_id = (world.entities.len() / 2) as u32;
+    let mut edit_times = Vec::with_capacity(9);
+    for _ in 0..9 {
+        if let Some(mut e) = world.get_mut(edit_id) {
+            e.enabled = !e.enabled;
+        }
+        let t0 = Instant::now();
+        world.tick(&input, &mut NoSystems);
+        edit_times.push(t0.elapsed().as_secs_f64() * 1000.0);
+    }
+    edit_times.sort_by(|a, b| a.total_cmp(b));
+    println!(
+        "8 km World edit + tick ({} road entities): median={:.3} ms  fastest={:.3} ms  nodes={} edges={} lanes={} comps={}",
+        world.entities.len(),
+        edit_times[edit_times.len() / 2],
+        edit_times[0],
+        world.network().nodes.len(),
+        world.network().edges.len(),
+        world.network().lanes.len(),
+        world.network().component_count,
     );
     Ok(())
 }

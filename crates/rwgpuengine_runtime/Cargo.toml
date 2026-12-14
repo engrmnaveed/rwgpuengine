@@ -21,6 +21,8 @@ look = ["rwgpuengine_render/look"]
 physics = ["rwgpuengine_sim/physics"]
 # A district from text that streams (ADR 0039), the open world's too.
 district = ["rwgpuengine_data/district", "rwgpuengine_sim/district", "rwgpuengine_render/district"]
+# City road graph derived from road prefabs (ADR 0046).
+city = ["rwgpuengine_data/city", "rwgpuengine_sim/city"]
 
 [lints]
 workspace = true

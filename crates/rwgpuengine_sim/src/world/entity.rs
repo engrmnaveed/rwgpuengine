@@ -125,6 +125,9 @@ pub struct Entity {
     /// The physics moves it (a free thing with `body`, ADR 0038). Boxed: most
     /// entities have none, and each carries one pointer for it, not a body.
     pub body: Option<Box<Body>>,
+    /// City road properties from its prefab (ADR 0046).
+    #[cfg(feature = "city")]
+    pub road: Option<rwgpuengine_data::RoadPrefabDef>,
 }
 
 impl Entity {
@@ -336,6 +339,8 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, ce
         shapes,
         free,
         body,
+        #[cfg(feature = "city")]
+        road: def.road,
     }
 }
 

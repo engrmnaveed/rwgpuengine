@@ -348,6 +348,24 @@ A reusable entity template: `prefabs/<name>.toml`. Same keys as an entity, minus
 | `body` | table: body | — | Moved by the physics on the ground plane (ADR 0038): a velocity, collisions with solid things on cells, with the ground's edge and with other bodies. Only with `at`. |
 | `drive` | table: drive | — | Drives like a car: game code gives a throttle and a steering (`Step::drive`), and this says how it answers. Only with `body`. |
 | `place` | table: place \| [{ place }, ...] | — | Where a `spawn` may place a copy, besides inside the ground on free cells: `place = { on = ["river"], touching = ["road", "bridge"] }`. A list of such tables is several rules, and every one must hold. |
+| `road` | table: prefab.road | — | Marks this prefab as a road cell for the city road graph (ADR 0046): `road = { speed = 50 }` (km/h). Enabled copies' covered cells derive crossings, edges and directed lanes automatically after each step. |
+
+### `place`
+
+A rule on where a `spawn` may place a copy of the prefab, checked on its footprint as turned. A copy is refused with reason `terrain` when a cell is not of a terrain it may stand on, and `touching` when nothing beside it is what a `touching` list names, after the cells are checked.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `on` | ["...", ...] | — | Terrains it may stand on, by name: every covered cell must be one. Without `on`: every terrain with `build = true`. A listed terrain may have `build = false` (a bridge on the river). |
+| `touching` | ["...", ...] | — | Prefabs or terrains, by name, one of which must be beside it: a cell next to its footprint (up, down, left or right) that holds an enabled copy of a listed prefab or is of a listed terrain. |
+
+### `prefab road`
+
+Marks a prefab as a road cell for the city road graph (ADR 0046): every enabled copy's covered cells become road cells with this speed limit in km/h. Only on a thing on cells (not with `at` or `screen_pos`).
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `speed` | integer 5–200 | `50` | Speed limit in km/h (5 to 200; default 50 for a street, e.g. 75 for an avenue). Adjacent straight runs split into separate edges where speed changes. |
 
 
 ## Components

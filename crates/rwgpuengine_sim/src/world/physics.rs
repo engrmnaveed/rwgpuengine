@@ -699,6 +699,8 @@ impl World {
             shapes: Some(shape_idx),
             free: Some(free),
             body: Some(Box::new(body)),
+            #[cfg(feature = "city")]
+            road: None,
         };
         self.entities.0.push(entity);
         self.names.insert(name.to_string(), new_id);

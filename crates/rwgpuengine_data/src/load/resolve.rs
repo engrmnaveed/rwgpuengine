@@ -389,7 +389,15 @@ fn entities<'p>(
         let at = |step| At::Entity(item, step);
         let (merged, inherited) = match t.str("prefab") {
             Some(name) if loader.prefab_exists(name) => match loader.prefab_at(name, out, at(EntityStep::Prefab)) {
-                Some(p) => (p.table.merged_with(t), (p.shapes.clone(), p.place.clone())),
+                Some(p) => (
+                    p.table.merged_with(t),
+                    (
+                        p.shapes.clone(),
+                        p.place.clone(),
+                        #[cfg(feature = "city")]
+                        p.road,
+                    ),
+                ),
                 None => continue, // prefab file has errors, already reported
             },
             Some(name) => {
@@ -403,10 +411,21 @@ fn entities<'p>(
                 );
                 continue;
             }
-            None => (Table::default().merged_with(t), (None, None)),
+            None => (
+                Table::default().merged_with(t),
+                (
+                    None,
+                    None,
+                    #[cfg(feature = "city")]
+                    None,
+                ),
+            ),
         };
         // Its own shape list, or the one every copy of its prefab shares; a
         // copy takes the palette it names, or the next in turn.
+        #[cfg(feature = "city")]
+        let (inherited, place, road) = inherited;
+        #[cfg(not(feature = "city"))]
         let (inherited, place) = inherited;
         let lists = match t.get("shape") {
             Some(_) => crate::shapes::decode(t, src, &mut |d| out.at(at(EntityStep::Rules)).push(d)),
@@ -452,12 +471,28 @@ fn entities<'p>(
                 let span = cells_node.as_array().and_then(|a| a.get(i)).map_or(cells_node.span, |n| n.span);
                 let origin = Origin { span, line: src.locate(span.start).0, ..origin.clone() };
                 let (shapes, place) = (next_paint(), place.clone());
-                entities.push(defs::decode_entity(&merged, [c[0] as f32, c[1] as f32, z], origin, shapes, place));
+                entities.push(defs::decode_entity(
+                    &merged,
+                    [c[0] as f32, c[1] as f32, z],
+                    origin,
+                    shapes,
+                    place,
+                    #[cfg(feature = "city")]
+                    road,
+                ));
             }
             tables.push(EntityTable { item, node, table: t, checked });
         } else {
             let pos = Fields::new(t, &schema::ENTITY).opt_pos("pos").unwrap_or([0.0, 0.0, 0.0]);
-            let def = defs::decode_entity(&merged, pos, origin, next_paint(), place);
+            let def = defs::decode_entity(
+                &merged,
+                pos,
+                origin,
+                next_paint(),
+                place,
+                #[cfg(feature = "city")]
+                road,
+            );
             if let Some(name) = &def.name {
                 if let Some(&first_line) = names.get(name) {
                     out.at(at(EntityStep::Name)).push(

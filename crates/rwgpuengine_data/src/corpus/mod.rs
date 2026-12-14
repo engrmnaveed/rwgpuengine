@@ -46,6 +46,8 @@ use crate::tests as t;
 
 mod base;
 mod bodies;
+#[cfg(feature = "city")]
+mod city;
 mod district;
 mod expect;
 mod files;
@@ -63,6 +65,8 @@ mod traffic;
 
 use base::*;
 use bodies::*;
+#[cfg(feature = "city")]
+use city::*;
 use district::*;
 use expect::*;
 use files::*;
@@ -255,6 +259,8 @@ pub(crate) fn cases() -> Vec<Case> {
     v.extend(traffic_cases());
     v.extend(sound_cases());
     v.extend(expect_cases());
+    #[cfg(feature = "city")]
+    v.extend(city_cases());
     v.push(case("everything", everything()));
     v.extend(test_inputs());
     v.extend(generated());

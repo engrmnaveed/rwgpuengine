@@ -623,6 +623,13 @@ impl Session {
         if !district.is_null() {
             out.set("district", district);
         }
+        #[cfg(feature = "city")]
+        {
+            let network = dump::network_json(&self.world);
+            if !network.is_null() {
+                out.set("network", network);
+            }
+        }
         if let Some(q) = &opts.place {
             out.set("place", self.place_json(q, &seen, &frame));
         }

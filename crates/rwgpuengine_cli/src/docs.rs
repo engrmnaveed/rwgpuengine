@@ -101,7 +101,7 @@ pub fn formats_body(h: &str) -> String {
         "Prefabs: `prefabs/<name>.toml`",
         "`prefab = \"wall\"` starts an entity from prefabs/wall.toml; keys on the entity override the prefab's, and \
          component tables merge key by key (`block = { color = \"#f00\" }` keeps the prefab's height).",
-        &[&schema::PREFAB_FILE],
+        &[&schema::PREFAB_FILE, &schema::PLACE, &schema::PREFAB_ROAD],
     );
     section(
         &mut out,

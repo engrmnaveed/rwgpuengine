@@ -36,6 +36,8 @@ mod hashing;
 mod index;
 mod movement;
 mod near;
+#[cfg(feature = "city")]
+pub mod network;
 mod payment;
 #[cfg(feature = "physics")]
 mod physics;
@@ -243,6 +245,15 @@ pub struct World {
     routes: Routes,
     /// The road network's distance fields (derived; not hashed).
     roads: roads::RoadNet,
+    /// City road graph derived from enabled `road` prefabs (ADR 0046; derived, not hashed).
+    #[cfg(feature = "city")]
+    network: network::RoadGraph,
+    /// `index.city_road_changes()` at the time `network` was last built.
+    #[cfg(feature = "city")]
+    network_at: u64,
+    /// Reusable scratch buffers for rebuilding `network`.
+    #[cfg(feature = "city")]
+    network_scratch: network::BuildScratch,
     /// Game code runs in this scene ([`World::set_code_runs`]): messages say
     /// that a signal no `[[connect]]` hears may be the code's.
     code_runs: bool,
@@ -354,6 +365,12 @@ impl World {
             limits_hit: Vec::new(),
             max_entities: limits::ENTITIES.get(),
             roads: roads::RoadNet::default(),
+            #[cfg(feature = "city")]
+            network: network::RoadGraph::empty(scene.cell),
+            #[cfg(feature = "city")]
+            network_at: 0,
+            #[cfg(feature = "city")]
+            network_scratch: network::BuildScratch::default(),
             code_runs: false,
             check: false,
             drivers: Vec::new(),
@@ -381,6 +398,10 @@ impl World {
             if let Some(t) = world.entities.0[id as usize].trigger.as_mut() {
                 t.occupants = occ;
             }
+        }
+        #[cfg(feature = "city")]
+        if !world.index.city_roads().is_empty() {
+            world.sync_network();
         }
         world
     }
@@ -650,8 +671,48 @@ impl World {
     /// answers the same before and after.
     pub fn rebuild_index(&mut self) {
         let changes = self.index.road_changes();
+        #[cfg(feature = "city")]
+        let city_changes = self.index.city_road_changes();
         self.index = Index::build(&self.entities, self.bounds, self.cell);
         self.keep_roads(changes);
+        #[cfg(feature = "city")]
+        self.index.continue_city_road_changes(city_changes);
+    }
+
+    /// The derived city road graph (ADR 0046). Rebuilt automatically after any
+    /// step in which a `road` entity changed.
+    #[cfg(feature = "city")]
+    pub fn network(&self) -> &network::RoadGraph {
+        &self.network
+    }
+
+    /// Rebuild the city road graph if any `road` entity changed since it was
+    /// last built. Returns `true` when a rebuild ran.
+    ///
+    /// Called automatically at the end of [`World::tick`]. In debug and
+    /// checking builds, compares the rebuilt graph against a fresh scan of
+    /// every entity.
+    #[cfg(feature = "city")]
+    pub fn sync_network(&mut self) -> bool {
+        let changes = self.index.city_road_changes();
+        if self.network_at == changes {
+            return false;
+        }
+        self.network.rebuild_from_index(&self.index, self.bounds, self.cell, &mut self.network_scratch);
+        self.network_at = changes;
+        #[cfg(any(test, debug_assertions))]
+        if self.checking() || cfg!(debug_assertions) {
+            let mut fresh = network::RoadGraph::empty(self.cell);
+            let mut scratch = network::BuildScratch::default();
+            let all_ids: Vec<EntityId> = (0..self.entities.len() as EntityId).collect();
+            fresh.rebuild_from_entities(&self.entities, &all_ids, self.bounds, self.cell, &mut scratch);
+            fresh.version = self.network.version;
+            assert_eq!(
+                self.network, fresh,
+                "city road graph after rebuild disagrees with a fresh scan of all entities"
+            );
+        }
+        true
     }
 
     /// How large the index is.
@@ -750,6 +811,8 @@ impl World {
         self.run_triggers();
         self.dispatch_signals();
         systems.run(Phase::AfterSignals, self, input);
+        #[cfg(feature = "city")]
+        self.sync_network();
         self.events.close_step();
         #[cfg(debug_assertions)]
         if let Err(why) = self.verify_index() {

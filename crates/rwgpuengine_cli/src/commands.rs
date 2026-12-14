@@ -631,8 +631,8 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
         session.world.seed,
         session.hash_hex()
     ));
-    // `--place` or `--district` alone answers one question: leave the entity table out.
-    let table = !((p.has("--place") || p.has("--district"))
+    // `--place`, `--district` or `--network` alone answers one question: leave the entity table out.
+    let table = !((p.has("--place") || p.has("--district") || p.has("--network"))
         && p.value("--entity").is_none()
         && p.value("--component").is_none());
     for e in data.get("entities").and_then(Json::as_array).unwrap_or(&[]).iter().filter(|_| table) {
@@ -742,6 +742,14 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
     } else if p.has("--district") {
         o.line("district: none (this scene has no [district])");
     }
+    if let Some(net) = data.get("network") {
+        let full = p.has("--network");
+        if full || table {
+            format_network(&mut o, net, full);
+        }
+    } else if p.has("--network") {
+        o.line("network: none (no enabled road prefabs in this scene)");
+    }
     if let Some(sounds_obj) = data.get("sounds") {
         let items = sounds_obj.get("sounds").and_then(Json::as_array).unwrap_or(&[]);
         let music = sounds_obj.get("music").and_then(Json::as_str);
@@ -768,6 +776,89 @@ pub fn inspect(p: &Parsed, games: &GameFactory) -> Outcome {
     }
     o.data = data;
     o.settle()
+}
+
+/// Format a city road-network JSON payload for human-readable `rwgpu inspect` output.
+#[cold]
+#[inline(never)]
+fn format_network(o: &mut Outcome, net: &Json, full: bool) {
+    let pair_i = |v: Option<&Json>| -> [i64; 2] {
+        let a = v.and_then(Json::as_array);
+        [
+            a.and_then(|x| x.first()).and_then(Json::as_i64).unwrap_or(0),
+            a.and_then(|x| x.get(1)).and_then(Json::as_i64).unwrap_or(0),
+        ]
+    };
+    let cells = net.get("road_cells").and_then(Json::as_i64).unwrap_or(0);
+    let cell_m = net.get("cell_m").and_then(Json::as_f64).unwrap_or(1.0);
+    let node_count = net.get("node_count").and_then(Json::as_i64).unwrap_or(0);
+    let signals = net.get("signal_count").and_then(Json::as_i64).unwrap_or(0);
+    let edge_count = net.get("edge_count").and_then(Json::as_i64).unwrap_or(0);
+    let lane_count = net.get("lane_count").and_then(Json::as_i64).unwrap_or(0);
+    let comp_count = net.get("component_count").and_then(Json::as_i64).unwrap_or(0);
+    o.line(format!(
+        "network: {cells} road cells ({cell_m:.1} m/cell), {node_count} nodes ({signals} lights), {edge_count} edges, \
+         {lane_count} lanes, {comp_count} component(s)"
+    ));
+    if !full {
+        return;
+    }
+    let comps = net.get("components").and_then(Json::as_array).unwrap_or(&[]);
+    if !comps.is_empty() {
+        o.line(format!("  components ({}):", comps.len()));
+        for c in comps {
+            let id = c.get("id").and_then(Json::as_i64).unwrap_or(0);
+            let n = c.get("nodes").and_then(Json::as_i64).unwrap_or(0);
+            let e = c.get("edges").and_then(Json::as_i64).unwrap_or(0);
+            o.line(format!("    component #{id}: {n} node(s), {e} edge(s)"));
+        }
+    }
+    let nodes = net.get("nodes").and_then(Json::as_array).unwrap_or(&[]);
+    if !nodes.is_empty() {
+        o.line(format!("  nodes ({}):", nodes.len()));
+        for n in nodes {
+            let id = n.get("id").and_then(Json::as_i64).unwrap_or(0);
+            let cell = pair_i(n.get("cell"));
+            let edges = n.get("edges").map(Json::to_compact).unwrap_or_default();
+            let comp = n.get("component").and_then(Json::as_i64).unwrap_or(0);
+            let sig = if n.get("signal").and_then(Json::as_bool) == Some(true) { " signal" } else { "" };
+            o.line(format!("    n{id:<4} cell [{}, {}]  edges={edges}  comp=#{comp}{sig}", cell[0], cell[1]));
+        }
+    }
+    let edges = net.get("edges").and_then(Json::as_array).unwrap_or(&[]);
+    if !edges.is_empty() {
+        o.line(format!("  edges ({}):", edges.len()));
+        for e in edges {
+            let id = e.get("id").and_then(Json::as_i64).unwrap_or(0);
+            let a = e.get("a").and_then(Json::as_i64).unwrap_or(0);
+            let b = e.get("b").and_then(Json::as_i64).unwrap_or(0);
+            let cells = e.get("cells").and_then(Json::as_i64).unwrap_or(0);
+            let len = e.get("length_m").and_then(Json::as_f64).unwrap_or(0.0);
+            let spd = e.get("speed_kmh").and_then(Json::as_i64).unwrap_or(0);
+            let axis = if e.get("horizontal").and_then(Json::as_bool) == Some(true) { "ew" } else { "ns" };
+            let lanes = e.get("lanes").map(Json::to_compact).unwrap_or_default();
+            o.line(format!(
+                "    e{id:<4} n{a} <-> n{b}  {cells} cells ({len:.1} m)  {spd} km/h  {axis}  lanes={lanes}"
+            ));
+        }
+    }
+    let lanes = net.get("lanes").and_then(Json::as_array).unwrap_or(&[]);
+    if !lanes.is_empty() {
+        o.line(format!("  lanes ({}):", lanes.len()));
+        for l in lanes {
+            let id = l.get("id").and_then(Json::as_i64).unwrap_or(0);
+            let start = pair_i(l.get("start"));
+            let dir = l.get("dir").and_then(Json::as_str).unwrap_or("?");
+            let from = l.get("from").and_then(Json::as_i64).unwrap_or(0);
+            let to = l.get("to").and_then(Json::as_i64).unwrap_or(0);
+            let len = l.get("length_m").and_then(Json::as_f64).unwrap_or(0.0);
+            let spd = l.get("speed_kmh").and_then(Json::as_i64).unwrap_or(0);
+            o.line(format!(
+                "    l{id:<4} key=({}, {}, {dir})  n{from} -> n{to}  {len:.1} m  {spd} km/h",
+                start[0], start[1]
+            ));
+        }
+    }
 }
 
 /// Format a `[district]` JSON payload for human-readable `rwgpu inspect` output.
@@ -1646,5 +1737,78 @@ to = [1, 0]
         assert!(out.data.pointer("players/webgpu").and_then(Json::as_bool).is_some());
         assert!(out.data.pointer("players/cpu_web").and_then(Json::as_bool).is_some());
         assert!(out.data.pointer("players/cpu_web_open_world").and_then(Json::as_bool).is_some());
+    }
+
+    #[test]
+    fn inspect_network_prints_nodes_edges_lanes_and_components_in_text_and_json() {
+        let base = std::env::temp_dir().join(format!("rwgpu-inspect-network-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("scenes")).unwrap();
+        std::fs::create_dir_all(base.join("prefabs")).unwrap();
+        std::fs::write(base.join("rwgpu.toml"), "[project]\nname = \"moor\"\n").unwrap();
+        std::fs::write(base.join("prefabs/street.toml"), "tile = { color = \"#555\" }\nroad = { speed = 50 }\n")
+            .unwrap();
+        std::fs::write(base.join("prefabs/avenue.toml"), "tile = { color = \"#333\" }\nroad = { speed = 75 }\n")
+            .unwrap();
+        std::fs::write(
+            base.join("scenes/main.toml"),
+            r#"
+[scene]
+name = "moor"
+cell = 8.0
+
+[ground]
+size = [12, 12]
+
+[[entity]]
+prefab = "avenue"
+cells = [[1, 3], [2, 3], [3, 3], [4, 3], [5, 3]]
+
+[[entity]]
+prefab = "street"
+cells = [[3, 1], [3, 2], [3, 4], [3, 5]]
+
+[[entity]]
+prefab = "street"
+cells = [[9, 1], [9, 2], [9, 3]]
+"#,
+        )
+        .unwrap();
+        let path_s = base.to_string_lossy().into_owned();
+        let parsed = args::parse(&["inspect".into(), path_s.clone(), "--network".into()]).unwrap();
+        let out = inspect(&parsed, &rwgpuengine_runtime::Game::data_only);
+        assert!(out.ok, "inspect --network failed: {:?}", out.diagnostics);
+        for needle in [
+            "network: 12 road cells (8.0 m/cell), 7 nodes (1 lights), 5 edges, 10 lanes, 2 component(s)",
+            "components (2):",
+            "nodes (7):",
+            "cell [3, 3]",
+            "signal",
+            "edges (5):",
+            "75 km/h",
+            "50 km/h",
+            "lanes (10):",
+            "key=(3, 3, +x)",
+        ] {
+            assert!(out.text.contains(needle), "missing `{needle}` in:\n{}", out.text);
+        }
+        let net = out.data.get("network").expect("network JSON present");
+        assert_eq!(net.get("road_cells").and_then(Json::as_i64), Some(12));
+        assert_eq!(net.get("node_count").and_then(Json::as_i64), Some(7));
+        assert_eq!(net.get("signal_count").and_then(Json::as_i64), Some(1));
+        assert_eq!(net.get("edge_count").and_then(Json::as_i64), Some(5));
+        assert_eq!(net.get("lane_count").and_then(Json::as_i64), Some(10));
+        assert_eq!(net.get("component_count").and_then(Json::as_i64), Some(2));
+        assert_eq!(net.get("components").and_then(Json::as_array).map(|a| a.len()), Some(2));
+
+        // `explain prefab.road` resolves to PREFAB_ROAD while `explain road` stays `[[road]]`.
+        let ex_pr = explain(&args::parse(&["explain".into(), "prefab.road".into()]).unwrap());
+        assert!(ex_pr.ok, "explain prefab.road failed: {:?}", ex_pr.diagnostics);
+        assert!(ex_pr.text.contains("speed"));
+        let ex_r = explain(&args::parse(&["explain".into(), "road".into()]).unwrap());
+        assert!(ex_r.ok);
+        assert!(ex_r.text.contains("[[road]]"));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

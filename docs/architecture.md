@@ -213,6 +213,7 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `taps.rs`, `movement.rs`, `triggers.rs`, `signals.rs`, `actions.rs` | the parts of a step |
 | `placement.rs`, `payment.rs`, `counting.rs` | `spawn` and `can_place` (the cells, then a prefab's `place` rules), a spawn's cost, `counts` props |
 | `roads.rs` | the road network: the way along roads toward a goal, from distance fields kept until a road changes |
+| `network.rs` | city road graph derived from `road` prefabs (`city` feature): crossings, edges, directed lanes with stable `LaneKey`, connected components, rebuilt once per step from index facts (ADR 0046) |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
 | `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` events and per-step `Hit` list (`Step::hits`, ADR 0038, ADR 0040, ADR 0044) |
