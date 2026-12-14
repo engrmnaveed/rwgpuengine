@@ -62,6 +62,41 @@ impl World {
                 h.u8(0xA8).bool(t.return_in_people).u64(t.return_cursor as u64);
             }
         }
+        // City route queue state (only when active/non-default; ADR 0047).
+        #[cfg(feature = "city")]
+        if !self.route_queue.is_pristine() {
+            let rq = &self.route_queue;
+            h.u8(0xA9)
+                .u64(rq.budget_per_step as u64)
+                .u64(rq.next_ticket)
+                .u64(rq.solved_total)
+                .u64(rq.pending.len() as u64);
+            for req in &rq.pending {
+                h.u64(req.ticket.0)
+                    .i64(i64::from(req.from[0]))
+                    .i64(i64::from(req.from[1]))
+                    .i64(i64::from(req.to[0]))
+                    .i64(i64::from(req.to[1]));
+            }
+            h.u64(rq.ready.len() as u64);
+            for (ticket, outcome) in &rq.ready {
+                h.u64(ticket.0);
+                match outcome {
+                    super::routes::RouteOutcome::Found(r) => {
+                        h.u8(1).i64(r.cost).u32(r.cells).u64(r.keys.len() as u64);
+                        for k in &r.keys {
+                            h.i64(i64::from(k.start[0])).i64(i64::from(k.start[1])).u8(k.dir);
+                        }
+                    }
+                    super::routes::RouteOutcome::NoRoute => {
+                        h.u8(2);
+                    }
+                    super::routes::RouteOutcome::Cut => {
+                        h.u8(3);
+                    }
+                }
+            }
+        }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.
         if !self.shapes.is_empty() {

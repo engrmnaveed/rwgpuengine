@@ -629,6 +629,9 @@ impl Session {
             if !network.is_null() {
                 out.set("network", network);
             }
+            if let Some((from, to)) = opts.route {
+                out.set("route", dump::route_json(&self.world, from, to));
+            }
         }
         if let Some(q) = &opts.place {
             out.set("place", self.place_json(q, &seen, &frame));
@@ -877,6 +880,9 @@ pub struct InspectOptions {
     pub place: Option<PlaceQuery>,
     /// Include the current step's sound list (ADR 0043).
     pub sounds: bool,
+    /// Solve a single city route from cell `from` to cell `to` (ADR 0047).
+    #[cfg(feature = "city")]
+    pub route: Option<([i32; 2], [i32; 2])>,
 }
 
 fn screen_json(list: &Projected, id: u32) -> Json {

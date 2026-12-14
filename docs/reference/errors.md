@@ -54,6 +54,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0307](#e0307) | `near-limit` | The questions about what is near looked at too many cells |
 | [E0308](#e0308) | `contact-limit` | The bodies tested too many contacts in one frame |
 | [E0309](#e0309) | `traffic-limit` | Traffic exceeded the per-step update limit |
+| [E0310](#e0310) | `route-limit` | City route searches exceeded the per-step node limit |
 | [W0301](#w0301) | `offscreen` | Entity is drawn entirely off-screen |
 | [W0302](#w0302) | `occluded` | Sprite is mostly hidden |
 | [W0303](#w0303) | `clipped` | Entity is partly off-screen |
@@ -700,6 +701,19 @@ an `error` event says where it stopped.
 
 Fix: use fewer cars and people in `[traffic]`, or leave clear lanes so
 handed-over traffic can return. `rwgpu explain limits` lists every limit.
+
+## E0310
+
+**City route searches exceeded the per-step node limit** (`route-limit`, error)
+
+City A* route searches (ADR 0047) expanded more than 250000 road-graph nodes
+in one step. Remaining searches in this step returned `Cut` (queued route
+requests keep their place for the next step), and an `error` event says where
+it stopped.
+
+Fix: use the route queue (`request_route`, default 16 routes a step) instead of
+calling `Step::route` in a tight loop, or lower the per-step route budget.
+`rwgpu explain limits` lists every limit.
 
 ## W0301
 

@@ -53,7 +53,10 @@ pub use rwgpuengine_sim::{
     ActionSet, Entity, EntityId, EventKind, Hit, InputFrame, Refusal, SoundItem, SoundList, Tap, Way, World,
 };
 #[cfg(feature = "city")]
-pub use rwgpuengine_sim::{ComponentInfo, LaneKey, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode};
+pub use rwgpuengine_sim::{
+    CityRoute, ComponentInfo, DEFAULT_ROUTES_PER_STEP, LaneKey, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode,
+    RouteOutcome, RouteTicket, edge_cost,
+};
 #[cfg(feature = "open-world")]
 pub use rwgpuengine_sim::{
     Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider, TrafficAudit, TrafficCar, TrafficPerson,

@@ -30,6 +30,18 @@ pub const ROAD_DIRS: [[i32; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 /// Sentinel for "no node / no lane / unvisited".
 pub const NONE_NODE: u32 = u32::MAX;
 
+/// Numerator for whole-number travel cost per cell: `3,600,000 / speed_kmh`
+/// gives microseconds per metre of travel (exact for 5, 10, 20, 30, 40, 50,
+/// 60, 75, 80, 90, 100, 120, 150, 200 km/h), so `cost * cell_m * 1e-6` is the
+/// exact free-flow travel time in seconds (ADR 0047).
+pub const CELL_COST_NUM: i64 = 3_600_000;
+
+/// Exact whole-number travel cost for `cells` road cells at `speed_kmh`.
+#[inline]
+pub fn edge_cost(cells: u32, speed_kmh: u16) -> i64 {
+    i64::from(cells) * (CELL_COST_NUM / i64::from(speed_kmh.max(1)))
+}
+
 /// Maximum cell count of a ground for the dense grid fast path (`2048 x 2048`,
 /// 8 MB for `u16` speeds). Larger or unbounded worlds fall back to a sorted
 /// sparse map producing the exact same graph.
@@ -134,6 +146,8 @@ pub struct RoadEdge {
     pub cells: u32,
     /// Speed limit in km/h (`5..=200`).
     pub speed_kmh: u16,
+    /// Whole-number travel cost (`edge_cost(cells, speed_kmh)`), precomputed for A* (ADR 0047).
+    pub travel_cost: i64,
     /// True along `+x`/`-x`, false along `+y`/`-y`.
     pub horizontal: bool,
     /// Directed lane id from `a` to `b` (`edge_id * 2`).
@@ -161,6 +175,8 @@ pub struct RoadLane {
     pub speed_kmh: u16,
     /// Speed limit in metres per second (`speed_kmh as f64 / 3.6`, exact `f64`).
     pub speed_mps: f64,
+    /// Whole-number travel cost (`edge_cost(cells, speed_kmh)`), precomputed for A* (ADR 0047).
+    pub travel_cost: i64,
     /// True along `+x`/`-x`, false along `+y`/`-y`.
     pub horizontal: bool,
 }
@@ -240,6 +256,68 @@ impl RoadGraph {
     /// Look up a node by grid cell in `O(log nodes)`.
     pub fn node_at(&self, cell: [i32; 2]) -> Option<u32> {
         self.nodes.binary_search_by_key(&(cell[1], cell[0]), |n| (n.cell[1], n.cell[0])).ok().map(|i| i as u32)
+    }
+
+    /// Resolve a road cell (either a node or an interior straight-run cell) to a
+    /// node id: returns the node itself if `cell` is a node, otherwise the
+    /// nearer endpoint of the edge covering `cell` (lower node id on tie).
+    pub fn road_node_for_cell(&self, cell: [i32; 2]) -> Option<u32> {
+        match self.nodes.binary_search_by_key(&(cell[1], cell[0]), |n| (n.cell[1], n.cell[0])) {
+            Ok(idx) => Some(idx as u32),
+            Err(pos) => {
+                // Horizontal edge covering `cell` must start at the immediately preceding node on row `cell[1]`.
+                if pos > 0 {
+                    let a = (pos - 1) as u32;
+                    let na = &self.nodes[a as usize];
+                    if na.cell[1] == cell[1] {
+                        for &lid in na.out_lanes() {
+                            let lane = &self.lanes[lid as usize];
+                            if lane.key.dir == 0 {
+                                let bx = self.nodes[lane.to as usize].cell[0];
+                                if cell[0] > na.cell[0] && cell[0] < bx {
+                                    let da = cell[0] - na.cell[0];
+                                    let db = bx - cell[0];
+                                    return Some(if da <= db { a } else { lane.to });
+                                }
+                            }
+                        }
+                    }
+                }
+                // Otherwise check vertical edges covering `cell`.
+                for e in &self.edges {
+                    if e.horizontal {
+                        continue;
+                    }
+                    let pa = self.nodes[e.a as usize].cell;
+                    if pa[0] != cell[0] {
+                        continue;
+                    }
+                    let pb = self.nodes[e.b as usize].cell;
+                    if cell[1] > pa[1] && cell[1] < pb[1] {
+                        let da = cell[1] - pa[1];
+                        let db = pb[1] - cell[1];
+                        return Some(if da <= db { e.a } else { e.b });
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    /// Resolve `cell` (on a road, or immediately beside a road in [`ROAD_DIRS`]
+    /// order) to a road-graph node id for routing.
+    pub fn resolve_cell(&self, cell: [i32; 2]) -> Option<u32> {
+        if let Some(n) = self.road_node_for_cell(cell) {
+            return Some(n);
+        }
+        for [dx, dy] in ROAD_DIRS {
+            if let (Some(nx), Some(ny)) = (cell[0].checked_add(dx), cell[1].checked_add(dy))
+                && let Some(n) = self.road_node_for_cell([nx, ny])
+            {
+                return Some(n);
+            }
+        }
+        None
     }
 
     /// Look up a directed lane by its stable [`LaneKey`] in `O(log lanes)`.
@@ -671,12 +749,13 @@ impl RoadGraph {
         let horizontal = dir == 0;
         let length_m = f64::from(cells) * cell_m;
         let speed_mps = f64::from(speed_kmh) / 3.6;
+        let travel_cost = edge_cost(cells, speed_kmh);
         if speed_kmh > self.max_speed_kmh {
             self.max_speed_kmh = speed_kmh;
         }
         let a_cell = self.nodes[a as usize].cell;
         let b_cell = self.nodes[b as usize].cell;
-        self.edges.push(RoadEdge { a, b, cells, speed_kmh, horizontal, lane_ab, lane_ba });
+        self.edges.push(RoadEdge { a, b, cells, speed_kmh, travel_cost, horizontal, lane_ab, lane_ba });
         self.lanes.push(RoadLane {
             key: LaneKey { start: a_cell, dir },
             edge: eid,
@@ -686,6 +765,7 @@ impl RoadGraph {
             length_m,
             speed_kmh,
             speed_mps,
+            travel_cost,
             horizontal,
         });
         self.lanes.push(RoadLane {
@@ -697,6 +777,7 @@ impl RoadGraph {
             length_m,
             speed_kmh,
             speed_mps,
+            travel_cost,
             horizontal,
         });
         self.nodes[a as usize].push_edge(eid);

@@ -177,6 +177,18 @@ pub const TRAFFIC_UPDATES_PER_STEP: Limit = Limit {
     ),
 };
 
+/// Road-graph nodes expanded by city A* route searches in one step (ADR 0047).
+pub const ROUTE_NODES_PER_STEP: Limit = Limit {
+    name: "route nodes searched per step",
+    value: 250_000,
+    applies: Applies::Step,
+    code: Some(&codes::ROUTE_LIMIT),
+    doc: crate::cli_text(
+        "Road-graph nodes expanded by city route searches in one step. Past it, remaining searches in this step \
+          return `Cut` with an `error` event (`E0310`); queued requests wait for the next step.",
+    ),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -527,6 +539,7 @@ pub const ALL: &[&Limit] = &[
     &NEAR_CELLS_PER_STEP,
     &CONTACT_TESTS_PER_STEP,
     &TRAFFIC_UPDATES_PER_STEP,
+    &ROUTE_NODES_PER_STEP,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

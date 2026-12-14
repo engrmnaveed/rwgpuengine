@@ -337,6 +337,52 @@ impl<'w> Step<'w> {
         self.world.network()
     }
 
+    /// Solve the fastest route from cell `from` to cell `to` on the city road
+    /// graph using A* (ADR 0047), bounded by `ROUTE_NODES_PER_STEP` (`E0310`).
+    #[cfg(feature = "city")]
+    pub fn route(&mut self, from: [i32; 2], to: [i32; 2]) -> crate::RouteOutcome {
+        self.world.route(from, to)
+    }
+
+    /// Whole-number travel cost of the fastest route from cell `from` to cell
+    /// `to` on the city road graph, or `None` if unreachable or cut (ADR 0047).
+    #[cfg(feature = "city")]
+    pub fn route_cost(&mut self, from: [i32; 2], to: [i32; 2]) -> Option<i64> {
+        self.world.route_cost(from, to)
+    }
+
+    /// Queue an asynchronous route request solved in FIFO order up to
+    /// [`Step::route_budget`] routes per step (ADR 0047).
+    #[cfg(feature = "city")]
+    pub fn request_route(&mut self, from: [i32; 2], to: [i32; 2]) -> crate::RouteTicket {
+        self.world.request_route(from, to)
+    }
+
+    /// Claim the solved outcome of a queued [`RouteTicket`](crate::RouteTicket),
+    /// or `None` if still waiting in the queue.
+    #[cfg(feature = "city")]
+    pub fn take_route(&mut self, ticket: crate::RouteTicket) -> Option<crate::RouteOutcome> {
+        self.world.take_route(ticket)
+    }
+
+    /// Number of route requests waiting in the FIFO queue.
+    #[cfg(feature = "city")]
+    pub fn route_queue_len(&self) -> usize {
+        self.world.route_queue_len()
+    }
+
+    /// Per-step route budget for the FIFO queue (default 16).
+    #[cfg(feature = "city")]
+    pub fn route_budget(&self) -> usize {
+        self.world.route_budget()
+    }
+
+    /// Configure the per-step route budget for the FIFO queue (at least 1).
+    #[cfg(feature = "city")]
+    pub fn set_route_budget(&mut self, budget: usize) {
+        self.world.set_route_budget(budget);
+    }
+
     // ---- props
 
     pub fn prop(&self, id: EntityId, name: &str) -> Option<&PropValue> {

@@ -527,6 +527,16 @@ an `error` event says where it stopped.
 Fix: use fewer cars and people in `[traffic]`, or leave clear lanes so
 handed-over traffic can return. `rwgpu explain limits` lists every limit.";
 
+    ROUTE_LIMIT = "E0310", "route-limit", Error, "City route searches exceeded the per-step node limit",
+"City A* route searches (ADR 0047) expanded more than 250000 road-graph nodes
+in one step. Remaining searches in this step returned `Cut` (queued route
+requests keep their place for the next step), and an `error` event says where
+it stopped.
+
+Fix: use the route queue (`request_route`, default 16 routes a step) instead of
+calling `Step::route` in a tight loop, or lower the per-step route budget.
+`rwgpu explain limits` lists every limit.";
+
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.
 

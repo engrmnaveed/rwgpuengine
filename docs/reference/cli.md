@@ -164,6 +164,7 @@ Flags:
   --sounds           Include the sound list at this frame: active loops, one-shots and music (ADR 0043).
   --district         List the `[district]` layout in full: street names (with axis and coordinate), lots (door, zone, facing), posts, lanes and crossings. Prints only the district (add --entity for the entity table).
   --network          Print the city road graph derived from `road` prefabs (ADR 0046): nodes (crossings, bends, dead ends, signals), edges (endpoints, cells, speed), directed lanes (stable cell+direction keys), and connected components. Prints only the network (add --entity for the entity table).
+  --route X1,Y1:X2,Y2 Find the fastest A* route between two grid cells on the city road graph (ADR 0047; also accepts `X1,Y1->X2,Y2`). Prints only the route: cost, distance, travel time, expanded nodes and each lane leg (add --entity for the entity table).
   --since N          With --events: only events from frame N on.
   --watch NAMES      Write every event of these, however many happen: entity names or #ID, event kinds (moved, blocked, trigger, hit), or `all`; comma-separated. Past 256 events of one of those kinds in a step, the others are counted, not written.
   --place PREFAB[@X,Y[,TURN]] Can I build here? With a cell: whether a `spawn` of PREFAB fits there at this frame, and why not. Without: every cell where it fits. TURN (0, 90, 180, 270; also `PREFAB@90`) asks about a copy turned that far. Prints only that answer (add --entity for the table).
@@ -175,6 +176,7 @@ Examples:
   rwgpu inspect --json
   rwgpu inspect --district
   rwgpu inspect --network
+  rwgpu inspect --route 1,3:5,3
   rwgpu inspect --input tests/walkthrough.toml --frame 60 --entity player --events
   rwgpu inspect --input tests/build.toml --frame 120 --place house@3,2
   rwgpu inspect --place workshop@3,2,90

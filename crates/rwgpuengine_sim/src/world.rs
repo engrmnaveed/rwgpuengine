@@ -43,6 +43,8 @@ mod payment;
 mod physics;
 mod placement;
 mod roads;
+#[cfg(feature = "city")]
+pub mod routes;
 mod scan;
 mod signals;
 mod taps;
@@ -144,6 +146,12 @@ struct Work {
     // Read by the physics only: a program without it (the grid builder's web module) keeps them empty.
     #[cfg_attr(not(feature = "physics"), allow(dead_code))]
     contacts_cut: bool,
+    /// Road-graph nodes expanded by city A* route searches in this step (`E0310`).
+    #[cfg(feature = "city")]
+    route_nodes: usize,
+    /// City route searches reached [`limits::ROUTE_NODES_PER_STEP`] (`E0310`).
+    #[cfg(feature = "city")]
+    routes_cut: bool,
 }
 
 /// Game code: what the world calls at each [`Phase`] of a step
@@ -254,6 +262,12 @@ pub struct World {
     /// Reusable scratch buffers for rebuilding `network`.
     #[cfg(feature = "city")]
     network_scratch: network::BuildScratch,
+    /// Reusable A* scratch buffers (derived, not hashed; ADR 0047).
+    #[cfg(feature = "city")]
+    router: routes::Router,
+    /// Per-step route budget and deterministic FIFO queue (hashed when active; ADR 0047).
+    #[cfg(feature = "city")]
+    route_queue: routes::RouteQueue,
     /// Game code runs in this scene ([`World::set_code_runs`]): messages say
     /// that a signal no `[[connect]]` hears may be the code's.
     code_runs: bool,
@@ -371,6 +385,10 @@ impl World {
             network_at: 0,
             #[cfg(feature = "city")]
             network_scratch: network::BuildScratch::default(),
+            #[cfg(feature = "city")]
+            router: routes::Router::new(),
+            #[cfg(feature = "city")]
+            route_queue: routes::RouteQueue::default(),
             code_runs: false,
             check: false,
             drivers: Vec::new(),
@@ -796,6 +814,8 @@ impl World {
         self.camera_follow = None;
         self.apply_input(input);
         systems.run(Phase::AfterInput, self, input);
+        #[cfg(feature = "city")]
+        self.process_route_queue();
         self.run_movers(input);
         self.run_patrols();
         self.run_wanders();

@@ -24,8 +24,11 @@ pub use sound::{SoundItem, SoundList};
 pub use world::district::{Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider};
 #[cfg(feature = "city")]
 pub use world::network::{
-    BuildScratch, ComponentInfo, LaneKey, NONE_NODE, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode,
+    BuildScratch, CELL_COST_NUM, ComponentInfo, LaneKey, NONE_NODE, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode,
+    edge_cost,
 };
+#[cfg(feature = "city")]
+pub use world::routes::{CityRoute, DEFAULT_ROUTES_PER_STEP, PathResult, RouteOutcome, RouteTicket, Router};
 #[cfg(feature = "district")]
 pub use world::traffic::{TrafficAudit, TrafficCar, TrafficPerson, TrafficStats, TrafficWorld};
 pub use world::{
@@ -52,6 +55,8 @@ mod oracle;
 mod physics_tests;
 #[cfg(test)]
 mod place_tests;
+#[cfg(all(test, feature = "city"))]
+mod route_tests;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
