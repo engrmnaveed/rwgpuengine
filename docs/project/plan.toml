@@ -192,10 +192,10 @@ links = ["decisions/0033-templates-and-their-budgets.md"]
 id = "E3"
 track = "E"
 title = "Versions and releases"
-what = "What a version number promises to a project. `rwgpu version --json` says what an app needs to know. `cargo xtask dist` output for three systems as a GitHub release. Release notes a program can read: issues fixed, limits lifted, migrations. The `engine` key of `rwgpu.toml` down to the patch number. The owner said yes to a first release, `0.2.0`, when this is built (Q25), and to games outside the repository depending on a release's tag (Q36)."
+what = "What a version number promises to a project. `rwgpu version --json` says what an app needs to know. `cargo xtask dist` output for three systems as a GitHub release. Release notes a program can read: issues fixed, limits lifted, migrations. The `engine` key of `rwgpu.toml` down to the patch number. The owner said yes to a first release, `0.2.0`, when this is built (Q25), and to games outside the repository depending on a release's tag (Q36). Built by Neon's fourth batch (pull request 79, [ADR 0045](decisions/0045-versions-and-releases.md), accepted with Q41 to Q43): the engine key to the patch, `rwgpu version --json` for apps, release notes as `releases/<version>.toml`, one archive per platform built and checked on three systems in every pull request, and `scripts/fetch-release.mjs`. It is done when `0.2.0` is published and the script reads it."
 done_when = "A script that knows only the repository's address finds the newest version, downloads `rwgpu` for its system, and reads which issues that version fixes."
 runs_on = "Opus"
-state = "planned"
+state = "active"
 
 [[piece]]
 id = "E4"
@@ -247,10 +247,10 @@ links = ["proposals/open-world.md", "games/lantern-quarter.md", "decisions/0035-
 id = "E8"
 track = "E"
 title = "The other templates"
-what = "Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run. The owner chose the order's first on 2026-12-11: the city builder, with the reach of Cities: Skylines (decision e8-city-builder). Its [study](proposals/city-builder.md), with three measured spikes, and the draft spec of its reference game, [Larkmoor](games/larkmoor.md), were written on 2026-12-11; the owner approved them as recommended the same day (Q40). Neon builds it from batch 4's fifth piece: E8.1 to E8.3, the road graph, routes and traffic with routes."
+what = "Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run. The owner chose the order's first on 2026-12-11: the city builder, with the reach of Cities: Skylines (decision e8-city-builder). Its [study](proposals/city-builder.md), with three measured spikes, and the draft spec of its reference game, [Larkmoor](games/larkmoor.md), were written on 2026-12-11; the owner approved them as recommended the same day (Q40). Built by Neon's fourth batch (pull requests 80 to 82): E8.1, the road graph derived from road cells ([ADR 0046](decisions/0046-city-road-graph-from-cells.md)), the 8 km map's in 1.08 ms; E8.2, A* routes with a budget a step and a limit on nodes searched, E0310 ([ADR 0047](decisions/0047-city-routes-astar-and-budget.md)), 41 µs a trip at 8 km; E8.3, traffic with routes that re-routes lazily after an edit ([ADR 0048](decisions/0048-city-traffic-with-routes.md)), 100,000 cars in 0.53 ms a step, an hour with no car out of its lane, through a red light or on a removed road."
 done_when = "per template"
 runs_on = "The supervisor writes each study and spec; Neon builds"
-state = "planned"
+state = "active"
 
 [[piece]]
 id = "E9"
@@ -336,4 +336,4 @@ text = "**E5**, the open-world study, is done and approved point by point (Q21, 
 text = "**E9** and **E10**, levels of realism, are done: the owner chose level 4 with six parts (Q33)."
 
 [[order]]
-text = "**E6**, game code in Rust, is done ([ADR 0034](decisions/0034-game-code-in-rust.md)). **E7**, the open-world template, is done: its cold-agent run passed ([run 12](experiments/2026-12-10-cold-agent-12.md)). Neon's second and third batches are merged, and a second cold-agent run passed ([run 13](experiments/2026-12-11-cold-agent-13.md)). Then Neon's fourth batch: what run 13 found, River Town and the project view on the Pages site (Q19, Q24), the first release, `0.2.0` (E3, Q25), and **E8**, the city builder, from its approved [study](proposals/city-builder.md) (Q40). **E4** when the owner sets up the channel (Q22)."
+text = "**E6**, game code in Rust, is done ([ADR 0034](decisions/0034-game-code-in-rust.md)). **E7**, the open-world template, is done: its cold-agent run passed ([run 12](experiments/2026-12-10-cold-agent-12.md)). Neon's second and third batches are merged, and a second cold-agent run passed ([run 13](experiments/2026-12-11-cold-agent-13.md)). Neon's fourth batch is merged: what run 13 found, River Town and the project view on the Pages site (Q19, Q24), versions and releases (E3, [ADR 0045](decisions/0045-versions-and-releases.md)), and E8.1 to E8.3 of the city builder. Next: the first release, `0.2.0` (Q43); Neon's fifth batch builds E8.4 to E8.7 (citizens, growth, money, the city's picture); then the template and Larkmoor (E8.8, E8.9) and a cold-agent run (E8.10). **E4** when the owner sets up the channel (Q22)."

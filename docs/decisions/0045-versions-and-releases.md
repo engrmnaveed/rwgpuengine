@@ -1,6 +1,7 @@
 # ADR 0045: Versions, compatibility promises, and releases (piece E3)
 
-- Status: **proposed**, 2026-12-14 (piece E3 of the plan, piece N24 of batch 4).
+- Status: **accepted** by the owner on 2026-12-14 (decisions Q41 to Q43), as proposed the same day by
+  Neon (piece E3 of the plan, piece N24 of batch 4) with the owner's answers below written in.
 - Relates to: Q25 (first tagged release `0.2.0`), Q36 (out-of-repo games depend on a release tag),
   [ADR 0009](0009-stable-diagnostics.md) (stable diagnostic codes),
   [ADR 0023](0023-release-builds-without-local-paths.md) (release builds without local paths),
@@ -15,7 +16,7 @@ assembled release archives or machine-readable release notes. With Q25 approving
 release and Q36 pinning out-of-repo Rust games to release tags, projects, agents, and the desktop studio need a
 clear contract for what a version number promises and a reproducible release pipeline across all three systems.
 
-## Proposed decision
+## Decision
 
 ### 1. What a version number (`MAJOR.MINOR.PATCH`) promises a project
 
@@ -40,9 +41,12 @@ clear contract for what a version number promises and a reproducible release pip
 - `rwgpuengine_core::parse_engine_version` validates `MAJOR.MINOR.PATCH` (recommended) or legacy shorthand
   `MAJOR.MINOR` (accepted so pre-0.2 projects and examples keep checking cleanly). Malformed strings (e.g.
   `"not-a-version"`, `"0"`, `"0.1.2.3"`) are errors (`E0105`).
-- When a patch version is written (`0.2.0`), `rwgpu check` compares down to the patch (`W0205` warning if the
-  running `rwgpu` differs, hinting `set engine = "<running>" once the project works with this version`). Because
-  `W0205` is a warning, `check` still passes so an app or agent can inspect and test a project before re-pinning.
+- When a patch version is written (`0.2.0`), `rwgpu check` warns (`W0205`) **when it matters** (Q41): the
+  running `rwgpu` is older than the pin, or of another minor, or newer within the minor while the release
+  notes of a version between them say it changed state hashes (`changes_state_hashes = true`; `rwgpu` holds
+  its own releases' notes). A newer patch that keeps section 1's promise is silent. The hint says `set engine
+  = "<running>" once the project works with this version`. Because `W0205` is a warning, `check` still
+  passes so an app or agent can inspect and test a project before re-pinning.
 - `rwgpu new --code` (without `--engine DIR`) writes
   `rwgpuengine = { git = "https://github.com/engrmnaveed/rwgpuengine", tag = "v<ENGINE_VERSION>" }` (Q36).
 
@@ -91,17 +95,15 @@ Each release has a checked-in source file `releases/<version>.toml` validated by
   `/repos/<repo>/releases/latest`, downloads the host platform archive and `release-notes.json`, verifies both
   against `SHA256SUMS.txt`, extracts and executes `rwgpu version --json`, and prints the version and fixed issues.
 
-## Open questions for the owner
+## Decided by the owner (2026-12-14)
 
-1. **Patch mismatch behavior within one minor (`engine = "0.2.0"` run on `0.2.1`):** should `rwgpu check` emit
-   `W0205` on any patch mismatch (exact pin, recommended — matches the desktop studio's per-project upgrade flow
-   and stays a non-fatal warning) or stay silent when `running >= engine` within the same minor?
-2. **One archive per platform vs split agent/player archives:** `cargo xtask release-pack` currently ships one
-   full archive per platform (~5.1 MB compressed on macOS, containing `rwgpu`, CPU web modules, `rwgpu-player`,
-   and `web-player/`). Should `0.2.0` ship one full archive per platform (recommended — simplest for the studio
-   and users, `rwgpu play` and `export web` work out of the box) or also publish a smaller `--agent` archive?
-3. **Cutting `0.2.0`:** confirm when the supervisor should bump workspace `Cargo.toml` to `0.2.0`, set the date
-   in `releases/0.2.0.toml`, and run `.github/workflows/release.yml` with `publish = true`.
+1. **W0205 warns when it matters** (Q41), as section 2 says, not on every patch difference: the warning
+   always means something to act on.
+2. **One full archive per platform** (Q42): `rwgpu`, both CPU web modules, `rwgpu-player` and
+   `web-player/`; `cargo xtask release-pack --agent` stays for a smaller bundle if one is wanted later.
+3. **This ADR, and `0.2.0` cut once batch 4 is on `main`** (Q43). `limits_lifted` names the limits of
+   `rwgpuengine_core::limits` and the budget rows whose values went up; what a release adds goes in `adds`.
+   The release workflow's dry run takes its version from the workspace's `Cargo.toml`.
 
 ## Revisit when
 

@@ -939,3 +939,40 @@ the economy (C5); the open world's look (C6); a camera per template (C7); the fa
 order of work, built by Neon (C10). K7, publishing Larkmoor, is asked again when it is built.
 """
 record = "proposals/city-builder.md"
+
+[[decision]]
+id = "Q41"
+date = "2026-12-14"
+by = "owner"
+decision = """
+**`W0205` warns when it matters** (owner, answering "When a project pins engine = "0.2.0" and runs on
+another patch such as 0.2.1, when should `rwgpu check` warn (W0205)?" with "Warn when it matters"; the
+other answer offered was Neon's exact pin, a warning on any patch difference): when the running `rwgpu` is
+older than the pin, of another minor, or newer within the minor while a release between them changed
+state hashes. A newer patch that keeps ADR 0045's promise is silent.
+"""
+record = "decisions/0045-versions-and-releases.md"
+
+[[decision]]
+id = "Q42"
+date = "2026-12-14"
+by = "owner"
+decision = """
+**One full archive per platform** (owner, answering "What should each release contain per platform?" with
+"One full archive"; the other answer offered was a full archive and an agent-only one): `rwgpu`, both CPU
+web modules, the native player and the WebGPU web player, about 5.1 MB compressed.
+"""
+record = "decisions/0045-versions-and-releases.md"
+
+[[decision]]
+id = "Q43"
+date = "2026-12-14"
+by = "owner"
+decision = """
+**ADR 0045 is accepted, and `0.2.0` is cut once batch 4 is on `main`** (owner, answering "Accept ADR 0045
+and cut the first release, 0.2.0, once batch 4 is on main?" with "Yes, cut 0.2.0"; the other answer offered
+was to keep 0.1.0 and run the release workflow as a dry run). The supervisor fixes the release notes'
+`limits_lifted` and the workflow's version first, bumps the workspace and the examples' `engine` to
+`0.2.0`, and publishes `v0.2.0` by the release workflow.
+"""
+record = "decisions/0045-versions-and-releases.md"
