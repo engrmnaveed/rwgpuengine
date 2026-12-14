@@ -75,7 +75,11 @@ pub fn cargo_toml(crate_name: &str, engine: Option<&str>, template: &str) -> Str
             let norm = dir.replace('\\', "/");
             format!("{{ path = \"{}/crates/rwgpuengine\"{features} }}", norm.trim_end_matches('/'))
         }
-        None => format!("{{ git = \"https://github.com/engrmnaveed/rwgpuengine\"{features} }}"),
+        None => format!(
+            "{{ git = \"https://github.com/{}\", tag = \"v{}\"{features} }}",
+            rwgpuengine_core::REPOSITORY,
+            rwgpuengine_core::ENGINE_VERSION
+        ),
     };
     format!(
         r#"# The game's code in Rust (AGENTS.md, "Game code in Rust"): systems that run at named
@@ -190,14 +194,23 @@ mod tests {
 
     #[test]
     fn open_world_cargo_toml_enables_open_world_feature() {
+        let v = rwgpuengine_core::ENGINE_VERSION;
         let grid_git = cargo_toml("town", None, "grid-builder");
-        assert!(grid_git.contains("rwgpuengine = { git = \"https://github.com/engrmnaveed/rwgpuengine\" }"));
+        assert!(
+            grid_git.contains(&format!(
+                "rwgpuengine = {{ git = \"https://github.com/engrmnaveed/rwgpuengine\", tag = \"v{v}\" }}"
+            )),
+            "{grid_git}"
+        );
         assert!(!grid_git.contains("features = [\"open-world\"]"));
 
         let open_git = cargo_toml("quarter", None, "open-world");
-        assert!(open_git.contains(
-            "rwgpuengine = { git = \"https://github.com/engrmnaveed/rwgpuengine\", features = [\"open-world\"] }"
-        ));
+        assert!(
+            open_git.contains(&format!(
+                "rwgpuengine = {{ git = \"https://github.com/engrmnaveed/rwgpuengine\", tag = \"v{v}\", features = [\"open-world\"] }}"
+            )),
+            "{open_git}"
+        );
 
         let open_path = cargo_toml("quarter", Some("C:\\repo\\rwgpuengine\\"), "open-world");
         assert!(open_path.contains(

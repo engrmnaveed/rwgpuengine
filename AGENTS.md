@@ -21,6 +21,8 @@ AGENTS.md from `rwgpu new` (preview it with `cargo rwgpu docs --agents`).
 cargo xtask ci                       # the full gate: run before every commit
 cargo xtask repo-check               # its first step, fast: no home path, no build output, no huge file in git
 cargo xtask dist                     # release artifacts with no path of this machine (--agent: rwgpu + web module)
+cargo xtask release-check            # validate releases/*.toml machine-readable release notes and test scripts/fetch-release.mjs
+cargo xtask release-pack             # dist + pack rwgpu-<version>-<platform>.(tar.gz|zip) + SHA-256 + unpacked `rwgpu version --json` check
 cargo test                           # all unit tests (fast)
 cargo rwgpu <command> ...            # the CLI from source, e.g. cargo rwgpu check examples/iso_garden
 cargo run -p river_town -- test examples/river_town   # a game with code: its own command, natively and in wasm32

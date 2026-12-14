@@ -1,0 +1,32 @@
+# Machine-readable release notes for rwgpuengine 0.2.0 (ADR 0045, Q25).
+# Set `date = "YYYY-MM-DD"` when cutting the release on main.
+
+format = 1
+version = "0.2.0"
+tag = "v0.2.0"
+date = "unreleased"
+summary = "First tagged release of rwgpuengine with grid-builder and open-world templates, deterministic 3D CPU/WebGPU renderers, owned ground-plane physics, districts and traffic, sound list, Rust game code, and three-system archives."
+fixes = []
+limits_lifted = [
+  "3D isometric and perspective rendering with baked text shapes, quarter turns, and WebGPU/CPU parity",
+  "Open-world template with procedural look, streaming city districts, traffic handover, skinned people, and sound list",
+  "Rust game code via rwgpuengine crate with wasm32 cross-target parity and Q36 release-tag dependency",
+  "Project engine version pinning down to the patch number and machine-readable release notes",
+]
+adds = [
+  "grid-builder and open-world templates (`rwgpu new --template`)",
+  "`rwgpu version --json` app metadata and installed-player report",
+  "Three-system release archives (linux-x86_64, macos-aarch64, windows-x86_64) with SHA-256 checksums",
+]
+changes_state_hashes = false
+hash_changes = []
+
+[[migration]]
+from = "0.1"
+to = "0.2.0"
+summary = "Pin `[project] engine` to the full patch version and update git game-code dependencies to tag `v0.2.0`."
+steps = [
+  "Set `engine = \"0.2.0\"` under `[project]` in `rwgpu.toml`.",
+  "For projects with Rust game code outside the repository, pin `rwgpuengine = { git = \"https://github.com/engrmnaveed/rwgpuengine\", tag = \"v0.2.0\" }` in `Cargo.toml`.",
+  "Run `rwgpu check` and `rwgpu test` (or `cargo run --release -- test .` for games with code) to confirm all playtests pass.",
+]

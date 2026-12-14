@@ -27,11 +27,48 @@ pub mod text;
 /// The engine version, shared by every crate and printed in all JSON output.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The GitHub repository (`owner/name`) that publishes releases and hosts the
+/// engine crate for out-of-repo game code (Q25, Q36).
+pub const REPOSITORY: &str = "engrmnaveed/rwgpuengine";
+
 /// Version of the `--json` output envelope. Bump on breaking changes to the
 /// shape of command output (see docs/conventions.md#json-output).
 ///
 /// 2: the first key, which names the tool, is `rwgpu` (it was `slate`; ADR 0019).
 pub const JSON_FORMAT_VERSION: u32 = 2;
+
+/// Version of the machine-readable release notes format (`releases/<v>.toml`
+/// and `release-notes.json`; ADR 0045).
+pub const RELEASE_NOTES_FORMAT_VERSION: u32 = 1;
+
+/// Parse an engine version string: `MAJOR.MINOR.PATCH` (recommended) or legacy
+/// shorthand `MAJOR.MINOR`. Rejects empty parts, non-ASCII digits, leading
+/// zeros on multi-digit components (e.g. `01`), and extra components.
+pub fn parse_engine_version(s: &str) -> Option<(u32, u32, Option<u32>)> {
+    let mut parts = s.split('.');
+    let parse_num = |p: &str| -> Option<u32> {
+        if p.is_empty() || (p.len() > 1 && p.starts_with('0')) || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        p.parse().ok()
+    };
+    let major = parse_num(parts.next()?)?;
+    let minor = parse_num(parts.next()?)?;
+    let patch = match parts.next() {
+        Some(p) => Some(parse_num(p)?),
+        None => None,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((major, minor, patch))
+}
+
+/// Platform slug used in release archive names and `rwgpu version --json`
+/// (e.g. `macos-aarch64`, `linux-x86_64`, `windows-x86_64`).
+pub fn platform_slug() -> String {
+    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+}
 
 /// A text only the `rwgpu` command prints (`rwgpu explain`, the generated
 /// reference, the JSON schemas): empty in a wasm build, where no page shows
@@ -39,4 +76,19 @@ pub const JSON_FORMAT_VERSION: u32 = 2;
 /// the web module at all.
 pub const fn cli_text(text: &'static str) -> &'static str {
     if cfg!(target_arch = "wasm32") { "" } else { text }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_engine_version_accepts_major_minor_and_patch_only() {
+        assert_eq!(parse_engine_version("0.1"), Some((0, 1, None)));
+        assert_eq!(parse_engine_version("0.2.0"), Some((0, 2, Some(0))));
+        assert_eq!(parse_engine_version("1.12.34"), Some((1, 12, Some(34))));
+        for bad in ["", "0", "0.1.2.3", "01.2.0", "0.02.0", "0.2.x", "v0.2.0", "0.2.", ".0.2", "0.-1.0"] {
+            assert_eq!(parse_engine_version(bad), None, "expected None for `{bad}`");
+        }
+    }
 }

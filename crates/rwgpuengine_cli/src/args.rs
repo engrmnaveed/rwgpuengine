@@ -486,11 +486,13 @@ pub static COMMANDS: &[Command] = &[
     },
     Command {
         name: "version",
-        summary: "Print the rwgpu version",
+        summary: "Print the rwgpu version (and with --json, everything an app needs to know)",
         args: &[],
         flags: &[JSON],
-        details: "",
-        examples: &["rwgpu version --json"],
+        details: "`rwgpu version --json` reports `version`, `major`/`minor`/`patch`, `tag`, `repository`, \
+                  `platform`/`os`/`arch`, `json_format`, `release_notes_format`, `templates`, installed `players` \
+                  (`native`, `webgpu`, `cpu_web`, `cpu_web_open_world`), and `diagnostic_codes`.",
+        examples: &["rwgpu version", "rwgpu version --json"],
     },
 ];
 

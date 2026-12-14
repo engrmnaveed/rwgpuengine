@@ -1448,11 +1448,31 @@ pub fn help(p: &Parsed) -> Outcome {
 }
 
 pub fn version() -> Outcome {
+    let v = rwgpuengine_core::ENGINE_VERSION;
+    let (major, minor, patch) = rwgpuengine_core::parse_engine_version(v).unwrap_or((0, 0, Some(0)));
+    let patch = patch.unwrap_or(0);
+    let templates: Vec<Json> = templates::ALL.iter().map(|t| Json::from(t.name)).collect();
+    let players = Json::object()
+        .with("native", find_player(&player_places()).is_some())
+        .with("webgpu", crate::web::has_installed(crate::web::Kind::Webgpu, templates::DEFAULT))
+        .with("cpu_web", crate::web::has_installed(crate::web::Kind::Cpu, "grid-builder"))
+        .with("cpu_web_open_world", crate::web::has_installed(crate::web::Kind::Cpu, "open-world"));
     let mut o = Outcome::new(true);
-    o.line(format!("rwgpu {}", rwgpuengine_core::ENGINE_VERSION));
+    o.line(format!("rwgpu {v}"));
     o.data = Json::object()
-        .with("version", rwgpuengine_core::ENGINE_VERSION)
-        .with("json_format", rwgpuengine_core::JSON_FORMAT_VERSION)
+        .with("version", v)
+        .with("major", major as i64)
+        .with("minor", minor as i64)
+        .with("patch", patch as i64)
+        .with("tag", format!("v{v}"))
+        .with("repository", rwgpuengine_core::REPOSITORY)
+        .with("platform", rwgpuengine_core::platform_slug())
+        .with("os", std::env::consts::OS)
+        .with("arch", std::env::consts::ARCH)
+        .with("json_format", rwgpuengine_core::JSON_FORMAT_VERSION as i64)
+        .with("release_notes_format", rwgpuengine_core::RELEASE_NOTES_FORMAT_VERSION as i64)
+        .with("templates", templates)
+        .with("players", players)
         .with("diagnostic_codes", codes::ALL.len());
     o
 }
@@ -1596,5 +1616,35 @@ to = [1, 0]
         let help = args::command_text(args::find("test").unwrap());
         assert!(help.contains("--native"), "help for `test` must document --native");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn version_json_reports_app_fields() {
+        let out = version();
+        assert!(out.ok);
+        let v = rwgpuengine_core::ENGINE_VERSION;
+        assert_eq!(out.text.trim(), format!("rwgpu {v}"));
+        assert_eq!(out.data.get("version").and_then(Json::as_str), Some(v));
+        assert_eq!(out.data.get("tag").and_then(Json::as_str), Some(format!("v{v}").as_str()));
+        assert_eq!(out.data.get("repository").and_then(Json::as_str), Some(rwgpuengine_core::REPOSITORY));
+        assert_eq!(out.data.get("platform").and_then(Json::as_str), Some(rwgpuengine_core::platform_slug().as_str()));
+        assert_eq!(out.data.get("os").and_then(Json::as_str), Some(std::env::consts::OS));
+        assert_eq!(out.data.get("arch").and_then(Json::as_str), Some(std::env::consts::ARCH));
+        assert_eq!(
+            out.data.get("json_format").and_then(Json::as_f64),
+            Some(rwgpuengine_core::JSON_FORMAT_VERSION as f64)
+        );
+        assert_eq!(
+            out.data.get("release_notes_format").and_then(Json::as_f64),
+            Some(rwgpuengine_core::RELEASE_NOTES_FORMAT_VERSION as f64)
+        );
+        assert!(out.data.get("major").and_then(Json::as_f64).is_some());
+        assert!(out.data.get("minor").and_then(Json::as_f64).is_some());
+        assert!(out.data.get("patch").and_then(Json::as_f64).is_some());
+        assert!(out.data.pointer("templates/0").and_then(Json::as_str).is_some());
+        assert!(out.data.pointer("players/native").and_then(Json::as_bool).is_some());
+        assert!(out.data.pointer("players/webgpu").and_then(Json::as_bool).is_some());
+        assert!(out.data.pointer("players/cpu_web").and_then(Json::as_bool).is_some());
+        assert!(out.data.pointer("players/cpu_web_open_world").and_then(Json::as_bool).is_some());
     }
 }
