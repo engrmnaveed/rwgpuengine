@@ -89,7 +89,7 @@ pub(super) fn model_cases() -> Vec<Case> {
         with(&[
             (
                 "rwgpu.toml",
-                "[project]\nname = \"corpus\"\nengine = \"0.1\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n",
+                "[project]\nname = \"corpus\"\nengine = \"0.2\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n",
             ),
             ("scenes/main.toml", &format!("[ground]\nsize = [8, 8]\n\n{extra}")),
             ("tests/base.toml", open_test),
@@ -107,7 +107,7 @@ pub(super) fn model_cases() -> Vec<Case> {
     v.push(case(
         "model/walk-traffic-no-roles",
         with(&[
-            ("rwgpu.toml", "[project]\nname = \"corpus\"\nengine = \"0.1\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n"),
+            ("rwgpu.toml", "[project]\nname = \"corpus\"\nengine = \"0.2\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n"),
             ("prefabs/walker.toml", traffic_walker),
             ("scenes/main.toml", traffic_scene),
             ("tests/base.toml", open_test),

@@ -76,7 +76,8 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${INPUT_VERSION:-0.2.0}"
+          # The version the workspace's Cargo.toml says, unless the dispatch names one.
+          VERSION="${INPUT_VERSION:-$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)}"
           cargo xtask release-pack --out target/release-bundle --version "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
@@ -111,7 +112,8 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${INPUT_VERSION:-0.2.0}"
+          # The version the workspace's Cargo.toml says, unless the dispatch names one.
+          VERSION="${INPUT_VERSION:-$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)}"
           NOTES="releases/${VERSION}.toml"
           cargo xtask release-notes --notes "$NOTES" --bundle-dir target/release-downloads --out target/release-assembled
           cp target/release-downloads/rwgpu-"${VERSION}"-*.tar.gz target/release-assembled/

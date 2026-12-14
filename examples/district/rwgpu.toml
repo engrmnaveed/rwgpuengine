@@ -6,7 +6,7 @@
 
 [project]
 name = "district"
-engine = "0.1"
+engine = "0.2.0"
 main_scene = "scenes/district.toml"
 template = "open-world"
 

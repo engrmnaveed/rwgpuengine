@@ -1,21 +1,20 @@
 # Machine-readable release notes for rwgpuengine 0.2.0 (ADR 0045, Q25).
-# Set `date = "YYYY-MM-DD"` when cutting the release on main.
 
 format = 1
 version = "0.2.0"
 tag = "v0.2.0"
-date = "unreleased"
+date = "2026-12-14"
 summary = "First tagged release of rwgpuengine with grid-builder and open-world templates, deterministic 3D CPU/WebGPU renderers, owned ground-plane physics, districts and traffic, sound list, Rust game code, and three-system archives."
 fixes = []
-limits_lifted = [
-  "3D isometric and perspective rendering with baked text shapes, quarter turns, and WebGPU/CPU parity",
-  "Open-world template with procedural look, streaming city districts, traffic handover, skinned people, and sound list",
-  "Rust game code via rwgpuengine crate with wasm32 cross-target parity and Q36 release-tag dependency",
-  "Project engine version pinning down to the patch number and machine-readable release notes",
-]
+limits_lifted = []
 adds = [
   "grid-builder and open-world templates (`rwgpu new --template`)",
-  "`rwgpu version --json` app metadata and installed-player report",
+  "3D isometric and perspective rendering of shapes written as text, with quarter turns, held to a CPU reference by WebGPU and native players",
+  "The open world: a look made by rule, districts from text that stream, traffic and people handed over to owned physics, skinned people, the sound list",
+  "Game code in Rust through the rwgpuengine crate, the same state natively and in wasm32",
+  "The city builder's road graph, routes and traffic with routes, behind the feature `city` (no template yet)",
+  "`[project] engine` checked down to the patch, and machine-readable release notes",
+  "`rwgpu version --json` with what an app needs, and the players found beside `rwgpu`",
   "Three-system release archives (linux-x86_64, macos-aarch64, windows-x86_64) with SHA-256 checksums",
 ]
 changes_state_hashes = false

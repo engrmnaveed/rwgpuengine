@@ -16,7 +16,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "car_yard"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "lantern_quarter"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "river_town"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
  "rwgpuengine_data",
@@ -153,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_cli",
  "rwgpuengine_core",
@@ -165,7 +165,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -176,11 +176,11 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "rwgpuengine_data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "toml_edit",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "png",
  "rwgpuengine_core",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_runtime"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_sim"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -263,7 +263,7 @@ dependencies = [
 
 [[package]]
 name = "tiny_town_stroll"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "lantern_quarter",
  "river_town",

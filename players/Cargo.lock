@@ -222,14 +222,14 @@ dependencies = [
 
 [[package]]
 name = "car_yard"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
 
 [[package]]
 name = "car_yard_player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "car_yard",
  "rwgpuengine_player",
@@ -591,7 +591,7 @@ dependencies = [
 
 [[package]]
 name = "gpu_check"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "car_yard",
  "lantern_quarter",
@@ -735,14 +735,14 @@ dependencies = [
 
 [[package]]
 name = "lantern_quarter"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
 
 [[package]]
 name = "lantern_quarter_player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "lantern_quarter",
  "rwgpuengine_player",
@@ -1551,14 +1551,14 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "river_town"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
 
 [[package]]
 name = "river_town_player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "river_town",
  "rwgpuengine_player",
@@ -1614,7 +1614,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rwgpuengine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_cli",
  "rwgpuengine_core",
@@ -1626,7 +1626,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -1637,11 +1637,11 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "rwgpuengine_data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "toml_edit",
@@ -1649,7 +1649,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_gpu"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -1659,7 +1659,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "rwgpuengine_cli",
@@ -1677,7 +1677,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "png",
  "rwgpuengine_core",
@@ -1687,7 +1687,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_runtime"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_sim"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -1705,7 +1705,7 @@ dependencies = [
 
 [[package]]
 name = "rwgpuengine_web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -1932,14 +1932,14 @@ dependencies = [
 
 [[package]]
 name = "tiny_town_stroll"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine",
 ]
 
 [[package]]
 name = "tiny_town_stroll_player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rwgpuengine_player",
  "tiny_town_stroll",
