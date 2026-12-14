@@ -303,6 +303,14 @@ pub(super) fn make_entity(id: EntityId, def: &EntityDef, shapes: Option<u32>, ce
             stride: 0.0,
         })
     });
+    if let (Some(f), Some(b)) = (&free, &body) {
+        debug_assert!(
+            b.def.size().is_none() || f.radius == b.def.reach(f.radius),
+            "box body must enter the index with its half-diagonal reach ({}), not {}",
+            b.def.reach(f.radius),
+            f.radius,
+        );
+    }
     Entity {
         id,
         name: def.name.clone(),
