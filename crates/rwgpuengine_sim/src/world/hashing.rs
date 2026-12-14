@@ -97,6 +97,12 @@ impl World {
                 }
             }
         }
+        // Routed city traffic state (only when active/non-default; ADR 0048).
+        #[cfg(feature = "city")]
+        if !self.city_traffic.is_pristine() {
+            h.u8(0xAA);
+            self.city_traffic.hash_into(&mut h);
+        }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.
         if !self.shapes.is_empty() {

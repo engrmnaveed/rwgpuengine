@@ -463,7 +463,7 @@ pub fn network_json(world: &World) -> Json {
             .into_iter()
             .map(|c| Json::object().with("id", c.id).with("nodes", c.nodes).with("edges", c.edges))
             .collect();
-        Json::object()
+        let mut out = Json::object()
             .with("cell_m", net.cell_m)
             .with("road_cells", net.road_cells)
             .with("version", net.version)
@@ -475,7 +475,25 @@ pub fn network_json(world: &World) -> Json {
             .with("components", components)
             .with("nodes", nodes)
             .with("edges", edges)
-            .with("lanes", lanes)
+            .with("lanes", lanes);
+        let ct = world.city_traffic();
+        if !ct.is_pristine() {
+            let s = ct.stats;
+            out.set(
+                "traffic",
+                Json::object()
+                    .with("driving", ct.driving())
+                    .with("timed", ct.timed_count())
+                    .with("drawn_cap", ct.drawn_cap)
+                    .with("arrived", s.arrived)
+                    .with("timed_arrived", s.timed_arrived)
+                    .with("turns", s.turns)
+                    .with("rerouted", s.rerouted)
+                    .with("evicted", s.evicted)
+                    .with("stranded", s.stranded),
+            );
+        }
+        out
     }
 }
 

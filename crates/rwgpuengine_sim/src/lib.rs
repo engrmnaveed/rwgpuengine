@@ -20,6 +20,11 @@ pub use code::{Game, Phase, Roads, Step, System};
 pub use events::{EVENT_DOCS, Event, EventDoc, EventKind, EventLog, Watch, events_markdown};
 pub use input::{ActionSet, InputFrame, Tap};
 pub use sound::{SoundItem, SoundList};
+#[cfg(feature = "city")]
+pub use world::city_traffic::{
+    ACCEL_MPS2, CAR_LENGTH_M, CityCarView, CityTraffic, CityTrafficAudit, CityTrafficStats, DEFAULT_DRAWN_CAP,
+    DEFAULT_GREEN_SECONDS, ENTRY_CLEAR_M, HEADWAY_S, MAX_DRAWN_CAP, MIN_GAP_M, TimedTrip, TripStart,
+};
 #[cfg(feature = "district")]
 pub use world::district::{Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider};
 #[cfg(feature = "city")]
@@ -41,6 +46,8 @@ pub use world::{
 #[doc(hidden)]
 pub const REBUILD_PROBE: Option<&str> = option_env!("RWGPU_REBUILD_PROBE");
 
+#[cfg(all(test, feature = "city"))]
+mod city_traffic_tests;
 #[cfg(test)]
 mod district_tests;
 #[cfg(test)]

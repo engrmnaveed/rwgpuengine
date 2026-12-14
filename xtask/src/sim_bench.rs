@@ -443,6 +443,9 @@ pub fn run(args: &[String]) -> Result {
     if kinds.len() == 1 && kinds[0] == "routes" {
         return run_routes_bench();
     }
+    if kinds.len() == 1 && kinds[0] == "city-traffic" {
+        return run_city_traffic_bench();
+    }
     if kinds.is_empty() {
         kinds = KINDS.iter().map(|k| k.to_string()).collect();
     }
@@ -851,5 +854,291 @@ fn run_routes_bench() -> Result {
             field_ms
         );
     }
+    Ok(())
+}
+
+/// Routed city traffic benchmark (E8.3, ADR 0048):
+/// 1. Flow at 4 km (20,000 cars), 8 km (50,000 cars), and 8 km (100,000 cars)
+/// 2. Removing the busiest road segment under 100,000 cars on 8 km (eager scan vs lazy re-routing)
+/// 3. Full 1-hour (216,000-step) invariant audit on 1 km city (2,000 cars + mid-run road edit)
+fn run_city_traffic_bench() -> Result {
+    use std::collections::VecDeque;
+
+    use rwgpuengine_core::hash::Hasher64;
+    use rwgpuengine_sim::{CityTraffic, PathResult, RoadGraph, Router, TripStart};
+
+    struct FlowHarness {
+        side: i32,
+        speeds: Vec<u16>,
+        graph: RoadGraph,
+        router: Router,
+        traffic: CityTraffic,
+        rng: Rng,
+        frame: u64,
+        waiting: VecDeque<(u32, Vec<u32>, [i32; 2], f64)>,
+        path_buf: Vec<u32>,
+    }
+
+    impl FlowHarness {
+        fn new(blocks: i32, cars: u32, seed: u64) -> FlowHarness {
+            let (side, speeds) = city_road_grid(blocks, seed);
+            let graph = RoadGraph::from_grid(side, side, &speeds, 8.0);
+            let mut router = Router::new();
+            router.reserve_for(graph.nodes.len());
+            let mut traffic = CityTraffic::new(60);
+            traffic.set_drawn_cap(cars.max(16_384) as usize);
+            traffic.sync_to_network(&graph);
+            let mut h = FlowHarness {
+                side,
+                speeds,
+                graph,
+                router,
+                traffic,
+                rng: Rng::new(seed ^ 0xF10E),
+                frame: 0,
+                waiting: VecDeque::new(),
+                path_buf: Vec::new(),
+            };
+            let n = h.graph.nodes.len() as u32;
+            for who in 0..cars {
+                let from = h.rng.below(n);
+                h.ask(who, from);
+            }
+            h
+        }
+
+        fn ask(&mut self, who: u32, from: u32) {
+            let n = self.graph.nodes.len() as u32;
+            for _ in 0..16 {
+                let to = self.rng.below(n);
+                if to == from || !self.graph.connected(from, to) {
+                    continue;
+                }
+                if let PathResult::Found { cost, .. } =
+                    self.router.path_nodes(&self.graph, from, to, usize::MAX, &mut self.path_buf)
+                    && !self.path_buf.is_empty()
+                {
+                    let dest_cell = self.graph.nodes[to as usize].cell;
+                    let travel_s = (cost as f64) * self.graph.cell_m * 1e-6;
+                    match self.traffic.spawn_from_lane_ids(&self.graph, &self.path_buf, dest_cell, travel_s, who) {
+                        TripStart::Driving(_) | TripStart::Timed | TripStart::ArrivedImmediately => return,
+                        TripStart::WaitingRoom => {
+                            self.waiting.push_back((who, self.path_buf.clone(), dest_cell, travel_s));
+                            return;
+                        }
+                        TripStart::NoRoute | TripStart::Cut => {}
+                    }
+                }
+            }
+        }
+
+        fn drain_waiting(&mut self) {
+            let mut left = self.waiting.len();
+            while left > 0 {
+                left -= 1;
+                let (who, lanes, dest_cell, travel_s) = self.waiting.pop_front().unwrap();
+                let valid = !lanes.is_empty() && lanes.iter().all(|&l| (l as usize) < self.graph.lanes.len());
+                if !valid {
+                    continue;
+                }
+                if self.traffic.spawn_from_lane_ids(&self.graph, &lanes, dest_cell, travel_s, who)
+                    == TripStart::WaitingRoom
+                {
+                    self.waiting.push_back((who, lanes, dest_cell, travel_s));
+                }
+            }
+        }
+
+        /// Step ONLY `CityTraffic::step` (timed) plus harness respawns on arrival (separate).
+        fn step_traffic_timed(&mut self, route_budget: usize) -> f64 {
+            self.drain_waiting();
+            let t0 = Instant::now();
+            let _ = self.traffic.step(&self.graph, &mut self.router, self.frame, 1.0 / 60.0, route_budget, 250_000);
+            let ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let arrivals: Vec<(u32, [i32; 2])> = self.traffic.arrivals().to_vec();
+            for (who, cell) in arrivals {
+                if let Some(node) = self.graph.resolve_cell(cell) {
+                    self.ask(who, node);
+                }
+            }
+            self.frame += 1;
+            ms
+        }
+
+        fn remove_segment_cells(&mut self, edge_id: u32) -> (Vec<(usize, u16)>, f64, f64) {
+            let e = self.graph.edges[edge_id as usize];
+            let a = self.graph.nodes[e.a as usize].cell;
+            let b = self.graph.nodes[e.b as usize].cell;
+            let dx = (b[0] - a[0]).signum();
+            let dy = (b[1] - a[1]).signum();
+            let mut saved = Vec::new();
+            let mut x = a[0] + dx;
+            let mut y = a[1] + dy;
+            while [x, y] != b {
+                let idx = (y * self.side + x) as usize;
+                saved.push((idx, self.speeds[idx]));
+                self.speeds[idx] = 0;
+                x += dx;
+                y += dy;
+            }
+            let t_graph0 = Instant::now();
+            let mut next = RoadGraph::from_grid(self.side, self.side, &self.speeds, 8.0);
+            next.version = self.graph.version + 1;
+            let graph_ms = t_graph0.elapsed().as_secs_f64() * 1000.0;
+            self.graph = next;
+            let t_sync0 = Instant::now();
+            self.traffic.sync_to_network(&self.graph);
+            let sync_ms = t_sync0.elapsed().as_secs_f64() * 1000.0;
+            self.waiting.clear();
+            (saved, graph_ms, sync_ms)
+        }
+
+        fn restore_segment_cells(&mut self, saved: &[(usize, u16)]) {
+            for &(idx, spd) in saved {
+                self.speeds[idx] = spd;
+            }
+            let mut next = RoadGraph::from_grid(self.side, self.side, &self.speeds, 8.0);
+            next.version = self.graph.version + 1;
+            self.graph = next;
+            self.traffic.sync_to_network(&self.graph);
+        }
+
+        fn busiest_edge(&self) -> u32 {
+            self.traffic.busiest_edge(&self.graph).unwrap_or(0)
+        }
+    }
+
+    println!("--- city routed traffic benchmark (E8.3, ADR 0048) ---");
+    println!(
+        "{:<6} {:>8} {:>9} {:>10} {:>10} {:>10} {:>10} {:>10} {:>8}",
+        "map", "cars", "on_roads", "median ms", "fastest ms", "p99 ms", "turns/step", "arrived", "clean"
+    );
+
+    let mut eight_km_100k: Option<FlowHarness> = None;
+    for &(label, blocks, cars, warm) in
+        &[("4 km", 64, 20_000u32, 1_200usize), ("8 km", 128, 50_000, 1_200), ("8 km", 128, 100_000, 1_800)]
+    {
+        let mut h = FlowHarness::new(blocks, cars, 7);
+        for _ in 0..warm {
+            h.step_traffic_timed(16);
+        }
+        let turns0 = h.traffic.stats.turns;
+        let steps = 300usize;
+        let mut times = Vec::with_capacity(steps);
+        for _ in 0..steps {
+            times.push(h.step_traffic_timed(16));
+        }
+        times.sort_by(|a, b| a.total_cmp(b));
+        let med = times[times.len() / 2];
+        let min = times[0];
+        let p99 = times[(times.len() * 99) / 100];
+        let turns_per_step = (h.traffic.stats.turns - turns0) as f64 / steps as f64;
+        let audit = h.traffic.audit(&h.graph);
+        if !audit.is_clean() {
+            return Err(format!("flow audit failed for {label} {cars} cars: {audit:?}"));
+        }
+        println!(
+            "{label:<6} {:>8} {:>9} {:>10.3} {:>10.3} {:>10.3} {:>10.1} {:>10} {:>8}",
+            cars,
+            h.traffic.driving(),
+            med,
+            min,
+            p99,
+            turns_per_step,
+            h.traffic.stats.arrived,
+            audit.is_clean()
+        );
+        if blocks == 128 && cars == 100_000 {
+            eight_km_100k = Some(h);
+        }
+    }
+
+    // 2. Edit under 100,000 cars on 8 km: eager scan vs lazy re-routing over 600 steps.
+    if let Some(mut h) = eight_km_100k {
+        let edge = h.busiest_edge();
+        // Build the post-edit graph first to time an eager route scan before mutating traffic.
+        let e = h.graph.edges[edge as usize];
+        let a = h.graph.nodes[e.a as usize].cell;
+        let b = h.graph.nodes[e.b as usize].cell;
+        let dx = (b[0] - a[0]).signum();
+        let dy = (b[1] - a[1]).signum();
+        let mut speeds_after = h.speeds.clone();
+        let (mut x, mut y) = (a[0] + dx, a[1] + dy);
+        while [x, y] != b {
+            speeds_after[(y * h.side + x) as usize] = 0;
+            x += dx;
+            y += dy;
+        }
+        let probe_graph = RoadGraph::from_grid(h.side, h.side, &speeds_after, 8.0);
+        let t_eager0 = Instant::now();
+        let eager_dead = h.traffic.count_routes_missing_lane(&probe_graph);
+        let eager_ms = t_eager0.elapsed().as_secs_f64() * 1000.0;
+
+        let ev0 = h.traffic.stats.evicted;
+        let rr0 = h.traffic.stats.rerouted;
+        let (_saved, graph_ms, sync_ms) = h.remove_segment_cells(edge);
+        let evicted = h.traffic.stats.evicted - ev0;
+        let a_imm = h.traffic.audit(&h.graph);
+        if !a_imm.is_clean() {
+            return Err(format!("post-edit immediate audit failed: {a_imm:?}"));
+        }
+        let mut after_times = Vec::with_capacity(600);
+        for _ in 0..600 {
+            after_times.push(h.step_traffic_timed(16));
+        }
+        after_times.sort_by(|a, b| a.total_cmp(b));
+        let med_after = after_times[after_times.len() / 2];
+        let max_after = *after_times.last().unwrap();
+        let rerouted = h.traffic.stats.rerouted - rr0;
+        let a_after = h.traffic.audit(&h.graph);
+        if !a_after.is_clean() {
+            return Err(format!("post-edit 600-step audit failed: {a_after:?}"));
+        }
+        println!(
+            "edit 8 km / 100k cars: evicted={evicted} future_routes_using_it={eager_dead} eager_scan={eager_ms:.2} ms \
+             graph_rebuild={graph_ms:.2} ms sync={sync_ms:.2} ms lazy_rerouted_600={rerouted} \
+             after_median={med_after:.3} ms after_slowest={max_after:.3} ms clean={}",
+            a_after.is_clean()
+        );
+    }
+
+    // 3. Full 1-hour (216,000-step) invariant audit on 1 km city (16x16 blocks, 2,000 cars + mid-run edit).
+    let mut h1 = FlowHarness::new(16, 2_000, 11);
+    let edit_edge = h1.graph.edges.len() as u32 / 2;
+    let mut saved_cells = Vec::new();
+    let t0 = Instant::now();
+    for f in 0..216_000u64 {
+        if f == 54_000 {
+            let (saved, _, _) = h1.remove_segment_cells(edit_edge);
+            saved_cells = saved;
+        } else if f == 108_000 {
+            h1.restore_segment_cells(&saved_cells);
+        }
+        h1.step_traffic_timed(16);
+        if f % 20_000 == 19_999 || f == 54_000 || f == 108_000 || f == 215_999 {
+            let a = h1.traffic.audit(&h1.graph);
+            if !a.is_clean() {
+                return Err(format!("1h city-traffic audit failed at frame {f}: {a:?}"));
+            }
+        }
+    }
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let a = h1.traffic.audit(&h1.graph);
+    let mut hasher = Hasher64::new();
+    h1.traffic.hash_into(&mut hasher);
+    println!(
+        "1h city audit (1 km, 2,000 cars, 216,000 frames, {elapsed_ms:.1} ms total, {:.2} us/step): \
+         arrived={} turns={} rerouted={} evicted={} out_of_lane={} overlapping={} on_removed={} red_light={} hash={}",
+        elapsed_ms * 1000.0 / 216_000.0,
+        a.arrived,
+        h1.traffic.stats.turns,
+        a.rerouted,
+        a.evicted,
+        a.out_of_lane,
+        a.overlapping,
+        a.on_removed_segment,
+        a.red_light_entries,
+        hash::hex(hasher.finish())
+    );
     Ok(())
 }
