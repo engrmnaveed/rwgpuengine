@@ -761,3 +761,392 @@ block = { color = "#888888", height = 8.0 }
     assert!((s.camera.distance.unwrap() - 20.0).abs() < 0.01, "cam={:?}", s.camera);
     assert!((s.camera.tilt - 32.0).abs() < 0.01, "cam={:?}", s.camera);
 }
+
+#[test]
+fn follow_camera_pull_in_respects_building_height_under_high_camera() {
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct FollowHigh;
+    impl System for FollowHigh {
+        const NAME: &'static str = "follow_high";
+        const RUNS: Phase = Phase::AfterSignals;
+        fn step(&self, w: &mut Step) {
+            let p = w.find("actor").unwrap();
+            let dist = w.number(p, "dist").unwrap_or(170.0);
+            let tilt = w.number(p, "tilt").unwrap_or(58.0);
+            // Turn 135 looks toward +y, so the eye sits toward -y (behind the actor).
+            w.follow_camera_view(w.at(p), Some(135.0), false, Some(dist), Some(tilt));
+        }
+    }
+
+    let make_scene = |shed_height: f64, dist: f64, tilt: f64| -> Session {
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"high\"\ntemplate = \"open-world\"\n");
+        vfs.insert(
+            "scenes/main.toml",
+            format!(
+                r##"
+[scene]
+name = "high"
+systems = ["follow_high"]
+
+[camera]
+view = "perspective"
+center = [225.5, 419.5]
+turn = 135
+zoom = 0.6
+
+[ground]
+size = [260, 440]
+
+[[entity]]
+name = "actor"
+at = [225.5, 419.5]
+heading = 90.0
+radius = 0.35
+props = {{ dist = {dist}, tilt = {tilt} }}
+
+[[entity]]
+name = "shed"
+pos = [222, 414]
+footprint = [17, 3]
+solid = true
+[[entity.shape]]
+kind = "box"
+at = [0.0, 0.0, 0.0]
+size = [17.0, 3.0, {shed_height}]
+color = "#9a5a42"
+"##
+            ),
+        );
+        Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(FollowHigh)).unwrap()
+    };
+
+    // 1. Shed 4.6 m tall standing 3.0 m behind actor (y in [413.5, 416.5], actor at y = 419.5)
+    //    under a high 170 m camera at 58 deg: the 3D ray crosses y = 416.5 at z = 4.80 m > 4.6 m,
+    //    so it clears the roof and must NOT pull in.
+    let mut high = make_scene(4.6, 170.0, 58.0);
+    high.run_to(1);
+    assert!(
+        (high.camera.distance.unwrap() - 170.0).abs() < 0.01,
+        "high camera clearing a 4.6 m shed must stay at 170 m, got {:?}",
+        high.camera
+    );
+
+    // 2. Same 4.6 m shed, low 20 deg follow camera at 15 m: ray crosses y = 416.5 at z = 1.09 m < 4.6 m,
+    //    so the shed stands between target and eye and MUST pull the camera in.
+    let mut low = make_scene(4.6, 15.0, 20.0);
+    low.run_to(1);
+    let d_low = low.camera.distance.unwrap();
+    assert!(d_low < 4.0 && d_low > 1.5, "low camera blocked by 4.6 m shed must pull in, got {d_low}");
+    let eye_low = low.camera_eye().unwrap();
+    assert!(eye_low[1] > 416.5, "eye must stay outside the shed: {eye_low:?}");
+
+    // 3. Tall 12 m building at the same 3.0 m behind actor even at 58 deg: ray crosses y = 416.5 at
+    //    z = 4.80 m < 12.0 m, so it genuinely intersects the building and MUST pull in.
+    let mut tall = make_scene(12.0, 170.0, 58.0);
+    tall.run_to(1);
+    let d_tall = tall.camera.distance.unwrap();
+    assert!(d_tall < 6.0 && d_tall > 2.0, "tall 12 m building blocking 58 deg ray must pull in, got {d_tall}");
+    let eye_tall = tall.camera_eye().unwrap();
+    assert!(eye_tall[1] > 416.5, "eye must stay outside the tall building: {eye_tall:?}");
+
+    // 4. District building behind the actor: high 58 deg camera clearing the roof stays at 170 m,
+    //    while a low 20 deg camera whose ray hits the building wall pulls in and keeps the eye outside.
+    #[cfg(feature = "district")]
+    {
+        let district_scene = |dist: f64, tilt: f64| -> Session {
+            let mut vfs = Vfs::new();
+            vfs.insert("rwgpu.toml", "[project]\nname = \"dhigh\"\ntemplate = \"open-world\"\n");
+            vfs.insert(
+                "scenes/main.toml",
+                format!(
+                    r##"
+[scene]
+name = "dhigh"
+systems = ["follow_high"]
+
+[camera]
+view = "perspective"
+center = [30.0, 30.0]
+turn = 135
+zoom = 0.6
+
+[district]
+name = "Test"
+seed = 1
+blocks = [2, 2]
+block = [40.0, 40.0]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [1, 1]
+
+[[entity]]
+name = "actor"
+at = [30.0, 30.0]
+heading = 90.0
+radius = 0.35
+props = {{ dist = {dist}, tilt = {tilt} }}
+"##
+                ),
+            );
+            Session::load(&vfs, &SessionConfig::default(), Game::new("t").system(FollowHigh)).unwrap()
+        };
+        let mut s_hi = district_scene(170.0, 58.0);
+        let lot = s_hi.world.district.as_ref().unwrap().lots[0];
+        let h = lot.height();
+        // Stand just outside the lot's 58-degree height clearance (+0.15 m past h / tan(58 deg)):
+        // old padded ray-box clipped this by +0.45 m, whereas the exact 3D ray clears the roof.
+        let (sin_58, cos_58) = rwgpuengine_core::math::sin_cos_deg64(58.0);
+        let clear_dy = h * (cos_58 / sin_58) + 0.15;
+        let actor_pos = [lot.mid[0], lot.hi[1] + clear_dy, 0.0];
+        let aid = s_hi.world.find("actor").unwrap();
+        s_hi.world.put_free(aid, actor_pos);
+        s_hi.run_to(1);
+        assert!(
+            (s_hi.camera.distance.unwrap() - 170.0).abs() < 0.01,
+            "high 58 deg camera clearing district lot (h={h:.2} m, dy={clear_dy:.2} m) must stay at 170 m, got {:?}",
+            s_hi.camera
+        );
+
+        let mut s_lo = district_scene(15.0, 20.0);
+        let aid_lo = s_lo.world.find("actor").unwrap();
+        s_lo.world.put_free(aid_lo, actor_pos);
+        s_lo.run_to(1);
+        let d_lo = s_lo.camera.distance.unwrap();
+        assert!(d_lo < 15.0, "low 20 deg camera blocked by district lot must pull in, got {d_lo}");
+        let eye_lo = s_lo.camera_eye().unwrap();
+        assert!(eye_lo[1] >= lot.hi[1] || eye_lo[2] >= h, "eye must stay outside lot: eye={eye_lo:?}");
+    }
+}
+
+#[cfg(feature = "district")]
+#[test]
+fn playtest_expects_filter_hits_by_against() {
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct WalkNorth;
+    impl System for WalkNorth {
+        const NAME: &'static str = "walk_north";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, w: &mut Step) {
+            if let Some(id) = w.find("runner") {
+                w.walk(id, [0.0, 4.0]);
+            }
+        }
+    }
+
+    let base_scene = r#"
+[scene]
+name = "hits"
+systems = ["walk_north"]
+
+[district]
+name = "Hits"
+seed = 7
+blocks = [2, 2]
+block = [51.2, 38.4]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [1, 1]
+"#;
+    let mut probe_vfs = Vfs::new();
+    probe_vfs.insert("rwgpu.toml", "[project]\nname = \"h\"\ntemplate = \"open-world\"\n");
+    probe_vfs.insert("scenes/main.toml", base_scene);
+    let probe = Session::load(&probe_vfs, &SessionConfig::default(), Game::new("h").system(WalkNorth)).unwrap();
+    let lot = probe.world.district.as_ref().unwrap().lots.iter().find(|l| l.facing == 0).unwrap();
+
+    let scene = format!(
+        "{base_scene}\n[[entity]]\nname = \"runner\"\nat = [{:.3}, {:.3}]\nheading = 90.0\nradius = 0.35\nbody = {{ mass = 75 }}\n",
+        lot.mid[0],
+        lot.lo[1] - 1.5
+    );
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"h\"\ntemplate = \"open-world\"\n");
+    vfs.insert("scenes/main.toml", scene);
+    vfs.insert(
+        "tests/ok.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 40
+
+[[expect]]
+frame = 40
+event = "hit"
+entity = "runner"
+against = "building"
+at_least = 1
+
+[[expect]]
+frame = 40
+event = "hit"
+entity = "runner"
+against = "lamp"
+at_most = 0
+"#,
+    );
+    vfs.insert(
+        "tests/wrong_against.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 40
+
+[[expect]]
+frame = 40
+event = "hit"
+entity = "runner"
+against = "lamp"
+at_least = 1
+"#,
+    );
+
+    let ok_run = run_playtest(&vfs, "tests/ok.toml", Game::new("h").system(WalkNorth)).unwrap();
+    assert!(ok_run.failures.is_empty(), "expected building hit and 0 lamp hits: {:?}", ok_run.failures);
+
+    let bad_run = run_playtest(&vfs, "tests/wrong_against.toml", Game::new("h").system(WalkNorth)).unwrap();
+    assert_eq!(bad_run.failures.len(), 1);
+    assert!(bad_run.failures[0].message.contains("against 'lamp'"), "msg={}", bad_run.failures[0].message);
+}
+
+#[cfg(feature = "district")]
+#[test]
+fn playtest_check_and_test_agree_on_handed_over_traffic_entities() {
+    use rwgpuengine_data::check_project;
+    use rwgpuengine_sim::{Phase, Step, System};
+
+    struct DriveForward;
+    impl System for DriveForward {
+        const NAME: &'static str = "drive_forward";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, w: &mut Step) {
+            if let Some(id) = w.find("player_car") {
+                w.drive(id, 1.0, 0.0);
+            }
+        }
+    }
+
+    let base = r#"
+[scene]
+name = "crash_car"
+systems = ["drive_forward"]
+
+[district]
+name = "Crash"
+seed = 7
+blocks = [4, 4]
+block = [76.8, 57.6]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [3, 3]
+
+[traffic]
+cars = 40
+people = 60
+green_seconds = 12.0
+speed = 9.0
+walk_speed = 1.4
+seed = 5
+"#;
+    let mut probe_vfs = Vfs::new();
+    probe_vfs.insert("rwgpu.toml", "[project]\nname = \"tc\"\ntemplate = \"open-world\"\n");
+    probe_vfs.insert("scenes/main.toml", base);
+    let probe = Session::load(&probe_vfs, &SessionConfig::default(), Game::new("tc").system(DriveForward)).unwrap();
+    let dw = probe.world.district.as_ref().unwrap();
+    let target = probe.world.traffic.as_ref().unwrap().cars[0];
+    let lane = &dw.lanes[target.lane as usize];
+    let ahead_s = (target.s + 10.0).min(lane.length - 4.0);
+    let p = lane.point_at(ahead_s);
+
+    let scene = format!(
+        "{base}\n[[entity]]\nname = \"player_car\"\nat = [{:.3}, {:.3}]\nheading = {:.3}\nbody = {{ length = 4.4, width = 1.8, mass = 1200 }}\ndrive = {{ power = 12.0, brake = 14.0, top = 20.0, reverse = 6.0, steer = 24.0, grip = 0.85, drag = 0.4 }}\n",
+        p[0],
+        p[1],
+        (lane.heading + 180.0) % 360.0
+    );
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname = \"tc\"\ntemplate = \"open-world\"\n");
+    vfs.insert("scenes/main.toml", scene);
+    vfs.insert(
+        "tests/ok.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 120
+
+[[expect]]
+frame = 120
+event = "hit"
+entity = "traffic_car_0"
+other = "player_car"
+against = "traffic_car"
+at_least = 1
+
+[[expect]]
+frame = 120
+entity = "traffic_car_0"
+enabled = true
+
+[[expect]]
+frame = 120
+event = "hit"
+entity = "traffic_car_1"
+at_most = 0
+"#,
+    );
+    // check_project must accept valid traffic_car_0 / traffic_car_1 names (no E0202).
+    let checked = check_project(&vfs);
+    assert!(checked.ok(), "check_project must accept valid traffic entity names: {:?}", checked.diagnostics);
+
+    // run_playtest passes when traffic_car_0 hands over and traffic_car_1 does not.
+    let ok_run = run_playtest(&vfs, "tests/ok.toml", Game::new("tc").system(DriveForward)).unwrap();
+    assert!(ok_run.failures.is_empty(), "ok playtest failed: {:?}", ok_run.failures);
+
+    // Unhanded traffic_car_1 must NOT falsely match traffic_car_0's hit, and state checks report E0401.
+    vfs.insert(
+        "tests/unhanded.toml",
+        r#"
+[test]
+scene = "scenes/main.toml"
+frames = 120
+
+[[expect]]
+frame = 120
+event = "hit"
+entity = "traffic_car_1"
+at_least = 1
+
+[[expect]]
+frame = 120
+entity = "traffic_car_1"
+enabled = true
+"#,
+    );
+    let bad_run = run_playtest(&vfs, "tests/unhanded.toml", Game::new("tc").system(DriveForward)).unwrap();
+    assert_eq!(bad_run.failures.len(), 2, "expected 2 failures for unhanded traffic_car_1: {:?}", bad_run.failures);
+    assert_eq!(bad_run.failures[0].code, "E0401");
+    assert_eq!(bad_run.failures[1].code, "E0401");
+    assert!(bad_run.failures[1].message.contains("has not handed over"));
+
+    // Out-of-range traffic_car_40 (cars = 40 -> valid 0..39) is refused by check_project with E0202.
+    vfs.insert(
+        "tests/out_of_range.toml",
+        "[test]\nscene = \"scenes/main.toml\"\nframes = 10\n\n[[expect]]\nframe = 10\nevent = \"hit\"\nentity = \"traffic_car_40\"\n",
+    );
+    let checked2 = check_project(&vfs);
+    assert!(!checked2.ok());
+    assert!(checked2.diagnostics.iter().any(|d| d.code == "E0202"), "{:?}", checked2.diagnostics);
+}

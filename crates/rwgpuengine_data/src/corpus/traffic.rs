@@ -65,5 +65,88 @@ pub(super) fn traffic_cases() -> Vec<Case> {
                 "{BASE_DISTRICT}\n[traffic]\ncars = 10\ngreen_seconds = 0.0\nspeed = -1.0\nwalk_speed = 0.0\nnear_radius = -2.0\n"
             )),
         ),
+        case(
+            "traffic/expect-handed-valid",
+            bare(&[
+                ("rwgpu.toml", OPEN_WORLD),
+                ("scenes/main.toml", &format!("{BASE_DISTRICT}\n[traffic]\ncars = 120\npeople = 300\n")),
+                (
+                    "tests/t.toml",
+                    r#"
+[test]
+scene = "scenes/main.toml"
+frames = 10
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "traffic_car_0"
+against = "traffic_car"
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "traffic_car_119"
+other = "traffic_person_299"
+at_most = 0
+
+[[expect]]
+frame = 10
+entity = "traffic_person_0"
+enabled = true
+"#,
+                ),
+            ]),
+        ),
+        case(
+            "traffic/expect-handed-out-of-range",
+            bare(&[
+                ("rwgpu.toml", OPEN_WORLD),
+                ("scenes/main.toml", &format!("{BASE_DISTRICT}\n[traffic]\ncars = 120\npeople = 300\n")),
+                (
+                    "tests/t.toml",
+                    r#"
+[test]
+scene = "scenes/main.toml"
+frames = 10
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "traffic_car_120"
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "traffic_car_01"
+
+[[expect]]
+frame = 10
+event = "hit"
+other = "traffic_person_300"
+"#,
+                ),
+            ]),
+        ),
+        case(
+            "traffic/expect-handed-no-traffic",
+            bare(&[
+                ("rwgpu.toml", OPEN_WORLD),
+                ("scenes/main.toml", BASE_DISTRICT),
+                (
+                    "tests/t.toml",
+                    r#"
+[test]
+scene = "scenes/main.toml"
+frames = 10
+
+[[expect]]
+frame = 10
+event = "hit"
+entity = "traffic_car_0"
+"#,
+                ),
+            ]),
+        ),
     ]
 }

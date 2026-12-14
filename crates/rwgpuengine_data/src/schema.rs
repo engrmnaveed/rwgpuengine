@@ -175,6 +175,9 @@ pub const BLOCK_REASONS: &[&str] =
     &["solid", "actor", "edge", "area", "cooldown", "push", "terrain", "occupied", "touching", "funds"];
 /// Why a `spawn` could not be placed (the `reason` of `refused` signals).
 pub const REFUSE_REASONS: &[&str] = &["edge", "terrain", "occupied", "touching", "funds"];
+/// What a body ran into (the `against` field of `hit` events, ADR 0038 / 0039 / 0040).
+pub const HIT_AGAINST: &[&str] =
+    &["thing", "body", "edge", "building", "lamp", "tree", "traffic_car", "traffic_person"];
 /// Names that refer to something other than an entity in `[[connect]]`.
 pub const RESERVED_NAMES: &[&str] = &["ground", "self"];
 /// Kinds of blocks in a district (`[[zone]] kind`, ADR 0039).
@@ -360,7 +363,8 @@ pub static SCENE: Spec = Spec {
             Ty::Names(&limits::SCENE_SYSTEMS),
             None,
             "The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). \
-             Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none.",
+             Only the game's own command has them: plain `rwgpu check` validates the files without running them, \
+             while `rwgpu run`, `shot`, `inspect` and `test` refuse such a scene (E0210). Default: none.",
         ),
     ],
 };
@@ -1688,7 +1692,8 @@ pub static EXPECT: Spec = Spec {
     title: "[[expect]]",
     doc: cli_text(
         "A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of \
-          entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, filtered by `entity`, `other`, `signal`, `reason`, counted with `at_least`/`at_most`). Events \
+          entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, \
+          filtered by `entity`, `other`, `signal`, `reason`, `against`, counted with `at_least`/`at_most`). Events \
           are counted if they happened *before* `frame`: an event logged as `[N]` happened in step N and counts \
           from `frame = N + 1`. `entity` matches the event's subject and `other` its other party \
           (`rwgpu explain events` lists both for every kind).",
@@ -1770,6 +1775,13 @@ pub static EXPECT: Spec = Spec {
             "With `event = \"blocked\"`: only count refusals for this reason (e.g. `solid`, not `cooldown`; `push` = a \
              pushable could not be pushed; `terrain`/`occupied`/`edge` = a spawn could not be placed; `funds` = it \
              could not be paid for).",
+        ),
+        opt(
+            "against",
+            Ty::Enum(HIT_AGAINST),
+            None,
+            "With `event = \"hit\"`: only count hits against this kind of target (`thing`, `body`, `edge`, `building`, \
+             `lamp`, `tree`, `traffic_car` or `traffic_person`).",
         ),
         opt(
             "changed",
@@ -1901,6 +1913,7 @@ pub static ALL_SPECS: &[&Spec] = &[
     &ZONE,
     &POINT,
     &ROAD,
+    &LOT,
     &TRAFFIC,
     &ENTITY,
     &CONNECT,
@@ -2896,6 +2909,10 @@ mod tests {
         assert_eq!(find_spec("[ground]").map(|s| s.id), Some("scene.ground"));
         assert_eq!(find_spec("ground").map(|s| s.id), Some("scene.ground"));
         assert_eq!(find_spec("connect").map(|s| s.id), Some("connect"));
+        for name in ["district", "zone", "point", "road", "lot"] {
+            assert_eq!(find_spec(name).map(|s| s.id), Some(name), "find_spec({name})");
+        }
+        assert_eq!(find_spec("[[lot]]").map(|s| s.id), Some("lot"));
     }
 
     #[test]

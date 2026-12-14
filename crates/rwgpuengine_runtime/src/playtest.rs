@@ -96,12 +96,15 @@ pub fn run_playtest(vfs: &Vfs, path: &str, game: Game) -> Result<PlaytestRun, Ve
 fn watched_by(session: &Session, def: &PlaytestDef) -> Watch {
     let mut watch = Watch::default();
     for exp in &def.expects {
-        let named: Vec<u32> =
-            [&exp.entity, &exp.other].into_iter().flatten().filter_map(|n| session.world.find(n)).collect();
-        named.iter().for_each(|id| watch.entity(*id));
+        let mut unresolved = false;
+        for n in [&exp.entity, &exp.other].into_iter().flatten() {
+            match session.world.find(n) {
+                Some(id) => watch.entity(id),
+                None => unresolved = true,
+            }
+        }
         if let Some(kind) = exp.event.as_deref().and_then(EventKind::parse)
-            && exp.entity.is_none()
-            && exp.other.is_none()
+            && (unresolved || (exp.entity.is_none() && exp.other.is_none()))
         {
             watch.kind(kind);
         }
@@ -238,10 +241,11 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
             .all()
             .iter()
             .filter(|e| e.kind == kind && e.frame < frame)
-            .filter(|e| id.is_none_or(|id| e.entity == Some(id)))
-            .filter(|e| other.is_none_or(|o| e.other == Some(o)))
+            .filter(|e| exp.entity.as_ref().is_none_or(|_| id.is_some_and(|id| e.entity == Some(id))))
+            .filter(|e| exp.other.as_ref().is_none_or(|_| other.is_some_and(|o| e.other == Some(o))))
             .filter(|e| exp.signal.as_ref().is_none_or(|s| e.signal.as_ref() == Some(s)))
             .filter(|e| exp.reason.as_ref().is_none_or(|r| e.data.get("reason").and_then(|v| v.as_str()) == Some(r)))
+            .filter(|e| exp.against.as_ref().is_none_or(|a| e.data.get("against").and_then(|v| v.as_str()) == Some(a)))
             .filter(|e| exp.changed.is_none_or(|c| e.data.get("changed").and_then(|v| v.as_bool()) == Some(c)))
             .filter(|e| {
                 exp.prefab.as_ref().is_none_or(|p| {
@@ -266,6 +270,9 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
         }
         if let Some(r) = &exp.reason {
             what.push_str(&format!(" with reason '{r}'"));
+        }
+        if let Some(a) = &exp.against {
+            what.push_str(&format!(" against '{a}'"));
         }
         if let Some(p) = &exp.prefab {
             what.push_str(&format!(" about prefab `{p}`"));
@@ -341,6 +348,16 @@ fn check_expect(session: &Session, def: &PlaytestDef, exp: &ExpectDef, frame: u6
 
     let name = exp.entity.as_deref()?;
     let Some(e) = world.by_name(name) else {
+        if session.scene.traffic.as_ref().is_some_and(|t| t.owns_entity_name(name)) {
+            return Some(
+                Diagnostic::new(
+                    &codes::EXPECT_FAILED,
+                    format!("expected traffic entity `{name}` at frame {frame}, but it has not handed over to physics"),
+                )
+                .at(&def.src, exp.span)
+                .hint(inspect_hint(None)),
+            );
+        }
         return Some(
             Diagnostic::new(&codes::UNKNOWN_ENTITY, format!("[[expect]] names unknown entity `{name}`"))
                 .at(&def.src, exp.span),

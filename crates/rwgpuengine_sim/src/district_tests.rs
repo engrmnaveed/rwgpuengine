@@ -253,3 +253,87 @@ drive = {{}}
     let pos = world.get(car_id).unwrap().free.as_ref().unwrap().at;
     assert!(pos[1] > depot_lo_y + 2.0, "car must enter the empty lot (y={}, lot lo y={depot_lo_y})", pos[1],);
 }
+
+#[test]
+fn district_hits_name_buildings_lamps_and_trees() {
+    use rwgpuengine_data::district::PostKind;
+
+    let base = r#"
+[scene]
+name = "posts"
+
+[district]
+name = "Posts"
+seed = 7
+blocks = [2, 2]
+block = [51.2, 38.4]
+street = 14.0
+pavement = 3.0
+
+[[zone]]
+kind = "rowhouses"
+from = [0, 0]
+to = [1, 1]
+
+[[zone]]
+kind = "park"
+from = [1, 1]
+to = [1, 1]
+"#;
+    let probe = load_world(base);
+    let dw = probe.district.as_ref().expect("district");
+    let lot = dw.lots.iter().find(|l| l.facing == 0).expect("south-facing building lot");
+    let lamp = dw.posts.iter().find(|p| p.kind == PostKind::Lamp).expect("lamp post");
+    let tree = dw.posts.iter().find(|p| p.kind == PostKind::Tree).expect("tree post");
+
+    let run_hit = |start: [f64; 2], heading: f64| -> Vec<crate::Event> {
+        let toml = format!(
+            "{base}\n[[entity]]\nname = \"runner\"\nat = [{:.3}, {:.3}]\nheading = {heading:.1}\nradius = 0.35\nbody = {{ mass = 75 }}\n",
+            start[0], start[1]
+        );
+        let mut w = load_world(&toml);
+        let id = w.find("runner").unwrap();
+        let (sn, cs) = rwgpuengine_core::math::sin_cos_deg64(heading);
+        for _ in 0..40 {
+            w.wish_by_code(id, [cs * 4.0, sn * 4.0], false);
+            w.tick(&InputFrame::default(), &mut NoSystems);
+        }
+        w.events.all().iter().filter(|e| e.kind == EventKind::Hit && e.entity == Some(id)).cloned().collect()
+    };
+
+    // 1. Building hit: names building bx.by#index with against = "building".
+    let b_hits = run_hit([lot.mid[0], lot.lo[1] - 1.5], 90.0);
+    let b_want = format!("building {}.{}#{}", lot.block[0], lot.block[1], lot.index);
+    assert!(
+        b_hits.iter().any(|e| {
+            e.data.get("against").and_then(|v| v.as_str()) == Some("building")
+                && e.data.get("what").and_then(|v| v.as_str()) == Some(b_want.as_str())
+                && e.message.contains(&b_want)
+        }),
+        "expected building hit naming `{b_want}`, got {b_hits:#?}"
+    );
+
+    // 2. Lamp post hit: names lamp bx.by#idx with against = "lamp".
+    let l_hits = run_hit([lamp.at[0] - 1.5, lamp.at[1]], 0.0);
+    let l_prefix = format!("lamp {}.{}#", lamp.block[0], lamp.block[1]);
+    assert!(
+        l_hits.iter().any(|e| {
+            e.data.get("against").and_then(|v| v.as_str()) == Some("lamp")
+                && e.data.get("what").and_then(|v| v.as_str()).is_some_and(|w| w.starts_with(&l_prefix))
+                && e.message.contains(&l_prefix)
+        }),
+        "expected lamp hit naming `{l_prefix}...`, got {l_hits:#?}"
+    );
+
+    // 3. Tree post hit: names tree bx.by#idx with against = "tree".
+    let t_hits = run_hit([tree.at[0] - 1.5, tree.at[1]], 0.0);
+    let t_prefix = format!("tree {}.{}#", tree.block[0], tree.block[1]);
+    assert!(
+        t_hits.iter().any(|e| {
+            e.data.get("against").and_then(|v| v.as_str()) == Some("tree")
+                && e.data.get("what").and_then(|v| v.as_str()).is_some_and(|w| w.starts_with(&t_prefix))
+                && e.message.contains(&t_prefix)
+        }),
+        "expected tree hit naming `{t_prefix}...`, got {t_hits:#?}"
+    );
+}

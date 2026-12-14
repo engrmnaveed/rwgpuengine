@@ -73,7 +73,7 @@ pub fn formats_body(h: &str) -> String {
         h,
         "Scenes: scenes/*.toml",
         "A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), \
-         `[look]`, `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables) and `[traffic]` (in an \
+         `[look]`, `[district]` (with `[[zone]]`, `[[point]]`, `[[road]]` and `[[lot]]` tables) and `[traffic]` (in an \
          `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, \
          ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.",
         &[
@@ -87,6 +87,7 @@ pub fn formats_body(h: &str) -> String {
             &schema::ZONE,
             &schema::POINT,
             &schema::ROAD,
+            &schema::LOT,
             &schema::TRAFFIC,
             &schema::ENTITY,
             &schema::CONNECT,
@@ -240,7 +241,7 @@ optional `music`). Driving cars (`body` + `drive`) emit a looping `"engine"` sou
 new collisions (`>= 0.5 m/s`) emit a one-step `"hit"` sound, and game code can add sounds or music via
 `world.play_sound`, `world.loop_sound` and `world.set_music`. Inspect the list at any frame with
 `rwgpu inspect --sounds`, assert it in playtests with `[[expect]] sound = "engine"` (`volume_min`/`volume_max`,
-`pitch_min`/`pitch_max`, `count`/`count_min`/`count_max`) or `[[expect]] music = "night"`, and hear it live in
+`pitch_min`/`pitch_max`, `count`) or `[[expect]] music = "night"`, and hear it live in
 browsers through the web players' built-in Web Audio synthesizer.
 
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
@@ -282,7 +283,9 @@ or pedestrian), and wait at red lights or blocked crossings without running full
 car); pedestrians walk along the right-hand pavement strip and cross on green. When a physics body (such as the
 player's car) hits a traffic car or nudges a pedestrian, that actor leaves its lane, becomes a real physics body
 (`traffic_car_N` / `traffic_person_N`) and logs a `hit` event; nudging a pedestrian also slows the car to walking
-pace (2 m/s). Once a handed-over car or pedestrian stands still (`< 0.25 m/s` for 2 s) and a nearby lane or
+pace (2 m/s). When `[traffic]` is declared, both `check` and `test` accept handed-over names
+`traffic_car_0`..`traffic_car_<cars-1>` and `traffic_person_0`..`traffic_person_<people-1>` in `[[expect]]`.
+Once a handed-over car or pedestrian stands still (`< 0.25 m/s` for 2 s) and a nearby lane or
 pavement slot is clear of traffic and other bodies, it returns automatically to its lane and its temporary
 physics body is disabled (no pile-ups, no cleanup needed in game code). Per-step updates are bounded by
 `TRAFFIC_UPDATES_PER_STEP` (`E0309`). `examples/district` (`streets`
@@ -321,8 +324,11 @@ throttle and a steering (`world.drive(id, throttle, steering)`, each -1 to 1; a 
 rolls brakes it, then reverses it), and `power`, `brake`, `top`, `reverse`, `steer`, `grip` and `drag` say
 how it answers. Without `drive`, game code sets the velocity it walks toward (`world.walk(id, [vx, vy])`,
 metres a second). A contact that is new this step at 0.5 m/s or faster writes a `hit` event naming what was
-hit (`other`; none for the ground's edge); leaning on a wall writes nothing more. Level ground only: nothing
-jumps, climbs a slope, tumbles or stacks. Example: `examples/car_yard` in the engine's repository.
+hit (`other` for an entity, `what` = `building bx.by#idx` / `lamp bx.by#idx` / `tree bx.by#idx` for a district
+collider, or the ground's edge); `[[expect]] event = "hit"` can filter by target kind with `against`
+(`"thing"`, `"body"`, `"edge"`, `"building"`, `"lamp"`, `"tree"`, `"traffic_car"`, `"traffic_person"`). Leaning
+on a wall writes nothing more. Level ground only: nothing jumps, climbs a slope, tumbles or stacks. Example:
+`examples/car_yard` in the engine's repository.
 
 ```toml
 # prefabs/car.toml: a box 4.4 by 1.8 m that drives
@@ -434,12 +440,26 @@ pub fn errors_markdown() -> String {
     out
 }
 
-/// The AGENTS.md written into new projects: how to work, then the full
-/// reference for this version. Written for an agent starting cold.
+/// Compact table of every diagnostic code, printed by `rwgpu explain codes`.
+pub fn codes_summary_markdown() -> String {
+    let mut out = format!(
+        "# rwgpu {} diagnostic codes\n\nCodes are stable: never renumbered or reused. `E` codes are errors, `W` \
+         codes are warnings. `rwgpu explain <CODE>` explains any one code and how to fix it.\n\n\
+         | code | slug | severity | meaning |\n|---|---|---|---|\n",
+        rwgpuengine_core::ENGINE_VERSION
+    );
+    for c in codes::ALL {
+        out.push_str(&format!("| {} | `{}` | {} | {} |\n", c.code, c.slug, c.severity.as_str(), c.title));
+    }
+    out
+}
+
+/// The AGENTS.md written into new projects: how to work, core patterns, and an
+/// index of the `rwgpu explain` topics that hold the full reference. Written
+/// for an agent starting cold.
 pub fn project_agents_md(project_name: &str) -> String {
     let v = rwgpuengine_core::ENGINE_VERSION;
     let example = EXAMPLE_DOC.replace("{scene}", EXAMPLE_SCENE).replace("{test}", EXAMPLE_PLAYTEST);
-    let limits = limits_md();
     let code_system = agents_example("system");
     let code_test = agents_example("test");
     let mut out = format!(
@@ -452,11 +472,14 @@ for rwgpu {v} (`rwgpu docs --agents` prints the version you have installed).
 
 ## Work loop
 
-0. Before designing, read **Limits in this version** below (also `rwgpu explain limits`): some requirements
-   need an approximation, and it is faster to know that up front.
+0. Before designing, read **Limits in this version** below (and `rwgpu explain limits` for the exact load and
+   step numbers): some requirements need an approximation, and it is faster to know that up front.
 1. Edit text files: `scenes/*.toml` (levels), `prefabs/*.toml` (reusable entities), `tests/*.toml` (playtests).
 2. `rwgpu check` — validates every file without running anything. Fix errors at the file:line it reports.
-3. `rwgpu test` — runs every playtest: scripted input, `[[expect]]` checks and reference screenshots.
+3. `rwgpu test` — runs every playtest: scripted input, `[[expect]]` checks and reference screenshots. For a
+   project with Rust game code, run long playtests (such as thousands of steps in an open-world district) with
+   `cargo run --release -- test .`: debug builds check the cell index against full scans on every step by
+   design (~19 ms/step), while `--release` runs a whole suite in seconds.
 4. Investigate instead of guessing:
    - `rwgpu inspect --input tests/X.toml --frame N --events --entity NAME` — world state and the event log
      (every move, refusal, trigger, signal and action, each with a reason). In a large world, a step writes
@@ -466,7 +489,8 @@ for rwgpu {v} (`rwgpu docs --agents` prints the version you have installed).
    - `rwgpu shot --input tests/X.toml --report` — writes a PNG and lists what is drawn where, what is
      hidden and what is off-screen.
    - `rwgpu run --input tests/X.toml --events` — run headless and print the state hash and events.
-   - `rwgpu explain CODE` (e.g. `rwgpu explain E0201`) or `rwgpu explain sprite` for any code or format.
+   - `rwgpu explain runtime` for full runtime rules, `rwgpu explain lot` (or `sprite`, `entity`, `expect`, ...)
+     for any TOML table, and `rwgpu explain E0201` (or `rwgpu explain codes`) for diagnostic codes.
 
 Add `--json` to any command for one machine-readable JSON object. Exit code 0 = ok, 1 = errors or failed
 checks, 2 = bad command line. Commands run from anywhere inside the project.
@@ -475,10 +499,16 @@ checks, 2 = bad command line. Commands run from anywhere inside the project.
 
 - `rwgpu serve` plays the project in a browser at <http://127.0.0.1:4410/> and reloads it when a file changes.
 - `rwgpu export web --out out/web` writes a folder that any static web host can serve: the page, the web player
-  and the game, every address relative. The player draws with WebGPU where the browser has it (on https or
-  localhost) and with the CPU reference renderer where not, when `rwgpu` has the WebGPU player next to it;
-  otherwise it is the CPU player. The project must pass `rwgpu check` first. `--json` says which player and
-  lists each file with its size and hash, and the project files left out (reference pictures, notes) and why.
+  and the game, every address relative. For data-only projects, the player draws with WebGPU where the browser
+  has it (on https or localhost) and with the CPU reference renderer where not, when `rwgpu` has the WebGPU
+  player next to it; otherwise it is the CPU player. The project must pass `rwgpu check` first. `--json` says
+  which player and lists each file with its size and hash, and the project files left out (reference pictures,
+  notes) and why.
+- **Games with Rust code outside the engine's repository** are checked with the CPU reference renderer
+  (`cargo run --release -- test .` / `shot`) and played in browsers with the CPU web player
+  (`cargo run -- export web . --out out/web` / `serve`), using the game's own wasm32 module. Native and WebGPU
+  players that run a downloaded game's own code wait for owner decisions (Q7, Q25, Q36); `rwgpu play` runs
+  data-only games only.
 - The players move the camera, by keys, mouse and touch alone (`rwgpu help play`), and the WebGPU player's
   page has buttons under the frame that turn the view a quarter turn either way, switch between iso and
   perspective and go back to the scene's camera. A game needs no camera buttons of its own (a `[[connect]]`
@@ -499,7 +529,9 @@ out/                generated output (screenshots, diffs); safe to delete
 
 {example}## Limits in this version
 
-{limits}
+{LIMITS_MD}
+Run `rwgpu explain limits` for the full table of numeric load and per-step limits (`E0209`, `E0301`–`E0309`).
+
 ## Recipes
 
 rwgpu has no built-in "goal", "door" or "item": you build them from tiles, blocks, sprites, triggers and
@@ -720,9 +752,13 @@ rwgpu has no built-in "goal", "door" or "item": you build them from tiles, block
   the tap, and a count with `props = {{ houses = 2 }}`.
 - **Prove a walk** (a free thing that game code moves): `[[expect]] entity = "walker"` with `at = [x, y]`
   and `heading = h` at a `frame`, exactly: copy the numbers `rwgpu inspect --input tests/x.toml --frame N`
-  prints (with the game's command, `cargo run -- inspect ...`). They are the same on every machine.
+  prints (with the game's command, `cargo run -- inspect ...`). Headings read back normalised to `(-180, 180]`
+  (so `face(id, 270.0)` reads back `-90.0`). They are the same on every machine.
 - **Prove a crash** (a body): `[[expect]] event = "hit"`, `entity = "car"`, `other = "east_wall"` with
-  `at_least = 1`; `at_most = 0` a frame earlier pins the moment. `cargo run -- run . --input tests/x.toml
+  `at_least = 1`; `at_most = 0` a frame earlier pins the moment. Hits against district colliders name what was
+  hit (`building bx.by#idx`, `lamp bx.by#idx`, `tree bx.by#idx` in the message and `what` field), and
+  `[[expect]] event = "hit"` can filter by target kind with `against` (`"thing"`, `"body"`, `"edge"`,
+  `"building"`, `"lamp"`, `"tree"`, `"traffic_car"`, `"traffic_person"`). `cargo run -- run . --input tests/x.toml
   --events` lists every `hit` with its step and speed.
 - **Prove speed, camera, and numeric ranges**: `[[expect]] entity = "car"` with `speed_min` / `speed_max`
   (ground speed in m/s) and `props_at_least = {{ coins = 50 }}` / `props_at_most = {{ repairs_paid = 0 }}`;
@@ -741,11 +777,18 @@ each at a named place of the step. The project is then also a Rust crate, in the
   with it next door and copy those five files.
 - **The game's command** is `rwgpu` with the game's systems inside: `cargo run -- check .`,
   `cargo run -- test .`, `cargo run -- inspect ...`, `cargo run -- shot ...` (every `rwgpu` command; `--`
-  then the command). Plain `rwgpu` refuses a scene that runs game code (E0210). The first build compiles the
-  engine (a minute or so); after an edit, a rebuild takes well under a second.
+  then the command). Plain `rwgpu check` validates a scene that names game systems without running them, while
+  plain `rwgpu run`, `shot`, `inspect` and `test` refuse it with `E0210` because only the game's own command
+  has its systems (`cargo run -- check .` checks both the files and the system names). The first build compiles
+  the engine (a minute or so); after an edit, a rebuild takes well under a second.
+- **Run long playtests with `--release`:** `cargo run --release -- test .`. A debug build checks the cell index
+  against full scans on every step by design (~19 ms per step in a district, so a 43,200-step night takes ~14
+  minutes in debug), while `--release` runs the whole suite in seconds.
 - **`test` plays every playtest twice:** natively, then in the game's web module (wasm32) under Node, and the
-  state hashes must be equal (E0404). It builds that module itself. Without Node or the wasm32 target it
-  says so (W0402) and runs natively only.
+  state hashes must be equal (E0404). It builds that module itself at
+  `target/wasm32-unknown-unknown/release/<crate>.wasm` (where `<crate>` is the crate's lib name, hyphens as
+  `_`). Without Node or the wasm32 target it says so (W0402) and runs natively only. Pass `--native` to skip
+  the wasm32 comparison while iterating locally.
 - **A scene runs the systems it names:** `[scene] systems = ["walkers", "carts"]`. A system named nowhere
   does not run; a name the game does not have is E0210.
 
@@ -756,7 +799,7 @@ each at a named place of the step. The project is then also a Rust crate, in the
 - **What a system reads** (`world` is a `Step`): `frame()`, `input()`, `find(name)`, `with(prefab)` (enabled
   copies), `copies(prefab)` (enabled or not), `entity(id)`, `prop`, `int`, `number`, `text`, `flag`, `cell(id)`,
   `at(id)` (in metres: a free thing's point, or the middle of the cells a thing on cells covers),
-  `heading(id)`, `is_free(id)`, `cell_size()`, `velocity(id)` and `has_body(id)` (a body's), `hits()` (new
+  `heading(id)` (normalised to `(-180, 180]`), `is_free(id)`, `cell_size()`, `velocity(id)` and `has_body(id)` (a body's), `hits()` (new
   physics collisions above `0.5 m/s` during this step, each with `entity`, `other`, `against`, `speed`; read
   in `AfterMovement` or `AfterSignals`), `look_hour()` and `look_hour_at(frame)` (the `[look]` clock hour
   `0.0..24.0`, matching the renderer bit-for-bit), `district()` (`&DistrictWorld`: `lots` with `door`/`zone`/
@@ -775,7 +818,8 @@ each at a named place of the step. The project is then also a Rust crate, in the
   `cargo doc --open` documents every call (`rwgpuengine`).
 - **What it changes, only through `world`:** `put(id, cell)` (logs `moved`; a free thing goes to the cell's
   middle), `put_at(id, [x, y])` (metres: a free thing there, a thing on cells on the cell the point is in),
-  `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn), `drive(id, throttle,
+  `face(id, degrees)` (a free thing exactly, a thing on cells to the nearest quarter turn; headings read back
+  via `heading(id)` and `inspect` normalised to `(-180, 180]`, so `face(id, 270.0)` reads back `-90.0`), `drive(id, throttle,
   steering)`, `walk(id, [vx, vy])` and `set_velocity(id, [vx, vy])` (what a body's driver wants, kept until
   changed, or instantaneous speed cap/stop after a crash),
   `follow_camera(center_m, turn_deg, moving)` and `follow_camera_view(center_m, turn_deg, moving, distance_m, tilt_deg)`
@@ -817,10 +861,14 @@ each at a named place of the step. The project is then also a Rust crate, in the
 // src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`
 {code_test}```
 
-- **On the web:** `cargo run -- serve .` and `cargo run -- export web . --out out/web` need the game's web
-  module, named with `--wasm FILE`; build it with `cargo rustc --lib --profile web --target
-  wasm32-unknown-unknown --crate-type cdylib` (the file is `target/wasm32-unknown-unknown/web/NAME.wasm`). An
-  export with a module that lacks the game's code is refused (E0210).
+- **On the web (and GPU players):** `cargo run -- serve .` and `cargo run -- export web . --out out/web` find
+  the game's own web module automatically — preferring `target/wasm32-unknown-unknown/web/<crate>.wasm` (the
+  smallest build, made with `cargo rustc --lib --profile web --target wasm32-unknown-unknown --crate-type
+  cdylib`), then `target/wasm32-unknown-unknown/release/<crate>.wasm` (what `test` builds), or building it on
+  demand. Pass `--wasm FILE` only to override that path. An export with a module that lacks the game's code is
+  refused (E0210). Outside the engine's repository, a game with Rust code is checked with the CPU reference
+  renderer and played in browsers with the CPU web player; native and WebGPU players for downloaded games with
+  code wait for owner decisions (Q7, Q25, Q36).
 
 ## Tips
 
@@ -856,9 +904,10 @@ which re-exports `DistrictWorld`, `LotCollider`, `TrafficWorld`, `TrafficAudit`,
 players scale cleanly to 1280 x 720 and 1920 x 1080 while keeping reference PNGs under the 400 KB repo limit)
 and `[sim] tick_rate = 60`.
 
-- **A district from text (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`):**
-  - `[district]` sets `name`, `seed`, `blocks = [nx, ny]` (e.g. `[6, 5]`), `block = [76.8, 57.6]` (metres),
-    `street = 14.0`, `pavement = 3.0`, and `streets = ["Harbour Walk", "Mill Street", ...]`.
+- **A district from text (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`, `[[lot]]`):**
+  - Run `rwgpu explain district`, `rwgpu explain zone`, `rwgpu explain point`, `rwgpu explain road`, and
+    `rwgpu explain lot` for every key. `[district]` sets `name`, `seed`, `blocks = [nx, ny]` (e.g. `[6, 5]`),
+    `block = [76.8, 57.6]` (metres), `street = 14.0`, `pavement = 3.0`, and `streets = ["Harbour Walk", ...]`.
   - **World & screen coordinates:** `+x` runs **east** (right on a north-up map), `+y` runs **south** (down),
     `-y` runs **north** (up), and `z` is up. Pitch is `[block[0] + street, block[1] + street]` (`[90.8, 71.6]`
     for 6 x 5 = `544.8 x 358.0 m`, ~620-690 buildings). East-west streets run at `y = iy * py` (`iy = 0..=ny`,
@@ -898,7 +947,8 @@ and `[sim] tick_rate = 60`.
   - Traffic cars and people live in `TrafficWorld` and obey lanes, gaps and crossing signals automatically.
     When a player `body` collides with one, the engine hands it over to ADR 0038 physics as a real entity
     (`traffic_car_N` or `traffic_person_N`), logging a `hit` event; pedestrians cap striker speed to walking
-    pace (`<= 2 m/s`).
+    pace (`<= 2 m/s`). When `[traffic]` is declared, both `check` and `test` accept handed-over entity names
+    `traffic_car_0`..`traffic_car_<cars-1>` and `traffic_person_0`..`traffic_person_<people-1>` in `[[expect]]`.
   - Game code can audit invariants at any frame with `world.traffic().unwrap().audit(district)`
     (`out_of_lane`, `red_light_entries`, `overlapping`, `crossed`, `people_crossed`) and expose the counts as
     props for a playtest's `[[expect]]`.
@@ -945,10 +995,11 @@ and `[sim] tick_rate = 60`.
     adds chimes/events with `world.play_sound("deliver", 0.85, 1.25, Some(courier))` and background music with
     `world.set_music(Some("night_harbour"))`.
   - Playtests use `[[input]]` (`frame`, `press`, or `hold` with `for = N`, or `tap = [x, y]`), `[[expect]]`
-    (`entity`/`props`/`event`/`other`/`signal`/`at_least`/`sound`/`pitch_min`/`music`), and `[[shot]]`
-    (`frame`, `reference = "tests/refs/<name>.png"`). Run `cargo run -- check .`, `cargo run -- test .
-    --update-refs` (visually inspect every PNG), and `cargo run -- test .` to confirm identical native and
-    wasm32 state hashes.
+    (`entity`/`props`/`event`/`other`/`against`/`signal`/`at_least`/`at_most`/`sound`/`volume_min`/`volume_max`/
+    `pitch_min`/`pitch_max`/`count`/`music`), and `[[shot]]` (`frame`, `reference = "tests/refs/<name>.png"`).
+    Run `cargo run -- check .`, `cargo run --release -- test . --update-refs` (visually inspect every PNG), and
+    `cargo run --release -- test .` to confirm identical native and wasm32 state hashes without debug scan-check
+    overhead.
 
 "##
     );
@@ -958,15 +1009,39 @@ and `[sim] tick_rate = 60`.
     }
     out.push_str("\n`rwgpu help <command>` lists every flag.\n");
     out.push_str(
-        "\n## File formats\n\nAll files are TOML. Unknown keys are errors (E0103), never ignored. Paths are relative \
-                   to the project root.\n",
+        r##"
+## File formats, runtime rules and codes
+
+All project files are TOML. Unknown keys are errors (`E0103`), never ignored. Paths are relative to the project
+root. The full field tables, runtime rules and diagnostic codes live behind `rwgpu explain` and `rwgpu schema`:
+
+- **Guides:**
+  - `rwgpu explain runtime` — full runtime rules (frames, coordinates, camera, step order, blocking, ground and
+    terrain, footprints, shapes, models and skinning, sound list, look, districts, traffic, turning, free
+    places, bodies, spawning, enabled, signals, props, actions, counts, events, drawing).
+  - `rwgpu explain limits` — unsupported features, workarounds, and every load and per-step numeric limit.
+  - `rwgpu explain events` — every event kind with subject, other party, fields and meaning.
+  - `rwgpu explain formats` — every TOML file-format table and runtime rule in one document.
+  - `rwgpu explain codes` — table of every diagnostic code (`E....` / `W....`); `rwgpu explain E0201` (or any
+    code) explains one code and how to fix it.
+- **Project (`rwgpu.toml`):** `rwgpu explain project`, `rwgpu explain project.project`, `rwgpu explain display`,
+  `rwgpu explain iso`, `rwgpu explain sim`.
+- **Scenes (`scenes/*.toml`):** `rwgpu explain scene`, `rwgpu explain scene.scene`, `rwgpu explain look`,
+  `rwgpu explain camera`, `rwgpu explain ground`, `rwgpu explain terrain`, `rwgpu explain district`,
+  `rwgpu explain zone`, `rwgpu explain point`, `rwgpu explain road`, `rwgpu explain lot`,
+  `rwgpu explain traffic`, `rwgpu explain entity`, `rwgpu explain connect`, `rwgpu explain action`,
+  `rwgpu explain cost`, `rwgpu explain turn`, `rwgpu explain condition`.
+- **Prefabs & components (`prefabs/*.toml`):** `rwgpu explain prefab`, `rwgpu explain place`,
+  `rwgpu explain tile`, `rwgpu explain block`, `rwgpu explain shape`, `rwgpu explain group`,
+  `rwgpu explain part`, `rwgpu explain sprite`, `rwgpu explain mover`, `rwgpu explain patrol`,
+  `rwgpu explain wander`, `rwgpu explain trigger`, `rwgpu explain label`, `rwgpu explain body`,
+  `rwgpu explain drive`.
+- **Playtests (`tests/*.toml`):** `rwgpu explain playtest`, `rwgpu explain test`, `rwgpu explain input`,
+  `rwgpu explain playtest.input.camera`, `rwgpu explain expect`, `rwgpu explain shot`.
+- **JSON Schemas:** `rwgpu schema project`, `rwgpu schema scene`, `rwgpu schema prefab`, `rwgpu schema playtest`
+  (or `rwgpu explain` with no topic to list every explainable topic).
+"##,
     );
-    out.push_str(&formats_body("###"));
-    out.push_str("\n## Diagnostic codes\n\n| code | meaning |\n|---|---|\n");
-    for c in codes::ALL {
-        out.push_str(&format!("| {} | {} |\n", c.code, c.title));
-    }
-    out.push_str("\n`rwgpu explain <CODE>` explains a code and how to fix it.\n");
     out
 }
 
@@ -1112,7 +1187,7 @@ Behaviours worth knowing:
   `changed`: a job card hidden until its stage is up to date when it is enabled.
 - A tap on bare ground is a miss (`tap_miss`, with the `cell`) unless a `[[connect]] from = "ground"` listens.
 - Sizes have limits: a file, a scene's entities, a ground, the cells footprints cover, prefabs copied into
-  entities, names and keys, a playtest's tables (E0209; the table below).
+  entities, names and keys, a playtest's tables (E0209; `rwgpu explain limits` lists every number).
 "##;
 
 /// [`LIMITS_MD`] and the numbers the engine holds a running game to
@@ -1212,5 +1287,236 @@ solid = true
         assert!(run.failures.is_empty(), "{:#?}", run.failures);
         let warnings: Vec<&str> = run.shots[0].report.issues.iter().map(|d| d.code).collect();
         assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    #[test]
+    fn agents_md_is_at_most_half_of_run_13_size() {
+        let md = project_agents_md("my-game");
+        let bytes = md.len();
+        let lines = md.lines().count();
+        assert!(bytes <= 74 * 1024, "AGENTS.md grew to {bytes} bytes (limit: <= 75,776)");
+        assert!(lines <= 870, "AGENTS.md grew to {lines} lines (limit: <= 870)");
+        // Cold-agent run 13 doc facts stay present.
+        assert!(md.contains("cargo run --release -- test ."), "release playtest guidance missing");
+        assert!(md.contains("target/wasm32-unknown-unknown/release/<crate>.wasm"), "test wasm path missing");
+        assert!(md.contains("Plain `rwgpu check` validates a scene"), "E0210 check vs run distinction missing");
+        assert!(md.contains("(-180, 180]"), "heading normalisation note missing");
+        assert!(md.contains("Q7, Q25, Q36"), "GPU player status for games with code missing");
+        assert!(md.contains("traffic_car_0"), "handed-over traffic expect names missing");
+        assert!(md.contains("against"), "hit expect against filter missing");
+    }
+
+    #[test]
+    fn explain_covers_all_district_tables_and_guides() {
+        let run_explain = |args: &[&str]| {
+            let owned: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+            let parsed = crate::args::parse(&owned).expect("valid explain args");
+            crate::commands::explain(&parsed)
+        };
+        let list = run_explain(&["explain"]);
+        assert!(list.ok);
+        for expected in ["limits", "events", "runtime", "formats", "codes", "district", "zone", "point", "road", "lot"]
+        {
+            assert!(list.text.contains(expected), "topic list missing `{expected}`");
+        }
+        for topic in [
+            "district",
+            "zone",
+            "point",
+            "road",
+            "lot",
+            "[[lot]]",
+            "[district]",
+            "limits",
+            "events",
+            "runtime",
+            "formats",
+            "codes",
+        ] {
+            let out = run_explain(&["explain", topic]);
+            assert!(out.ok, "rwgpu explain {topic} failed: {:?}", out.diagnostics);
+            assert!(!out.text.trim().is_empty(), "rwgpu explain {topic} was empty");
+        }
+        let lot = run_explain(&["explain", "lot"]);
+        assert!(lot.text.contains("[[lot]]") && lot.text.contains("empty"));
+    }
+
+    #[test]
+    fn every_command_and_explain_topic_named_in_agents_md_resolves() {
+        let md = project_agents_md("my-game");
+        let mut in_fence = false;
+        let mut explain_checked = std::collections::BTreeSet::new();
+        let mut commands_checked = std::collections::BTreeSet::new();
+        let mut schema_checked = std::collections::BTreeSet::new();
+        let mut help_checked = std::collections::BTreeSet::new();
+
+        for line in md.lines() {
+            if line.trim_start().starts_with("```") {
+                in_fence = !in_fence;
+                continue;
+            }
+            if in_fence {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('`').collect();
+            for span in parts.iter().skip(1).step_by(2) {
+                let words: Vec<&str> = span.split_whitespace().collect();
+                let tail: &[&str] = if words.first() == Some(&"rwgpu") {
+                    &words[1..]
+                } else if words.len() >= 4 && words[0] == "cargo" && words[1] == "run" && words[2] == "--" {
+                    &words[3..]
+                } else if words.len() >= 5
+                    && words[0] == "cargo"
+                    && words[1] == "run"
+                    && words[2] == "--release"
+                    && words[3] == "--"
+                {
+                    &words[4..]
+                } else {
+                    continue;
+                };
+                let Some(&sub) = tail.first() else {
+                    continue;
+                };
+                if sub.starts_with('<') || sub == "..." {
+                    continue;
+                }
+                assert!(crate::args::find(sub).is_some(), "unknown command `{sub}` in `{span}`");
+                commands_checked.insert(sub.to_string());
+
+                if sub == "explain" {
+                    if let Some(&topic) = tail.get(1) {
+                        if topic.starts_with('<') || topic.starts_with('[') || topic == "CODE" || topic.starts_with('-')
+                        {
+                            continue;
+                        }
+                        let argv = vec!["explain".to_string(), topic.to_string()];
+                        let parsed = crate::args::parse(&argv).expect("parse explain");
+                        let out = crate::commands::explain(&parsed);
+                        assert!(out.ok, "`rwgpu explain {topic}` in `{span}` failed: {:?}", out.diagnostics);
+                        explain_checked.insert(topic.to_string());
+                    }
+                } else if sub == "schema" {
+                    if let Some(&kind) = tail.get(1) {
+                        if kind.starts_with('<') || kind.starts_with('[') || kind.starts_with('-') {
+                            continue;
+                        }
+                        let argv = vec!["schema".to_string(), kind.to_string()];
+                        let parsed = crate::args::parse(&argv).expect("parse schema");
+                        let out = crate::commands::schema_cmd(&parsed);
+                        assert!(out.ok, "`rwgpu schema {kind}` in `{span}` failed: {:?}", out.diagnostics);
+                        schema_checked.insert(kind.to_string());
+                    }
+                } else if sub == "help"
+                    && let Some(&cmd) = tail.get(1)
+                {
+                    if cmd.starts_with('<') || cmd.starts_with('[') || cmd.starts_with('-') {
+                        continue;
+                    }
+                    let argv = vec!["help".to_string(), cmd.to_string()];
+                    let parsed = crate::args::parse(&argv).expect("parse help");
+                    let out = crate::commands::help(&parsed);
+                    assert!(out.ok, "`rwgpu help {cmd}` in `{span}` failed: {:?}", out.diagnostics);
+                    help_checked.insert(cmd.to_string());
+                }
+            }
+        }
+        assert!(commands_checked.len() >= 10, "expected >= 10 commands checked, got {commands_checked:?}");
+        assert!(explain_checked.len() >= 40, "expected >= 40 explain topics checked, got {explain_checked:?}");
+        assert_eq!(schema_checked.len(), 4, "expected all 4 schema kinds checked, got {schema_checked:?}");
+        assert!(!help_checked.is_empty(), "expected help commands checked");
+    }
+
+    #[test]
+    fn agents_md_toml_examples_use_only_declared_schema_keys() {
+        use rwgpuengine_core::diag::{SourceFile, Span};
+        use rwgpuengine_data::node::parse_toml;
+
+        let check_doc = |label: &str, text: &str| {
+            assert!(!text.contains("count_min"), "{label} mentions undeclared `count_min`");
+            assert!(!text.contains("count_max"), "{label} mentions undeclared `count_max`");
+            let mut blocks = 0usize;
+            for block in text.split("```toml\n").skip(1) {
+                let raw = &block[..block.find("```").expect("closing fence")];
+                let snippet: String = raw.lines().map(str::trim_start).collect::<Vec<_>>().join("\n");
+                let src = SourceFile::new(format!("{label}#block-{blocks}"), snippet.clone());
+                let table = parse_toml(&src)
+                    .unwrap_or_else(|d| panic!("{label} block {blocks} invalid TOML:\n{snippet}\n{d:?}"));
+                let first_line = snippet.lines().next().unwrap_or("");
+                let spec: &'static Spec = if first_line.contains("prefabs/")
+                    || table.entries.iter().any(|e| matches!(e.key.as_str(), "footprint" | "shape" | "body" | "drive"))
+                {
+                    &schema::PREFAB_FILE
+                } else if table.entries.iter().any(|e| matches!(e.key.as_str(), "test" | "input" | "expect" | "shot")) {
+                    &schema::PLAYTEST_FILE
+                } else if table.entries.iter().any(|e| matches!(e.key.as_str(), "project" | "display" | "iso" | "sim"))
+                {
+                    &schema::PROJECT_FILE
+                } else {
+                    &schema::SCENE_FILE
+                };
+                let mut diags = Vec::new();
+                schema::Checker { src: &src, diags: &mut diags }.table(&table, spec, Span::default());
+                let unknown: Vec<_> = diags.iter().filter(|d| d.code == "E0103").collect();
+                assert!(
+                    unknown.is_empty(),
+                    "{label} block {blocks} ({}) has undeclared schema key(s): {unknown:#?}\n{snippet}",
+                    spec.id
+                );
+                assert!(
+                    diags.is_empty(),
+                    "{label} block {blocks} ({}) failed schema check: {diags:#?}\n{snippet}",
+                    spec.id
+                );
+                blocks += 1;
+            }
+            assert!(blocks > 0, "{label} had no ```toml blocks");
+        };
+
+        check_doc("AGENTS.md", &project_agents_md("my-game"));
+        check_doc("explain runtime", &semantics_markdown("##"));
+        let formats = formats_markdown();
+        assert!(!formats.contains("count_min") && !formats.contains("count_max"));
+
+        // Also check inline `[[expect]] <key>` mentions and parenthesised key lists
+        // (the exact form where `count_min`/`count_max` appeared in cold-agent run 13).
+        let md = project_agents_md("my-game");
+        let mut inline_expect_keys = 0usize;
+        for text in [&md, &semantics_markdown("##")] {
+            let mut rest = text.as_str();
+            while let Some(pos) = rest.find("[[expect]]") {
+                rest = &rest[pos + "[[expect]]".len()..];
+                if let Some(after) = rest.strip_prefix(' ') {
+                    // `[[expect]] key = ...` or `[[expect]] key`
+                    let key: String = after.chars().take_while(|c| c.is_ascii_lowercase() || *c == '_').collect();
+                    if !key.is_empty() {
+                        assert!(
+                            schema::EXPECT.field(&key).is_some(),
+                            "inline `[[expect]] {key}` is not declared in schema::EXPECT"
+                        );
+                        inline_expect_keys += 1;
+                    }
+                }
+                // Check a parenthesised key list directly following `[[expect]]` or `[[expect]] sound = "..."`,
+                // e.g. `[[expect]] (`entity`/`props`/...)` or `[[expect]] sound = "engine"` (`volume_min`/`volume_max`, `count`).
+                let window = rest.lines().take(2).collect::<Vec<_>>().join(" ");
+                if let Some(open) = window.find("(`")
+                    && open < 36
+                    && let Some(close) = window[open..].find(')')
+                {
+                    let list = &window[open + 1..open + close];
+                    for span in list.split('`').skip(1).step_by(2) {
+                        if span.chars().all(|c| c.is_ascii_lowercase() || c == '_') && !span.is_empty() {
+                            assert!(
+                                schema::EXPECT.field(span).is_some(),
+                                "inline `[[expect]]` key `{span}` in `({list})` is not declared in schema::EXPECT"
+                            );
+                            inline_expect_keys += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(inline_expect_keys >= 20, "expected >= 20 inline [[expect]] keys checked, got {inline_expect_keys}");
     }
 }

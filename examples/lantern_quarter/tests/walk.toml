@@ -39,11 +39,12 @@ frame = 930
 hold = "up"
 for = 1900
 
-# A wall stopped the courier and the event log recorded the hit.
+# A wall stopped the courier and the event log recorded the hit against a building.
 [[expect]]
 frame = 210
 event = "hit"
 entity = "courier"
+against = "building"
 at_least = 1
 
 [[expect]]

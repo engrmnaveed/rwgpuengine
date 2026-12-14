@@ -105,7 +105,7 @@ fn not_compared(why: String) -> Diagnostic {
 
 /// Build the game's web module for wasm32 from the project's `Cargo.toml`, as
 /// a release, and return the module's path.
-fn build(root: &Path) -> Result<PathBuf, String> {
+pub(crate) fn build(root: &Path) -> Result<PathBuf, String> {
     let manifest = root.join("Cargo.toml");
     if !manifest.is_file() {
         return Err("the project's folder has no Cargo.toml, so the game's web module cannot be built".into());

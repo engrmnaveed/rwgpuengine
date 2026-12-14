@@ -377,7 +377,8 @@ impl Session {
         }
 
         // Solid wall blocks and multi-cell solid buildings on the cell grid (via index, O(ray)).
-        let steps = ((max_dist * 2.0).ceil() as usize).clamp(1, 128);
+        let horiz = dir[0].hypot(dir[1]);
+        let steps = ((max_dist * horiz.max(0.25) * 2.0).ceil() as usize).clamp(1, 256);
         let mut last_cell = [i32::MIN, i32::MIN];
         for i in 1..=steps {
             let t = max_dist * (i as f64) / (steps as f64);
@@ -401,7 +402,15 @@ impl Session {
                 && let Some(si) = e.shapes
                 && let Some(list) = self.world.shapes.get(si as usize)
             {
-                list.iter().fold(0.0_f64, |acc, s| acc.max(f64::from(s.at[2] + s.size[2])))
+                let (w, h) = if e.turn.is_multiple_of(2) {
+                    (e.footprint[0] as f32, e.footprint[1] as f32)
+                } else {
+                    (e.footprint[1] as f32, e.footprint[0] as f32)
+                };
+                list.iter().fold(0.0_f64, |acc, s| {
+                    let top = if s.more.is_none() { s.at[2] + s.size[2] } else { s.reach(w, h).1[2] };
+                    acc.max(f64::from(top))
+                })
             } else {
                 0.0
             };
@@ -910,20 +919,34 @@ fn ray_hit_box(origin: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3], max_
     Some(tmin)
 }
 
-/// Clamp `best` so the eye along `origin + t * dir` never enters `[lo, hi]`,
-/// keeping `pad` clearance whenever `origin` itself is outside the padded box.
+/// Clamp `best` so the eye along `origin + t * dir` never enters `[lo, hi]`
+/// and pulls in front of a building that actually stands on the 3D segment
+/// between `origin` and `origin + best * dir`.
+///
+/// Tests the real building box `[lo, hi]` first so a short building on the
+/// ground behind the target does not pull in a high camera whose line of sight
+/// clears the roof; `pad` only keeps the eye clear of the building when the
+/// ray hits `[lo, hi]` or the eye itself would sit within `pad` of it.
 fn clip_ray_box(origin: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3], pad: f64, best: f64) -> f64 {
     let lo_p = [lo[0] - pad, lo[1] - pad, lo[2]];
     let hi_p = [hi[0] + pad, hi[1] + pad, hi[2] + pad];
-    if let Some(t) = ray_hit_box(origin, dir, lo_p, hi_p, best) {
-        if t > 1e-6 {
+    if let Some(exact) = ray_hit_box(origin, dir, lo, hi, best) {
+        if let Some(t) = ray_hit_box(origin, dir, lo_p, hi_p, exact)
+            && t > 1e-6
+        {
             return best.min(t);
         }
-        if let Some(exact) = ray_hit_box(origin, dir, lo, hi, best)
-            && exact > 1e-6
-        {
+        if exact > 1e-6 {
             return best.min(exact * 0.5);
         }
+        return best;
+    }
+    let eye = [origin[0] + dir[0] * best, origin[1] + dir[1] * best, origin[2] + dir[2] * best];
+    if (0..3).all(|i| eye[i] >= lo_p[i] && eye[i] <= hi_p[i])
+        && let Some(t) = ray_hit_box(origin, dir, lo_p, hi_p, best)
+        && t > 1e-6
+    {
+        return best.min(t);
     }
     best
 }

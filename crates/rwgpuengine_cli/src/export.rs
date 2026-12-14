@@ -66,6 +66,10 @@ pub fn folder_files(player: &Player, game: &web::Game) -> std::io::Result<Vec<Ou
 }
 
 pub fn export(p: &Parsed) -> Outcome {
+    export_with(p, &rwgpuengine_runtime::Game::data_only)
+}
+
+pub fn export_with(p: &Parsed, games: &crate::GameFactory) -> Outcome {
     match p.positional(0) {
         Some("web") => {}
         Some(other) => {
@@ -99,7 +103,9 @@ pub fn export(p: &Parsed) -> Outcome {
         return o;
     }
     let template = report.project.as_ref().map_or_else(String::new, |p| p.template.clone());
-    let player = match web::find_player(p, &template) {
+    let game_handle = games();
+    let game_name = (!game_handle.is_data_only()).then(|| game_handle.name().to_string());
+    let player = match web::find_player_for(p, &template, &loc.root, &loc.vfs, game_name.as_deref()) {
         Ok(f) => f,
         Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
         Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),
@@ -353,9 +359,10 @@ pub fn game_module_missing(player: &web::Player, vfs: &rwgpuengine_data::Vfs) ->
             ),
         )
         .hint(
-            "build the game's own module (`cargo build --lib --release --target wasm32-unknown-unknown` with \
-             `crate-type = [\"cdylib\", \"rlib\"]`, or `cargo rustc --lib --release --target \
-             wasm32-unknown-unknown --crate-type cdylib`) and name it with `--wasm FILE`",
+            "run the game's own command (`cargo run -- export web . --out DIR`), or build the game's module \
+             (`cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib`, written to \
+             `target/wasm32-unknown-unknown/release/<crate>.wasm` — which `cargo run -- test .` also builds) \
+             and pass `--wasm FILE`",
         ),
     )
 }
@@ -674,6 +681,71 @@ mod tests {
         ]);
         assert_eq!((o.ok, o.diagnostics[0].code), (false, "E0008"));
         assert!(!base.join("none").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn game_export_web_finds_its_own_module_without_wasm_flag() {
+        struct Noop;
+        impl rwgpuengine_sim::System for Noop {
+            const NAME: &'static str = "noop";
+            const RUNS: rwgpuengine_sim::Phase = rwgpuengine_sim::Phase::AfterInput;
+            fn step(&self, _: &mut rwgpuengine_sim::Step<'_>) {}
+        }
+
+        // Minimal valid wasm binary whose export section exports `rwgpu_use_game`,
+        // followed by a custom payload tag to distinguish release vs web builds.
+        let make_game_wasm = |tag: &[u8]| -> Vec<u8> {
+            let mut b = Vec::from(&b"\0asm\x01\0\0\0\x07\x12\x01\x0erwgpu_use_game\x00\x00"[..]);
+            // Custom section (id 0): name "t" + tag.
+            b.push(0);
+            b.push((2 + tag.len()) as u8);
+            b.push(1);
+            b.push(b't');
+            b.extend_from_slice(tag);
+            assert_eq!(web::module_has_game(&b), Some(true));
+            b
+        };
+
+        let base = scratch("game-auto-wasm");
+        let proj = base.join("my-game");
+        std::fs::create_dir_all(proj.join("scenes")).unwrap();
+        std::fs::write(proj.join("rwgpu.toml"), "[project]\nname = \"my-game\"\n").unwrap();
+        std::fs::write(proj.join("Cargo.toml"), "[package]\nname = \"my-game\"\nversion = \"0.1.0\"\n").unwrap();
+        std::fs::write(proj.join("scenes/main.toml"), "[scene]\nname = \"main\"\nsystems = [\"noop\"]\n").unwrap();
+
+        let rel_wasm = proj.join("target/wasm32-unknown-unknown/release/my_game.wasm");
+        std::fs::create_dir_all(rel_wasm.parent().unwrap()).unwrap();
+        let rel_bytes = make_game_wasm(b"release-build");
+        std::fs::write(&rel_wasm, &rel_bytes).unwrap();
+
+        // 1. Game's own command exports without `--wasm`, finding target/.../release/my_game.wasm.
+        let out1 = base.join("out1");
+        let args1: Vec<String> = ["export", "web", proj.to_str().unwrap(), "--out", out1.to_str().unwrap(), "--json"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let p1 = crate::args::parse(&args1).unwrap();
+        let o1 = export_with(&p1, &|| rwgpuengine_runtime::Game::new("my-game").system(Noop));
+        assert!(o1.ok, "export web without --wasm failed: {:?}", o1.diagnostics);
+        assert_eq!(std::fs::read(out1.join("player.wasm")).unwrap(), rel_bytes);
+
+        // 2. When a smaller `web` profile module also exists, it wins over `release`.
+        let web_wasm = proj.join("target/wasm32-unknown-unknown/web/my_game.wasm");
+        std::fs::create_dir_all(web_wasm.parent().unwrap()).unwrap();
+        let web_bytes = make_game_wasm(b"web-build");
+        std::fs::write(&web_wasm, &web_bytes).unwrap();
+
+        let out2 = base.join("out2");
+        let args2: Vec<String> = ["export", "web", proj.to_str().unwrap(), "--out", out2.to_str().unwrap(), "--json"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let p2 = crate::args::parse(&args2).unwrap();
+        let o2 = export_with(&p2, &|| rwgpuengine_runtime::Game::new("my-game").system(Noop));
+        assert!(o2.ok, "export web with web profile failed: {:?}", o2.diagnostics);
+        assert_eq!(std::fs::read(out2.join("player.wasm")).unwrap(), web_bytes);
+
         let _ = std::fs::remove_dir_all(&base);
     }
 }

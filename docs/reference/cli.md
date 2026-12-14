@@ -12,7 +12,7 @@ Every command accepts `--json` and then prints exactly one JSON object on stdout
 | [`rwgpu shot [PATH] [FLAGS]`](#rwgpu-shot) | Render a frame to PNG, with a text report of what is drawn where |
 | [`rwgpu inspect [PATH] [FLAGS]`](#rwgpu-inspect) | Dump the world state at a frame as JSON (or a table) |
 | [`rwgpu test [PATH] [FLAGS]`](#rwgpu-test) | Run playtests: scripted input, expectations and reference screenshots |
-| [`rwgpu explain [TOPIC] [FLAGS]`](#rwgpu-explain) | Explain a diagnostic code, a file format/component, or a command |
+| [`rwgpu explain [TOPIC] [FLAGS]`](#rwgpu-explain) | Explain a diagnostic code, a guide topic, a file format/component, or a command |
 | [`rwgpu schema [KIND] [FLAGS]`](#rwgpu-schema) | Print the JSON Schema of a file format |
 | [`rwgpu docs [FLAGS]`](#rwgpu-docs) | Print the reference docs for this exact rwgpu version |
 | [`rwgpu serve [PATH] [FLAGS]`](#rwgpu-serve) | Serve the web player for a project (reloads when files change) |
@@ -206,22 +206,23 @@ Examples:
 ## rwgpu explain
 
 ```text
-rwgpu explain — Explain a diagnostic code, a file format/component, or a command
+rwgpu explain — Explain a diagnostic code, a guide topic, a file format/component, or a command
 
 Usage: rwgpu explain [TOPIC] [FLAGS]
 
 Arguments:
-  [TOPIC]      A code (E0103), a component or format (sprite, entity, connect, playtest) or a command. Omit to list topics.
+  [TOPIC]      A guide (limits, events, runtime, formats, codes), a code (E0103), a component or format (sprite, entity, lot, connect, playtest) or a command. Omit to list topics.
 
 Flags:
   --json             Print one JSON object on stdout instead of text.
 
-Like `rustc --explain`, for rwgpu's codes and file formats.
+Like `rustc --explain`, for rwgpu's guides, diagnostic codes and file formats.
 
 Examples:
   rwgpu explain
+  rwgpu explain runtime
+  rwgpu explain lot
   rwgpu explain E0201
-  rwgpu explain sprite
   rwgpu explain trigger --json
 ```
 
@@ -287,7 +288,7 @@ The WebGPU player has the bindings of `rwgpu play` (see `rwgpu help play`): keys
 
 --site DIR serves a folder as it is, as a static web host would: one made by `rwgpu export web`.
 
-The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. With none, `web-player` next to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; `cargo xtask dist` puts both players next to the release rwgpu.
+The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. For a project with Rust game code, when no flag or variable is given, the game's own built module (`target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`, or next to the binary) is picked automatically (and built on demand by the game's own command). Otherwise, `web-player` next to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; `cargo xtask dist` puts both players next to the release rwgpu.
 
 Examples:
   rwgpu serve examples/tiny_town
@@ -320,7 +321,7 @@ Every address in the folder is relative, so it works at the root of a site and u
 
 --json says which player, and lists each file with its size, its hash (FNV-1a 64) and what it is, the bundled files and why, the files left out, and how to try the folder. E0005 if the folder is not empty (without --force), E0008 if no player is found, E0003 if --out is the project folder or holds it.
 
-The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. With none, `web-player` next to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; `cargo xtask dist` puts both players next to the release rwgpu.
+The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. For a project with Rust game code, when no flag or variable is given, the game's own built module (`target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`, or next to the binary) is picked automatically (and built on demand by the game's own command). Otherwise, `web-player` next to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; `cargo xtask dist` puts both players next to the release rwgpu.
 
 Examples:
   rwgpu export web --out out/web

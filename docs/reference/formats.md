@@ -61,7 +61,7 @@ The fixed-step simulation. A frame is one simulation step.
 
 ## Scenes: scenes/*.toml
 
-A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), `[look]`, `[district]` (with `[[zone]]`, `[[point]]` and `[[road]]` tables) and `[traffic]` (in an `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.
+A scene has optional `[scene]`, `[camera]`, `[ground]` (with `[[terrain]]` tables for a ground `map`), `[look]`, `[district]` (with `[[zone]]`, `[[point]]`, `[[road]]` and `[[lot]]` tables) and `[traffic]` (in an `open-world` project), then any number of `[[entity]]` and `[[connect]]` tables. Entities get ids 0, 1, 2, ... in file order (an entry with `cells` makes one entity per cell); spawned entities get the next ids.
 
 ### `scene file`
 
@@ -93,7 +93,7 @@ Scene metadata.
 | `doc` | string | — | What the scene is for. |
 | `seed` | integer ≥ 0 | — | Overrides the project seed for this scene. |
 | `cell` | number 0.001–1000000 | `1` | Metres a cell: how a free thing's `at` (metres) lies on the cells. Cell [x, y] is the square of this side whose middle is at [x, y] times it, so with 1 a free thing at [3, 4] stands on the middle of cell [3, 4]. |
-| `systems` | ["...", ...] | — | The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). Only the game's own command has them: `rwgpu` refuses such a scene (E0210). Default: none. |
+| `systems` | ["...", ...] | — | The systems of the game's Rust code that run in this scene, by the names they give (`Game::system`). Only the game's own command has them: plain `rwgpu check` validates the files without running them, while `rwgpu run`, `shot`, `inspect` and `test` refuse such a scene (E0210). Default: none. |
 
 ### `[look]`
 
@@ -194,6 +194,17 @@ A road drawn and laid out as a polyline through named `[[point]]`s, so a street 
 | `points` | ["...", ...] | **required** | Two or more `[[point]]` names in order along the road. |
 | `width` | number 2–60 | — | Carriageway width in metres. Default: `street - 2 * pavement`. |
 | `pavement` | number 0–20 | — | Pavement width along each side in metres. Default: `[district] pavement`. |
+
+### `[[lot]]`
+
+Reserve a named lot of a `[district]` block for the game's own prefabs or yard (e.g. a depot). When `empty = true`, no procedural building or collider is placed on that lot; every other lot in the block keeps its own layout and seed.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `name` | name | **required** | Unique name for this reserved lot (e.g. `depot`). |
+| `block` | [x, y] int | **required** | Block [bx, by] containing the lot (0-based). |
+| `index` | integer 0–1000 | **required** | Lot index within the block (`rwgpu inspect --district` lists lot indices). |
+| `empty` | bool | `true` | Leave the lot empty (no procedural building or collider). Default: true. |
 
 ### `[traffic]`
 
@@ -525,7 +536,7 @@ One move of the camera, as a player would make it. The parts given are applied t
 
 ### `[[expect]]`
 
-A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, filtered by `entity`, `other`, `signal`, `reason`, counted with `at_least`/`at_most`). Events are counted if they happened *before* `frame`: an event logged as `[N]` happened in step N and counts from `frame = N + 1`. `entity` matches the event's subject and `other` its other party (`rwgpu explain events` lists both for every kind).
+A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, filtered by `entity`, `other`, `signal`, `reason`, `against`, counted with `at_least`/`at_most`). Events are counted if they happened *before* `frame`: an event logged as `[N]` happened in step N and counts from `frame = N + 1`. `entity` matches the event's subject and `other` its other party (`rwgpu explain events` lists both for every kind).
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -548,6 +559,7 @@ A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/
 | `other` | name | — | With `event`: only events whose other party is this entity (the blocker of `blocked`, the actor of `trigger`, the emitter of `action`). |
 | `signal` | name | — | With `event`: only count events about this signal. |
 | `reason` | solid \| actor \| edge \| area \| cooldown \| push \| terrain \| occupied \| touching \| funds | — | With `event = "blocked"`: only count refusals for this reason (e.g. `solid`, not `cooldown`; `push` = a pushable could not be pushed; `terrain`/`occupied`/`edge` = a spawn could not be placed; `funds` = it could not be paid for). |
+| `against` | thing \| body \| edge \| building \| lamp \| tree \| traffic_car \| traffic_person | — | With `event = "hit"`: only count hits against this kind of target (`thing`, `body`, `edge`, `building`, `lamp`, `tree`, `traffic_car` or `traffic_person`). |
 | `changed` | bool | — | With `event = "action"`: `true` counts only actions that really changed something (a door that opened, a prop with a new value), `false` only those that changed nothing (`enable` on an enabled entity, `set` to the same value). Without it, every time the connection fired counts. |
 | `at_least` | integer ≥ 0 | `1` | With `event`: minimum number of matching events (0 when only `at_most` is given). |
 | `at_most` | integer ≥ 0 | — | With `event`: maximum number of matching events. `at_most = 0` asserts it never happened. |
@@ -720,7 +732,7 @@ optional `music`). Driving cars (`body` + `drive`) emit a looping `"engine"` sou
 new collisions (`>= 0.5 m/s`) emit a one-step `"hit"` sound, and game code can add sounds or music via
 `world.play_sound`, `world.loop_sound` and `world.set_music`. Inspect the list at any frame with
 `rwgpu inspect --sounds`, assert it in playtests with `[[expect]] sound = "engine"` (`volume_min`/`volume_max`,
-`pitch_min`/`pitch_max`, `count`/`count_min`/`count_max`) or `[[expect]] music = "night"`, and hear it live in
+`pitch_min`/`pitch_max`, `count`) or `[[expect]] music = "night"`, and hear it live in
 browsers through the web players' built-in Web Audio synthesizer.
 
 **The look (an open world).** A project made with `rwgpu new --template open-world` says `template =
@@ -762,7 +774,9 @@ or pedestrian), and wait at red lights or blocked crossings without running full
 car); pedestrians walk along the right-hand pavement strip and cross on green. When a physics body (such as the
 player's car) hits a traffic car or nudges a pedestrian, that actor leaves its lane, becomes a real physics body
 (`traffic_car_N` / `traffic_person_N`) and logs a `hit` event; nudging a pedestrian also slows the car to walking
-pace (2 m/s). Once a handed-over car or pedestrian stands still (`< 0.25 m/s` for 2 s) and a nearby lane or
+pace (2 m/s). When `[traffic]` is declared, both `check` and `test` accept handed-over names
+`traffic_car_0`..`traffic_car_<cars-1>` and `traffic_person_0`..`traffic_person_<people-1>` in `[[expect]]`.
+Once a handed-over car or pedestrian stands still (`< 0.25 m/s` for 2 s) and a nearby lane or
 pavement slot is clear of traffic and other bodies, it returns automatically to its lane and its temporary
 physics body is disabled (no pile-ups, no cleanup needed in game code). Per-step updates are bounded by
 `TRAFFIC_UPDATES_PER_STEP` (`E0309`). `examples/district` (`streets`
@@ -801,8 +815,11 @@ throttle and a steering (`world.drive(id, throttle, steering)`, each -1 to 1; a 
 rolls brakes it, then reverses it), and `power`, `brake`, `top`, `reverse`, `steer`, `grip` and `drag` say
 how it answers. Without `drive`, game code sets the velocity it walks toward (`world.walk(id, [vx, vy])`,
 metres a second). A contact that is new this step at 0.5 m/s or faster writes a `hit` event naming what was
-hit (`other`; none for the ground's edge); leaning on a wall writes nothing more. Level ground only: nothing
-jumps, climbs a slope, tumbles or stacks. Example: `examples/car_yard` in the engine's repository.
+hit (`other` for an entity, `what` = `building bx.by#idx` / `lamp bx.by#idx` / `tree bx.by#idx` for a district
+collider, or the ground's edge); `[[expect]] event = "hit"` can filter by target kind with `against`
+(`"thing"`, `"body"`, `"edge"`, `"building"`, `"lamp"`, `"tree"`, `"traffic_car"`, `"traffic_person"`). Leaning
+on a wall writes nothing more. Level ground only: nothing jumps, climbs a slope, tumbles or stacks. Example:
+`examples/car_yard` in the engine's repository.
 
 ```toml
 # prefabs/car.toml: a box 4.4 by 1.8 m that drives
@@ -890,7 +907,7 @@ Every event has `frame` (the step that produced it: `[N]` happened in step N, so
 | `error` | the emitter | — | code, signal | A step reached one of the engine's limits and stopped there: more than 1000 signals (E0301) or 10000 actions (E0302) in one step, 10000 count changes (E0303), a spawn beyond 1000000 entities (E0304), more than 256 taps (E0305); or a spawn of a prefab the world does not have (E0201). The message says what was cut off; `rwgpu run` reports the code as a diagnostic. |
 | `custom` | set by game code | set by game code | set by game code | Logged by Rust game code. |
 | `omitted` | — | — | of, count, written | More than 256 `moved`, `blocked` (for a move), `trigger`, `custom` or `hit` events happened in one step: the first 256 of that kind (`of`) were written and `count` more were counted, not written. Logged at the end of the step, once per kind. The entities a run watches (`--watch NAME` on `rwgpu run` and `rwgpu inspect`, or `inspect --entity NAME --events`) have all of their events written. |
-| `hit` | the body that hit (of two bodies, the one going faster into the other) | what it hit: a solid, pushable or actor thing on cells, or another body; none for the ground's edge | speed, against | A body (ADR 0038) ran into something it was not touching a step before, at `speed` metres a second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body` or `edge`. Leaning on a wall or pushing a body along writes nothing more; bouncing off and coming back is a new hit. |
+| `hit` | the body that hit (of two bodies, the one going faster into the other; for traffic handovers, the handed-over traffic actor) | what it hit: a solid, pushable or actor thing on cells, or another body; none for a district building, lamp, tree or the ground's edge | speed, against; what (for district buildings, lamps and trees); handover, lane (for traffic handovers) | A body (ADR 0038) ran into something it was not touching a step before, at `speed` metres a second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body`, `edge`, `building`, `lamp`, `tree`, `traffic_car` or `traffic_person`. District buildings and posts also record `what` (e.g. `building 2.0#4`, `lamp 2.0#1`, `tree 1.2#0`). Leaning on a wall or pushing a body along writes nothing more; bouncing off and coming back is a new hit. |
 
 
 **Drawing.** The world is drawn in 3D: what is nearer the camera hides what is behind it, whatever the

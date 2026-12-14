@@ -410,8 +410,9 @@ impl<'w> Step<'w> {
         self.entity(id).free.is_some()
     }
 
-    /// Its heading in degrees from +x toward +y: a free thing's, or a thing on
-    /// cells' quarter turns times 90.
+    /// Its heading in degrees from +x toward +y: a free thing's heading
+    /// normalised into `(-180.0, 180.0]` (e.g. `270.0` reads back as `-90.0`),
+    /// or a thing on cells' quarter turns times 90.
     pub fn heading(&self, id: EntityId) -> f64 {
         let e = self.entity(id);
         e.free.map_or(f64::from(e.turn) * 90.0, |f| f.heading)
@@ -444,9 +445,10 @@ impl<'w> Step<'w> {
     }
 
     /// Turn it to face `degrees` from +x toward +y: a free thing to that
-    /// heading exactly, a thing on cells to the nearest quarter turn (as
-    /// [`Step::turn`]). `rwgpuengine::math::atan2_deg` gives the heading
-    /// toward a point.
+    /// heading, normalised into `(-180.0, 180.0]` (so `face(id, 270.0)` reads
+    /// back from [`Step::heading`] and playtest `heading` expects as `-90.0`),
+    /// or a thing on cells to the nearest quarter turn (as [`Step::turn`]).
+    /// `rwgpuengine::math::atan2_deg` gives the heading toward a point.
     pub fn face(&mut self, id: EntityId, degrees: f64) {
         if self.is_free(id) {
             self.world.set_heading(id, degrees);

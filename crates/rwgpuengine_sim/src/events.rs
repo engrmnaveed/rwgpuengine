@@ -21,6 +21,7 @@ use rwgpuengine_core::limits::{EVENT_LOG, EVENTS_PER_KIND_PER_STEP};
 
 use crate::world::EntityId;
 
+/// Category of an [`Event`] recorded in the simulation's [`EventLog`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EventKind {
     /// Actions pressed this frame.
@@ -29,8 +30,9 @@ pub enum EventKind {
     Tap,
     /// A tap hit nothing enabled.
     TapMiss,
+    /// An entity moved by one grid cell (from input, patrol, wander, or push).
     Moved,
-    /// A move was refused: solid, actor, edge, area or cooldown.
+    /// A move or spawn was refused (`reason`: solid, actor, edge, area, cooldown, push, terrain, occupied, touching, funds).
     Blocked,
     /// A trigger's cell became occupied or empty.
     Trigger,
@@ -44,12 +46,13 @@ pub enum EventKind {
     Spawned,
     /// A `counts` prop changed (copies were spawned, disabled or enabled).
     Counted,
+    /// A step reached an engine work limit or runtime error (carries `data["code"]`).
     Error,
-    /// Logged by Rust game code.
+    /// Logged by Rust game code (`Step::say` / `Step::say_with`).
     Custom,
     /// Events of one kind in one step that were counted, not written.
     Omitted,
-    /// A body hit something (ADR 0038).
+    /// A body hit something (ADR 0038 / 0039 / 0040; carries `data["against"]` and `data["speed"]`).
     Hit,
 }
 
@@ -109,10 +112,15 @@ impl EventKind {
 /// party (`other`) are, and which extra fields the JSON carries.
 #[derive(Debug)]
 pub struct EventDoc {
+    /// Event kind described by this entry.
     pub kind: EventKind,
+    /// Meaning of [`Event::entity`] for this kind.
     pub subject: &'static str,
+    /// Meaning of [`Event::other`] for this kind.
     pub other: &'static str,
+    /// Extra keys populated inside [`Event::data`].
     pub fields: &'static str,
+    /// Plain-English description of when this event is logged.
     pub meaning: &'static str,
 }
 
@@ -250,13 +258,17 @@ pub const EVENT_DOCS: &[EventDoc] = &[
     },
     EventDoc {
         kind: EventKind::Hit,
-        subject: "the body that hit (of two bodies, the one going faster into the other)",
-        other: "what it hit: a solid, pushable or actor thing on cells, or another body; none for the ground's edge",
-        fields: "speed, against",
+        subject: "the body that hit (of two bodies, the one going faster into the other; for traffic handovers, the \
+                  handed-over traffic actor)",
+        other: "what it hit: a solid, pushable or actor thing on cells, or another body; none for a district \
+                building, lamp, tree or the ground's edge",
+        fields: "speed, against; what (for district buildings, lamps and trees); handover, lane (for traffic \
+                 handovers)",
         meaning: "A body (ADR 0038) ran into something it was not touching a step before, at `speed` metres a \
-                  second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body` or `edge`. \
-                  Leaning on a wall or pushing a body along writes nothing more; bouncing off and coming back is \
-                  a new hit.",
+                  second (0.5 or faster), and was pushed back out of it. `against` is `thing`, `body`, `edge`, \
+                  `building`, `lamp`, `tree`, `traffic_car` or `traffic_person`. District buildings and posts also \
+                  record `what` (e.g. `building 2.0#4`, `lamp 2.0#1`, `tree 1.2#0`). Leaning on a wall or pushing a \
+                  body along writes nothing more; bouncing off and coming back is a new hit.",
     },
 ];
 
@@ -280,20 +292,22 @@ pub fn events_markdown() -> String {
     out
 }
 
+/// One structured record in the simulation's [`EventLog`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
-    /// The frame whose step produced the event.
+    /// The frame whose step produced the event (`[N]` is visible from frame `N + 1`).
     pub frame: u64,
+    /// Event category (`input`, `moved`, `blocked`, `hit`, `custom`, ...).
     pub kind: EventKind,
-    /// The entity the event is about.
+    /// Primary entity (subject) the event is about, if any.
     pub entity: Option<EntityId>,
-    /// A second entity involved (blocker, signal source, ...).
+    /// Second entity involved (blocker, signal source, struck body, ...), if any.
     pub other: Option<EntityId>,
-    /// Signal name for trigger/signal/action events.
+    /// Signal name for `trigger`, `signal`, `action`, `skipped`, and `custom` events.
     pub signal: Option<String>,
-    /// One self-contained English sentence.
+    /// One self-contained English sentence describing what happened.
     pub message: String,
-    /// Kind-specific structured fields.
+    /// Kind-specific structured JSON object (e.g. `speed`, `against`, `what`, `reason`, `code`).
     pub data: Json,
 }
 

@@ -1160,6 +1160,35 @@ pub fn explain(p: &Parsed) -> Outcome {
         o.text = format!("# Events\n\n{text}");
         return o;
     }
+    if topic == "runtime" || topic == "rules" {
+        let text = docs::semantics_markdown("##");
+        o.data = Json::object().with("topic", "runtime").with("kind", "guide").with("text", text.as_str());
+        o.text = format!("# Runtime rules in rwgpu {}\n{text}", rwgpuengine_core::ENGINE_VERSION);
+        return o;
+    }
+    if topic == "formats" || topic == "format" {
+        let text = docs::formats_body("##");
+        o.data = Json::object().with("topic", "formats").with("kind", "guide").with("text", text.as_str());
+        o.text = format!("# File formats in rwgpu {}\n{text}", rwgpuengine_core::ENGINE_VERSION);
+        return o;
+    }
+    if topic == "codes" {
+        let text = docs::codes_summary_markdown();
+        let list: Vec<Json> = codes::ALL
+            .iter()
+            .map(|c| {
+                Json::object()
+                    .with("code", c.code)
+                    .with("slug", c.slug)
+                    .with("severity", c.severity.as_str())
+                    .with("title", c.title)
+            })
+            .collect();
+        o.data =
+            Json::object().with("topic", "codes").with("kind", "guide").with("codes", list).with("text", text.as_str());
+        o.text = text;
+        return o;
+    }
     if let Some(c) = codes::lookup(topic) {
         o.data = Json::object()
             .with("topic", c.code)
@@ -1200,21 +1229,36 @@ pub fn explain(p: &Parsed) -> Outcome {
         o.text = args::command_text(c);
         return o;
     }
-    let candidates: Vec<&str> = codes::ALL
-        .iter()
-        .map(|c| c.slug)
+    let candidates: Vec<&str> = ["limits", "events", "runtime", "formats", "codes"]
+        .into_iter()
+        .chain(codes::ALL.iter().map(|c| c.slug))
         .chain(schema::ALL_SPECS.iter().map(|s| s.id))
         .chain(COMMANDS.iter().map(|c| c.name))
         .collect();
-    let hint = did_you_mean(topic, candidates)
-        .unwrap_or_else(|| "try a code like E0201, a component like sprite, or a command like shot".into());
+    let hint = did_you_mean(topic, candidates).unwrap_or_else(|| {
+        "try a guide like runtime, a code like E0201, a component like sprite, or a command like shot".into()
+    });
     Outcome::usage(args::bad_arg(format!("nothing to explain for `{topic}`"), Some(hint)))
 }
 
 /// `rwgpu explain` with no topic: everything that can be explained.
 fn explain_topics() -> Outcome {
+    let guides: &[(&str, &str)] = &[
+        ("limits", "what this version cannot do, workarounds, and every load/step limit"),
+        ("events", "event kinds: subject, other party, fields"),
+        (
+            "runtime",
+            "frames, coordinates, camera, step order, shapes, models, look, districts, traffic, bodies, signals, drawing",
+        ),
+        ("formats", "all TOML file format tables and runtime rules together"),
+        ("codes", "table of every diagnostic code (E.... / W....)"),
+    ];
     let mut o = Outcome::new(true);
-    o.line("rwgpu explain <TOPIC> — topics:\n\n  limits             what this version cannot do, and workarounds\n  events             event kinds: subject, other party, fields\n\nFile formats and components:");
+    o.line("rwgpu explain <TOPIC> — guides:\n");
+    for (name, summary) in guides {
+        o.line(format!("  {name:<18} {summary}"));
+    }
+    o.line("\nFile formats and components:");
     for s in schema::ALL_SPECS {
         o.line(format!("  {:<18} {}", s.id, s.title));
     }
@@ -1227,6 +1271,13 @@ fn explain_topics() -> Outcome {
         o.line(format!("  {:<18} {}", c.name, c.summary));
     }
     o.data = Json::object()
+        .with(
+            "guides",
+            guides
+                .iter()
+                .map(|(topic, summary)| Json::object().with("topic", *topic).with("summary", *summary))
+                .collect::<Vec<_>>(),
+        )
         .with(
             "formats",
             schema::ALL_SPECS

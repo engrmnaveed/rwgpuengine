@@ -152,7 +152,7 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("examples/car_yard", "46a324d2f627f957"),
     ("examples/street", "538b03b9b3f593b3"),
     ("examples/district", "316e7915b72c928c"),
-    ("examples/lantern_quarter", "71be62ad8cb939d9"),
+    ("examples/lantern_quarter", "173c36f0bf97046d"),
     ("base", "156b1dceb27c7367"),
     ("project/syntax", "2e77e8d7e6435ae3"),
     ("project/empty", "4658d7bd83cf6967"),
@@ -862,6 +862,9 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("traffic/over-cars", "dabea4b31bc66f59"),
     ("traffic/over-people", "68d69ffba0d0375b"),
     ("traffic/bad-params", "2df992ef0e54372e"),
+    ("traffic/expect-handed-valid", "2d4ef79fca38c364"),
+    ("traffic/expect-handed-out-of-range", "ca454d6c5e580a59"),
+    ("traffic/expect-handed-no-traffic", "99015c6747f6bf0c"),
     // Sound and music expectations (ADR 0043):
     ("sound/valid", "a9b9f76d8c2e31a6"),
     ("sound/bounds-without-sound", "f42eb8a5b3f7b6d7"),
@@ -872,4 +875,6 @@ pub(super) const PINS: &[(&str, &str)] = &[
     ("expect/speed-and-props-invalid", "5ed7c923b0a584ad"),
     ("expect/camera-invalid", "6e0313d05cb58e66"),
     ("playtest/tap-held", "854efbedd05873ed"),
+    ("expect/hit-against-valid", "d815680c8859523e"),
+    ("expect/hit-against-invalid", "9bcc5074445b1eb0"),
 ];

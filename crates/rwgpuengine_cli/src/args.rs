@@ -67,9 +67,11 @@ macro_rules! player_lookup {
 with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in \
 one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world \
 rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: \
---web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. With none, `web-player` next to rwgpu, then (from the \
-source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; \
-`cargo xtask dist` puts both players next to the release rwgpu."
+--web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. For a project with Rust game code, when no flag or \
+variable is given, the game's own built module (`target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`, or next \
+to the binary) is picked automatically (and built on demand by the game's own command). Otherwise, `web-player` next \
+to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none \
+is found; `cargo xtask dist` puts both players next to the release rwgpu."
     };
 }
 
@@ -355,14 +357,21 @@ pub static COMMANDS: &[Command] = &[
     },
     Command {
         name: "explain",
-        summary: "Explain a diagnostic code, a file format/component, or a command",
+        summary: "Explain a diagnostic code, a guide topic, a file format/component, or a command",
         args: &[(
             "[TOPIC]",
-            "A code (E0103), a component or format (sprite, entity, connect, playtest) or a command. Omit to list topics.",
+            "A guide (limits, events, runtime, formats, codes), a code (E0103), a component or format (sprite, \
+             entity, lot, connect, playtest) or a command. Omit to list topics.",
         )],
         flags: &[JSON],
-        details: "Like `rustc --explain`, for rwgpu's codes and file formats.",
-        examples: &["rwgpu explain", "rwgpu explain E0201", "rwgpu explain sprite", "rwgpu explain trigger --json"],
+        details: "Like `rustc --explain`, for rwgpu's guides, diagnostic codes and file formats.",
+        examples: &[
+            "rwgpu explain",
+            "rwgpu explain runtime",
+            "rwgpu explain lot",
+            "rwgpu explain E0201",
+            "rwgpu explain trigger --json",
+        ],
     },
     Command {
         name: "schema",

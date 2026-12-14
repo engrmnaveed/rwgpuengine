@@ -211,23 +211,29 @@ impl ZoneKind {
 /// One `[[zone]]` rectangle of blocks (`from..=to`, inclusive).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ZoneDef {
+    /// Building/park zone kind applied to blocks in this rectangle.
     pub kind: ZoneKind,
+    /// Inclusive low block coordinate `[bx, by]` (0-indexed).
     pub from: [u32; 2],
+    /// Inclusive high block coordinate `[bx, by]` (0-indexed).
     pub to: [u32; 2],
 }
 
 /// A named ground point in metres (`[[point]]`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PointDef {
+    /// Unique point name referenced by `[[road]] points`.
     pub name: String,
+    /// Ground position `[x, y]` in metres.
     pub at: [f64; 2],
 }
 
 /// A road as a polyline through named `[[point]]`s (`[[road]]`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RoadDef {
+    /// Display name of the bent road.
     pub name: String,
-    /// Indices into `DistrictDef::points` (at least 2).
+    /// Indices into [`DistrictDef::points`] (at least 2).
     pub points: Vec<usize>,
     /// Carriageway width in metres.
     pub width: f64,
@@ -238,28 +244,44 @@ pub struct RoadDef {
 /// A named lot reserved for the game's own entities (`[[lot]]`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LotDef {
+    /// Unique name used to look up this lot via `DistrictWorld::empty_lot`.
     pub name: String,
+    /// Block coordinate `[bx, by]` containing the lot.
     pub block: [u32; 2],
+    /// Lot slot index within that block (`0..` around the block's perimeter).
     pub index: u32,
+    /// When `true`, suppresses the procedural building so game prefabs sit here.
     pub empty: bool,
 }
 
 /// A district plan (`[district]`, `[[zone]]`, `[[point]]`, `[[road]]`, `[[lot]]`; ADR 0039).
 #[derive(Clone, PartialEq)]
 pub struct DistrictDef {
+    /// Display name of the district.
     pub name: String,
+    /// Deterministic RNG seed controlling building widths, heights, colours, and door layouts.
     pub seed: u64,
+    /// Grid dimensions `[columns, rows]` in blocks.
     pub blocks: [u32; 2],
+    /// Interior buildable size `[width, depth]` of one block in metres (excluding streets).
     pub block: [f64; 2],
+    /// Grid street width (carriageway + both pavements) in metres.
     pub street: f64,
+    /// Pavement strip width along each block edge in metres.
     pub pavement: f64,
     /// Zone coordinates wrap modulo `repeat` (defaults to `blocks`).
     pub repeat: [u32; 2],
+    /// Grid street names: `blocks[1] + 1` east-west streets (south to north), then `blocks[0] + 1` north-south streets (west to east).
     pub streets: Vec<String>,
+    /// Zone rectangles (`[[zone]]`); later rectangles override earlier ones on overlap.
     pub zones: Vec<ZoneDef>,
+    /// Named ground points (`[[point]]`) referenced by bent roads.
     pub points: Vec<PointDef>,
+    /// Bent polyline roads (`[[road]]`) laid across the grid.
     pub roads: Vec<RoadDef>,
+    /// Reserved game-owned lots (`[[lot]]`), e.g. empty yards or depots.
     pub lots: Vec<LotDef>,
+    /// Source span of the `[district]` table in the scene file.
     pub span: Span,
 }
 
@@ -393,16 +415,42 @@ pub struct SimDef {
 /// Traffic and pedestrians on a district's road network (`[traffic]`, ADR 0040).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrafficDef {
+    /// Number of street traffic cars spawned on eligible lanes (`traffic_car_0..cars`).
     pub cars: u32,
+    /// Number of pavement pedestrians spawned along lanes (`traffic_person_0..people`).
     pub people: u32,
+    /// Optional prefab name supplying the traffic car model (`[[shape]]` + palettes).
     pub car_prefab: Option<String>,
+    /// Optional prefab name supplying the pedestrian model (`[[shape]]` + walk parts).
     pub person_prefab: Option<String>,
+    /// Traffic signal green phase duration in seconds.
     pub green_seconds: f64,
+    /// Target cruising speed of street cars in metres per second.
     pub speed: f64,
+    /// Base walking speed of pedestrians in metres per second.
     pub walk_speed: f64,
+    /// Distance in metres around the camera within which traffic models render in full detail.
     pub near_radius: f64,
+    /// Optional RNG seed override for deterministic traffic placement and turns.
     pub seed: Option<u64>,
+    /// Source span of the `[traffic]` table in the scene file.
     pub span: Span,
+}
+
+impl TrafficDef {
+    /// True when `name` is a runtime entity name `[traffic]` can create on
+    /// handover: `traffic_car_<id>` (`0..cars`) or `traffic_person_<id>`
+    /// (`0..people`), with no leading zeros.
+    pub fn owns_entity_name(&self, name: &str) -> bool {
+        let in_range = |rest: &str, max: u32| {
+            !rest.is_empty()
+                && rest.bytes().all(|b| b.is_ascii_digit())
+                && (rest.len() == 1 || !rest.starts_with('0'))
+                && rest.parse::<u32>().is_ok_and(|id| id < max)
+        };
+        name.strip_prefix("traffic_car_").is_some_and(|r| in_range(r, self.cars))
+            || name.strip_prefix("traffic_person_").is_some_and(|r| in_range(r, self.people))
+    }
 }
 
 #[derive(Clone)]
@@ -1601,6 +1649,8 @@ pub struct ExpectDef {
     pub signal: Option<String>,
     /// With `event = "blocked"`: solid, actor, edge, area or cooldown.
     pub reason: Option<String>,
+    /// With `event = "hit"`: thing, body, edge, building, lamp, tree, traffic_car or traffic_person.
+    pub against: Option<String>,
     /// With `event`: the event's other party (blocker, actor, emitter).
     pub other: Option<String>,
     /// With `event = "action"`: only actions that changed something (or not).
@@ -1705,6 +1755,9 @@ impl std::fmt::Debug for ExpectDef {
         }
         if let Some(tol) = &self.camera_tol {
             d.field("camera_tol", tol);
+        }
+        if let Some(a) = &self.against {
+            d.field("against", a);
         }
         d.finish()
     }
@@ -2060,6 +2113,7 @@ pub(crate) fn decode_expect(t: &Table, span: Span, line: usize) -> ExpectDef {
         event: e.opt_str("event"),
         signal: e.opt_str("signal"),
         reason: e.opt_str("reason"),
+        against: e.opt_str("against"),
         changed: e.table.bool("changed"),
         other: e.opt_str("other"),
         at_most: e.opt_int("at_most").map(|v| v as u64),

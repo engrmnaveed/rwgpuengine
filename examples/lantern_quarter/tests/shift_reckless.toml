@@ -2583,6 +2583,13 @@ entity = "courier_car"
 signal = "crash"
 at_least = 5
 
+[[expect]]
+frame = 24037
+event = "hit"
+entity = "courier_car"
+against = "building"
+at_least = 4
+
 # At 06:00 (frame 43,200), the depot count ends near starting 40 (barely breaks even).
 [[expect]]
 frame = 43200

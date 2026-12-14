@@ -57,8 +57,8 @@ pub fn main_with(args: Vec<String>, games: &GameFactory) -> i32 {
         "explain" => commands::explain(&parsed),
         "schema" => commands::schema_cmd(&parsed),
         "docs" => commands::docs_cmd(&parsed),
-        "serve" => serve::serve(&parsed),
-        "export" => export::export(&parsed),
+        "serve" => serve::serve_with(&parsed, games),
+        "export" => export::export_with(&parsed, games),
         // The player prints its own result; only a missing player is ours to print.
         "play" => match commands::play(&args[1..]) {
             Ok(code) => return code,

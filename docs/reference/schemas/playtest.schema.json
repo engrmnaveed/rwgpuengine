@@ -109,7 +109,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "description": "A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, filtered by `entity`, `other`, `signal`, `reason`, counted with `at_least`/`at_most`). Events are counted if they happened *before* `frame`: an event logged as `[N]` happened in step N and counts from `frame = N + 1`. `entity` matches the event's subject and `other` its other party (`rwgpu explain events` lists both for every kind).",
+        "description": "A check at `frame`. Entity state (`entity` with `pos`/`enabled`/`solid`/`props`/`text`), a count of entities made from a prefab (`prefab` with `count`, optionally at `pos`), or the event log (`event`, filtered by `entity`, `other`, `signal`, `reason`, `against`, counted with `at_least`/`at_most`). Events are counted if they happened *before* `frame`: an event logged as `[N]` happened in step N and counts from `frame = N + 1`. `entity` matches the event's subject and `other` its other party (`rwgpu explain events` lists both for every kind).",
         "properties": {
           "frame": {
             "type": "integer",
@@ -217,6 +217,10 @@
           "reason": {
             "enum": ["solid", "actor", "edge", "area", "cooldown", "push", "terrain", "occupied", "touching", "funds"],
             "description": "With `event = \"blocked\"`: only count refusals for this reason (e.g. `solid`, not `cooldown`; `push` = a pushable could not be pushed; `terrain`/`occupied`/`edge` = a spawn could not be placed; `funds` = it could not be paid for)."
+          },
+          "against": {
+            "enum": ["thing", "body", "edge", "building", "lamp", "tree", "traffic_car", "traffic_person"],
+            "description": "With `event = \"hit\"`: only count hits against this kind of target (`thing`, `body`, `edge`, `building`, `lamp`, `tree`, `traffic_car` or `traffic_person`)."
           },
           "changed": {
             "type": "boolean",
