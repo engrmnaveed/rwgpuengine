@@ -1,0 +1,70 @@
+[test]
+doc = "A park adds land value along the road. Lots beyond its 600 m reach and lots on a disconnected road get nothing."
+frames = 20
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [120, 64]
+
+[[input]]
+frame = 0
+tap_cell = [12, 70]
+
+[[input]]
+frame = 0
+tap_cell = [35, 70]
+
+[[input]]
+frame = 1
+tap = [79, 447]  # Park
+
+[[input]]
+frame = 1
+tap_cell = [12, 62]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [20, 62]
+
+[[input]]
+frame = 2
+tap_cell = [21, 63]
+
+[[expect]]
+frame = 3
+entity = "town"
+props = { parks = 1, land_value = 537 }
+
+[[input]]
+frame = 4
+tap_cell = [100, 62]
+
+[[input]]
+frame = 4
+tap_cell = [101, 63]
+
+[[expect]]
+frame = 5
+entity = "town"
+props = { land_value = 0 }
+
+[[input]]
+frame = 6
+tap_cell = [12, 68]
+
+[[input]]
+frame = 6
+tap_cell = [13, 69]
+
+[[expect]]
+frame = 7
+entity = "town"
+props = { land_value = 0 }

@@ -54,9 +54,10 @@ pub use rwgpuengine_sim::{
 };
 #[cfg(feature = "city")]
 pub use rwgpuengine_sim::{
-    CityCarView, CityRoute, CityTraffic, CityTrafficAudit, CityTrafficStats, ComponentInfo, DEFAULT_DRAWN_CAP,
-    DEFAULT_GREEN_SECONDS, DEFAULT_ROUTES_PER_STEP, LaneKey, MAX_DRAWN_CAP, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane,
-    RoadNode, RouteOutcome, RouteTicket, TimedTrip, TripStart, edge_cost,
+    CityCarView, CityLot, CityLots, CityRoute, CityTraffic, CityTrafficAudit, CityTrafficStats, CityZone,
+    ComponentInfo, DEFAULT_DRAWN_CAP, DEFAULT_GREEN_SECONDS, DEFAULT_ROUTES_PER_STEP, LaneKey, MAX_DRAWN_CAP,
+    Population, PopulationStats, PopulationUse, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode, RouteOutcome,
+    RouteTicket, TimedTrip, TripStart, edge_cost,
 };
 #[cfg(feature = "open-world")]
 pub use rwgpuengine_sim::{

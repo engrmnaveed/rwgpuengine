@@ -21,7 +21,7 @@ The maintainer coordinates the work under [AGENTS.md](../AGENTS.md). The owner d
 listed below. Each phase ends with a report to the owner before the next one starts.
 """
 effects_title = "What the direction of 2026-11-30 does to the plan"
-order_note = "Phase 1 addresses correctness and verification before the next city-builder features."
+order_note = "The city builder follows the first maintenance pass. Further templates need an owner priority and a reference game."
 
 # ---------------------------------------------------------------------------
 # Tracks, in the order the plan shows them.
@@ -170,8 +170,8 @@ links = [
 id = "E1"
 track = "E"
 title = "Maintenance and verification"
-what = "The replay fix, River Town and the project view are live (Q19, Q24). Phase 1 covers bounded city trips, route hashes, signal audits, native and wasm32 checks for city traffic, fresh Rust game modules on serve and export, and patch compatibility (Q41). The cell-tap input and rule coverage report remain separate proposals (Q18)."
-done_when = "The gate exercises the failure cases, all reference games still pass and the owner has decided the outstanding playtest proposals."
+what = "The replay, public games and project view are in place. Phase 1 bounded city traffic, corrected active route hashes and signal audits, added cross-target checks and fixed stale game modules and patch warnings. Larkmoor now exercises cell taps. The report of rules no playtest fired remains open (Q18)."
+done_when = "The owner decides the remaining playtest aids and the approved checks pass."
 runs_on = "Maintainer and contributors"
 state = "active"
 
@@ -248,11 +248,12 @@ links = ["proposals/open-world.md", "games/lantern-quarter.md", "decisions/0035-
 [[piece]]
 id = "E8"
 track = "E"
-title = "The other templates"
-what = "Strategy, city builder, car-building and simulation, children's and STEM. Each is a reference game's spec, the features it pulls, its budgets, and a cold-agent run. The owner chose the order's first on 2026-12-11: the city builder, with the reach of Cities: Skylines (decision e8-city-builder). Its [study](proposals/city-builder.md), with three measured spikes, and the draft spec of its reference game, [Larkmoor](games/larkmoor.md), were written on 2026-12-11; the owner approved them as recommended the same day (Q40). Built by Neon's fourth batch (pull requests 80 to 82): E8.1, the road graph derived from road cells ([ADR 0046](decisions/0046-city-road-graph-from-cells.md)), the 8 km map's in 1.08 ms; E8.2, A* routes with a budget a step and a limit on nodes searched, E0310 ([ADR 0047](decisions/0047-city-routes-astar-and-budget.md)), 41 µs a trip at 8 km; E8.3, traffic with routes that re-routes lazily after an edit ([ADR 0048](decisions/0048-city-traffic-with-routes.md)), 100,000 cars in 0.53 ms a step, an hour with no car out of its lane or on a removed road. Phase 1 adds independent signal checks to that audit."
-done_when = "per template"
+title = "The city builder and further templates"
+what = "The owner selected the [city builder](proposals/city-builder.md) first (Q40). Its road graph, routes and traffic (E8.1 to E8.3) shipped as simulation features in 0.2.0. The source preview now includes [residents and freight](decisions/0049-city-population.md), [lots, growth and services](decisions/0050-zones-growth-and-park-coverage.md), [city rendering](decisions/0051-city-blocks-and-far-buildings.md), the city-builder starter and [Larkmoor](games/larkmoor.md) (E8.4 to E8.9). A [fresh agent](experiments/2026-12-20-cold-agent-14.md) built a second town from the brief (E8.10). Publishing the game on Pages remains an owner decision. Other proposed families are strategy, car building and simulation, children's games and STEM."
+done_when = "Each template has a reference game, budgets, cross-platform checks and an independent build from its spec."
 runs_on = "Maintainer and contributors"
 state = "active"
+links = ["proposals/city-builder.md","games/larkmoor.md","decisions/0049-city-population.md","decisions/0050-zones-growth-and-park-coverage.md","decisions/0051-city-blocks-and-far-buildings.md","experiments/2026-12-20-cold-agent-14.md"]
 
 [[piece]]
 id = "E9"
@@ -323,10 +324,10 @@ links = ["architecture.md"]
 # The order of work. A piece's id in bold (`**E1**`) must name a piece.
 
 [[order]]
-text = "**E1** follows the first [release](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.2.0) (**E3**) with the maintenance work above."
+text = "**E1** continues with playtest feedback. **E3** supplies the [published 0.2.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.2.0). The city template needs a newer release before it can be used by tag."
 
 [[order]]
-text = "**E8** continues after the Phase 1 report. The [approved plan](proposals/city-builder.md#7-order-of-work) starts the next phase with citizens and goods (E8.4), then growth, services and the economy (E8.5 to E8.6). City rendering (E8.7) precedes the template, [Larkmoor](games/larkmoor.md) and an independent build from the spec (E8.8 to E8.10)."
+text = "**E8** has reached the city builder’s independent build. Before another template, review Larkmoor and prioritize what a real game needs next."
 
 [[order]]
 text = "**E4** waits for the owner to set up the studio channel (Q22)."

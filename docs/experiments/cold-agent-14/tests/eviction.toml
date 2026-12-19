@@ -1,0 +1,105 @@
+[test]
+doc = "A demolition crew removes an occupied segment."
+frames = 60
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+camera = { pan = [50, 0] }
+
+[[input]]
+frame = 1
+tap_cell = [12, 64]
+
+[[input]]
+frame = 1
+tap_cell = [120, 64]
+
+[[input]]
+frame = 2
+tap = [80, 393]
+
+[[input]]
+frame = 2
+tap_cell = [116, 62]
+
+[[input]]
+frame = 2
+tap_cell = [118, 62]
+
+[[input]]
+frame = 3
+tap = [80, 269]
+
+[[input]]
+frame = 3
+tap_cell = [4, 62]
+
+[[input]]
+frame = 3
+tap_cell = [10, 62]
+
+[[input]]
+frame = 4
+tap = [1190, 50]
+
+[[input]]
+frame = 4
+tap = [1190, 50]
+
+[[input]]
+frame = 4
+tap = [1050, 50]
+
+[[input]]
+frame = 6
+tap = [80, 145]
+
+[[input]]
+frame = 6
+tap_cell = [14, 62]
+
+[[input]]
+frame = 6
+tap_cell = [14, 66]
+
+[[input]]
+frame = 6
+tap_cell = [45, 62]
+
+[[input]]
+frame = 6
+tap_cell = [45, 66]
+
+[[input]]
+frame = 40
+tap = [80, 207]
+
+[[input]]
+frame = 40
+tap_cell = [15, 64]
+
+[[input]]
+frame = 40
+tap_cell = [44, 64]
+
+[[expect]]
+frame = 40
+entity = "town"
+props = { driving = 6, roads = 129, money = 1464 }
+
+[[expect]]
+frame = 41
+entity = "town"
+props = { evicted = 2, roads = 99, money = 1584 }

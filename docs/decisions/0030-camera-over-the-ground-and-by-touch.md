@@ -203,3 +203,12 @@ screen points, the camera in the CPU player, an `[[expect]]` on the camera.
 
 A real tablet or phone is tested and the 20° or the zoom rule feels wrong in a person's hands; a game needs a
 free turn by touch; a scene needs its bound to follow what it builds.
+
+## City-builder amendment, 2026-12-20
+
+[Q40](../open-questions.md#decided) gives the city its own camera. One pointer marks the two ends of a
+stroke, as two taps on release. Two fingers still pan, twist and pinch. The CPU web player of a city
+also accepts these gestures. The projection and the inverse ground calculation are shared with the
+window and WebGPU player. In perspective the city's scale sets both distance and pitch, from 30 degrees
+at street level to 60 degrees at the overview. The ground still bounds the centre. Other templates
+retain their original controls.

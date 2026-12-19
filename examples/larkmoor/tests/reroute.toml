@@ -1,0 +1,120 @@
+[test]
+doc = "Remove the middle of a busy street at 08:00. A bypass keeps the eastern workplaces connected."
+frames = 2400
+seed = 2
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [123, 64]
+
+[[input]]
+frame = 1
+tap_cell = [35, 60]
+
+[[input]]
+frame = 1
+tap_cell = [91, 60]
+
+[[input]]
+frame = 1
+tap_cell = [35, 60]
+
+[[input]]
+frame = 1
+tap_cell = [35, 64]
+
+[[input]]
+frame = 1
+tap_cell = [91, 60]
+
+[[input]]
+frame = 1
+tap_cell = [91, 64]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [0, 60]
+
+[[input]]
+frame = 2
+tap_cell = [11, 63]
+
+[[input]]
+frame = 2
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 2
+tap_cell = [112, 65]
+
+[[input]]
+frame = 2
+tap_cell = [123, 66]
+
+[[input]]
+frame = 2
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 2
+tap_cell = [0, 65]
+
+[[input]]
+frame = 2
+tap_cell = [11, 66]
+
+[[expect]]
+frame = 600
+entity = "town"
+props = { clock = "07:00", residents = 48, employed = 24 }
+
+[[expect]]
+frame = 1200
+entity = "town"
+props = { clock = "08:00" }
+
+[[expect]]
+frame = 1200
+entity = "town"
+props_at_least = { driving = 1 }
+
+[[input]]
+frame = 1200
+tap = [79, 199]  # Bulldoze
+
+[[input]]
+frame = 1200
+tap_cell = [36, 64]
+
+[[input]]
+frame = 1200
+tap_cell = [90, 64]
+
+[[expect]]
+frame = 2400
+entity = "town"
+props_at_least = { rerouted = 1, evicted = 1 }
+
+[[expect]]
+frame = 2400
+event = "custom"
+signal = "rerouted"
+at_least = 1
+
+[[expect]]
+frame = 2400
+entity = "town"
+props = { clock = "10:00", at_work = 24, waiting = 0, driving = 0 }
+
+[[expect]]
+frame = 2400
+entity = "town"
+props = { walked = 8, drove = 16 }

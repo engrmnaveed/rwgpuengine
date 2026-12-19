@@ -241,3 +241,33 @@ lantern_quarter_folder_bytes = 2_000_000
 look_structure_pixels_apart = 64
 look_far_ppm = 1_000
 look_mean_milli = 499
+
+# City builder (Q40, ADRs 0049–0051). Limits from the approved 8 km study.
+[template.city-builder.web]
+# Largest CPU module, including Larkmoor. City profile measured 957 KB.
+wasm_bytes = 1_000_000
+
+[template.city-builder.time]
+# Ten days of Larkmoor. The load includes construction of the first render list.
+larkmoor_load_ms = 1_000
+larkmoor_step_us = 500
+larkmoor_frame_ms = 1_000
+# 100,000 commuters. Local average 624 us, slowest 2,147 us.
+city_step_us = 1_000
+city_slowest_step_us = 4_000
+# Deterministic connected pairs and a dense road grid, 52 us and 1,719 us.
+route_us = 200
+network_edit_us = 6_000
+
+[template.city-builder.players]
+# Three Larkmoor views and the full 181,873 building overview on Apple Metal.
+# Local median at 1080p, 3,993 us and 4,564 us respectively, 172 MB peak.
+larkmoor_gpu_frame_us = 4_000
+city_gpu_frame_us = 6_000
+city_gpu_memory_bytes = 400_000_000
+web_download_bytes = 2_000_000
+larkmoor_folder_bytes = 2_000_000
+# Same tolerance as the open world, including the separate structural check.
+look_structure_pixels_apart = 64
+look_far_ppm = 1_000
+look_mean_milli = 499

@@ -197,6 +197,20 @@ pub extern "C" fn rwgpu_step(pressed: u32, down: u32, tap: u32, tap_x: f32, tap_
     })
 }
 
+/// A two-finger city camera move in frame pixels. The window, WebGPU
+/// player and CPU fallback all use the same ground projection.
+#[cfg(feature = "city-builder")]
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_city_camera(x: f32, y: f32, u: f32, v: f32, zoom: f32, turn: f32) {
+    with(|s| {
+        if let Some(session) = s.session.as_mut()
+            && let Some(m) = session.grab_move([x, y], [u, v], zoom, turn)
+        {
+            session.move_camera(&m);
+        }
+    });
+}
+
 /// Step (with scripted input only) until `frame`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rwgpu_run_to(frame: u32) {

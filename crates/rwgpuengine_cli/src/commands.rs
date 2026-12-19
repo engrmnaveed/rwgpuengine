@@ -53,7 +53,37 @@ pub fn new(p: &Parsed) -> Outcome {
     let name = p.value("--name").map(str::to_string).unwrap_or(folder).replace('"', "'");
     let mut files = template.files(&name);
     if p.has("--code") {
-        files.extend(code_files(&name, p.value("--engine"), template.name));
+        // The first published tag predates the city feature. In a source
+        // checkout use that engine, never silently pin an unusable tag.
+        let preview = template.name == "city-builder"
+            && rwgpuengine_core::ENGINE_VERSION == "0.2.0"
+            && p.value("--engine").is_none();
+        let checkout = if preview {
+            let root = std::env::current_exe().ok().and_then(|exe| {
+                exe.ancestors()
+                    .find(|dir| {
+                        dir.join("templates/city-builder/template.toml").is_file()
+                            && dir.join("crates/rwgpuengine/Cargo.toml").is_file()
+                    })
+                    .map(Path::to_path_buf)
+            });
+            let Some(root) = root else {
+                return Outcome::usage(args::bad_arg(
+                    "the published 0.2.0 tag predates city-builder".into(),
+                    Some("pass --engine DIR pointing at the engine checkout with the city template".into()),
+                ));
+            };
+            Some(root.to_string_lossy().into_owned())
+        } else {
+            None
+        };
+        files.extend(code_files(&name, p.value("--engine").or(checkout.as_deref()), template.name));
+        if template.name == "city-builder" {
+            for &(file, source) in templates::CITY_CODE {
+                let target = files.iter_mut().find(|(f, _)| f == file).expect("code replaces a starter file");
+                target.1 = source.replace("{{name}}", &name).replace("{{engine}}", rwgpuengine_core::ENGINE_VERSION);
+            }
+        }
         // The crate's build folder is not the game's.
         if let Some((_, text)) = files.iter_mut().find(|(f, _)| f == ".gitignore") {
             text.push_str("/target/\n");
@@ -474,7 +504,7 @@ pub fn shot(p: &Parsed, games: &GameFactory) -> Outcome {
             update: format!("cp {} {reference}", display_path(&out_path)),
             investigate: format!("rwgpu {}", again.join(" ")),
         };
-        let (cmp, diags) = compare_with(&actual, Path::new(reference), &diff_path(&out_path), max_diff, &hints);
+        let (cmp, diags) = compare_with(&actual, Path::new(reference), &diff_path(&out_path), max_diff, &hints, None);
         o.data.set("compare", cmp);
         o.diagnostics.extend(diags);
     }
@@ -504,6 +534,7 @@ fn compare_with(
     diff_out: &Path,
     max_diff: u64,
     hints: &CompareHints,
+    original: Option<&str>,
 ) -> (Json, Vec<Diagnostic>) {
     let shown = display_path(reference);
     let base = Json::object().with("reference", shown.as_str()).with("max_diff_pixels", max_diff);
@@ -515,7 +546,7 @@ fn compare_with(
             return (base.with("status", "missing"), vec![d]);
         }
     };
-    let reference_img = match image::decode_png(&bytes) {
+    let (reference_img, expected) = match image::decode_reference(&bytes) {
         Ok(i) => i,
         Err(e) => {
             let d = Diagnostic::new(&codes::IO_ERROR, format!("cannot decode `{shown}`: {e}"));
@@ -528,6 +559,19 @@ fn compare_with(
         .with("total_pixels", diff.total_pixels)
         .with("max_delta", diff.max_delta as u32)
         .with("same_size", diff.same_size);
+    if let Some(original) = original
+        && Some(original) != expected.as_deref()
+    {
+        let d = Diagnostic::new(
+            &codes::IMAGE_MISMATCH,
+            format!(
+                "full frame {original} differs from the original recorded by `{shown}` ({})",
+                expected.as_deref().unwrap_or("missing metadata")
+            ),
+        )
+        .hint(format!("inspect the full image with `{}` before refreshing the reference", hints.investigate));
+        return (j.with("status", "different"), vec![d]);
+    }
     if diff.same_size && diff.diff_pixels <= max_diff {
         return (j.with("status", "match"), vec![]);
     }
@@ -873,6 +917,19 @@ fn format_network(o: &mut Outcome, net: &Json, full: bool) {
         "network: {cells} road cells ({cell_m:.1} m/cell), {node_count} nodes ({signals} lights), {edge_count} edges, \
          {lane_count} lanes, {comp_count} component(s)"
     ));
+    if let Some(people) = net.get("population") {
+        let count = |name: &str| people.get(name).and_then(Json::as_i64).unwrap_or_default();
+        o.line(format!(
+            "  city: {} residents, {} jobs, {} at work, {} walking, {} driving, {} waiting, {} deliveries",
+            count("residents"),
+            count("jobs"),
+            count("at_work"),
+            count("walking"),
+            count("driving"),
+            count("waiting"),
+            count("deliveries")
+        ));
+    }
     if let Some(tr) = net.get("traffic") {
         let driving = tr.get("driving").and_then(Json::as_i64).unwrap_or(0);
         let cap = tr.get("drawn_cap").and_then(Json::as_i64).unwrap_or(0);
@@ -1173,8 +1230,12 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
             }
             let reference = loc.abs(&shot.def.reference);
             let actual = Image { width: shot.frame.width, height: shot.frame.height, rgba: shot.frame.rgba.clone() };
+            let original = (shot.def.downsample > 1)
+                .then(|| format!("{}x{} {}", actual.width, actual.height, hash::hex(shot.frame.image_hash())));
+            let actual = if original.is_some() { actual.preview(shot.def.downsample) } else { actual };
             if update {
-                let png = match image::encode_png(actual.width, actual.height, &actual.rgba) {
+                let png = match image::encode_reference(actual.width, actual.height, &actual.rgba, original.as_deref())
+                {
                     Ok(b) => b,
                     Err(e) => {
                         diags.push(Diagnostic::new(&codes::IO_ERROR, format!("PNG encoding failed: {e}")));
@@ -1203,7 +1264,8 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
                 investigate: format!("rwgpu shot --input {} --frame {} --report", run.path, shot.frame_no),
             };
             let diff_out = out_dir.join(format!("{stem}.diff.png"));
-            let (cmp, cdiags) = compare_with(&actual, &reference, &diff_out, shot.def.max_diff_pixels, &hints);
+            let (cmp, cdiags) =
+                compare_with(&actual, &reference, &diff_out, shot.def.max_diff_pixels, &hints, original.as_deref());
             let mut cmp = cmp.with("frame", shot.frame_no).with("image_hash", hash::hex(shot.frame.image_hash()));
             if !cdiags.is_empty() {
                 let actual_path = out_dir.join(format!("{stem}.png"));
@@ -1634,6 +1696,7 @@ pub fn version() -> Outcome {
         .with("native", find_player(&player_places()).is_some())
         .with("webgpu", crate::web::has_installed(crate::web::Kind::Webgpu, templates::DEFAULT))
         .with("cpu_web", crate::web::has_installed(crate::web::Kind::Cpu, "grid-builder"))
+        .with("cpu_web_city_builder", crate::web::has_installed(crate::web::Kind::Cpu, "city-builder"))
         .with("cpu_web_open_world", crate::web::has_installed(crate::web::Kind::Cpu, "open-world"));
     let mut o = Outcome::new(true);
     o.line(format!("rwgpu {v}"));
@@ -1658,6 +1721,18 @@ pub fn version() -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn equal_previews_do_not_mask_a_full_frame_mismatch() {
+        let path = std::env::temp_dir().join(format!("rwgpu-compact-{}.png", std::process::id()));
+        let actual = Image { width: 1, height: 1, rgba: vec![10, 20, 30, 255] };
+        std::fs::write(&path, image::encode_reference(1, 1, &actual.rgba, Some("2x2 first")).unwrap()).unwrap();
+        let hints = CompareHints { create: "create".into(), update: "refresh".into(), investigate: "look".into() };
+        let compare = |id: &str| compare_with(&actual, &path, &path.with_extension("diff.png"), 0, &hints, Some(id)).1;
+        assert!(compare("2x2 first").is_empty());
+        assert_eq!(compare("2x2 second")[0].code, "E0402");
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn rwgpu_play_finds_the_player_in_the_first_place_that_has_it() {

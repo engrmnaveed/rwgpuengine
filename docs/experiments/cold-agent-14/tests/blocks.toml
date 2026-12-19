@@ -1,0 +1,137 @@
+[test]
+doc = "Growth, commerce and light at street level."
+frames = 220
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [24, 64]
+
+[[input]]
+frame = 1
+tap = [80, 455]
+
+[[input]]
+frame = 1
+tap_cell = [14, 62]
+
+[[input]]
+frame = 2
+tap = [80, 393]
+
+[[input]]
+frame = 2
+tap_cell = [18, 62]
+
+[[input]]
+frame = 2
+tap_cell = [22, 62]
+
+[[input]]
+frame = 3
+tap = [80, 269]
+
+[[input]]
+frame = 3
+tap_cell = [6, 62]
+
+[[input]]
+frame = 3
+tap_cell = [12, 62]
+
+[[input]]
+frame = 3
+tap_cell = [2, 65]
+
+[[input]]
+frame = 3
+tap_cell = [8, 65]
+
+[[input]]
+frame = 3
+tap_cell = [20, 65]
+
+[[input]]
+frame = 3
+tap_cell = [22, 65]
+
+[[input]]
+frame = 4
+tap = [80, 331]
+
+[[input]]
+frame = 4
+tap_cell = [16, 62]
+
+[[input]]
+frame = 5
+tap = [1190, 50]
+
+[[input]]
+frame = 5
+tap = [1190, 50]
+
+[[input]]
+frame = 5
+tap = [1050, 50]
+
+[[input]]
+frame = 6
+tap = [80, 595]
+
+[[expect]]
+frame = 30
+entity = "town"
+props = { walking = 10, jobs = 14, residents = 28, value = 585 }
+
+[[expect]]
+frame = 110
+entity = "town"
+props = { at_work = 8, deliveries = 2, net = 33 }
+
+[[expect]]
+frame = 160
+entity = "town"
+props = { at_work = 0, walked = 20, money = 1896 }
+
+[[expect]]
+frame = 180
+entity = "town"
+props = { day = 2, money = 1929 }
+
+[[expect]]
+frame = 220
+entity = "town"
+props = { deliveries = 6 }
+
+[[expect]]
+event = "custom"
+signal = "at_work"
+at_least = 10
+
+[[expect]]
+event = "custom"
+signal = "returned_home"
+at_least = 8
+
+[[expect]]
+event = "custom"
+signal = "delivered"
+at_least = 6
+
+[[shot]]
+frame = 40
+reference = "tests/refs/street.png"
+downsample = 2
+
+[[shot]]
+frame = 160
+reference = "tests/refs/night.png"
+downsample = 2

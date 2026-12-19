@@ -21,6 +21,7 @@ png.workspace = true
 look = []
 # A district from text streamed by distance band (ADR 0039).
 district = ["rwgpuengine_data/district", "rwgpuengine_sim/district"]
+city = ["look", "rwgpuengine_sim/city"]
 
 [lints]
 workspace = true

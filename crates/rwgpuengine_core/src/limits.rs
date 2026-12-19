@@ -213,6 +213,58 @@ pub const CITY_TRIPS: Limit = Limit {
     ),
 };
 
+pub const CITY_CITIZENS: Limit = Limit {
+    name: "citizens or job slots",
+    value: 1_048_576,
+    applies: Applies::Step,
+    code: Some(&codes::CITY_CITIZEN_LIMIT),
+    doc: crate::cli_text(
+        "An independent ceiling for residents and for jobs. Reduce building capacity before creating more.",
+    ),
+};
+
+pub const CITY_PREMISES: Limit = Limit {
+    name: "city lots",
+    value: 262_144,
+    applies: Applies::Step,
+    code: Some(&codes::CITY_PREMISE_LIMIT),
+    doc: crate::cli_text(
+        "Two by two lots on the largest planned city map. Reuse a vacant site or reduce the zoned area.",
+    ),
+};
+
+pub const CITY_COVERAGE_CELLS: Limit = Limit {
+    name: "road cells visited for park coverage per step",
+    value: 16_777_216,
+    applies: Applies::Step,
+    code: Some(&codes::CITY_COVERAGE_LIMIT),
+    doc: crate::cli_text("Total road cells visited while computing park coverage, including updates after road edits."),
+};
+
+pub const CITY_PARKS: Limit = Limit {
+    name: "city parks",
+    value: 8_192,
+    applies: Applies::Step,
+    code: Some(&codes::CITY_PARK_LIMIT),
+    doc: crate::cli_text("Parks with road-distance coverage. Remove an existing park before opening another."),
+};
+
+pub const LOT_VISITS_PER_STEP: Limit = Limit {
+    name: "lots examined for growth per step",
+    value: 64,
+    applies: Applies::Step,
+    code: None,
+    doc: crate::cli_text("Visit lots in rotation. The next step resumes where the last one stopped."),
+};
+
+pub const CITY_TRAFFIC_SUBSTEPS: Limit = Limit {
+    name: "city traffic substeps per step",
+    value: 60,
+    applies: Applies::Step,
+    code: None,
+    doc: crate::cli_text("Maximum clock multiplier for traffic. Zero pauses traffic."),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -566,6 +618,12 @@ pub const ALL: &[&Limit] = &[
     &ROUTE_NODES_PER_STEP,
     &CITY_DRAWN_CARS,
     &CITY_TRIPS,
+    &CITY_CITIZENS,
+    &CITY_PREMISES,
+    &CITY_PARKS,
+    &CITY_COVERAGE_CELLS,
+    &LOT_VISITS_PER_STEP,
+    &CITY_TRAFFIC_SUBSTEPS,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

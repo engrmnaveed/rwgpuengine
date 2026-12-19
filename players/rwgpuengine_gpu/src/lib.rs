@@ -1059,9 +1059,10 @@ impl Renderer {
         }
         // Pixels drawn since the last copy: everything, after the clear.
         let mut touched = vec![frame];
-        // With a look, what is see-through and the 2D layer come after the
-        // look's pass, over the picture it lit: a run of their own.
-        if looked.is_some() {
+        // Chunks are drawn at the end of pass zero. Even without a look,
+        // glass and the 2D overlay must follow them, or an opaque building
+        // can overwrite a HUD that has already been drawn.
+        if looked.is_some() || !list.chunks.is_empty() {
             runs.push(Vec::new());
             touched.clear();
         }
@@ -1103,7 +1104,7 @@ impl Renderer {
         let bg = list.view.background;
         let mut encoder = device.create_command_encoder(&Default::default());
         let look_gpu = self.look.as_ref().filter(|_| looked.is_some());
-        // The sun's map: every opaque box and every model, seen from the sun.
+        // The sun's map: opaque boxes (except distant city buildings) and models.
         if let Some(gpu) = look_gpu.filter(|g| g.shadow) {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("sun"),
@@ -1118,13 +1119,13 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, &gpu.bind0, &[]);
-            if !solid.boxes.is_empty() {
+            for run in &solid.shadow_boxes {
                 pass.set_pipeline(&gpu.sun_mesh);
                 pass.set_vertex_buffer(1, self.instances.buffer.slice(..));
                 pass.set_vertex_buffer(0, self.sides.slice(..));
-                pass.draw(0..24, solid.boxes.clone());
+                pass.draw(0..24, run.clone());
                 pass.set_vertex_buffer(0, self.levels.slice(..));
-                pass.draw(0..12, solid.boxes.clone());
+                pass.draw(0..12, run.clone());
                 stats.draws += 2;
             }
             if !of_models.runs.is_empty() {

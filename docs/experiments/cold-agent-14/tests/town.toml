@@ -1,0 +1,342 @@
+[test]
+doc = "Connected terraces and a supply district with two public greens over ten days."
+frames = 2400
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 1
+tap_cell = [12, 64]
+
+[[input]]
+frame = 1
+tap_cell = [73, 64]
+
+[[input]]
+frame = 2
+tap_cell = [12, 55]
+
+[[input]]
+frame = 2
+tap_cell = [73, 55]
+
+[[input]]
+frame = 3
+tap_cell = [12, 73]
+
+[[input]]
+frame = 3
+tap_cell = [73, 73]
+
+[[input]]
+frame = 4
+tap_cell = [12, 55]
+
+[[input]]
+frame = 4
+tap_cell = [12, 73]
+
+[[input]]
+frame = 5
+tap_cell = [73, 55]
+
+[[input]]
+frame = 5
+tap_cell = [73, 73]
+
+[[input]]
+frame = 6
+tap_cell = [42, 55]
+
+[[input]]
+frame = 6
+tap_cell = [42, 73]
+
+[[input]]
+frame = 7
+tap = [80, 455]
+
+[[input]]
+frame = 7
+tap_cell = [13, 62]
+
+[[input]]
+frame = 8
+tap = [80, 393]
+
+[[input]]
+frame = 8
+tap_cell = [13, 51]
+
+[[input]]
+frame = 8
+tap_cell = [40, 53]
+
+[[input]]
+frame = 8
+tap_cell = [43, 51]
+
+[[input]]
+frame = 8
+tap_cell = [70, 53]
+
+[[input]]
+frame = 9
+tap_cell = [13, 56]
+
+[[input]]
+frame = 9
+tap_cell = [40, 56]
+
+[[input]]
+frame = 9
+tap_cell = [43, 56]
+
+[[input]]
+frame = 9
+tap_cell = [70, 56]
+
+[[input]]
+frame = 10
+tap = [80, 331]
+
+[[input]]
+frame = 10
+tap_cell = [13, 59]
+
+[[input]]
+frame = 10
+tap_cell = [40, 59]
+
+[[input]]
+frame = 10
+tap_cell = [43, 59]
+
+[[input]]
+frame = 10
+tap_cell = [70, 59]
+
+[[input]]
+frame = 11
+tap_cell = [15, 71]
+
+[[input]]
+frame = 11
+tap_cell = [40, 71]
+
+[[input]]
+frame = 11
+tap_cell = [45, 71]
+
+[[input]]
+frame = 11
+tap_cell = [70, 71]
+
+[[input]]
+frame = 12
+tap = [80, 269]
+
+[[input]]
+frame = 12
+tap_cell = [15, 62]
+
+[[input]]
+frame = 12
+tap_cell = [40, 62]
+
+[[input]]
+frame = 12
+tap_cell = [45, 62]
+
+[[input]]
+frame = 12
+tap_cell = [70, 62]
+
+[[input]]
+frame = 13
+tap_cell = [13, 65]
+
+[[input]]
+frame = 13
+tap_cell = [40, 67]
+
+[[input]]
+frame = 13
+tap_cell = [43, 65]
+
+[[input]]
+frame = 13
+tap_cell = [70, 67]
+
+[[input]]
+frame = 14
+tap_cell = [13, 74]
+
+[[input]]
+frame = 14
+tap_cell = [40, 76]
+
+[[input]]
+frame = 14
+tap_cell = [43, 74]
+
+[[input]]
+frame = 14
+tap_cell = [56, 76]
+
+[[input]]
+frame = 15
+tap_cell = [13, 69]
+
+[[input]]
+frame = 16
+tap = [1050, 50]
+
+[[input]]
+frame = 16
+tap = [1190, 50]
+
+[[input]]
+frame = 16
+tap = [1190, 50]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 2100
+tap = [80, 533]
+
+[[input]]
+frame = 2101
+camera = { pan = [50, 0] }
+
+[[input]]
+frame = 2232
+tap = [80, 595]
+
+[[input]]
+frame = 2233
+camera = { pan = [-22, 0], turn = 20, zoom = 1.8 }
+
+[[expect]]
+frame = 16
+entity = "town"
+props = { hold = true, roads = 246, money = 128, parks = 1, lots = 242, residents = 0, ticks = 3900 }
+
+[[expect]]
+frame = 236
+entity = "town"
+props = { day = 2, parks = 2, value = 962, maxed = 0, upgraded = 0 }
+
+[[expect]]
+frame = 2230
+entity = "town"
+props = { day = 10, residents = 3000, workers = 1500, homes = 125, jobs = 1586, parks = 2 }
+
+[[expect]]
+frame = 2350
+entity = "town"
+props = { residents = 3000, money = 61999, deliveries = 1241, maxed = 187, stranded = 0 }
+
+[[expect]]
+frame = 2400
+entity = "town"
+props = { day = 11, money = 72431, net = 10432 }
+
+[[expect]]
+event = "custom"
+signal = "grew"
+at_least = 224
+
+[[expect]]
+event = "custom"
+signal = "rose"
+at_least = 380
+
+[[expect]]
+event = "custom"
+signal = "delivered"
+at_least = 1200
+
+[[expect]]
+event = "custom"
+signal = "midnight"
+at_least = 10
+
+[[shot]]
+frame = 2230
+reference = "tests/refs/moor.png"
+downsample = 2
+
+[[shot]]
+frame = 2240
+reference = "tests/refs/town.png"
+downsample = 2
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]
+
+[[input]]
+frame = 235
+tap = [80, 455]
+
+[[input]]
+frame = 235
+tap_cell = [43, 62]

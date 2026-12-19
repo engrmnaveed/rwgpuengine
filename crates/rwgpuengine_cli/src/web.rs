@@ -50,8 +50,8 @@ pub const BUNDLE: &str = "bundle.txt";
 /// The bundle's content hash, which the page polls to reload: `rwgpu serve` only.
 pub const BUNDLE_HASH: &str = "bundle-hash.txt";
 
-/// The open world's CPU module (ADR 0037): the same crate with the look
-/// built in, which the grid builder's does not carry.
+/// CPU modules built separately to keep each template within its own budget.
+pub const CPU_MODULE_CITY: &str = "rwgpuengine_web_city_builder.wasm";
 pub const CPU_MODULE_OPEN_WORLD: &str = "rwgpuengine_web_open_world.wasm";
 
 /// Where the workspace builds each player, relative to the repository.
@@ -64,6 +64,7 @@ const CPU_MODULE_OPEN_WORLD_BUILT: &str = "target/open-world/wasm32-unknown-unkn
 pub fn cpu_module(template: &str) -> (&'static str, &'static str) {
     match template {
         "open-world" => (CPU_MODULE_OPEN_WORLD, CPU_MODULE_OPEN_WORLD_BUILT),
+        "city-builder" => (CPU_MODULE_CITY, "target/city-builder/wasm32-unknown-unknown/web/rwgpuengine_web.wasm"),
         _ => (CPU_MODULE, CPU_MODULE_BUILT),
     }
 }
@@ -278,6 +279,11 @@ pub fn places(
     let mut all = Vec::new();
     let (module, module_built) = cpu_module(template);
     for (kind, beside, built) in [(Kind::Webgpu, WEB_PLAYER_DIR, WEB_PLAYER_BUILT), (Kind::Cpu, module, module_built)] {
+        // The stock WebGPU bundle does not carry city simulation. Coded
+        // cities can explicitly select their own WebGPU bundle above.
+        if template == "city-builder" && kind == Kind::Webgpu {
+            continue;
+        }
         all.extend(program.map(|d| (kind, d.join(beside))));
         all.extend(tree.map(|t| (kind, crate::out::normalize(&t.join(built)))));
     }
@@ -470,12 +476,15 @@ pub fn game(vfs: &Vfs) -> Game {
         }
     }
     let list = |dir: &str| Json::Arr(out.paths_under(dir, ".toml").map(Json::from).collect());
-    let project_json = Json::object()
+    let mut project_json = Json::object()
         .with("name", project.as_ref().map(|p| p.name.clone()))
         .with("main_scene", project.as_ref().map(|p| p.main_scene.clone()))
         .with("scenes", list("scenes"))
         .with("tests", list("tests"))
         .with("version", rwgpuengine_core::ENGINE_VERSION);
+    if project.as_ref().is_some_and(|p| p.template == "city-builder") {
+        project_json.set("template", "city-builder");
+    }
     Game { vfs: out, why, unread, project_json }
 }
 

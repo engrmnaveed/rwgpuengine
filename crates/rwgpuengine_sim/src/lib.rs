@@ -28,10 +28,14 @@ pub use world::city_traffic::{
 #[cfg(feature = "district")]
 pub use world::district::{Crossing, DistrictWorld, EmptyLot, Lane, LotCollider, PostCollider};
 #[cfg(feature = "city")]
+pub use world::lots::{CityLot, CityLots, CityZone};
+#[cfg(feature = "city")]
 pub use world::network::{
     BuildScratch, CELL_COST_NUM, ComponentInfo, LaneKey, NONE_NODE, ROAD_DIRS, RoadEdge, RoadGraph, RoadLane, RoadNode,
     edge_cost,
 };
+#[cfg(feature = "city")]
+pub use world::population::{Population, PopulationStats, PopulationUse};
 #[cfg(feature = "city")]
 pub use world::routes::{CityRoute, DEFAULT_ROUTES_PER_STEP, PathResult, RouteOutcome, RouteTicket, Router};
 #[cfg(feature = "district")]

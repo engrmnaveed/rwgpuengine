@@ -216,6 +216,8 @@ responsibility ([ADR 0026](decisions/0026-cell-index-and-the-world-in-modules.md
 | `network.rs` | city road graph derived from `road` prefabs (`city` feature): crossings, edges, directed lanes with stable `LaneKey`, connected components, rebuilt from index facts (ADR 0046) |
 | `routes.rs` | city A* routing on `RoadGraph` (`city` feature): whole-number travel costs, reusable `Router`, FIFO `RouteQueue` (default 16/step), Dijkstra reference field, `ROUTE_NODES_PER_STEP` limit (`E0310`, ADR 0047) |
 | `city_traffic.rs` | routed city traffic on `RoadGraph` (`city` feature): split hot/cold `f64` car-following, timed signals, lazy re-routing on road edit, drawn-car cap with `TimedTrip` fallback, invariant audit (ADR 0048) |
+| `population.rs` | resident slots, work assignments, departures, walking and freight by road, with the city traffic clock ([ADR 0049](decisions/0049-city-population.md)) |
+| `lots.rs`, `lots/coverage.rs` | indexed 2 by 2 zones, growth turns, road access and park contributions ([ADR 0050](decisions/0050-zones-growth-and-park-coverage.md)) |
 | `by_code.rs` | what game code changes, each as the rules make it (ADR 0034) |
 | `near.rs` | free places: who is within a distance of a point (`World::near`, held to `scan_near`), moving and turning a free thing (ADR 0035) |
 | `physics.rs` | bodies on the ground plane: going, being pushed out of what they overlap, traffic collision handover, `hit` events and per-step `Hit` list (`Step::hits`, ADR 0038, ADR 0040, ADR 0044) |
@@ -276,7 +278,9 @@ panics where they differ.
    district lots/posts, traffic cars/pedestrians (handing struck traffic over to real `Body` entities),
    the ground's edge, other bodies ([ADR 0038](decisions/0038-owned-physics-on-the-ground-plane.md); "The
    world" below).
-8. **game code `AfterMovement`**.
+8. **game code `AfterMovement`**. A city calls `advance_population` after traffic, then asks
+   `grow_lots` for the sites that changed. The engine schedules trips and checks access. Game code
+   supplies demand, site capacities, the calendar, taxes and upkeep.
 9. **triggers** — compare cell occupancy (enabled actors and pushables) with last step; emit `on_enter` /
    `on_exit`.
 10. **signal dispatch** — FIFO through `[[connect]]` wiring, within the limits on work below. Each
@@ -320,6 +324,10 @@ A game file must not be able to make one step do unbounded work, or the world gr
 | traffic cars and pedestrians updated per step | 50,000 | E0309 |
 | city A\* route nodes expanded per step | 250,000 | E0310 |
 | city trips in transit, including trips awaiting a new route | 200,000 | E0311 |
+| residents and job slots, each | 1,048,576 | E0312 |
+| city lots | 262,144 | E0313 |
+| parks | 8,192 | E0314 |
+| cells visited to compute park coverage per step | 16,777,216 | E0315 |
 
 A step that reaches one stops there (`World::cut_step`): the signals still queued are dropped and an `error`
 event says what was cut off. Some limits stop only their own work. For example, the road network and `near` answer
@@ -367,8 +375,10 @@ of `rwgpuengine_core::math` (clippy bans libm transcendental functions); `BTreeM
 Traffic audits check completed turns against the actual incoming axis independently of the cached
 direction used for driving. The city hash includes remaining lane keys, the next lane, the order of
 reusable car ids and timed arrivals. The CI command builds a separate city game for wasm32 and compares
-its route queue and traffic before and after re-routing with native state. The two shipped template
-modules keep their existing feature sets.
+its route queue and traffic before and after re-routing with native state. The grid builder and open world
+omit the city features. Larkmoor runs its own playtests on both targets, including ten game days.
+Lot occupancy, the coverage field and render caches are derived from the graph and lots. The hash
+covers growth order, the calendar, assignments, journeys and pending trips.
 
 Code the engine did not write, a game's own (ADR 0034), is held by three layers: the game crate's
 `clippy.toml` (written by `rwgpu new --code`) refuses a clock, a hash map and a platform's sine and names
@@ -584,6 +594,8 @@ a playtest can make whatever a person did.
 game ([vision](vision.md#templates)), a folder of the repository:
 
 ```text
+ templates/city-builder/    a road network with residents, freight and lots (Larkmoor)
+   code/          game system, scene and playtest replacements for the Rust starter
  templates/grid-builder/    a builder on a grid (River Town)
  templates/open-world/      a district in metres (Lantern Quarter)
    template.toml   kind of game, parts of the engine, `budgets` (its table), reference_game
@@ -608,6 +620,25 @@ own (its CPU web module: the grid builder's without the look and the physics, th
 both, `rwgpuengine_web_open_world.wasm` next to `rwgpu`; a game with code's, by its template) is held by
 that template's row only
 (`Measured::add_for`); `rwgpu serve` and `export web` take the CPU module of the project's template.
+
+### City builder
+
+`city` in the simulation enables the road graph, population and lot rules. The `city-builder` feature
+of the game crate adds the camera, look and renderer. Its CPU web build shares the district's geometry
+but leaves out the open world's district loader, lane physics and bodies. The release carries
+`rwgpuengine_web_city_builder.wasm`. When exporting a coded game use its own command. The repository's
+`city-web` profile keeps the city game under its own limit with size optimization of core and renderer.
+
+The template's three distances are compiled from `template.toml` by `cargo xtask docs`. The stream measures
+from the eye in metres, and the [fourth band](decisions/0051-city-blocks-and-far-buildings.md) keeps the
+whole skyline visible. The city camera rises from 30 to 60 degrees as the user zooms out. A single
+drag supplies two tap endpoints, and two fingers pan, zoom and turn. The CPU web player shares the
+camera's ground projection. A scripted `tap_cell` finds a visible tile or ground pixel after that
+frame's camera moves. A completely hidden target gives E0405.
+
+A compact `[[shot]]` stores a box-filtered preview with `downsample` from 2 to 4. A PNG text field
+records the full dimensions and full RGBA hash. The CLI checks both, requires exact comparison,
+and reports E0402 if the full hash is missing or differs even when the preview matches.
 
 ## The web player
 

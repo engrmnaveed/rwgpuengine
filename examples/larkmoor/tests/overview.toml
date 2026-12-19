@@ -1,0 +1,521 @@
+[test]
+doc = "Four connected neighbourhoods. Descend to the lime trees at noon, rise above the rooftops and watch the lights come on."
+frames = 6000
+
+[[input]]
+frame = 0
+tap = [79, 571]  # Faster
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [86, 64]
+
+[[input]]
+frame = 1
+tap_cell = [30, 46]
+
+[[input]]
+frame = 1
+tap_cell = [30, 82]
+
+[[input]]
+frame = 1
+tap_cell = [47, 46]
+
+[[input]]
+frame = 1
+tap_cell = [47, 82]
+
+[[input]]
+frame = 1
+tap_cell = [64, 46]
+
+[[input]]
+frame = 1
+tap_cell = [64, 82]
+
+[[input]]
+frame = 1
+tap_cell = [81, 46]
+
+[[input]]
+frame = 1
+tap_cell = [81, 82]
+
+[[input]]
+frame = 1
+tap_cell = [30, 46]
+
+[[input]]
+frame = 1
+tap_cell = [81, 46]
+
+[[input]]
+frame = 1
+tap_cell = [30, 55]
+
+[[input]]
+frame = 1
+tap_cell = [81, 55]
+
+[[input]]
+frame = 1
+tap_cell = [30, 73]
+
+[[input]]
+frame = 1
+tap_cell = [81, 73]
+
+[[input]]
+frame = 1
+tap_cell = [30, 82]
+
+[[input]]
+frame = 1
+tap_cell = [81, 82]
+
+[[input]]
+frame = 3
+tap = [79, 447]  # Park
+
+[[input]]
+frame = 3
+tap_cell = [48, 62]
+
+[[input]]
+frame = 3
+tap_cell = [50, 62]
+
+[[input]]
+frame = 3
+tap_cell = [52, 62]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [31, 51]
+
+[[input]]
+frame = 3
+tap_cell = [46, 54]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [48, 47]
+
+[[input]]
+frame = 3
+tap_cell = [63, 50]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [48, 51]
+
+[[input]]
+frame = 3
+tap_cell = [63, 54]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [65, 47]
+
+[[input]]
+frame = 3
+tap_cell = [80, 50]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [65, 51]
+
+[[input]]
+frame = 3
+tap_cell = [80, 54]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [31, 56]
+
+[[input]]
+frame = 3
+tap_cell = [46, 59]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [31, 60]
+
+[[input]]
+frame = 3
+tap_cell = [46, 63]
+
+[[input]]
+frame = 3
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 3
+tap_cell = [54, 56]
+
+[[input]]
+frame = 3
+tap_cell = [63, 59]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [54, 60]
+
+[[input]]
+frame = 3
+tap_cell = [63, 63]
+
+[[input]]
+frame = 3
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 3
+tap_cell = [65, 56]
+
+[[input]]
+frame = 3
+tap_cell = [80, 59]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [65, 60]
+
+[[input]]
+frame = 3
+tap_cell = [80, 63]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [31, 65]
+
+[[input]]
+frame = 3
+tap_cell = [46, 68]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [31, 69]
+
+[[input]]
+frame = 3
+tap_cell = [46, 72]
+
+[[input]]
+frame = 3
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 3
+tap_cell = [48, 65]
+
+[[input]]
+frame = 3
+tap_cell = [63, 68]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [48, 69]
+
+[[input]]
+frame = 3
+tap_cell = [63, 72]
+
+[[input]]
+frame = 3
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 3
+tap_cell = [65, 65]
+
+[[input]]
+frame = 3
+tap_cell = [80, 68]
+
+[[input]]
+frame = 3
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 3
+tap_cell = [65, 69]
+
+[[input]]
+frame = 3
+tap_cell = [80, 72]
+
+[[input]]
+frame = 3
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 3
+tap_cell = [31, 74]
+
+[[input]]
+frame = 3
+tap_cell = [46, 77]
+
+[[input]]
+frame = 3
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 3
+tap_cell = [31, 78]
+
+[[input]]
+frame = 3
+tap_cell = [46, 81]
+
+[[input]]
+frame = 3
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 3
+tap_cell = [48, 74]
+
+[[input]]
+frame = 3
+tap_cell = [63, 77]
+
+[[input]]
+frame = 3
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 3
+tap_cell = [48, 78]
+
+[[input]]
+frame = 3
+tap_cell = [63, 81]
+
+[[input]]
+frame = 3
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 3
+tap_cell = [65, 74]
+
+[[input]]
+frame = 3
+tap_cell = [80, 77]
+
+[[input]]
+frame = 4
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 4
+tap_cell = [20, 65]
+
+[[input]]
+frame = 4
+tap_cell = [29, 68]
+
+[[input]]
+frame = 4
+tap_cell = [14, 65]
+
+[[input]]
+frame = 4
+tap_cell = [19, 68]
+
+[[input]]
+frame = 5
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 5
+tap_cell = [14, 60]
+
+[[input]]
+frame = 5
+tap_cell = [29, 63]
+
+[[input]]
+frame = 6
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 6
+tap_cell = [35, 42]
+
+[[input]]
+frame = 6
+tap_cell = [62, 45]
+
+[[input]]
+frame = 6
+tap_cell = [82, 50]
+
+[[input]]
+frame = 6
+tap_cell = [85, 60]
+
+[[input]]
+frame = 2800
+tap = [79, 447]  # Park
+
+[[input]]
+frame = 2800
+tap_cell = [48, 60]
+
+[[input]]
+frame = 2800
+tap_cell = [48, 58]
+
+[[input]]
+frame = 2800
+tap_cell = [52, 60]
+
+[[input]]
+frame = 2800
+tap_cell = [52, 58]
+
+[[input]]
+frame = 2805
+tap = [79, 137]  # Road
+
+[[input]]
+frame = 2805
+tap_cell = [30, 45]
+
+[[input]]
+frame = 2805
+tap_cell = [30, 38]
+
+[[input]]
+frame = 2805
+tap_cell = [30, 38]
+
+[[input]]
+frame = 2805
+tap_cell = [18, 38]
+
+[[input]]
+frame = 2810
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2810
+tap_cell = [18, 39]
+
+[[input]]
+frame = 2810
+tap_cell = [29, 42]
+
+[[input]]
+frame = 2820
+tap = [79, 137]  # Road
+
+[[input]]
+frame = 4480
+camera = { zoom = 9, turn = 74, pan = [-14.6, -3.15] }
+
+[[input]]
+frame = 4490
+tap = [130, 634]  # Down
+
+[[input]]
+frame = 4490
+tap = [130, 634]  # Down
+
+[[expect]]
+frame = 4500
+entity = "town"
+props = { day = 2, clock = "12:00", parks = 7 }
+props_at_least = { residents = 1500, jobs = 800 }
+
+[[shot]]
+frame = 4500
+reference = "tests/refs/high_street.png"
+downsample = 2
+
+[[input]]
+frame = 4510
+tap = [53, 634]  # Up
+
+[[input]]
+frame = 4510
+tap = [53, 634]  # Up
+
+[[input]]
+frame = 4515
+camera = { zoom = 0.34, turn = -53, pan = [5.6, 2.15] }
+
+[[shot]]
+frame = 4520
+reference = "tests/refs/noon.png"
+downsample = 2
+
+[[input]]
+frame = 5500
+camera = { zoom = 1.36, turn = 52, pan = [-3, 0] }
+
+[[expect]]
+frame = 6000
+entity = "town"
+props = { day = 2, clock = "22:00" }
+
+[[shot]]
+frame = 6000
+reference = "tests/refs/lamplight.png"
+downsample = 2

@@ -1,0 +1,23 @@
+[test]
+doc = "The highway extends east, and the town opens its first park."
+frames = 10
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [19, 64]
+
+[[input]]
+frame = 1
+tap = [70, 450]
+
+[[input]]
+frame = 2
+tap_cell = [14, 62]
+
+[[expect]]
+entity = "town"
+props = { money = 1936, roads = 20, parks = 1 }

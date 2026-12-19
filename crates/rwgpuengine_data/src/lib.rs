@@ -12,7 +12,7 @@
 //! - [`template`]: a template's file (ADR 0033), read by `rwgpu` and the gate.
 
 pub mod defs;
-#[cfg(feature = "district")]
+#[cfg(any(feature = "district", feature = "city"))]
 pub mod district;
 pub mod load;
 pub mod node;

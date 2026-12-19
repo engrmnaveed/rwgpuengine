@@ -36,7 +36,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "description": "One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at frame N is applied by step N (the step from frame N to N+1). A `camera` move at frame N happens before that frame's taps.",
+        "description": "One input event. Use one of `press`, `hold`, `tap`, `tap_cell` or `camera`. Input at frame N is applied by step N (the step from frame N to N+1). A `camera` move at frame N happens before that frame's taps.",
         "properties": {
           "frame": {
             "type": "integer",
@@ -66,6 +66,15 @@
             "minItems": 2,
             "maxItems": 2,
             "description": "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch across `for` frames (`held_taps`) and fire the tap on release (at `frame + for`), matching the players."
+          },
+          "tap_cell": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Tap a visible tile or the ground at [x, y] after camera moves. E0405 if hidden."
           },
           "camera": {
             "type": "object",
@@ -309,6 +318,12 @@
           "reference": {
             "type": "string",
             "description": "Reference PNG, relative to the project root (e.g. tests/refs/smoke.png)."
+          },
+          "downsample": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "Store a smaller reference PNG with the exact full-resolution image hash. Above 1, max_diff_pixels must be zero. Default: 1."
           },
           "max_diff_pixels": {
             "type": "integer",

@@ -56,6 +56,10 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0309](#e0309) | `traffic-limit` | Traffic exceeded the per-step update limit |
 | [E0310](#e0310) | `route-limit` | City route searches exceeded the per-step node limit |
 | [E0311](#e0311) | `city-trip-limit` | Too many city trips in transit |
+| [E0312](#e0312) | `city-citizen-limit` | Too many citizens or job slots |
+| [E0313](#e0313) | `city-premise-limit` | Too many city lots |
+| [E0314](#e0314) | `city-park-limit` | Too many city parks |
+| [E0315](#e0315) | `city-coverage-limit` | Park coverage exceeded its road search limit |
 | [W0301](#w0301) | `offscreen` | Entity is drawn entirely off-screen |
 | [W0302](#w0302) | `occluded` | Sprite is mostly hidden |
 | [W0303](#w0303) | `clipped` | Entity is partly off-screen |
@@ -65,6 +69,7 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0402](#e0402) | `image-mismatch` | Screenshot differs from reference image |
 | [E0403](#e0403) | `reference-missing` | Reference image not found |
 | [E0404](#e0404) | `targets-differ` | A playtest reached another state in the wasm build |
+| [E0405](#e0405) | `cell-not-visible` | No visible pixel for a cell tap |
 | [W0401](#w0401) | `no-tests` | No playtests found |
 | [W0402](#w0402) | `targets-not-compared` | The wasm build was not compared |
 | [E0501](#e0501) | `no-gpu-adapter` | No graphics adapter |
@@ -729,6 +734,31 @@ accepted continue, and an `error` event identifies the limit.
 Fix: spread departures over more steps and retry a refused trip once another
 arrives. Lowering the drawn-car cap alone still leaves timed trips in transit.
 
+## E0312
+
+**Too many citizens or job slots** (`city-citizen-limit`, error)
+
+The simulation permits up to 1048576 citizens or job slots. An independent ceiling for residents and for jobs. Reduce building capacity before creating more.
+
+## E0313
+
+**Too many city lots** (`city-premise-limit`, error)
+
+The simulation permits up to 262144 city lots. Two by two lots on the largest planned city map. Reuse a vacant site or reduce the zoned area.
+
+## E0314
+
+**Too many city parks** (`city-park-limit`, error)
+
+The simulation permits up to 8192 city parks. Parks with road-distance coverage. Remove an existing park before opening another.
+
+## E0315
+
+**Park coverage exceeded its road search limit** (`city-coverage-limit`, error)
+
+Park coverage visits at most 16777216 road cells in one step.
+Fix: reduce the number of parks or spread changes across more steps.
+
 ## W0301
 
 **Entity is drawn entirely off-screen** (`offscreen`, warning)
@@ -829,6 +859,13 @@ numbers from anywhere but the world's generator.
 Fix: run `cargo clippy` on the game's crate (its clippy.toml refuses the usual
 causes and names the owned function to use), and compare `rwgpu run --input
 <test> --hash-every 1` natively with the frame the message names.
+
+## E0405
+
+**No visible pixel for a cell tap** (`cell-not-visible`, error)
+
+A playtest tap_cell must land on visible ground or a tile in the requested cell.
+Fix: move the camera or remove the obstruction before the tap.
 
 ## W0401
 

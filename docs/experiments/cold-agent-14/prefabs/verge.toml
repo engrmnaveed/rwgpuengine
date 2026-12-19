@@ -1,0 +1,7 @@
+# Straight stretches have a dash down the centre and a pair of pavements.
+allow = ["W0301", "W0303"]
+shape = [
+    { kind = "box", at = [0.28, 0.49, 0.002], size = [0.44, 0.02, 0.003], color = "#f3d892" },
+    { kind = "box", at = [0, 0, 0.002], size = [1, 0.14, 0.012], color = "#acaa9e", texture = "pavers", mirror = "y" },
+    { kind = "box", at = [0, 0.14, 0.002], size = [1, 0.018, 0.014], color = "#e1d8c7", mirror = "y" },
+]

@@ -81,9 +81,13 @@ for (const t of tests) {
   }
   if (native) {
     const png = join(mkdtempSync(join(tmpdir(), 'rwgpu-check-')), 'shot.png');
-    const run = spawnSync(native, ['shot', '--input', t, '--frame', String(frames), '--out', png, '--json'], { cwd: dir });
-    let j = {};
-    try { j = JSON.parse(run.stdout.toString()); } catch (_) { /* reported below */ }
+    // A city frame report can exceed Node's 1 MiB default. Match the
+    // static export check and distinguish transport errors from hash drift.
+    const run = spawnSync(native, ['shot', '--input', t, '--frame', String(frames), '--out', png, '--json'],
+      { cwd: dir, maxBuffer: 1 << 26, encoding: 'utf8' });
+    if (run.error) throw run.error;
+    if (run.status !== 0) throw new Error(`native shot failed for ${t}: ${run.stderr || run.stdout}`);
+    const j = JSON.parse(run.stdout);
     const ok = j.state_hash === state && j.image_hash === image;
     failed ||= !ok;
     line += ok ? ' native=EQUAL' : ` native=DIFFERENT (state ${j.state_hash} image ${j.image_hash})`;

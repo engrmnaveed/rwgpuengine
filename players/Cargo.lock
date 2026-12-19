@@ -595,6 +595,7 @@ version = "0.2.0"
 dependencies = [
  "car_yard",
  "lantern_quarter",
+ "larkmoor",
  "river_town",
  "rwgpuengine_core",
  "rwgpuengine_data",
@@ -602,6 +603,7 @@ dependencies = [
  "rwgpuengine_player",
  "rwgpuengine_render",
  "rwgpuengine_runtime",
+ "rwgpuengine_sim",
  "tiny_town_stroll",
  "wgpu",
 ]
@@ -745,6 +747,22 @@ name = "lantern_quarter_player"
 version = "0.2.0"
 dependencies = [
  "lantern_quarter",
+ "rwgpuengine_player",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "larkmoor"
+version = "0.2.0"
+dependencies = [
+ "rwgpuengine",
+]
+
+[[package]]
+name = "larkmoor_player"
+version = "0.2.0"
+dependencies = [
+ "larkmoor",
  "rwgpuengine_player",
  "wasm-bindgen",
 ]

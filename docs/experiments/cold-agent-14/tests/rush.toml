@@ -1,0 +1,2677 @@
+[test]
+doc = "A distant industrial estate and a dense residential district force trips beyond the drawing limit."
+frames = 13500
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+camera = { pan = [50, 0] }
+
+[[input]]
+frame = 1
+tap_cell = [12, 64]
+
+[[input]]
+frame = 1
+tap_cell = [119, 64]
+
+[[input]]
+frame = 2
+tap_cell = [9, 10]
+
+[[input]]
+frame = 2
+tap_cell = [9, 64]
+
+[[input]]
+frame = 3
+tap_cell = [119, 10]
+
+[[input]]
+frame = 3
+tap_cell = [119, 64]
+
+[[input]]
+frame = 4
+tap = [80, 455]
+
+[[input]]
+frame = 4
+tap_cell = [7, 36]
+
+[[input]]
+frame = 5
+tap = [80, 393]
+
+[[input]]
+frame = 5
+tap_cell = [120, 10]
+
+[[input]]
+frame = 5
+tap_cell = [122, 62]
+
+[[input]]
+frame = 6
+tap_cell = [115, 10]
+
+[[input]]
+frame = 6
+tap_cell = [117, 34]
+
+[[input]]
+frame = 7
+tap = [80, 331]
+
+[[input]]
+frame = 7
+tap_cell = [115, 36]
+
+[[input]]
+frame = 7
+tap_cell = [117, 62]
+
+[[input]]
+frame = 8
+tap = [80, 269]
+
+[[input]]
+frame = 8
+tap_cell = [5, 10]
+
+[[input]]
+frame = 8
+tap_cell = [7, 34]
+
+[[input]]
+frame = 9
+tap_cell = [5, 38]
+
+[[input]]
+frame = 9
+tap_cell = [7, 62]
+
+[[input]]
+frame = 10
+tap_cell = [10, 10]
+
+[[input]]
+frame = 10
+tap_cell = [12, 62]
+
+[[input]]
+frame = 11
+tap = [1190, 50]
+
+[[input]]
+frame = 11
+tap = [1190, 50]
+
+[[input]]
+frame = 11
+tap = [1050, 50]
+
+[[input]]
+frame = 460
+tap = [80, 145]
+
+[[input]]
+frame = 460
+tap_cell = [18, 10]
+
+[[input]]
+frame = 460
+tap_cell = [18, 64]
+
+[[input]]
+frame = 461
+tap = [80, 455]
+
+[[input]]
+frame = 461
+tap_cell = [16, 36]
+
+[[input]]
+frame = 462
+tap = [80, 455]
+
+[[input]]
+frame = 462
+tap_cell = [117, 65]
+
+[[input]]
+frame = 463
+tap = [80, 269]
+
+[[input]]
+frame = 463
+tap_cell = [14, 10]
+
+[[input]]
+frame = 463
+tap_cell = [16, 34]
+
+[[input]]
+frame = 463
+tap_cell = [14, 38]
+
+[[input]]
+frame = 463
+tap_cell = [16, 62]
+
+[[input]]
+frame = 464
+tap = [80, 269]
+
+[[input]]
+frame = 464
+tap_cell = [19, 10]
+
+[[input]]
+frame = 464
+tap_cell = [21, 62]
+
+[[input]]
+frame = 465
+tap = [80, 455]
+
+[[input]]
+frame = 465
+tap_cell = [119, 8]
+
+[[input]]
+frame = 2450
+tap = [80, 145]
+
+[[input]]
+frame = 2450
+tap_cell = [23, 4]
+
+[[input]]
+frame = 2450
+tap_cell = [23, 121]
+
+[[input]]
+frame = 2451
+tap = [80, 455]
+
+[[input]]
+frame = 2451
+tap_cell = [24, 28]
+
+[[input]]
+frame = 2452
+tap = [80, 455]
+
+[[input]]
+frame = 2452
+tap_cell = [21, 98]
+
+[[input]]
+frame = 2453
+tap = [80, 269]
+
+[[input]]
+frame = 2453
+tap_cell = [21, 78]
+
+[[input]]
+frame = 2453
+tap_cell = [21, 94]
+
+[[input]]
+frame = 2453
+tap_cell = [21, 100]
+
+[[input]]
+frame = 2453
+tap_cell = [21, 120]
+
+[[input]]
+frame = 2455
+tap = [80, 393]
+
+[[input]]
+frame = 2455
+tap_cell = [21, 4]
+
+[[input]]
+frame = 2455
+tap_cell = [21, 20]
+
+[[input]]
+frame = 2456
+tap = [80, 331]
+
+[[input]]
+frame = 2456
+tap_cell = [24, 22]
+
+[[input]]
+frame = 2456
+tap_cell = [24, 26]
+
+[[input]]
+frame = 2456
+tap_cell = [24, 30]
+
+[[input]]
+frame = 2456
+tap_cell = [24, 34]
+
+[[input]]
+frame = 2458
+tap = [80, 145]
+
+[[input]]
+frame = 2458
+tap_cell = [26, 4]
+
+[[input]]
+frame = 2458
+tap_cell = [26, 121]
+
+[[input]]
+frame = 2459
+tap = [80, 455]
+
+[[input]]
+frame = 2459
+tap_cell = [27, 28]
+
+[[input]]
+frame = 2460
+tap = [80, 455]
+
+[[input]]
+frame = 2460
+tap_cell = [24, 98]
+
+[[input]]
+frame = 2461
+tap = [80, 269]
+
+[[input]]
+frame = 2461
+tap_cell = [24, 78]
+
+[[input]]
+frame = 2461
+tap_cell = [24, 94]
+
+[[input]]
+frame = 2461
+tap_cell = [24, 100]
+
+[[input]]
+frame = 2461
+tap_cell = [24, 120]
+
+[[input]]
+frame = 2463
+tap = [80, 393]
+
+[[input]]
+frame = 2463
+tap_cell = [24, 4]
+
+[[input]]
+frame = 2463
+tap_cell = [24, 20]
+
+[[input]]
+frame = 2464
+tap = [80, 331]
+
+[[input]]
+frame = 2464
+tap_cell = [27, 22]
+
+[[input]]
+frame = 2464
+tap_cell = [27, 26]
+
+[[input]]
+frame = 2464
+tap_cell = [27, 30]
+
+[[input]]
+frame = 2464
+tap_cell = [27, 34]
+
+[[input]]
+frame = 2466
+tap = [80, 145]
+
+[[input]]
+frame = 2466
+tap_cell = [29, 4]
+
+[[input]]
+frame = 2466
+tap_cell = [29, 121]
+
+[[input]]
+frame = 2467
+tap = [80, 455]
+
+[[input]]
+frame = 2467
+tap_cell = [30, 28]
+
+[[input]]
+frame = 2468
+tap = [80, 455]
+
+[[input]]
+frame = 2468
+tap_cell = [27, 98]
+
+[[input]]
+frame = 2469
+tap = [80, 269]
+
+[[input]]
+frame = 2469
+tap_cell = [27, 78]
+
+[[input]]
+frame = 2469
+tap_cell = [27, 94]
+
+[[input]]
+frame = 2469
+tap_cell = [27, 100]
+
+[[input]]
+frame = 2469
+tap_cell = [27, 120]
+
+[[input]]
+frame = 2471
+tap = [80, 393]
+
+[[input]]
+frame = 2471
+tap_cell = [27, 4]
+
+[[input]]
+frame = 2471
+tap_cell = [27, 20]
+
+[[input]]
+frame = 2472
+tap = [80, 331]
+
+[[input]]
+frame = 2472
+tap_cell = [30, 22]
+
+[[input]]
+frame = 2472
+tap_cell = [30, 26]
+
+[[input]]
+frame = 2472
+tap_cell = [30, 30]
+
+[[input]]
+frame = 2472
+tap_cell = [30, 34]
+
+[[input]]
+frame = 2474
+tap = [80, 145]
+
+[[input]]
+frame = 2474
+tap_cell = [32, 4]
+
+[[input]]
+frame = 2474
+tap_cell = [32, 121]
+
+[[input]]
+frame = 2475
+tap = [80, 455]
+
+[[input]]
+frame = 2475
+tap_cell = [33, 28]
+
+[[input]]
+frame = 2476
+tap = [80, 455]
+
+[[input]]
+frame = 2476
+tap_cell = [30, 98]
+
+[[input]]
+frame = 2477
+tap = [80, 269]
+
+[[input]]
+frame = 2477
+tap_cell = [30, 78]
+
+[[input]]
+frame = 2477
+tap_cell = [30, 94]
+
+[[input]]
+frame = 2477
+tap_cell = [30, 100]
+
+[[input]]
+frame = 2477
+tap_cell = [30, 120]
+
+[[input]]
+frame = 2479
+tap = [80, 393]
+
+[[input]]
+frame = 2479
+tap_cell = [30, 4]
+
+[[input]]
+frame = 2479
+tap_cell = [30, 20]
+
+[[input]]
+frame = 2480
+tap = [80, 331]
+
+[[input]]
+frame = 2480
+tap_cell = [33, 22]
+
+[[input]]
+frame = 2480
+tap_cell = [33, 26]
+
+[[input]]
+frame = 2480
+tap_cell = [33, 30]
+
+[[input]]
+frame = 2480
+tap_cell = [33, 34]
+
+[[input]]
+frame = 2482
+tap = [80, 145]
+
+[[input]]
+frame = 2482
+tap_cell = [35, 4]
+
+[[input]]
+frame = 2482
+tap_cell = [35, 121]
+
+[[input]]
+frame = 2483
+tap = [80, 455]
+
+[[input]]
+frame = 2483
+tap_cell = [36, 28]
+
+[[input]]
+frame = 2484
+tap = [80, 455]
+
+[[input]]
+frame = 2484
+tap_cell = [33, 98]
+
+[[input]]
+frame = 2485
+tap = [80, 269]
+
+[[input]]
+frame = 2485
+tap_cell = [33, 78]
+
+[[input]]
+frame = 2485
+tap_cell = [33, 94]
+
+[[input]]
+frame = 2485
+tap_cell = [33, 100]
+
+[[input]]
+frame = 2485
+tap_cell = [33, 120]
+
+[[input]]
+frame = 2487
+tap = [80, 393]
+
+[[input]]
+frame = 2487
+tap_cell = [33, 4]
+
+[[input]]
+frame = 2487
+tap_cell = [33, 20]
+
+[[input]]
+frame = 2488
+tap = [80, 331]
+
+[[input]]
+frame = 2488
+tap_cell = [36, 22]
+
+[[input]]
+frame = 2488
+tap_cell = [36, 26]
+
+[[input]]
+frame = 2488
+tap_cell = [36, 30]
+
+[[input]]
+frame = 2488
+tap_cell = [36, 34]
+
+[[input]]
+frame = 2490
+tap = [80, 145]
+
+[[input]]
+frame = 2490
+tap_cell = [38, 4]
+
+[[input]]
+frame = 2490
+tap_cell = [38, 121]
+
+[[input]]
+frame = 2491
+tap = [80, 455]
+
+[[input]]
+frame = 2491
+tap_cell = [39, 28]
+
+[[input]]
+frame = 2492
+tap = [80, 455]
+
+[[input]]
+frame = 2492
+tap_cell = [36, 98]
+
+[[input]]
+frame = 2493
+tap = [80, 269]
+
+[[input]]
+frame = 2493
+tap_cell = [36, 78]
+
+[[input]]
+frame = 2493
+tap_cell = [36, 94]
+
+[[input]]
+frame = 2493
+tap_cell = [36, 100]
+
+[[input]]
+frame = 2493
+tap_cell = [36, 120]
+
+[[input]]
+frame = 2495
+tap = [80, 393]
+
+[[input]]
+frame = 2495
+tap_cell = [36, 4]
+
+[[input]]
+frame = 2495
+tap_cell = [36, 20]
+
+[[input]]
+frame = 2496
+tap = [80, 331]
+
+[[input]]
+frame = 2496
+tap_cell = [39, 22]
+
+[[input]]
+frame = 2496
+tap_cell = [39, 26]
+
+[[input]]
+frame = 2496
+tap_cell = [39, 30]
+
+[[input]]
+frame = 2496
+tap_cell = [39, 34]
+
+[[input]]
+frame = 2498
+tap = [80, 145]
+
+[[input]]
+frame = 2498
+tap_cell = [41, 4]
+
+[[input]]
+frame = 2498
+tap_cell = [41, 121]
+
+[[input]]
+frame = 2499
+tap = [80, 455]
+
+[[input]]
+frame = 2499
+tap_cell = [42, 28]
+
+[[input]]
+frame = 2500
+tap = [80, 455]
+
+[[input]]
+frame = 2500
+tap_cell = [39, 98]
+
+[[input]]
+frame = 2501
+tap = [80, 269]
+
+[[input]]
+frame = 2501
+tap_cell = [39, 78]
+
+[[input]]
+frame = 2501
+tap_cell = [39, 94]
+
+[[input]]
+frame = 2501
+tap_cell = [39, 100]
+
+[[input]]
+frame = 2501
+tap_cell = [39, 120]
+
+[[input]]
+frame = 2503
+tap = [80, 393]
+
+[[input]]
+frame = 2503
+tap_cell = [39, 4]
+
+[[input]]
+frame = 2503
+tap_cell = [39, 20]
+
+[[input]]
+frame = 2504
+tap = [80, 331]
+
+[[input]]
+frame = 2504
+tap_cell = [42, 22]
+
+[[input]]
+frame = 2504
+tap_cell = [42, 26]
+
+[[input]]
+frame = 2504
+tap_cell = [42, 30]
+
+[[input]]
+frame = 2504
+tap_cell = [42, 34]
+
+[[input]]
+frame = 2506
+tap = [80, 145]
+
+[[input]]
+frame = 2506
+tap_cell = [44, 4]
+
+[[input]]
+frame = 2506
+tap_cell = [44, 121]
+
+[[input]]
+frame = 2507
+tap = [80, 455]
+
+[[input]]
+frame = 2507
+tap_cell = [45, 28]
+
+[[input]]
+frame = 2508
+tap = [80, 455]
+
+[[input]]
+frame = 2508
+tap_cell = [42, 98]
+
+[[input]]
+frame = 2509
+tap = [80, 269]
+
+[[input]]
+frame = 2509
+tap_cell = [42, 78]
+
+[[input]]
+frame = 2509
+tap_cell = [42, 94]
+
+[[input]]
+frame = 2509
+tap_cell = [42, 100]
+
+[[input]]
+frame = 2509
+tap_cell = [42, 120]
+
+[[input]]
+frame = 2511
+tap = [80, 393]
+
+[[input]]
+frame = 2511
+tap_cell = [42, 4]
+
+[[input]]
+frame = 2511
+tap_cell = [42, 20]
+
+[[input]]
+frame = 2512
+tap = [80, 331]
+
+[[input]]
+frame = 2512
+tap_cell = [45, 22]
+
+[[input]]
+frame = 2512
+tap_cell = [45, 26]
+
+[[input]]
+frame = 2512
+tap_cell = [45, 30]
+
+[[input]]
+frame = 2512
+tap_cell = [45, 34]
+
+[[input]]
+frame = 2514
+tap = [80, 145]
+
+[[input]]
+frame = 2514
+tap_cell = [47, 4]
+
+[[input]]
+frame = 2514
+tap_cell = [47, 121]
+
+[[input]]
+frame = 2515
+tap = [80, 455]
+
+[[input]]
+frame = 2515
+tap_cell = [48, 28]
+
+[[input]]
+frame = 2516
+tap = [80, 455]
+
+[[input]]
+frame = 2516
+tap_cell = [45, 98]
+
+[[input]]
+frame = 2517
+tap = [80, 269]
+
+[[input]]
+frame = 2517
+tap_cell = [45, 78]
+
+[[input]]
+frame = 2517
+tap_cell = [45, 94]
+
+[[input]]
+frame = 2517
+tap_cell = [45, 100]
+
+[[input]]
+frame = 2517
+tap_cell = [45, 120]
+
+[[input]]
+frame = 2519
+tap = [80, 393]
+
+[[input]]
+frame = 2519
+tap_cell = [45, 4]
+
+[[input]]
+frame = 2519
+tap_cell = [45, 20]
+
+[[input]]
+frame = 2520
+tap = [80, 331]
+
+[[input]]
+frame = 2520
+tap_cell = [48, 22]
+
+[[input]]
+frame = 2520
+tap_cell = [48, 26]
+
+[[input]]
+frame = 2520
+tap_cell = [48, 30]
+
+[[input]]
+frame = 2520
+tap_cell = [48, 34]
+
+[[input]]
+frame = 2522
+tap = [80, 145]
+
+[[input]]
+frame = 2522
+tap_cell = [50, 4]
+
+[[input]]
+frame = 2522
+tap_cell = [50, 121]
+
+[[input]]
+frame = 2523
+tap = [80, 455]
+
+[[input]]
+frame = 2523
+tap_cell = [51, 28]
+
+[[input]]
+frame = 2524
+tap = [80, 455]
+
+[[input]]
+frame = 2524
+tap_cell = [48, 98]
+
+[[input]]
+frame = 2525
+tap = [80, 269]
+
+[[input]]
+frame = 2525
+tap_cell = [48, 78]
+
+[[input]]
+frame = 2525
+tap_cell = [48, 94]
+
+[[input]]
+frame = 2525
+tap_cell = [48, 100]
+
+[[input]]
+frame = 2525
+tap_cell = [48, 120]
+
+[[input]]
+frame = 2527
+tap = [80, 393]
+
+[[input]]
+frame = 2527
+tap_cell = [48, 4]
+
+[[input]]
+frame = 2527
+tap_cell = [48, 20]
+
+[[input]]
+frame = 2528
+tap = [80, 331]
+
+[[input]]
+frame = 2528
+tap_cell = [51, 22]
+
+[[input]]
+frame = 2528
+tap_cell = [51, 26]
+
+[[input]]
+frame = 2528
+tap_cell = [51, 30]
+
+[[input]]
+frame = 2528
+tap_cell = [51, 34]
+
+[[input]]
+frame = 2530
+tap = [80, 145]
+
+[[input]]
+frame = 2530
+tap_cell = [53, 4]
+
+[[input]]
+frame = 2530
+tap_cell = [53, 121]
+
+[[input]]
+frame = 2531
+tap = [80, 455]
+
+[[input]]
+frame = 2531
+tap_cell = [54, 28]
+
+[[input]]
+frame = 2532
+tap = [80, 455]
+
+[[input]]
+frame = 2532
+tap_cell = [51, 98]
+
+[[input]]
+frame = 2533
+tap = [80, 269]
+
+[[input]]
+frame = 2533
+tap_cell = [51, 78]
+
+[[input]]
+frame = 2533
+tap_cell = [51, 94]
+
+[[input]]
+frame = 2533
+tap_cell = [51, 100]
+
+[[input]]
+frame = 2533
+tap_cell = [51, 120]
+
+[[input]]
+frame = 2535
+tap = [80, 393]
+
+[[input]]
+frame = 2535
+tap_cell = [51, 4]
+
+[[input]]
+frame = 2535
+tap_cell = [51, 20]
+
+[[input]]
+frame = 2536
+tap = [80, 331]
+
+[[input]]
+frame = 2536
+tap_cell = [54, 22]
+
+[[input]]
+frame = 2536
+tap_cell = [54, 26]
+
+[[input]]
+frame = 2536
+tap_cell = [54, 30]
+
+[[input]]
+frame = 2536
+tap_cell = [54, 34]
+
+[[input]]
+frame = 2538
+tap = [80, 145]
+
+[[input]]
+frame = 2538
+tap_cell = [56, 4]
+
+[[input]]
+frame = 2538
+tap_cell = [56, 121]
+
+[[input]]
+frame = 2539
+tap = [80, 455]
+
+[[input]]
+frame = 2539
+tap_cell = [57, 28]
+
+[[input]]
+frame = 2540
+tap = [80, 455]
+
+[[input]]
+frame = 2540
+tap_cell = [54, 98]
+
+[[input]]
+frame = 2541
+tap = [80, 269]
+
+[[input]]
+frame = 2541
+tap_cell = [54, 78]
+
+[[input]]
+frame = 2541
+tap_cell = [54, 94]
+
+[[input]]
+frame = 2541
+tap_cell = [54, 100]
+
+[[input]]
+frame = 2541
+tap_cell = [54, 120]
+
+[[input]]
+frame = 2543
+tap = [80, 393]
+
+[[input]]
+frame = 2543
+tap_cell = [54, 4]
+
+[[input]]
+frame = 2543
+tap_cell = [54, 20]
+
+[[input]]
+frame = 2544
+tap = [80, 331]
+
+[[input]]
+frame = 2544
+tap_cell = [57, 22]
+
+[[input]]
+frame = 2544
+tap_cell = [57, 26]
+
+[[input]]
+frame = 2544
+tap_cell = [57, 30]
+
+[[input]]
+frame = 2544
+tap_cell = [57, 34]
+
+[[input]]
+frame = 2546
+tap = [80, 145]
+
+[[input]]
+frame = 2546
+tap_cell = [59, 4]
+
+[[input]]
+frame = 2546
+tap_cell = [59, 121]
+
+[[input]]
+frame = 2547
+tap = [80, 455]
+
+[[input]]
+frame = 2547
+tap_cell = [60, 28]
+
+[[input]]
+frame = 2548
+tap = [80, 455]
+
+[[input]]
+frame = 2548
+tap_cell = [57, 98]
+
+[[input]]
+frame = 2549
+tap = [80, 269]
+
+[[input]]
+frame = 2549
+tap_cell = [57, 78]
+
+[[input]]
+frame = 2549
+tap_cell = [57, 94]
+
+[[input]]
+frame = 2549
+tap_cell = [57, 100]
+
+[[input]]
+frame = 2549
+tap_cell = [57, 120]
+
+[[input]]
+frame = 2551
+tap = [80, 393]
+
+[[input]]
+frame = 2551
+tap_cell = [57, 4]
+
+[[input]]
+frame = 2551
+tap_cell = [57, 20]
+
+[[input]]
+frame = 2552
+tap = [80, 331]
+
+[[input]]
+frame = 2552
+tap_cell = [60, 22]
+
+[[input]]
+frame = 2552
+tap_cell = [60, 26]
+
+[[input]]
+frame = 2552
+tap_cell = [60, 30]
+
+[[input]]
+frame = 2552
+tap_cell = [60, 34]
+
+[[input]]
+frame = 2554
+tap = [80, 145]
+
+[[input]]
+frame = 2554
+tap_cell = [62, 4]
+
+[[input]]
+frame = 2554
+tap_cell = [62, 121]
+
+[[input]]
+frame = 2555
+tap = [80, 455]
+
+[[input]]
+frame = 2555
+tap_cell = [63, 28]
+
+[[input]]
+frame = 2556
+tap = [80, 455]
+
+[[input]]
+frame = 2556
+tap_cell = [60, 98]
+
+[[input]]
+frame = 2557
+tap = [80, 269]
+
+[[input]]
+frame = 2557
+tap_cell = [60, 78]
+
+[[input]]
+frame = 2557
+tap_cell = [60, 94]
+
+[[input]]
+frame = 2557
+tap_cell = [60, 100]
+
+[[input]]
+frame = 2557
+tap_cell = [60, 120]
+
+[[input]]
+frame = 2559
+tap = [80, 393]
+
+[[input]]
+frame = 2559
+tap_cell = [60, 4]
+
+[[input]]
+frame = 2559
+tap_cell = [60, 20]
+
+[[input]]
+frame = 2560
+tap = [80, 331]
+
+[[input]]
+frame = 2560
+tap_cell = [63, 22]
+
+[[input]]
+frame = 2560
+tap_cell = [63, 26]
+
+[[input]]
+frame = 2560
+tap_cell = [63, 30]
+
+[[input]]
+frame = 2560
+tap_cell = [63, 34]
+
+[[input]]
+frame = 2562
+tap = [80, 145]
+
+[[input]]
+frame = 2562
+tap_cell = [65, 4]
+
+[[input]]
+frame = 2562
+tap_cell = [65, 121]
+
+[[input]]
+frame = 2563
+tap = [80, 455]
+
+[[input]]
+frame = 2563
+tap_cell = [66, 28]
+
+[[input]]
+frame = 2564
+tap = [80, 455]
+
+[[input]]
+frame = 2564
+tap_cell = [63, 98]
+
+[[input]]
+frame = 2565
+tap = [80, 269]
+
+[[input]]
+frame = 2565
+tap_cell = [63, 78]
+
+[[input]]
+frame = 2565
+tap_cell = [63, 94]
+
+[[input]]
+frame = 2565
+tap_cell = [63, 100]
+
+[[input]]
+frame = 2565
+tap_cell = [63, 120]
+
+[[input]]
+frame = 2567
+tap = [80, 393]
+
+[[input]]
+frame = 2567
+tap_cell = [63, 4]
+
+[[input]]
+frame = 2567
+tap_cell = [63, 20]
+
+[[input]]
+frame = 2568
+tap = [80, 331]
+
+[[input]]
+frame = 2568
+tap_cell = [66, 22]
+
+[[input]]
+frame = 2568
+tap_cell = [66, 26]
+
+[[input]]
+frame = 2568
+tap_cell = [66, 30]
+
+[[input]]
+frame = 2568
+tap_cell = [66, 34]
+
+[[input]]
+frame = 2570
+tap = [80, 145]
+
+[[input]]
+frame = 2570
+tap_cell = [68, 4]
+
+[[input]]
+frame = 2570
+tap_cell = [68, 121]
+
+[[input]]
+frame = 2571
+tap = [80, 455]
+
+[[input]]
+frame = 2571
+tap_cell = [69, 28]
+
+[[input]]
+frame = 2572
+tap = [80, 455]
+
+[[input]]
+frame = 2572
+tap_cell = [66, 98]
+
+[[input]]
+frame = 2573
+tap = [80, 269]
+
+[[input]]
+frame = 2573
+tap_cell = [66, 78]
+
+[[input]]
+frame = 2573
+tap_cell = [66, 94]
+
+[[input]]
+frame = 2573
+tap_cell = [66, 100]
+
+[[input]]
+frame = 2573
+tap_cell = [66, 120]
+
+[[input]]
+frame = 2575
+tap = [80, 393]
+
+[[input]]
+frame = 2575
+tap_cell = [66, 4]
+
+[[input]]
+frame = 2575
+tap_cell = [66, 20]
+
+[[input]]
+frame = 2576
+tap = [80, 331]
+
+[[input]]
+frame = 2576
+tap_cell = [69, 22]
+
+[[input]]
+frame = 2576
+tap_cell = [69, 26]
+
+[[input]]
+frame = 2576
+tap_cell = [69, 30]
+
+[[input]]
+frame = 2576
+tap_cell = [69, 34]
+
+[[input]]
+frame = 2578
+tap = [80, 145]
+
+[[input]]
+frame = 2578
+tap_cell = [71, 4]
+
+[[input]]
+frame = 2578
+tap_cell = [71, 121]
+
+[[input]]
+frame = 2579
+tap = [80, 455]
+
+[[input]]
+frame = 2579
+tap_cell = [72, 28]
+
+[[input]]
+frame = 2580
+tap = [80, 455]
+
+[[input]]
+frame = 2580
+tap_cell = [69, 98]
+
+[[input]]
+frame = 2581
+tap = [80, 269]
+
+[[input]]
+frame = 2581
+tap_cell = [69, 78]
+
+[[input]]
+frame = 2581
+tap_cell = [69, 94]
+
+[[input]]
+frame = 2581
+tap_cell = [69, 100]
+
+[[input]]
+frame = 2581
+tap_cell = [69, 120]
+
+[[input]]
+frame = 2583
+tap = [80, 393]
+
+[[input]]
+frame = 2583
+tap_cell = [69, 4]
+
+[[input]]
+frame = 2583
+tap_cell = [69, 20]
+
+[[input]]
+frame = 2584
+tap = [80, 331]
+
+[[input]]
+frame = 2584
+tap_cell = [72, 22]
+
+[[input]]
+frame = 2584
+tap_cell = [72, 26]
+
+[[input]]
+frame = 2584
+tap_cell = [72, 30]
+
+[[input]]
+frame = 2584
+tap_cell = [72, 34]
+
+[[input]]
+frame = 2586
+tap = [80, 145]
+
+[[input]]
+frame = 2586
+tap_cell = [74, 4]
+
+[[input]]
+frame = 2586
+tap_cell = [74, 121]
+
+[[input]]
+frame = 2587
+tap = [80, 455]
+
+[[input]]
+frame = 2587
+tap_cell = [75, 28]
+
+[[input]]
+frame = 2588
+tap = [80, 455]
+
+[[input]]
+frame = 2588
+tap_cell = [72, 98]
+
+[[input]]
+frame = 2589
+tap = [80, 269]
+
+[[input]]
+frame = 2589
+tap_cell = [72, 78]
+
+[[input]]
+frame = 2589
+tap_cell = [72, 94]
+
+[[input]]
+frame = 2589
+tap_cell = [72, 100]
+
+[[input]]
+frame = 2589
+tap_cell = [72, 120]
+
+[[input]]
+frame = 2591
+tap = [80, 393]
+
+[[input]]
+frame = 2591
+tap_cell = [72, 4]
+
+[[input]]
+frame = 2591
+tap_cell = [72, 20]
+
+[[input]]
+frame = 2592
+tap = [80, 331]
+
+[[input]]
+frame = 2592
+tap_cell = [75, 22]
+
+[[input]]
+frame = 2592
+tap_cell = [75, 26]
+
+[[input]]
+frame = 2592
+tap_cell = [75, 30]
+
+[[input]]
+frame = 2592
+tap_cell = [75, 34]
+
+[[input]]
+frame = 2594
+tap = [80, 145]
+
+[[input]]
+frame = 2594
+tap_cell = [77, 4]
+
+[[input]]
+frame = 2594
+tap_cell = [77, 121]
+
+[[input]]
+frame = 2595
+tap = [80, 455]
+
+[[input]]
+frame = 2595
+tap_cell = [78, 28]
+
+[[input]]
+frame = 2596
+tap = [80, 455]
+
+[[input]]
+frame = 2596
+tap_cell = [75, 98]
+
+[[input]]
+frame = 2597
+tap = [80, 269]
+
+[[input]]
+frame = 2597
+tap_cell = [75, 78]
+
+[[input]]
+frame = 2597
+tap_cell = [75, 94]
+
+[[input]]
+frame = 2597
+tap_cell = [75, 100]
+
+[[input]]
+frame = 2597
+tap_cell = [75, 120]
+
+[[input]]
+frame = 2599
+tap = [80, 393]
+
+[[input]]
+frame = 2599
+tap_cell = [75, 4]
+
+[[input]]
+frame = 2599
+tap_cell = [75, 20]
+
+[[input]]
+frame = 2600
+tap = [80, 331]
+
+[[input]]
+frame = 2600
+tap_cell = [78, 22]
+
+[[input]]
+frame = 2600
+tap_cell = [78, 26]
+
+[[input]]
+frame = 2600
+tap_cell = [78, 30]
+
+[[input]]
+frame = 2600
+tap_cell = [78, 34]
+
+[[input]]
+frame = 2602
+tap = [80, 145]
+
+[[input]]
+frame = 2602
+tap_cell = [80, 4]
+
+[[input]]
+frame = 2602
+tap_cell = [80, 121]
+
+[[input]]
+frame = 2603
+tap = [80, 455]
+
+[[input]]
+frame = 2603
+tap_cell = [81, 28]
+
+[[input]]
+frame = 2604
+tap = [80, 455]
+
+[[input]]
+frame = 2604
+tap_cell = [78, 98]
+
+[[input]]
+frame = 2605
+tap = [80, 269]
+
+[[input]]
+frame = 2605
+tap_cell = [78, 78]
+
+[[input]]
+frame = 2605
+tap_cell = [78, 94]
+
+[[input]]
+frame = 2605
+tap_cell = [78, 100]
+
+[[input]]
+frame = 2605
+tap_cell = [78, 120]
+
+[[input]]
+frame = 2607
+tap = [80, 393]
+
+[[input]]
+frame = 2607
+tap_cell = [78, 4]
+
+[[input]]
+frame = 2607
+tap_cell = [78, 20]
+
+[[input]]
+frame = 2608
+tap = [80, 331]
+
+[[input]]
+frame = 2608
+tap_cell = [81, 22]
+
+[[input]]
+frame = 2608
+tap_cell = [81, 26]
+
+[[input]]
+frame = 2608
+tap_cell = [81, 30]
+
+[[input]]
+frame = 2608
+tap_cell = [81, 34]
+
+[[input]]
+frame = 2610
+tap = [80, 145]
+
+[[input]]
+frame = 2610
+tap_cell = [83, 4]
+
+[[input]]
+frame = 2610
+tap_cell = [83, 121]
+
+[[input]]
+frame = 2611
+tap = [80, 455]
+
+[[input]]
+frame = 2611
+tap_cell = [84, 28]
+
+[[input]]
+frame = 2612
+tap = [80, 455]
+
+[[input]]
+frame = 2612
+tap_cell = [81, 98]
+
+[[input]]
+frame = 2613
+tap = [80, 269]
+
+[[input]]
+frame = 2613
+tap_cell = [81, 78]
+
+[[input]]
+frame = 2613
+tap_cell = [81, 94]
+
+[[input]]
+frame = 2613
+tap_cell = [81, 100]
+
+[[input]]
+frame = 2613
+tap_cell = [81, 120]
+
+[[input]]
+frame = 2615
+tap = [80, 393]
+
+[[input]]
+frame = 2615
+tap_cell = [81, 4]
+
+[[input]]
+frame = 2615
+tap_cell = [81, 20]
+
+[[input]]
+frame = 2616
+tap = [80, 331]
+
+[[input]]
+frame = 2616
+tap_cell = [84, 22]
+
+[[input]]
+frame = 2616
+tap_cell = [84, 26]
+
+[[input]]
+frame = 2616
+tap_cell = [84, 30]
+
+[[input]]
+frame = 2616
+tap_cell = [84, 34]
+
+[[input]]
+frame = 2618
+tap = [80, 145]
+
+[[input]]
+frame = 2618
+tap_cell = [86, 4]
+
+[[input]]
+frame = 2618
+tap_cell = [86, 121]
+
+[[input]]
+frame = 2619
+tap = [80, 455]
+
+[[input]]
+frame = 2619
+tap_cell = [87, 28]
+
+[[input]]
+frame = 2620
+tap = [80, 455]
+
+[[input]]
+frame = 2620
+tap_cell = [84, 98]
+
+[[input]]
+frame = 2621
+tap = [80, 269]
+
+[[input]]
+frame = 2621
+tap_cell = [84, 78]
+
+[[input]]
+frame = 2621
+tap_cell = [84, 94]
+
+[[input]]
+frame = 2621
+tap_cell = [84, 100]
+
+[[input]]
+frame = 2621
+tap_cell = [84, 120]
+
+[[input]]
+frame = 2623
+tap = [80, 393]
+
+[[input]]
+frame = 2623
+tap_cell = [84, 4]
+
+[[input]]
+frame = 2623
+tap_cell = [84, 20]
+
+[[input]]
+frame = 2624
+tap = [80, 331]
+
+[[input]]
+frame = 2624
+tap_cell = [87, 22]
+
+[[input]]
+frame = 2624
+tap_cell = [87, 26]
+
+[[input]]
+frame = 2624
+tap_cell = [87, 30]
+
+[[input]]
+frame = 2624
+tap_cell = [87, 34]
+
+[[input]]
+frame = 2626
+tap = [80, 145]
+
+[[input]]
+frame = 2626
+tap_cell = [89, 4]
+
+[[input]]
+frame = 2626
+tap_cell = [89, 121]
+
+[[input]]
+frame = 2627
+tap = [80, 455]
+
+[[input]]
+frame = 2627
+tap_cell = [90, 28]
+
+[[input]]
+frame = 2628
+tap = [80, 455]
+
+[[input]]
+frame = 2628
+tap_cell = [87, 98]
+
+[[input]]
+frame = 2629
+tap = [80, 269]
+
+[[input]]
+frame = 2629
+tap_cell = [87, 78]
+
+[[input]]
+frame = 2629
+tap_cell = [87, 94]
+
+[[input]]
+frame = 2629
+tap_cell = [87, 100]
+
+[[input]]
+frame = 2629
+tap_cell = [87, 120]
+
+[[input]]
+frame = 2631
+tap = [80, 393]
+
+[[input]]
+frame = 2631
+tap_cell = [87, 4]
+
+[[input]]
+frame = 2631
+tap_cell = [87, 20]
+
+[[input]]
+frame = 2632
+tap = [80, 331]
+
+[[input]]
+frame = 2632
+tap_cell = [90, 22]
+
+[[input]]
+frame = 2632
+tap_cell = [90, 26]
+
+[[input]]
+frame = 2632
+tap_cell = [90, 30]
+
+[[input]]
+frame = 2632
+tap_cell = [90, 34]
+
+[[input]]
+frame = 2634
+tap = [80, 145]
+
+[[input]]
+frame = 2634
+tap_cell = [92, 4]
+
+[[input]]
+frame = 2634
+tap_cell = [92, 121]
+
+[[input]]
+frame = 2635
+tap = [80, 455]
+
+[[input]]
+frame = 2635
+tap_cell = [93, 28]
+
+[[input]]
+frame = 2636
+tap = [80, 455]
+
+[[input]]
+frame = 2636
+tap_cell = [90, 98]
+
+[[input]]
+frame = 2637
+tap = [80, 269]
+
+[[input]]
+frame = 2637
+tap_cell = [90, 78]
+
+[[input]]
+frame = 2637
+tap_cell = [90, 94]
+
+[[input]]
+frame = 2637
+tap_cell = [90, 100]
+
+[[input]]
+frame = 2637
+tap_cell = [90, 120]
+
+[[input]]
+frame = 2639
+tap = [80, 393]
+
+[[input]]
+frame = 2639
+tap_cell = [90, 4]
+
+[[input]]
+frame = 2639
+tap_cell = [90, 20]
+
+[[input]]
+frame = 2640
+tap = [80, 331]
+
+[[input]]
+frame = 2640
+tap_cell = [93, 22]
+
+[[input]]
+frame = 2640
+tap_cell = [93, 26]
+
+[[input]]
+frame = 2640
+tap_cell = [93, 30]
+
+[[input]]
+frame = 2640
+tap_cell = [93, 34]
+
+[[input]]
+frame = 2642
+tap = [80, 145]
+
+[[input]]
+frame = 2642
+tap_cell = [95, 4]
+
+[[input]]
+frame = 2642
+tap_cell = [95, 121]
+
+[[input]]
+frame = 2643
+tap = [80, 455]
+
+[[input]]
+frame = 2643
+tap_cell = [96, 28]
+
+[[input]]
+frame = 2644
+tap = [80, 455]
+
+[[input]]
+frame = 2644
+tap_cell = [93, 98]
+
+[[input]]
+frame = 2645
+tap = [80, 269]
+
+[[input]]
+frame = 2645
+tap_cell = [93, 78]
+
+[[input]]
+frame = 2645
+tap_cell = [93, 94]
+
+[[input]]
+frame = 2645
+tap_cell = [93, 100]
+
+[[input]]
+frame = 2645
+tap_cell = [93, 120]
+
+[[input]]
+frame = 2647
+tap = [80, 393]
+
+[[input]]
+frame = 2647
+tap_cell = [93, 4]
+
+[[input]]
+frame = 2647
+tap_cell = [93, 20]
+
+[[input]]
+frame = 2648
+tap = [80, 331]
+
+[[input]]
+frame = 2648
+tap_cell = [96, 22]
+
+[[input]]
+frame = 2648
+tap_cell = [96, 26]
+
+[[input]]
+frame = 2648
+tap_cell = [96, 30]
+
+[[input]]
+frame = 2648
+tap_cell = [96, 34]
+
+[[input]]
+frame = 2650
+tap = [80, 145]
+
+[[input]]
+frame = 2650
+tap_cell = [98, 4]
+
+[[input]]
+frame = 2650
+tap_cell = [98, 121]
+
+[[input]]
+frame = 2651
+tap = [80, 455]
+
+[[input]]
+frame = 2651
+tap_cell = [99, 28]
+
+[[input]]
+frame = 2652
+tap = [80, 455]
+
+[[input]]
+frame = 2652
+tap_cell = [96, 98]
+
+[[input]]
+frame = 2653
+tap = [80, 269]
+
+[[input]]
+frame = 2653
+tap_cell = [96, 78]
+
+[[input]]
+frame = 2653
+tap_cell = [96, 94]
+
+[[input]]
+frame = 2653
+tap_cell = [96, 100]
+
+[[input]]
+frame = 2653
+tap_cell = [96, 120]
+
+[[input]]
+frame = 2655
+tap = [80, 393]
+
+[[input]]
+frame = 2655
+tap_cell = [96, 4]
+
+[[input]]
+frame = 2655
+tap_cell = [96, 20]
+
+[[input]]
+frame = 2656
+tap = [80, 331]
+
+[[input]]
+frame = 2656
+tap_cell = [99, 22]
+
+[[input]]
+frame = 2656
+tap_cell = [99, 26]
+
+[[input]]
+frame = 2656
+tap_cell = [99, 30]
+
+[[input]]
+frame = 2656
+tap_cell = [99, 34]
+
+[[input]]
+frame = 2658
+tap = [80, 145]
+
+[[input]]
+frame = 2658
+tap_cell = [101, 4]
+
+[[input]]
+frame = 2658
+tap_cell = [101, 121]
+
+[[input]]
+frame = 2659
+tap = [80, 455]
+
+[[input]]
+frame = 2659
+tap_cell = [102, 28]
+
+[[input]]
+frame = 2660
+tap = [80, 455]
+
+[[input]]
+frame = 2660
+tap_cell = [99, 98]
+
+[[input]]
+frame = 2661
+tap = [80, 269]
+
+[[input]]
+frame = 2661
+tap_cell = [99, 78]
+
+[[input]]
+frame = 2661
+tap_cell = [99, 94]
+
+[[input]]
+frame = 2661
+tap_cell = [99, 100]
+
+[[input]]
+frame = 2661
+tap_cell = [99, 120]
+
+[[input]]
+frame = 2663
+tap = [80, 393]
+
+[[input]]
+frame = 2663
+tap_cell = [99, 4]
+
+[[input]]
+frame = 2663
+tap_cell = [99, 20]
+
+[[input]]
+frame = 2664
+tap = [80, 331]
+
+[[input]]
+frame = 2664
+tap_cell = [102, 22]
+
+[[input]]
+frame = 2664
+tap_cell = [102, 26]
+
+[[input]]
+frame = 2664
+tap_cell = [102, 30]
+
+[[input]]
+frame = 2664
+tap_cell = [102, 34]
+
+[[input]]
+frame = 2666
+tap = [80, 145]
+
+[[input]]
+frame = 2666
+tap_cell = [104, 4]
+
+[[input]]
+frame = 2666
+tap_cell = [104, 121]
+
+[[input]]
+frame = 2667
+tap = [80, 455]
+
+[[input]]
+frame = 2667
+tap_cell = [105, 28]
+
+[[input]]
+frame = 2668
+tap = [80, 455]
+
+[[input]]
+frame = 2668
+tap_cell = [102, 98]
+
+[[input]]
+frame = 2669
+tap = [80, 269]
+
+[[input]]
+frame = 2669
+tap_cell = [102, 78]
+
+[[input]]
+frame = 2669
+tap_cell = [102, 94]
+
+[[input]]
+frame = 2669
+tap_cell = [102, 100]
+
+[[input]]
+frame = 2669
+tap_cell = [102, 120]
+
+[[input]]
+frame = 2671
+tap = [80, 393]
+
+[[input]]
+frame = 2671
+tap_cell = [102, 4]
+
+[[input]]
+frame = 2671
+tap_cell = [102, 20]
+
+[[input]]
+frame = 2672
+tap = [80, 331]
+
+[[input]]
+frame = 2672
+tap_cell = [105, 22]
+
+[[input]]
+frame = 2672
+tap_cell = [105, 26]
+
+[[input]]
+frame = 2672
+tap_cell = [105, 30]
+
+[[input]]
+frame = 2672
+tap_cell = [105, 34]
+
+[[input]]
+frame = 2674
+tap = [80, 145]
+
+[[input]]
+frame = 2674
+tap_cell = [107, 4]
+
+[[input]]
+frame = 2674
+tap_cell = [107, 121]
+
+[[input]]
+frame = 2675
+tap = [80, 455]
+
+[[input]]
+frame = 2675
+tap_cell = [108, 28]
+
+[[input]]
+frame = 2676
+tap = [80, 455]
+
+[[input]]
+frame = 2676
+tap_cell = [105, 98]
+
+[[input]]
+frame = 2677
+tap = [80, 269]
+
+[[input]]
+frame = 2677
+tap_cell = [105, 78]
+
+[[input]]
+frame = 2677
+tap_cell = [105, 94]
+
+[[input]]
+frame = 2677
+tap_cell = [105, 100]
+
+[[input]]
+frame = 2677
+tap_cell = [105, 120]
+
+[[input]]
+frame = 2679
+tap = [80, 393]
+
+[[input]]
+frame = 2679
+tap_cell = [105, 4]
+
+[[input]]
+frame = 2679
+tap_cell = [105, 20]
+
+[[input]]
+frame = 2680
+tap = [80, 331]
+
+[[input]]
+frame = 2680
+tap_cell = [108, 22]
+
+[[input]]
+frame = 2680
+tap_cell = [108, 26]
+
+[[input]]
+frame = 2680
+tap_cell = [108, 30]
+
+[[input]]
+frame = 2680
+tap_cell = [108, 34]
+
+[[input]]
+frame = 2682
+tap = [80, 145]
+
+[[input]]
+frame = 2682
+tap_cell = [110, 4]
+
+[[input]]
+frame = 2682
+tap_cell = [110, 121]
+
+[[input]]
+frame = 2683
+tap = [80, 455]
+
+[[input]]
+frame = 2683
+tap_cell = [111, 28]
+
+[[input]]
+frame = 2684
+tap = [80, 455]
+
+[[input]]
+frame = 2684
+tap_cell = [108, 98]
+
+[[input]]
+frame = 2685
+tap = [80, 269]
+
+[[input]]
+frame = 2685
+tap_cell = [108, 78]
+
+[[input]]
+frame = 2685
+tap_cell = [108, 94]
+
+[[input]]
+frame = 2685
+tap_cell = [108, 100]
+
+[[input]]
+frame = 2685
+tap_cell = [108, 120]
+
+[[input]]
+frame = 2687
+tap = [80, 393]
+
+[[input]]
+frame = 2687
+tap_cell = [108, 4]
+
+[[input]]
+frame = 2687
+tap_cell = [108, 20]
+
+[[input]]
+frame = 2688
+tap = [80, 331]
+
+[[input]]
+frame = 2688
+tap_cell = [111, 22]
+
+[[input]]
+frame = 2688
+tap_cell = [111, 26]
+
+[[input]]
+frame = 2688
+tap_cell = [111, 30]
+
+[[input]]
+frame = 2688
+tap_cell = [111, 34]
+
+[[input]]
+frame = 2690
+tap = [80, 145]
+
+[[input]]
+frame = 2690
+tap_cell = [113, 4]
+
+[[input]]
+frame = 2690
+tap_cell = [113, 121]
+
+[[input]]
+frame = 2691
+tap = [80, 455]
+
+[[input]]
+frame = 2691
+tap_cell = [114, 28]
+
+[[input]]
+frame = 2692
+tap = [80, 455]
+
+[[input]]
+frame = 2692
+tap_cell = [111, 98]
+
+[[input]]
+frame = 2693
+tap = [80, 269]
+
+[[input]]
+frame = 2693
+tap_cell = [111, 78]
+
+[[input]]
+frame = 2693
+tap_cell = [111, 94]
+
+[[input]]
+frame = 2693
+tap_cell = [111, 100]
+
+[[input]]
+frame = 2693
+tap_cell = [111, 120]
+
+[[input]]
+frame = 2695
+tap = [80, 393]
+
+[[input]]
+frame = 2695
+tap_cell = [111, 4]
+
+[[input]]
+frame = 2695
+tap_cell = [111, 20]
+
+[[input]]
+frame = 2696
+tap = [80, 331]
+
+[[input]]
+frame = 2696
+tap_cell = [114, 22]
+
+[[input]]
+frame = 2696
+tap_cell = [114, 26]
+
+[[input]]
+frame = 2696
+tap_cell = [114, 30]
+
+[[input]]
+frame = 2696
+tap_cell = [114, 34]
+
+# The cap covers both freight and commuters. Population counts only citizens.
+[[expect]]
+frame = 13500
+entity = "town"
+props = { drawn = 2000, timed = 982, timed_starts = 41592, stranded = 0 }

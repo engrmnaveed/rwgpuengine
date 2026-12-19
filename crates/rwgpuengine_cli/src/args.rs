@@ -118,7 +118,7 @@ for the same file.
 
 Keys and taps, as in the web player: arrows or W A S D move, Enter or Space confirm, Escape cancel. A click is a \
 tap; a drag of 12 frame pixels or more is a swipe along the iso axes (up-right is up), or, in a game with no mover, \
-a pan that keeps the ground under the pointer.
+a pan that keeps the ground under the pointer. In city-builder, a drag sends both endpoints as taps.
 
 Camera: Q and E turn a quarter turn; right-drag turns freely; middle-drag or Shift + right-drag pans; the wheel, \
 a pinch, - and = zoom; V switches between iso and perspective; Home goes back to the scene's camera. However it \
@@ -145,7 +145,8 @@ number and state hash, which match `rwgpu run` for the same input.
 
 The WebGPU player has the bindings of `rwgpu play` (see `rwgpu help play`): keys, taps, swipes and the camera, every \
 camera move by touch alone, and buttons under the frame that turn the view, switch it and go back to the scene's \
-camera. The CPU player has keys, taps and swipes.
+camera. The CPU player has keys, taps and swipes. With city-builder, a drag sends the two endpoints as taps. \
+Pan with two fingers or the middle mouse button on the WebGPU player.
 
 --site DIR serves a folder as it is, as a static web host would: one made by `rwgpu export web`.
 
@@ -177,7 +178,7 @@ pub static COMMANDS: &[Command] = &[
                 "--engine",
                 Some("DIR"),
                 "With --code: the engine's source (a clone of the repository) for the crate's dependency. \
-                 Default: the public repository on GitHub.",
+                 Default: the public repository on GitHub. The city-builder preview uses the source checkout until a tag includes it.",
             ),
             JSON,
         ],
@@ -189,6 +190,7 @@ pub static COMMANDS: &[Command] = &[
             "rwgpu new my-game",
             "rwgpu new games/maze --name \"Maze\"",
             "rwgpu new town --template grid-builder",
+            "rwgpu new city --template city-builder --code --engine ../rwgpuengine",
             "rwgpu new traffic --code --engine ../rwgpuengine",
         ],
     },
@@ -313,7 +315,7 @@ pub static COMMANDS: &[Command] = &[
                 None,
                 "Print the city road graph derived from `road` prefabs (ADR 0046): nodes (crossings, bends, dead \
                  ends, signals), edges (endpoints, cells, speed), directed lanes (stable cell+direction keys), and \
-                 connected components. Prints only the network (add --entity for the entity table).",
+                 connected components, land use and population. Prints only the network (add --entity for the entity table).",
             ),
             flag(
                 "--route",

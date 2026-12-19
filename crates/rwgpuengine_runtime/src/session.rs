@@ -60,6 +60,12 @@ impl Script {
 
     /// Scripted input for the step taken at `frame`.
     pub fn at(&self, frame: u64) -> LiveInput {
+        self.at_with_cells(frame, |_| None)
+    }
+
+    /// Cell taps need the session's camera and visible pixels. Resolve at
+    /// most the same number of inputs that simulation will accept.
+    fn at_with_cells(&self, frame: u64, mut point: impl FnMut([i32; 2]) -> Option<(f32, f32)>) -> LiveInput {
         let mut out = LiveInput::default();
         for i in &self.inputs {
             match i.kind {
@@ -72,6 +78,13 @@ impl Script {
                         out.pressed.insert(a);
                     }
                     out.down.insert(a);
+                }
+                InputKind::TapCell(cell) if i.frame == frame => {
+                    if out.taps.len() >= TAPS_PER_STEP.get() {
+                        out.taps.push((0.0, 0.0));
+                    } else if let Some(pixel) = point(cell) {
+                        out.taps.push(pixel);
+                    }
                 }
                 InputKind::Tap(x, y) if i.frame == frame => out.taps.push((x, y)),
                 InputKind::HoldTap(x, y, n) if frame >= i.frame && frame < i.frame + n => {
@@ -108,10 +121,11 @@ pub struct Session {
     /// part of the world: a view of its models.
     pub pose: Option<rwgpuengine_render::model::Pose>,
     script: Script,
+    input_error: Option<Diagnostic>,
     /// The game's code: its systems, of which the scene names those that run.
     game: Game,
     /// Persistent streaming chunk cache for a scene's `[district]` (ADR 0039).
-    #[cfg(feature = "district")]
+    #[cfg(any(feature = "district", feature = "city-builder"))]
     stream: std::cell::RefCell<rwgpuengine_render::DistrictStream>,
     /// Manual look-around turn offset (degrees) from player gestures; swings
     /// back toward 0 when a followed actor moves (`Step::follow_camera`).
@@ -187,6 +201,15 @@ impl Session {
             diags.push(missing_open_world_parts());
             return Err(diags);
         }
+        #[cfg(not(feature = "city-builder"))]
+        if project.template == "city-builder" {
+            diags.push(
+                Diagnostic::new(&codes::TEMPLATE_FEATURE_MISSING, "this program lacks the city-builder features")
+                    .in_file("rwgpu.toml")
+                    .hint("enable the city-builder feature on rwgpuengine in Cargo.toml"),
+            );
+            return Err(diags);
+        }
         // The game's code: the systems the scene names, and what they spawn.
         let found = attach_game(&mut loader, &mut scene, &mut game, vfs);
         let failed = found.iter().any(Diagnostic::is_error);
@@ -202,8 +225,22 @@ impl Session {
         game.start(&mut world);
         let view = View::new(&project, &scene);
         let camera = Camera::new(&scene);
+        #[cfg(feature = "city-builder")]
+        let camera = if project.template == "city-builder" {
+            let mut city = camera;
+            city.city_view();
+            city
+        } else {
+            camera
+        };
         let camera_bound = Bound::new(&world, camera.center);
         let script = Script::new(playtest.as_ref().map(|p| p.inputs.clone()).unwrap_or_default());
+        #[cfg(any(feature = "district", feature = "city-builder"))]
+        let stream = {
+            use rwgpuengine_data::template::{CITY_BUILDER_BANDS, OPEN_WORLD_BANDS};
+            let bands = if project.template == "city-builder" { CITY_BUILDER_BANDS } else { OPEN_WORLD_BANDS };
+            std::cell::RefCell::new(rwgpuengine_render::DistrictStream::new(bands))
+        };
         Ok(Session {
             project,
             scene,
@@ -215,9 +252,10 @@ impl Session {
             warnings: diags,
             pose: None,
             script,
+            input_error: None,
             game,
-            #[cfg(feature = "district")]
-            stream: std::cell::RefCell::new(rwgpuengine_render::DistrictStream::default()),
+            #[cfg(any(feature = "district", feature = "city-builder"))]
+            stream,
             camera_look_offset: 0.0,
         })
     }
@@ -248,7 +286,39 @@ impl Session {
         for m in &moves {
             self.move_camera(m);
         }
-        let mut scripted = self.script.at(frame);
+        let mut seen = None;
+        let mut surface = None;
+        let mut missed = None;
+        let mut scripted = self.script.at_with_cells(frame, |cell| {
+            let p = seen.get_or_insert_with(|| self.projected(true));
+            let pixels = surface.get_or_insert_with(|| {
+                // Only ownership matters. Lighting never changes pixel owners.
+                #[cfg(feature = "look")]
+                {
+                    p.look = None;
+                }
+                render(p)
+            });
+            if let Some([x, y]) = pick::cell_tap_point(p, pixels, cell) {
+                Some((x as f32, y as f32))
+            } else {
+                missed.get_or_insert(cell);
+                None
+            }
+        });
+        if let Some(cell) = missed
+            && self.input_error.is_none()
+        {
+            let path = self.playtest.as_ref().map_or(&self.scene.path, |p| &p.path);
+            self.input_error = Some(
+                Diagnostic::new(
+                    &codes::CELL_NOT_VISIBLE,
+                    format!("frame {frame}: no visible pixel for tap_cell {cell:?}"),
+                )
+                .in_file(path)
+                .hint("move the camera or uncover the cell before this step"),
+            );
+        }
         scripted.taps.extend(live.taps.iter().copied());
         scripted.held_taps.extend(live.held_taps.iter().copied());
         let (resolved, resolved_held) = if scripted.taps.is_empty() && scripted.held_taps.is_empty() {
@@ -261,7 +331,6 @@ impl Session {
             // projecting the 3D world on every frame.
             let overlay = rwgpuengine_render::draw::overlay(&self.world, true);
             let (w, h) = (self.view.width, self.view.height);
-            let mut seen = None;
             let most = TAPS_PER_STEP.get();
             let mut pick_all = |pts: &[(f32, f32)]| -> Vec<Tap> {
                 pts.iter()
@@ -287,6 +356,12 @@ impl Session {
             held_taps: resolved_held,
         };
         self.world.tick(&input, &mut self.game);
+        #[cfg(feature = "city-builder")]
+        if let Some(zoom) = self.world.city_zoom()
+            && self.project.template == "city-builder"
+        {
+            self.move_camera(&CameraMove { zoom, turn: 0.0, pan: [0.0; 2], view: None });
+        }
         if let Some(follow) = self.world.camera_follow() {
             self.apply_camera_follow(follow);
         }
@@ -479,7 +554,7 @@ impl Session {
     /// (`rwgpuengine_core::limits`): what it cut off, and where to look.
     pub fn limit_diagnostics(&self) -> Vec<Diagnostic> {
         let input = self.playtest.as_ref().map(|p| format!(" --input {}", p.path)).unwrap_or_default();
-        let mut out = Vec::new();
+        let mut out: Vec<_> = self.input_error.iter().cloned().collect();
         for hit in self.world.limits_hit() {
             let Some(code) = hit.limit.code else { continue };
             // The event's sentence, without the code the diagnostic shows.
@@ -508,12 +583,31 @@ impl Session {
         }
     }
 
+    /// Keep the ground under the pointer stationary through a pinch or turn.
+    pub fn grab_move(&self, from: [f32; 2], to: [f32; 2], zoom: f32, turn: f32) -> Option<CameraMove> {
+        use rwgpuengine_render::camera::ground_at;
+        let mut then = self.camera;
+        then.apply(&CameraMove { view: None, zoom, turn, pan: [0., 0.] });
+        #[cfg(feature = "city-builder")]
+        if self.project.template == "city-builder" {
+            then.city_view();
+        }
+        let p = ground_at(&self.view, &self.camera, from)?;
+        let q = ground_at(&self.view, &then, to)?;
+        let pan = [p[0] - q[0], p[1] - q[1]];
+        pan.iter().all(|v| v.is_finite()).then_some(CameraMove { view: None, turn, zoom, pan })
+    }
+
     /// Move the camera, as a player's gesture would. Taps from now on are
     /// resolved against the new picture. The center stays inside
     /// [`Session::camera_bound`]: a pan past the edge of the ground stops at
     /// the edge.
     pub fn move_camera(&mut self, m: &CameraMove) {
         self.camera.apply_within(m, &self.camera_bound);
+        #[cfg(feature = "city-builder")]
+        if self.project.template == "city-builder" {
+            self.camera.city_view();
+        }
         if m.turn.is_finite() && m.turn != 0.0 {
             self.camera_look_offset = wrap_signed_f32(self.camera_look_offset + m.turn);
         }
@@ -532,7 +626,7 @@ impl Session {
 
     /// What the current frame draws: the list every renderer reads.
     pub fn render_list(&self, include_disabled: bool) -> RenderList {
-        #[cfg(feature = "district")]
+        #[cfg(any(feature = "district", feature = "city-builder"))]
         let mut list = list::build_with_stream(
             &self.world,
             &self.view,
@@ -540,8 +634,14 @@ impl Session {
             include_disabled,
             Some(&mut self.stream.borrow_mut()),
         );
-        #[cfg(not(feature = "district"))]
+        #[cfg(not(any(feature = "district", feature = "city-builder")))]
         let mut list = list::build(&self.world, &self.view, &self.camera, include_disabled);
+        #[cfg(feature = "city-builder")]
+        if self.project.template == "city-builder"
+            && let Some(look) = &mut list.look
+        {
+            look.fog_scale = self.camera.zoom.min(1.0);
+        }
         if let Some(pose) = &self.pose {
             list.pose(pose);
         }
@@ -554,7 +654,7 @@ impl Session {
     }
 
     /// Streaming statistics for a scene's `[district]` chunk cache.
-    #[cfg(feature = "district")]
+    #[cfg(any(feature = "district", feature = "city-builder"))]
     pub fn stream_stats(&self) -> rwgpuengine_render::StreamStats {
         self.stream.borrow().stats
     }

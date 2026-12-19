@@ -287,6 +287,7 @@ fn sun_lit(q: vec3<f32>, n: vec3<f32>) -> f32 {
     let fy = dot(L.shadow[1], p);
     let d = dot(L.shadow[2], p);
     let bias = 0.6 * L.shadow_k.x * L.shadow_k.y;
+    let receiver = select(d - bias, min(d - bias, 1.0), L.shadow_k.w > 0.0);
     let cx = i32(floor(fx));
     let cy = i32(floor(fy));
     let size = i32(SHADOW_SIZE);
@@ -297,7 +298,7 @@ fn sun_lit(q: vec3<f32>, n: vec3<f32>) -> f32 {
             let y = cy + dy;
             if x < 0 || y < 0 || x >= size || y >= size {
                 open += 1;
-            } else if d - bias <= textureLoad(sun_map, vec2<i32>(x, y), 0) {
+            } else if receiver <= textureLoad(sun_map, vec2<i32>(x, y), 0) {
                 open += 1;
             }
         }

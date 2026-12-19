@@ -141,6 +141,19 @@ pub fn ground_tap_point(p: &Projected, frame: &Frame, cell: [i32; 2]) -> Option<
     owned_point(p, frame, idx)
 }
 
+/// Find a visible pixel in a scripted cell, including the surface of a road.
+/// Never select a covering building, a neighbouring cell or a HUD element.
+pub fn cell_tap_point(p: &Projected, frame: &Frame, cell: [i32; 2]) -> Option<[i32; 2]> {
+    p.items[..p.world_len()]
+        .iter()
+        .enumerate()
+        .rev()
+        .filter(|(_, i)| {
+            i.enabled && i.cell == cell && matches!(i.part, crate::draw::Part::Ground | crate::draw::Part::Tile)
+        })
+        .find_map(|(idx, _)| owned_point(p, frame, idx))
+}
+
 /// The pixel owned by item `idx` nearest the middle of its bounds (ties: the
 /// upper, then the left one).
 fn owned_point(p: &Projected, frame: &Frame, idx: usize) -> Option<[i32; 2]> {

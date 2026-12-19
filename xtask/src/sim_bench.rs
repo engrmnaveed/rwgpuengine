@@ -51,7 +51,7 @@ fn side_for(n: usize) -> usize {
 
 /// A small scene through the loader, for its ground, its connections and one
 /// definition of each kind of entity. The entities are then copied.
-fn load(scene: String, prefabs: &[(&str, &str)]) -> Result<SceneDef> {
+pub(crate) fn load(scene: String, prefabs: &[(&str, &str)]) -> Result<SceneDef> {
     let mut vfs = Vfs::new();
     vfs.insert("scenes/main.toml", scene);
     for (name, text) in prefabs {
@@ -61,7 +61,7 @@ fn load(scene: String, prefabs: &[(&str, &str)]) -> Result<SceneDef> {
     loader.load_scene("scenes/main.toml").ok_or_else(|| format!("the bench scene does not load: {:?}", loader.diags))
 }
 
-fn at(def: &EntityDef, x: usize, y: usize) -> EntityDef {
+pub(crate) fn at(def: &EntityDef, x: usize, y: usize) -> EntityDef {
     EntityDef { pos: [x as f32, y as f32, 0.0], ..def.clone() }
 }
 
@@ -434,6 +434,12 @@ pub fn run(args: &[String]) -> Result {
         };
         return write_town(n, std::path::Path::new(dir));
     }
+    if kinds.len() == 1 && kinds[0] == "population" {
+        return crate::city_population::run();
+    }
+    if kinds.len() == 1 && kinds[0] == "lots" {
+        return crate::city_lots::run();
+    }
     if kinds.len() == 1 && kinds[0] == "traffic" {
         return run_traffic_bench();
     }
@@ -588,7 +594,7 @@ fn run_traffic_bench() -> Result {
 /// Generate the city-builder study's road grid of `blocks x blocks` blocks
 /// (pitch 8 cells of 8 m, avenue every 4th line at 75 km/h, street at 50 km/h,
 /// ~1 in 12 street segments omitted for dead ends, Ts and bends; seed 7).
-fn city_road_grid(blocks: i32, seed: u64) -> (i32, Vec<u16>) {
+pub(crate) fn city_road_grid(blocks: i32, seed: u64) -> (i32, Vec<u16>) {
     const PITCH: i32 = 8;
     let side = blocks * PITCH + 1;
     let mut speeds = vec![0u16; (side * side) as usize];

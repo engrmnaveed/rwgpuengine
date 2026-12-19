@@ -1,0 +1,86 @@
+[test]
+doc = "A works sends a truck to the shop. Cut off the works. After two days without a load the shop cannot upgrade despite new park access."
+frames = 10000
+
+[[input]]
+frame = 0
+tap = [79, 571]  # Faster
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [80, 64]
+
+[[input]]
+frame = 1
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 1
+tap_cell = [2, 62]
+
+[[input]]
+frame = 1
+tap_cell = [7, 63]
+
+[[input]]
+frame = 1
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 1
+tap_cell = [77, 65]
+
+[[input]]
+frame = 1
+tap_cell = [78, 66]
+
+[[input]]
+frame = 1
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 1
+tap_cell = [2, 65]
+
+[[input]]
+frame = 1
+tap_cell = [3, 66]
+
+[[expect]]
+frame = 950
+entity = "town"
+props = { shops = 1, works = 1, trucks = 1 }
+
+[[expect]]
+frame = 1200
+entity = "town"
+props = { deliveries = 1, shop_level = 1, residents = 12 }
+
+[[input]]
+frame = 1201
+tap = [79, 199]  # Bulldoze
+
+[[input]]
+frame = 1201
+tap_cell = [40, 64]
+
+[[input]]
+frame = 1201
+tap_cell = [40, 64]
+
+[[input]]
+frame = 9000
+tap = [79, 447]  # Park
+
+[[input]]
+frame = 9000
+tap_cell = [4, 65]
+
+[[expect]]
+frame = 10000
+entity = "town"
+props = { works = 0, deliveries = 1, shop_level = 1, parks = 1 }

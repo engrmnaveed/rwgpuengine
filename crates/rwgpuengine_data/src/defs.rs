@@ -1645,6 +1645,7 @@ pub enum InputKind {
     Hold(Action, u64),
     Tap(f32, f32),
     HoldTap(f32, f32, u64),
+    TapCell([i32; 2]),
     Camera(CameraMove),
 }
 
@@ -1779,12 +1780,28 @@ impl std::fmt::Debug for ExpectDef {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ShotDef {
+    pub downsample: u32,
     pub frame: Option<u64>,
     pub reference: String,
     pub max_diff_pixels: u64,
     pub line: usize,
+}
+
+// Keep the corpus representation of existing full-size shots stable.
+impl std::fmt::Debug for ShotDef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("ShotDef");
+        d.field("frame", &self.frame)
+            .field("reference", &self.reference)
+            .field("max_diff_pixels", &self.max_diff_pixels)
+            .field("line", &self.line);
+        if self.downsample != 1 {
+            d.field("downsample", &self.downsample);
+        }
+        d.finish()
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2110,6 +2127,8 @@ pub(crate) fn decode_input(t: &Table) -> Option<InputDef> {
         InputKind::Press(a)
     } else if let Some(a) = i.opt_str("hold").and_then(|s| Action::parse(&s)) {
         InputKind::Hold(a, i.int("for") as u64)
+    } else if let Some(cell) = i.opt_cell("tap_cell") {
+        InputKind::TapCell(cell)
     } else if let Some(c) = t.table("camera") {
         let c = Fields::new(c, &schema::INPUT_CAMERA);
         InputKind::Camera(CameraMove {
@@ -2177,6 +2196,7 @@ pub(crate) fn decode_shot(t: &Table, line: usize) -> ShotDef {
         frame: s.opt_int("frame").map(|v| v as u64),
         reference: s.str("reference"),
         max_diff_pixels: s.int("max_diff_pixels") as u64,
+        downsample: s.int("downsample") as u32,
         line,
     }
 }

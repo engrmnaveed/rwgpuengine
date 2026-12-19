@@ -1,0 +1,52 @@
+[test]
+doc = "A cleared building keeps its zone. Rebuild after a day."
+frames = 250
+
+[[input]]
+frame = 0
+tap = [80, 393]
+
+[[input]]
+frame = 0
+tap_cell = [10, 62]
+
+[[input]]
+frame = 1
+tap = [1190, 50]
+
+[[input]]
+frame = 1
+tap = [1190, 50]
+
+[[input]]
+frame = 2
+tap = [80, 207]
+
+[[input]]
+frame = 2
+tap_cell = [10, 62]
+
+[[expect]]
+frame = 1
+entity = "town"
+props = { works = 1, jobs = 6 }
+
+[[expect]]
+frame = 3
+entity = "town"
+props = { works = 0, lots = 1, jobs = 0 }
+
+[[expect]]
+frame = 241
+entity = "town"
+props = { works = 0 }
+
+[[expect]]
+frame = 250
+entity = "town"
+props = { works = 1, jobs = 6, lots = 1 }
+
+[[expect]]
+event = "custom"
+signal = "grew"
+at_least = 2

@@ -80,6 +80,14 @@ impl Camera {
         focal / (SQRT_2 * half_w * f64::from(self.zoom))
     }
 
+    /// City-builder views use a fixed ground scale across display sizes.
+    /// Zoom from the overview (60 degrees) to street level (30 degrees).
+    #[cfg(feature = "city")]
+    pub fn city_view(&mut self) {
+        self.tilt = 30.0 + 30.0 * ((1.0 / self.zoom - 1.0) / 7.0).clamp(0.0, 1.0);
+        self.distance = Some(24.5 / self.zoom);
+    }
+
     /// Apply one move: view, then turn, zoom and pan.
     pub fn apply(&mut self, m: &CameraMove) {
         if let Some(v) = m.view {
@@ -473,6 +481,37 @@ impl Projector {
         let h = self.hom([p[0] as f64, p[1] as f64, p[2] as f64], 0);
         (h[3] > 0.0).then(|| [(h[0] / h[3]) as f32, (h[1] / h[3]) as f32])
     }
+}
+
+/// The ground point drawn at frame pixel `px` under camera `cam`: the
+/// directions of one cell along x and y at the camera's center give a first
+/// answer, exact in the iso view, and corrections make it exact to a small
+/// fraction of a pixel in perspective, where the ground point can be far
+/// from the center. `None` when the ground is seen edge-on or the point is
+/// behind the camera.
+pub fn ground_at(view: &View, cam: &Camera, px: [f32; 2]) -> Option<[f32; 2]> {
+    let projector = Projector::new(view, cam);
+    let [cx, cy] = cam.center;
+    let at = |v: [f32; 2]| projector.screen([cx + v[0], cy + v[1], 0.0]);
+    let o = at([0.0, 0.0])?;
+    let mut w = [0.0f32, 0.0];
+    let mut s = o;
+    for _ in 0..8 {
+        // The ground's directions where the answer is now.
+        let (x, y) = (at([w[0] + 1.0, w[1]])?, at([w[0], w[1] + 1.0])?);
+        let (ax, ay) = ([x[0] - s[0], x[1] - s[1]], [y[0] - s[0], y[1] - s[1]]);
+        let det = ax[0] * ay[1] - ay[0] * ax[1];
+        if det.abs() < 1e-3 {
+            return None;
+        }
+        let r = [px[0] - s[0], px[1] - s[1]];
+        if r[0].abs() < 0.01 && r[1].abs() < 0.01 {
+            break;
+        }
+        w = [w[0] + (r[0] * ay[1] - ay[0] * r[1]) / det, w[1] + (ax[0] * r[1] - r[0] * ax[1]) / det];
+        s = at(w)?;
+    }
+    Some([cx + w[0], cy + w[1]])
 }
 
 /// The depth, over the screen, of the planes that are square to one world

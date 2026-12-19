@@ -7,12 +7,17 @@
 //! whose block moved out of reach or changed band. Both renderers read the
 //! resulting [`RenderList::chunks`](crate::RenderList::chunks).
 
+#[cfg(feature = "city")]
+mod city;
+
 use std::sync::Arc;
 
 use rwgpuengine_core::math::sin_cos_deg64;
+#[cfg(feature = "district")]
+use rwgpuengine_data::district::band_for;
 use rwgpuengine_data::district::{
-    BAY, Band, BuildingSolid, KERB, Mat, PostKind, RoadSegment, SolidKind, arch_segments, band_for, block_rng,
-    building_solids, corner_turrets, kerbside_points, lots_of_block, posts_of_block,
+    BAY, Band, BuildingSolid, KERB, Mat, PostKind, RoadSegment, SolidKind, arch_segments, block_rng, building_solids,
+    corner_turrets, kerbside_points, lots_of_block, posts_of_block,
 };
 use rwgpuengine_data::template::OPEN_WORLD_BANDS;
 use rwgpuengine_data::{DistrictDef, ZoneKind};
@@ -57,6 +62,7 @@ impl DistrictStream {
     /// Update the cache for `eye` (world metres) and return the active chunks
     /// in deterministic [`ChunkId`] order.
     #[inline(never)]
+    #[cfg(feature = "district")]
     pub fn stream(&mut self, world: &World, eye: [f64; 3], light: &Light) -> Vec<ChunkRef> {
         let Some(dw) = &world.district else {
             self.cache.clear();
@@ -125,6 +131,10 @@ impl DistrictStream {
         }
 
         debug_assert!(next.windows(2).all(|w| w[0].0 < w[1].0));
+        self.commit(next, kept, built_now)
+    }
+
+    fn commit(&mut self, next: Vec<(ChunkId, Arc<ChunkMesh>)>, kept: usize, built_now: usize) -> Vec<ChunkRef> {
         let dropped_now = self.cache.len() - kept;
         self.cache = next;
 
@@ -801,7 +811,7 @@ pub fn build_bent_road_chunk(seg: &RoadSegment, id: ChunkId, band: Band, light: 
     b.finish(id, false)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "district"))]
 mod tests {
     use rwgpuengine_data::district::bent_road_segments;
     use rwgpuengine_data::{SceneLoader, Vfs};

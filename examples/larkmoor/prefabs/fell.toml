@@ -1,0 +1,6 @@
+# Off-map scenery has a single anchor outside the buildable moor.
+doc = "Heath beyond the boundary."
+allow = ["W0202", "W0208", "W0301", "W0303"]
+shape = [
+    { kind = "box", at = [0, 0, -0.36], size = [64, 64, 0.3], color = "#556b43", texture = "grass" },
+]

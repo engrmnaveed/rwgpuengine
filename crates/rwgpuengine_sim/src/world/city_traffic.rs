@@ -205,6 +205,7 @@ pub struct CityTraffic {
     pub stats: CityTrafficStats,
     /// Arrivals during the latest step: `(who, dest_cell)`.
     arrivals: Vec<(u32, [i32; 2])>,
+    pub(super) stranded: Vec<u32>,
     /// Re-routes during the latest step (converted to `EventKind::Custom` via `World::wants`).
     reroute_notices: Vec<RerouteNotice>,
     /// Reusable per-step move buffer (zero allocations once warm).
@@ -236,6 +237,7 @@ impl CityTraffic {
             synced_version: 0,
             stats: CityTrafficStats::default(),
             arrivals: Vec::new(),
+            stranded: Vec::new(),
             reroute_notices: Vec::new(),
             moves: Vec::new(),
             reroute_lanes: Vec::new(),
@@ -697,9 +699,23 @@ impl CityTraffic {
         route_budget: usize,
         node_budget: usize,
     ) -> (usize, bool) {
+        self.arrivals.clear();
+        self.stranded.clear();
+        self.substep(net, router, frame, dt, route_budget, node_budget)
+    }
+
+    // The world consumes arrivals and strandings after *all* traffic substeps.
+    fn substep(
+        &mut self,
+        net: &RoadGraph,
+        router: &mut Router,
+        frame: u64,
+        dt: f64,
+        route_budget: usize,
+        node_budget: usize,
+    ) -> (usize, bool) {
         self.sync_to_network(net);
         self.moves.clear();
-        self.arrivals.clear();
         self.reroute_notices.clear();
 
         let mut expanded_total = 0usize;
@@ -719,20 +735,22 @@ impl CityTraffic {
                 .map(|n| (n, ev.from_cell))
                 .or_else(|| ev.alt_cell.and_then(|c| net.resolve_cell(c).map(|n| (n, c))))
             else {
+                self.stranded.push(ev.who);
                 self.stats.stranded += 1;
                 continue;
             };
             let Some(to_node) = net.resolve_cell(ev.dest_cell) else {
+                self.stranded.push(ev.who);
                 self.stats.stranded += 1;
                 continue;
             };
             let rem_nodes = node_budget.saturating_sub(expanded_total);
             let mut buf = std::mem::take(&mut self.reroute_lanes);
+            reroutes_used += 1;
             let res = router.path_nodes(net, from_node, to_node, rem_nodes, &mut buf);
             match res {
                 PathResult::Found { cost, expanded } => {
                     expanded_total = expanded_total.saturating_add(expanded);
-                    reroutes_used += 1;
                     let travel_s = (cost as f64) * net.cell_m * 1e-6;
                     match self.spawn_from_lane_ids(net, &buf, ev.dest_cell, travel_s, ev.who) {
                         TripStart::Driving(cid) => {
@@ -768,12 +786,14 @@ impl CityTraffic {
                             break;
                         }
                         TripStart::NoRoute => {
+                            self.stranded.push(ev.who);
                             self.stats.stranded += 1;
                         }
                     }
                 }
                 PathResult::NoRoute { expanded } => {
                     expanded_total = expanded_total.saturating_add(expanded);
+                    self.stranded.push(ev.who);
                     self.stats.stranded += 1;
                 }
                 PathResult::Cut { expanded } => {
@@ -916,6 +936,7 @@ impl CityTraffic {
                     let popped = self.lanes[lane_id as usize].pop_front();
                     debug_assert_eq!(popped, Some(cid));
                     self.despawn_inner(cid);
+                    self.stranded.push(self.meta[cid as usize].who);
                     self.stats.stranded += 1;
                 }
                 PendingMove::Turn(cid) => {
@@ -1024,11 +1045,11 @@ impl CityTraffic {
         }
         let rem_nodes = node_budget.saturating_sub(*expanded_total);
         let mut buf = std::mem::take(&mut self.reroute_lanes);
+        *reroutes_used += 1;
         let res = router.path_nodes(net, cur_end, dest_node, rem_nodes, &mut buf);
         let out = match res {
             PathResult::Found { expanded, .. } => {
                 *expanded_total = expanded_total.saturating_add(expanded);
-                *reroutes_used += 1;
                 if buf.is_empty() {
                     self.meta[cid as usize].keys.truncate(at + 1);
                     self.motion[cid as usize].next_lane = LAST_LANE;
@@ -1256,25 +1277,34 @@ impl World {
 
     /// Advance city traffic by one fixed step (`World::tick`).
     pub(super) fn run_city_traffic(&mut self) {
-        if self.city_traffic.active == 0
-            && self.city_traffic.timed.is_empty()
-            && self.city_traffic.evicted_queue.is_empty()
-        {
-            self.city_traffic.arrivals.clear();
-            self.city_traffic.reroute_notices.clear();
-            return;
+        self.city_traffic.arrivals.clear();
+        self.city_traffic.stranded.clear();
+        self.city_traffic.reroute_notices.clear();
+        for tick in self.population.traffic_steps(self.frame) {
+            if self.city_traffic.active == 0
+                && self.city_traffic.timed.is_empty()
+                && self.city_traffic.evicted_queue.is_empty()
+            {
+                break;
+            }
+            self.city_substep(tick);
         }
+    }
+
+    fn city_substep(&mut self, tick: u64) {
         let limit = ROUTE_NODES_PER_STEP.get();
         let remaining_nodes = if self.work.routes_cut { 0 } else { limit.saturating_sub(self.work.route_nodes) };
         let route_budget = self.route_queue.budget_per_step.saturating_sub(self.route_queue.solved_this_step);
-        let (expanded, cut) = self.city_traffic.step(
+        let before = self.router.searches_total;
+        let (expanded, cut) = self.city_traffic.substep(
             &self.network,
             &mut self.router,
-            self.frame,
+            tick,
             self.step_seconds,
-            route_budget,
+            if self.work.routes_cut { 0 } else { route_budget },
             remaining_nodes,
         );
+        self.route_queue.solved_this_step += (self.router.searches_total - before) as usize;
         self.work.route_nodes = self.work.route_nodes.saturating_add(expanded);
         if cut && !self.work.routes_cut {
             self.work.routes_cut = true;
@@ -1293,6 +1323,9 @@ impl World {
         if !self.city_traffic.reroute_notices.is_empty() {
             let notices = std::mem::take(&mut self.city_traffic.reroute_notices);
             for n in &notices {
+                if n.car_id == u32::MAX {
+                    self.population.rerouted_timed(n.who);
+                }
                 if self.wants(EventKind::Custom, None, None) {
                     let msg = format!(
                         "city car #{} (who={}) rerouted at {:?} toward {:?} ({} lanes)",

@@ -87,6 +87,8 @@ pub(crate) struct Instances {
     /// Opaque flat rectangles, then opaque boxes, each in list order.
     pub flats: Range<u32>,
     pub boxes: Range<u32>,
+    /// Opaque boxes that cast shadows, excluding distant city buildings (ADR 0051).
+    pub shadow_boxes: Vec<Range<u32>>,
     /// See-through instances: (index in the list, index in `bytes`).
     pub glass: Vec<(usize, u32)>,
     /// The index in the list of each instance in `bytes`, in that order.
@@ -120,6 +122,14 @@ pub(crate) fn instances(list: &[Instance]) -> Instances {
         n += 1;
     }
     out.boxes = out.flats.end..n;
+    for i in out.boxes.clone() {
+        if !list[out.order[i as usize] as usize].far_building() {
+            match out.shadow_boxes.last_mut() {
+                Some(run) if run.end == i => run.end += 1,
+                _ => out.shadow_boxes.push(i..i + 1),
+            }
+        }
+    }
     for (k, i) in list.iter().enumerate().filter(|(_, i)| i.enabled && see_through(i)) {
         push(&mut out.bytes, i);
         out.order.push(k as u32);
@@ -519,9 +529,9 @@ pub(crate) fn look(
     baked: &[rwgpuengine_render::Baked],
 ) -> Option<LookPack> {
     use rwgpuengine_render::LookCurve;
-    use rwgpuengine_render::look::{Env, LampGrid, lamps, px_angle, shadow_rows};
+    use rwgpuengine_render::look::{LampGrid, lamps, px_angle, shadow_rows};
     let look = list.look?;
-    let env = Env::at_schedule(look.hour, look.sunrise, look.sunset);
+    let env = look.environment();
     let o = origin.map(f64::from);
     let from_origin =
         |r: &[f64; 4]| [r[0] as f32, r[1] as f32, r[2] as f32, (r[3] + r[0] * o[0] + r[1] * o[1] + r[2] * o[2]) as f32];
@@ -562,7 +572,7 @@ pub(crate) fn look(
         f32s(&mut u, &r);
     }
     let (texel, per_cell) = shadow.map_or((0.0, 0.0), |(_, t, p)| (t, p));
-    f32s(&mut u, &[texel, per_cell, f32::from(u8::from(shadow.is_some())), 0.0]);
+    f32s(&mut u, &[texel, per_cell, f32::from(u8::from(shadow.is_some())), f32::from(u8::from(look.sparse_shadows))]);
     let lamps = lamps(list, baked);
     let grid = LampGrid::build(&lamps, look.cell);
     f32s(&mut u, &[grid.origin[0], grid.origin[1], grid.square, 0.0]);
@@ -872,6 +882,11 @@ mod tests {
         // Opaque flat rectangles, then opaque boxes, then the see-through one; the disabled one is left out.
         assert_eq!((packed.flats.clone(), packed.boxes.clone()), (0..2, 2..3));
         assert_eq!(packed.glass, vec![(2, 3)]);
+        assert_eq!(packed.shadow_boxes, std::slice::from_ref(&packed.boxes));
+        let far = Instance { entity: None, ..list[0] };
+        let city = instances(&[list[0], far, list[0]]);
+        assert_eq!(city.boxes, 0..3);
+        assert_eq!(city.shadow_boxes, [0..1, 2..3]);
         assert_eq!(packed.bytes.len(), 4 * INSTANCE_BYTES);
         // The rank is the layer plus one, and no more than the three depth bits hold.
         let rank = |k: usize| packed.bytes[k * INSTANCE_BYTES + 32];

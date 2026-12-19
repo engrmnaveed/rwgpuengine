@@ -242,7 +242,7 @@ impl Systems for Game {
 /// The world as one system sees it during one step: everything it may read,
 /// and the only ways it may change anything.
 pub struct Step<'w> {
-    world: &'w mut World,
+    pub(crate) world: &'w mut World,
     input: &'w InputFrame,
     system: &'static str,
 }
@@ -586,6 +586,22 @@ impl<'w> Step<'w> {
     /// [`Phase::AfterMovement`] or [`Phase::AfterSignals`]).
     pub fn hits(&self) -> &[Hit] {
         self.world.step_hits()
+    }
+
+    /// Multiply the city camera zoom after input, just like a pinch.
+    #[cfg(feature = "city")]
+    pub fn city_zoom(&mut self, factor: f32) {
+        if factor.is_finite() && factor > 0.0 {
+            self.world.city_zoom = Some(self.world.city_zoom.unwrap_or(1.0) * factor);
+        }
+    }
+
+    /// Set the hour of the city's lighting to match the game's calendar.
+    #[cfg(feature = "city")]
+    pub fn set_look_hour(&mut self, hour: f64) {
+        if hour.is_finite() {
+            self.world.city_hour = Some(hour.rem_euclid(24.0));
+        }
     }
 
     /// Current hour of the day (`0.0..24.0`) from the scene's `[look]` clock,

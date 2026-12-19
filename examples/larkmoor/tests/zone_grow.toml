@@ -1,0 +1,95 @@
+[test]
+doc = "Homes and works grow beside a street. Reject isolated zones. After a road cut, a shed empties in one day."
+frames = 3700
+
+[[input]]
+frame = 0
+tap = [79, 571]  # Faster
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [40, 64]
+
+[[input]]
+frame = 1
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 1
+tap_cell = [13, 62]
+
+[[input]]
+frame = 1
+tap_cell = [16, 63]
+
+[[input]]
+frame = 1
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 1
+tap_cell = [35, 65]
+
+[[input]]
+frame = 1
+tap_cell = [36, 66]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [10, 18]
+
+[[input]]
+frame = 2
+tap_cell = [16, 19]
+
+[[expect]]
+frame = 3
+entity = "hint"
+props = { msg = "Zones need a free 2 x 2 lot beside a road" }
+
+[[expect]]
+frame = 70
+entity = "town"
+props = { homes = 2, works = 1, residents = 8, jobs = 4, employed = 4 }
+
+[[expect]]
+frame = 70
+event = "custom"
+signal = "grew"
+at_least = 3
+
+[[input]]
+frame = 80
+tap = [79, 199]  # Bulldoze
+
+[[input]]
+frame = 80
+tap_cell = [30, 64]
+
+[[input]]
+frame = 80
+tap_cell = [30, 64]
+
+[[expect]]
+frame = 3600
+entity = "town"
+props = { works = 1, jobs = 4 }
+
+[[expect]]
+frame = 3700
+entity = "town"
+props = { works = 0, jobs = 0, homes = 2, residents = 8 }
+
+[[expect]]
+frame = 3700
+event = "custom"
+signal = "emptied"
+at_least = 1

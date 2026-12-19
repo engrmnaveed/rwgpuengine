@@ -92,6 +92,18 @@ pub static ROWS: &[Row] = &[
     row("players", "web_download_bytes", Home::Template, Gate::Gpu, false),
     row("players", "river_town_gpu_frame_us", Home::Template, Gate::Gpu, true),
     row("players", "river_town_folder_bytes", Home::Template, Gate::Gpu, false),
+    // City builder (Q40).
+    row("time", "larkmoor_step_us", Home::Template, Gate::Ci, true),
+    row("time", "larkmoor_load_ms", Home::Template, Gate::Ci, true),
+    row("time", "larkmoor_frame_ms", Home::Template, Gate::Ci, true),
+    row("time", "city_step_us", Home::Template, Gate::Ci, true),
+    row("time", "city_slowest_step_us", Home::Template, Gate::Ci, true),
+    row("time", "route_us", Home::Template, Gate::Ci, true),
+    row("time", "network_edit_us", Home::Template, Gate::Ci, true),
+    row("players", "city_gpu_frame_us", Home::Template, Gate::Gpu, true),
+    row("players", "larkmoor_gpu_frame_us", Home::Template, Gate::Gpu, true),
+    row("players", "city_gpu_memory_bytes", Home::Template, Gate::Gpu, false),
+    row("players", "larkmoor_folder_bytes", Home::Template, Gate::Gpu, false),
     // The open world's (ADR 0037, ADR 0044): Lantern Quarter load/step/reference
     // frame on the CPU, its GPU frame and memory, exported folder, and the look tolerance.
     row("time", "look_frame_ms", Home::Template, Gate::Ci, true),
@@ -518,7 +530,7 @@ mod tests {
     #[test]
     fn the_repositorys_budgets_read_and_agree_with_its_templates() {
         let b = budgets(REAL, 1).unwrap();
-        assert_eq!(b.templates().collect::<Vec<_>>(), ["grid-builder", "open-world"]);
+        assert_eq!(b.templates().collect::<Vec<_>>(), ["grid-builder", "open-world", "city-builder"]);
         assert_eq!(b.engine("cli.binary_bytes"), 3_000_000);
         assert_eq!(b.tightest("time.sim_step_us"), Some(2_000));
         assert_eq!(b.tightest("tablet.startup_ms"), None, "0 is not enforced yet");
@@ -546,6 +558,7 @@ mod tests {
         let both = [
             template("grid-builder", "grid-builder"),
             template("open-world", "open-world"),
+            template("city-builder", "city-builder"),
             template("tiny-test", "tiny-test"),
         ];
         assert!(b.check_templates(&both).is_empty(), "{:#?}", b.check_templates(&both));
@@ -593,13 +606,21 @@ mod tests {
         let text = format!("{REAL}\n[template.orphan.web]\nwasm_bytes = 1\n");
         let b = budgets(&text, 1).unwrap();
         let open = template("open-world", "open-world");
-        let problems =
-            b.check_templates(&[template("grid-builder", "grid-builder"), open.clone(), template("lost", "nowhere")]);
+        let problems = b.check_templates(&[
+            template("grid-builder", "grid-builder"),
+            open.clone(),
+            template("city-builder", "city-builder"),
+            template("lost", "nowhere"),
+        ]);
         assert_eq!(problems.len(), 2, "{problems:#?}");
         assert!(problems[0].contains("templates/lost/template.toml") && problems[0].contains("[template.nowhere]"));
         assert!(problems[1].contains("[template.orphan] is named by no template"));
-        let twice =
-            b.check_templates(&[template("grid-builder", "grid-builder"), open, template("copy", "grid-builder")]);
+        let twice = b.check_templates(&[
+            template("grid-builder", "grid-builder"),
+            open,
+            template("city-builder", "city-builder"),
+            template("copy", "grid-builder"),
+        ]);
         assert!(twice.iter().any(|p| p.contains("named by grid-builder and copy")), "{twice:#?}");
     }
 

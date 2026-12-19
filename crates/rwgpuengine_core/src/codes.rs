@@ -547,6 +547,19 @@ accepted continue, and an `error` event identifies the limit.
 Fix: spread departures over more steps and retry a refused trip once another
 arrives. Lowering the drawn-car cap alone still leaves timed trips in transit.";
 
+    CITY_CITIZEN_LIMIT = "E0312", "city-citizen-limit", Error, "Too many citizens or job slots",
+"The simulation permits up to 1048576 citizens or job slots. An independent ceiling for residents and for jobs. Reduce building capacity before creating more.";
+
+    CITY_PREMISE_LIMIT = "E0313", "city-premise-limit", Error, "Too many city lots",
+"The simulation permits up to 262144 city lots. Two by two lots on the largest planned city map. Reuse a vacant site or reduce the zoned area.";
+
+    CITY_PARK_LIMIT = "E0314", "city-park-limit", Error, "Too many city parks",
+"The simulation permits up to 8192 city parks. Parks with road-distance coverage. Remove an existing park before opening another.";
+
+    CITY_COVERAGE_LIMIT = "E0315", "city-coverage-limit", Error, "Park coverage exceeded its road search limit",
+"Park coverage visits at most 16777216 road cells in one step.
+Fix: reduce the number of parks or spread changes across more steps.";
+
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.
 
@@ -621,6 +634,10 @@ numbers from anywhere but the world's generator.
 Fix: run `cargo clippy` on the game's crate (its clippy.toml refuses the usual
 causes and names the owned function to use), and compare `rwgpu run --input
 <test> --hash-every 1` natively with the frame the message names.";
+
+    CELL_NOT_VISIBLE = "E0405", "cell-not-visible", Error, "No visible pixel for a cell tap",
+"A playtest tap_cell must land on visible ground or a tile in the requested cell.
+Fix: move the camera or remove the obstruction before the tap.";
 
     NO_TESTS = "W0401", "no-tests", Warning, "No playtests found",
 "`rwgpu test` found no `.toml` files in `tests/`.

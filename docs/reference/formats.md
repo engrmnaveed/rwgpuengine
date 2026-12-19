@@ -27,7 +27,7 @@ Project identity.
 | `name` | string | **required** | Project name. |
 | `engine` | string | — | rwgpu version the project targets down to the patch, e.g. "0.2.0" (shorthand "0.2" also accepted). `check` errors (E0105) if malformed and warns (W0205) for a different major or minor, an older engine, or a newer patch that crosses a state hash change. |
 | `main_scene` | path | `"scenes/main.toml"` | Scene used when a command is given no scene. |
-| `template` | grid-builder \| open-world | `"grid-builder"` | The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog. |
+| `template` | grid-builder \| open-world \| city-builder | `"grid-builder"` | The template the project is made from (`rwgpu templates`). An `open-world` or `city-builder` project may have a `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog. |
 
 ### `[display]`
 
@@ -530,7 +530,7 @@ Playtest settings.
 
 ### `[[input]]`
 
-One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at frame N is applied by step N (the step from frame N to N+1). A `camera` move at frame N happens before that frame's taps.
+One input event. Use one of `press`, `hold`, `tap`, `tap_cell` or `camera`. Input at frame N is applied by step N (the step from frame N to N+1). A `camera` move at frame N happens before that frame's taps.
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -539,6 +539,7 @@ One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at
 | `hold` | up \| down \| left \| right \| confirm \| cancel | — | Hold an action down for `for` frames. |
 | `for` | integer ≥ 1 | `1` | With `hold` or `tap`: number of frames to hold. |
 | `tap` | [x, y] | — | Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch across `for` frames (`held_taps`) and fire the tap on release (at `frame + for`), matching the players. |
+| `tap_cell` | [x, y] int | — | Tap a visible tile or the ground at [x, y] after camera moves. E0405 if hidden. |
 | `camera` | table: playtest.input.camera | — | Move the camera: `{ turn = 90 }`, `{ zoom = 2 }`, `{ pan = [1, 0] }`, `{ view = "perspective" }`, or several at once. What a later tap hits depends on it. |
 
 ### `camera`
@@ -599,6 +600,7 @@ Render a frame and compare it with a reference PNG. Create or refresh references
 |---|---|---|---|
 | `frame` | integer ≥ 0 | — | Frame to render. Default: the last frame. |
 | `reference` | path | **required** | Reference PNG, relative to the project root (e.g. tests/refs/smoke.png). |
+| `downsample` | integer 1–4 | `1` | Store a smaller reference PNG with the exact full-resolution image hash. Above 1, max_diff_pixels must be zero. |
 | `max_diff_pixels` | integer ≥ 0 | `0` | Pixels allowed to differ. |
 
 
@@ -676,6 +678,12 @@ single values are in the tables above.
 | route nodes searched per step | 250000 | step | E0310 | Road-graph nodes expanded by city route searches in one step. Past it, remaining searches in this step return `Cut` with an `error` event (`E0310`); queued requests wait for the next step. |
 | drawn city cars | 100000 | step | — | Maximum setting for the city's drawn-car cap (default 16384). New trips above the cap travel by time without occupying a lane. |
 | city trips in transit | 200000 | step | E0311 | Drawn cars, timed trips and trips waiting to re-route after road edits. The next trip returns `Cut` and stops further starts this step. Accepted trips keep their places. |
+| citizens or job slots | 1048576 | step | E0312 | An independent ceiling for residents and for jobs. Reduce building capacity before creating more. |
+| city lots | 262144 | step | E0313 | Two by two lots on the largest planned city map. Reuse a vacant site or reduce the zoned area. |
+| city parks | 8192 | step | E0314 | Parks with road-distance coverage. Remove an existing park before opening another. |
+| road cells visited for park coverage per step | 16777216 | step | E0315 | Total road cells visited while computing park coverage, including updates after road edits. |
+| lots examined for growth per step | 64 | step | — | Visit lots in rotation. The next step resumes where the last one stopped. |
+| city traffic substeps per step | 60 | step | — | Maximum clock multiplier for traffic. Zero pauses traffic. |
 | events of one kind per step | 256 | events | — | `moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest are counted, one `omitted` event per kind says how many, and the entities a run watches (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and always written. |
 | events kept | 100000 | events | — | Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask for an earlier frame (`--frame`, `--since`) to see them. |
 
@@ -958,15 +966,15 @@ A template of the engine: the engine set up for one kind of game (ADR 0033). Its
 
 ### `[template]`
 
-What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a window: `rwgpu play`), `web-player` (the WebGPU web player), `cpu-web-player` (the CPU web player, rwgpuengine_web.wasm) and `game-code` (systems in Rust at named places of the step, `rwgpu new --code`).
+What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: `city` (road graph, zoning, traffic and coverage), `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a window: `rwgpu play`), `web-player` (the WebGPU web player), `cpu-web-player` (the CPU web player, rwgpuengine_web.wasm) and `game-code` (systems in Rust at named places of the step, `rwgpu new --code`).
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `name` | name | **required** | The template's name: its folder's name, as `rwgpu new --template` takes it. |
 | `kind` | string | **required** | The kind of game, in a few words. |
 | `about` | string | — | What games it is for and how they look, in a sentence or two. |
-| `parts` | [grid \| shapes \| free-places \| look \| districts \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code, ...] | **required** | The parts of the engine it uses. |
+| `parts` | [grid \| shapes \| free-places \| look \| districts \| reference-renderer \| gpu-renderer \| native-player \| web-player \| cpu-web-player \| game-code \| city, ...] | **required** | The parts of the engine it uses. |
 | `budgets` | name | **required** | Its table in the engine's budgets.toml, [template.NAME]. |
 | `reference_game` | string | **required** | The example of the engine's repository that proves it. |
-| `bands` | [x, y, z] | — | Streaming detail bands [near, full, far] in metres (strictly increasing) for districts of this template (ADR 0039): full building detail within `near`, simplified buildings within `full`, bare volumes within `far`, dropped beyond. |
+| `bands` | [x, y, z] | — | Streaming detail bands [near, full, far] in metres (strictly increasing) for districts of this template (ADR 0039): full building detail within `near`, simplified buildings within `full`, bare volumes within `far`. Beyond that, districts stop and city lots use simple boxes. |
 

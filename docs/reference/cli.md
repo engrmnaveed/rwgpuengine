@@ -35,7 +35,7 @@ Flags:
   --name NAME        Project name (default: the folder name).
   --template NAME    The template to start from (`rwgpu templates` lists them; E0009 for another name). Default: grid-builder.
   --code             Also make the folder the game's Rust crate: Cargo.toml, clippy.toml (the determinism lints), rust-toolchain.toml (the engine's Rust, with wasm32), src/lib.rs (a system) and src/main.rs (the game's own command).
-  --engine DIR       With --code: the engine's source (a clone of the repository) for the crate's dependency. Default: the public repository on GitHub.
+  --engine DIR       With --code: the engine's source (a clone of the repository) for the crate's dependency. Default: the public repository on GitHub. The city-builder preview uses the source checkout until a tag includes it.
   --json             Print one JSON object on stdout instead of text.
 
 Writes the template's starter project, rwgpu.toml, a starter scene, prefabs and a playtest, and an AGENTS.md generated for this rwgpu version, then checks the result. With no --template it is the grid builder's (`grid-builder`). With --code the project is also a Rust crate for game code (AGENTS.md, "Game code in Rust"): run it with `cargo run -- test .`.
@@ -44,6 +44,7 @@ Examples:
   rwgpu new my-game
   rwgpu new games/maze --name "Maze"
   rwgpu new town --template grid-builder
+  rwgpu new city --template city-builder --code --engine ../rwgpuengine
   rwgpu new traffic --code --engine ../rwgpuengine
 ```
 
@@ -163,7 +164,7 @@ Flags:
   --events           Include the event log: what happened and what was refused, and why.
   --sounds           Include the sound list at this frame: active loops, one-shots and music (ADR 0043).
   --district         List the `[district]` layout in full: street names (with axis and coordinate), lots (door, zone, facing), posts, lanes and crossings. Prints only the district (add --entity for the entity table).
-  --network          Print the city road graph derived from `road` prefabs (ADR 0046): nodes (crossings, bends, dead ends, signals), edges (endpoints, cells, speed), directed lanes (stable cell+direction keys), and connected components. Prints only the network (add --entity for the entity table).
+  --network          Print the city road graph derived from `road` prefabs (ADR 0046): nodes (crossings, bends, dead ends, signals), edges (endpoints, cells, speed), directed lanes (stable cell+direction keys), and connected components, land use and population. Prints only the network (add --entity for the entity table).
   --route X1,Y1:X2,Y2 Find the fastest A* route between two grid cells on the city road graph (ADR 0047; also accepts `X1,Y1->X2,Y2`). Prints only the route: cost, distance, travel time, expanded nodes and each lane leg (add --entity for the entity table).
   --since N          With --events: only events from frame N on.
   --watch NAMES      Write every event of these, however many happen: entity names or #ID, event kinds (moved, blocked, trigger, hit), or `all`; comma-separated. Past 256 events of one of those kinds in a step, the others are counted, not written.
@@ -288,7 +289,7 @@ Flags:
 
 Opens nothing by itself; visit the printed URL, and its first line says which player it serves and from where. rwgpu itself never needs a GPU: it only serves files. The project's data files are read again on every request, and the page reloads when they change. After a Rust edit, restart the game's serve command and refresh the page. URL parameters: scene=PATH, input=PATH, frames=N (run N frames immediately, then pause), renderer=cpu (draw with the CPU reference renderer). The page shows the frame number and state hash, which match `rwgpu run` for the same input.
 
-The WebGPU player has the bindings of `rwgpu play` (see `rwgpu help play`): keys, taps, swipes and the camera, every camera move by touch alone, and buttons under the frame that turn the view, switch it and go back to the scene's camera. The CPU player has keys, taps and swipes.
+The WebGPU player has the bindings of `rwgpu play` (see `rwgpu help play`): keys, taps, swipes and the camera, every camera move by touch alone, and buttons under the frame that turn the view, switch it and go back to the scene's camera. The CPU player has keys, taps and swipes. With city-builder, a drag sends the two endpoints as taps. Pan with two fingers or the middle mouse button on the WebGPU player.
 
 --site DIR serves a folder as it is, as a static web host would: one made by `rwgpu export web`.
 
@@ -361,7 +362,7 @@ Flags:
 
 Starts the native player, `rwgpu-player`, which `rwgpu` looks for next to itself and then on PATH: rwgpu itself never needs a GPU. The player steps the simulation at the project's tick rate whatever the display does, draws with the GPU only when the picture changed, and scales the frame to the window with bars around it. When the window closes it prints the frame and the state hash: with --input they match `rwgpu run` for the same file.
 
-Keys and taps, as in the web player: arrows or W A S D move, Enter or Space confirm, Escape cancel. A click is a tap; a drag of 12 frame pixels or more is a swipe along the iso axes (up-right is up), or, in a game with no mover, a pan that keeps the ground under the pointer.
+Keys and taps, as in the web player: arrows or W A S D move, Enter or Space confirm, Escape cancel. A click is a tap; a drag of 12 frame pixels or more is a swipe along the iso axes (up-right is up), or, in a game with no mover, a pan that keeps the ground under the pointer. In city-builder, a drag sends both endpoints as taps.
 
 Camera: Q and E turn a quarter turn; right-drag turns freely; middle-drag or Shift + right-drag pans; the wheel, a pinch, - and = zoom; V switches between iso and perspective; Home goes back to the scene's camera. However it moves, the camera's center stays over the ground. In the web player, buttons under the frame do the same: turn left, turn right, View and Home (`rwgpu help serve`), so a game needs no camera buttons of its own.
 

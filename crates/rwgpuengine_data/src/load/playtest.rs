@@ -60,13 +60,18 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
     let mut inputs = Vec::new();
     for node in root.array("input").unwrap_or(&[]) {
         let Some(t) = node.as_table() else { continue };
-        let kinds: Vec<&str> = ["press", "hold", "tap", "camera"].into_iter().filter(|k| t.has(k)).collect();
+        let kinds: Vec<&str> =
+            ["press", "hold", "tap", "tap_cell", "camera"].into_iter().filter(|k| t.has(k)).collect();
         if kinds.len() != 1 {
             let found = if kinds.is_empty() { "none".to_string() } else { kinds.join(" and ") };
             diags.push(
                 Diagnostic::new(
                     &codes::INVALID_VALUE,
-                    format!("[[input]] needs exactly one of `press`, `hold`, `tap` or `camera` (found {found})"),
+                    if t.has("tap_cell") {
+                        format!("tap_cell cannot be combined with another input (found {found})")
+                    } else {
+                        format!("[[input]] needs exactly one of `press`, `hold`, `tap` or `camera` (found {found})")
+                    },
                 )
                 .at(&src, node.span)
                 .hint("split it into separate [[input]] tables"),
@@ -428,7 +433,15 @@ pub(crate) fn load_playtest_lenient(vfs: &Vfs, path: &str) -> (Option<PlaytestDe
     let mut shots = Vec::new();
     for node in root.array("shot").unwrap_or(&[]) {
         let Some(t) = node.as_table() else { continue };
-        shots.push(defs::decode_shot(t, src.locate(node.span.start).0));
+        let shot = defs::decode_shot(t, src.locate(node.span.start).0);
+        if shot.downsample > 1 && shot.max_diff_pixels != 0 {
+            diags.push(
+                Diagnostic::new(&codes::INVALID_VALUE, "a compact reference requires exact pixels")
+                    .at(&src, node.span)
+                    .hint("remove max_diff_pixels or set downsample = 1"),
+            );
+        }
+        shots.push(shot);
     }
 
     let name = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".toml").to_string();

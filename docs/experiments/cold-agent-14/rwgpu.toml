@@ -1,0 +1,14 @@
+# The project root. See AGENTS.md or `rwgpu explain rwgpu.toml`.
+[project]
+name = "larkmoor"
+engine = "0.2.0"
+template = "city-builder"
+main_scene = "scenes/main.toml"
+
+[display]
+width = 1280
+height = 720
+
+[sim]
+tick_rate = 60
+seed = 1

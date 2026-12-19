@@ -227,6 +227,7 @@ pub struct Input {
     scrolled: f64,
     /// A drag pans, rather than swiping: the game has no mover.
     drag_pans: bool,
+    city_tools: bool,
     touch: Touch,
     pub tuning: Tuning,
 }
@@ -257,6 +258,12 @@ impl Input {
     /// fingers pan.
     pub fn set_drag_pans(&mut self, pans: bool) {
         self.drag_pans = pans;
+    }
+
+    /// In a city one pointer paints a line. Two fingers, shift-right and
+    /// the middle button still pan, and a pinch still adjusts the scale.
+    pub fn set_city_tools(&mut self, enabled: bool) {
+        self.city_tools = enabled;
     }
 
     /// A key, by its W3C `code`, went down (`down`) or up. Returns what it
@@ -339,6 +346,9 @@ impl Input {
     fn left_moved(&mut self, at: [f32; 2], pans: bool) -> Option<Gesture> {
         let left = self.left.as_mut()?;
         left.cur = at;
+        if self.city_tools && left.inside {
+            return None;
+        }
         let from = match left.pan {
             Some(from) => from,
             None if pans && far(left.start, at) => left.start,
@@ -358,6 +368,14 @@ impl Input {
         if !far(left.start, at) {
             if left.inside && inside {
                 self.taps.push_back((left.start[0].floor(), left.start[1].floor()));
+            }
+            return None;
+        }
+        if self.city_tools {
+            if inside && left.inside {
+                for [x, y] in [left.start, at] {
+                    self.taps.push_back((x.floor(), y.floor()));
+                }
             }
             return None;
         }
@@ -964,6 +982,29 @@ mod tests {
         for gesture in GESTURE_WORDS {
             assert!(help.contains(gesture), "`rwgpu help play` does not say `{gesture}`");
         }
+    }
+
+    #[test]
+    fn city_strokes_send_endpoints_and_multitouch_cancels_building() {
+        let mut input = Input::default();
+        input.set_drag_pans(true);
+        input.set_city_tools(true);
+        input.finger_down(1, [12., 24.], true);
+        assert!(input.finger_moved(1, [80., 24.]).is_none());
+        input.finger_up(1, [80., 24.], true);
+        assert_eq!(input.take_step().taps, [(12., 24.)]);
+        assert_eq!(input.take_step().taps, [(80., 24.)]);
+        input.finger_down(1, [12., 24.], true);
+        input.finger_down(2, [150., 24.], true);
+        input.finger_moved(1, [80., 24.]);
+        input.finger_up(1, [80., 24.], true);
+        input.finger_up(2, [150., 24.], true);
+        assert!(input.take_step().taps.is_empty());
+        input.button(Button::Left, true, [40., 60.], true);
+        assert!(input.moved([40., 180.]).is_none());
+        input.button(Button::Left, false, [40., 180.], true);
+        assert_eq!(input.take_step().taps, [(40., 60.)]);
+        assert_eq!(input.take_step().taps, [(40., 180.)]);
     }
 
     #[test]

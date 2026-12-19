@@ -6,6 +6,17 @@ Things the code cannot decide. Each has a recommendation and what it blocks. Whe
 
 ## Waiting for the owner
 
+### Q44. Publish Larkmoor alongside the existing games on Pages?
+
+Decision Q40 reserved K7 for a review of the finished game. Inspect the
+[street](../examples/larkmoor/tests/refs/high_street.png), [overview](../examples/larkmoor/tests/refs/noon.png)
+and [night](../examples/larkmoor/tests/refs/lamplight.png). The static export includes a WebGPU player
+with a CPU fallback. The Pages workflow currently publishes three games and the project view.
+
+_Recommendation:_ **Yes, after cross-platform verification and a play review.** Keep the current site intact until then.
+
+**Blocks:** Only publication of Larkmoor on the Pages site. **Record:** [games/larkmoor.md](games/larkmoor.md).
+
 ### Q22. How a report from the studio proves the channel it came through.
 
 The repository is public and anyone can type an issue that claims to be from the studio.
@@ -36,10 +47,9 @@ Its other requests: price and refund on the prefab, a label that reads another e
 `add`, a highlight for the chosen button, `[[expect]]` on the camera and on an entity's turn, a project
 setting for off-screen warnings.
 
-_Recommendation:_ **Build (a) and (b) as two small changes.** Add an `[[input]]` that taps a cell and reports an error
-when no pixel shows it. Have `rwgpu test` list `[[connect]]` tables that no playtest fired. Both would
-help River Town and future games. Consider (c) when a second template needs it. The remaining requests
-can wait for a second game.
+_Recommendation:_ **Add the rule coverage report next.** Larkmoor uses (a), `tap_cell`, with E0405 for an invisible target.
+For (b), have `rwgpu test` identify the `[[connect]]` tables no playtest fired. Consider (c) when a second
+template needs it. The remaining requests can wait for a second game.
 
 **Blocks:** nothing; it sets what every later game's playtests cost. **Record:** [experiments/2026-11-30-cold-agent-10.md](experiments/2026-11-30-cold-agent-10.md).
 

@@ -1,0 +1,3 @@
+footprint = [2, 2]
+tile = { color = "#6ebbdf" }
+allow = ["W0301", "W0303"]

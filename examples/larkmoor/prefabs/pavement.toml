@@ -1,0 +1,8 @@
+# The street camera shows only a small part of town.
+allow = ["W0301", "W0303"]
+doc = "Two 75 cm walks and one dashed divider on a straight section of street."
+shape = [
+    { kind = "box", at = [0, 0, 0.001], size = [1, 0.09375, 0.014], mirror = "y", texture = "pavers", color = "#c8bca6" },
+    { kind = "box", at = [0, 0.090, 0.0151], size = [1, 0.008, 0.003], mirror = "y", color = "#ebe2cf" },
+    { kind = "box", at = [0.325, 0.49375, 0.005], size = [0.35, 0.0125, 0.001], color = "#ffe0a1" },
+]

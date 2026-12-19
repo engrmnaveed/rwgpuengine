@@ -1,0 +1,77 @@
+[test]
+doc = "Workers leave their homes between 07:00 and 09:00. The west shops are within walking distance. Eastbound commuters drive."
+frames = 2400
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [123, 64]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [0, 60]
+
+[[input]]
+frame = 2
+tap_cell = [11, 63]
+
+[[input]]
+frame = 2
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 2
+tap_cell = [112, 65]
+
+[[input]]
+frame = 2
+tap_cell = [123, 66]
+
+[[input]]
+frame = 2
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 2
+tap_cell = [0, 65]
+
+[[input]]
+frame = 2
+tap_cell = [11, 66]
+
+[[expect]]
+frame = 600
+entity = "town"
+props = { clock = "07:00", residents = 48, employed = 24 }
+
+[[expect]]
+frame = 1200
+entity = "town"
+props = { clock = "08:00" }
+
+[[expect]]
+frame = 1200
+entity = "town"
+props_at_least = { driving = 1 }
+
+[[expect]]
+frame = 2400
+entity = "town"
+props = { clock = "10:00", at_work = 24, waiting = 0, driving = 0 }
+
+[[expect]]
+frame = 2400
+entity = "town"
+props = { walked = 8, drove = 16 }
+
+[[expect]]
+frame = 1200
+entity = "town"
+props_at_most = { driving = 4 }

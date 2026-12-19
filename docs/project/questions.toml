@@ -19,6 +19,22 @@
 # `state = "open"`: open, and decided with the work its recommendation names.
 
 [[question]]
+id = "Q44"
+state = "waiting"
+title = "Publish Larkmoor alongside the existing games on Pages?"
+context = """
+Decision Q40 reserved K7 for a review of the finished game. Inspect the
+[street](../examples/larkmoor/tests/refs/high_street.png), [overview](../examples/larkmoor/tests/refs/noon.png)
+and [night](../examples/larkmoor/tests/refs/lamplight.png). The static export includes a WebGPU player
+with a CPU fallback. The Pages workflow currently publishes three games and the project view.
+"""
+recommendation = """
+**Yes, after cross-platform verification and a play review.** Keep the current site intact until then.
+"""
+blocks = "Only publication of Larkmoor on the Pages site."
+record = "games/larkmoor.md"
+
+[[question]]
 id = "Q22"
 state = "waiting"
 title = "How a report from the studio proves the channel it came through."
@@ -55,10 +71,9 @@ Its other requests: price and refund on the prefab, a label that reads another e
 setting for off-screen warnings.
 """
 recommendation = """
-**Build (a) and (b) as two small changes.** Add an `[[input]]` that taps a cell and reports an error
-when no pixel shows it. Have `rwgpu test` list `[[connect]]` tables that no playtest fired. Both would
-help River Town and future games. Consider (c) when a second template needs it. The remaining requests
-can wait for a second game.
+**Add the rule coverage report next.** Larkmoor uses (a), `tap_cell`, with E0405 for an invisible target.
+For (b), have `rwgpu test` identify the `[[connect]]` tables no playtest fired. Consider (c) when a second
+template needs it. The remaining requests can wait for a second game.
 """
 blocks = "nothing; it sets what every later game's playtests cost"
 record = "experiments/2026-11-30-cold-agent-10.md"

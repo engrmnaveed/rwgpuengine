@@ -258,6 +258,7 @@ impl Web {
         self.watch = None;
         self.input = Input::default();
         self.input.set_drag_pans(play::drag_pans(&session));
+        self.input.set_city_tools(session.project.template == "city-builder");
         if let Some(r) = self.record.as_mut() {
             r.clear();
         }

@@ -1,0 +1,407 @@
+# Larkmoor. Six o'clock on a summer morning in the hill country.
+[scene]
+name = "Larkmoor"
+systems = ["tools", "town"]
+cell = 8
+
+[look]
+hour = 6
+sunrise = 4
+sunset = 20
+ao = true
+clouds = 0.42
+bloom = 0.22
+
+[camera]
+view = "perspective"
+center = [62, 67]
+turn = 315
+zoom = 0.125
+
+# A fold of pasture with heather on high ground, rushes and a brook to the south.
+[ground]
+map = [
+    "mmmmmgggggssssssssgggggggmmmmmhhhhhhhhhmmggggsssssssssssssssssssssssssssssssdddddddddddddsssssssssssssssssssssssgggggggmmmmmmmmm",
+    "mmmmmmggggggggsssggggggggggmmmhhhhhhhhhmmgggssssssssssssssssssssssssssssssssdddddddddddddsssssssssssssssssssssgggggggggggggmmmmm",
+    "mmmmmmmgggggggggggggssggggggmmhhhhhhhhhmmgggsssssssdddssssssssssssssssssssssddddddddddddddssssssssssgsssgggggggggggggggggggmmmmm",
+    "mmmmmmmmgggggggggggssssgggggmmhhhhhhhhmmggggssssssddddddddddssssssssgsssssssddddddddddddddssssssssgggggggggggggggggggggggggmmmmm",
+    "mmmmmmmmmmmmgggggggssssgggggmmhhhhhhhhmmggggssssssdddddddddddssssssgggssssssdddddddddddddddsssssssggggggmmmggggggggggggggggmmmmm",
+    "ggmmmmmmmmmmmggggggssssgggggmmmmmmhhmmmgggggssssssddddddddddddsssssgggsssssssddddddddddddddssssssgggggmmmmmmmmggggggggggggggmmmm",
+    "ggmmmmmmhhhmmmgggggsssgggggggmmmmmmmmmgggggggsssssdddddddddddddsssssssssssssssssddddddddddddsssssggggmmhhhhmmmmggggggggggggggggg",
+    "ggmmmmmhhhhmmmgggggggggggggggggggggggggggggggssssddddddddddddddssssssssssssssssssddddddddddddssssgggmmhhhhhhmmmmgggggggggggggggg",
+    "ggmmmmmhhhmmmmmgggggggggggggggggggggggggggggggsssdddddddddddddddssssssssssssssssssssdddddddddsssggggmmhhhhhhhhmmmggggggggggggggg",
+    "gggmmmmmmmmmmmmmggggggggggggggssgggggggggggggssssdddddddddddddddsssssssssssssssssssssddddddddsssggggmmhhhhhhhhhmmmmmgggggggssssg",
+    "gggggmmmmmmmmmmmmggmmgggggggsssssssssgggggggsssssddddddddddddddddddssssssssggggsssssssddddddssssggggmmhhhhhhhhhhmmmmggggggssssss",
+    "ggggggggggggmmmmmmmmmmgggggssssssssssssgsssssssssdddddddddddddddddddssssssggggggsssssssssssssssgggggmmmmhhhhhhhhhhhmmggggsssssss",
+    "ggggggggggggmmmmmmmmmmgggggssssssssssssssssssssssssdddddddddddddddddssssssggggggggssssssssssssggggggmmmmmhhhhhhhhhhmmggggsssssss",
+    "gggggggggggggmmmmmmmmmgggggssssssssssssssssssssssssssssssdddddddddddssssssgggggggggssssssssssgggggggggmmmhhhhhhhhhhmmggggsssssss",
+    "gggssssssggggmmmmmmmmmgggggsssssssssssddddddddddssssssssssddddddddddssssssggggggggggsggggggggggggggggggmmmhhhhhhhhhmmggggsssssss",
+    "ggssssssssgggggmmmmmmggggggsssssssddddddddddddddsssssssssssdddddddddsssssssssssgggggggggggggggggggggggggmmhhhhhhhhmmgggggsssssss",
+    "ggssssssssggggggmmmmggggggggssssssddddddddddddddsssssssssssssssdddsssssssssssssggggggggmggggggggggggggggmmmmmhhhhmmmgggggggsssss",
+    "gsssssssssggggggggggggggggggggsssdddddddddddddddsssssssssssssssssssssssssssssssggggggmmmmmmmmgggggggggggmmmmmmmmmmgggggggggggsss",
+    "ggsssssssssssgggggggggggggggggsssdddddddddddddddsssssssssssssssssssssssssssssssgggggmmmmmmmmmmggggggggggmmggggmggggggggggggggsss",
+    "gggssssssssssssgggggggggggggggsssddddddddddddddddssssssssssgggsssssssssssssssssggggmmmmmmmmmmmmmmmmggggggggggggggggggggggggggsss",
+    "ggggsssssssssssssssgggggggggggsssdddddddddddddddddsssssssgggggggggsssssssssssssggggmmmmmmhhhmmmmmmmmgggggggggggggggggggggggggsss",
+    "gggggsssssssssssssssgggggggggssssddddddddddddddddddsssssgggggggggggssssssssssssggggmmmmmmhhhhhhhhhmmmgggggssssssssgggggggggggsss",
+    "gggggsssssssssssssssggggggggsssssddddddddddddddddddsssssgggggggggggssssssssssssgggggmmmmmhhhhhhhhhhmmmgggssssssssssgggggggggssss",
+    "ggggggsssssddssssssssssssggsssssssdddddddddddddddddssssggggmggggggggssssssssssssggggggmmmhhhhhhhhhhmmmggsssssssssssssssggggsssss",
+    "mgggggsssssdssssssssssssssssssssssdddddddddddddddddssssggggmmmmmgggggggsssssssssgggggggmmhhhhhhhhhhmmmggssssssssssssssssssssssss",
+    "ggggggssssssssssssssssssssssssssssssssdddddddddddddssssggggggmmmgggggggggggggssssggggggmmhhhhhhhhhhmmgggssssssssssssssssssssssgg",
+    "ggggggsssssssssssssssdddsssdsssssssssssdddddddddddsssssgggggggmmgggggggggggggssssggggggmmhhhhhhhhhhmmgggssssssssssddddsssssssggg",
+    "ggggggsssssssssssssddddddddddsssssssssssdddddddddssssssggggggggmggmmmmggggggggsssggggggmmmhhhhhhhhmmmggggssssssdddddddddssssssgg",
+    "ggsgggssssssssssssdddddddddddsssssssssssssssdddssssssssggggggggggmmmmmmmmggggggggggggggmmmmhhhhhmmmmmgggggsssssdddddddddddsssssg",
+    "sssssgsssssssssssdddddddddddddsssssssssssssssssssssssssggggggggggmmmmmmmmmgggggggggggggggmmmmmmmmmmmggggggsssssdddddddddddssssss",
+    "ssssssssggggsssssdddddddddddddddsssssssssssssssssssssssssssgggggmmmmmmmmmmmggggggggggggggggmmgggggmgggggggssssddddddddddddssssss",
+    "sssssssgggggsssssddddddddddddddddsssssssssgggggggggssssssssgggggmmmmmmmmmmmgggggggggggggggggggggggggggggggssssddddddddddddssssss",
+    "dssssssgggggsssssdddddddddddddddddssssssggggggggggggggssssgggggggmmmmmmmmmmmmmmmggggggggggggggggggggggggggssssdddddddddddddsssss",
+    "ddsssssggggsssssssdddddddddddddddddssssgggggggmggggggggsssggggggggmmmmmmmmmmmmmmmmmggggggggsssssgggggggggssssssdddddddddddddddds",
+    "ddssssssggsssssssssddddddddddddddddssssgggggmmmmggggggggggggggggggggggmmmmmmmhhmmmmmggggsssssssssssssggssssssssddddddddddddddddd",
+    "ddssssssssssssssssssssddddddddddddddssgggggmmmmmmmgggggggggggggggggggggmmmmmhhhhmmmmggggssssssssssssssssssssssssssssdddddddddddd",
+    "ddddssssssssssssssssssdddddddddddddsssggggmmmmmmmmmmmgggggggggggggggggggmmmhhhhhmmmmggggsssssssssssssssssssssssssssssddddddddddd",
+    "ddddddsssssssssssssssssddddddddddddsssggggmmmmmmmmmmmmmmggggggggssssgggggmmmmmmmmmmmgggggssssssssdddddddddsssssssssssssddddddddd",
+    "dddddddddsssssssssssssssddddddddddssssgggggmmmmmmmmmmmmmmmggggssssssgggggmmmmmmmmmmmgggggsssssssddddddddddssssssssssssssdddddddd",
+    "ddddddddddsssssssggssssssddddddddsssssgggggmmmmmmmmmmmmmmmggggssssssggggggmmmmmmmmmggggggssssssddddddddddddssssssssssssssddddddd",
+    "ddddddddddsssssssggssssssssddsssssssssgggggmmmmmmmmmmmmmmmggggsssssssggggggmmmmmmmmgggggggssssdddddddddddddssssssssssssssssssssd",
+    "ddddddddddsssssssssssssssssssssssssssssgggggmmmmmmmmmmmmmmgggggsssssssggggggggggmmggggggggssssddddddddddddddssssssssssssssssssss",
+    "ddddddddddssssssssssssssssssssssssssssssggggmmmmmmmmmmmmmmgggggsssssssssggggggggggggggggggsssddddddddddddddddsssssssssssssssssss",
+    "ddddddddddsssssssssssssgggggggggggggsssgggggmmmmmmmmmmmmmmggggggggggsssssssssggggggggggggssssdddddddddddddddddsssssssgggggggssss",
+    "dddddddddsssdsssssssssgggggggggggggggggggggggmmmmmmmmmmmmmmgggggggggssssssssssgggggggggggssssdddddddddddddddddssssssgggggggggsss",
+    "ssssssddssdddddsssssssgggggggggggggggggggggggmmmmmmmmmmmmmmmmggggggssssssssssssgggggggggsssssdddddddddddddddddddssssggggggggggss",
+    "ssssssssssdddddddssssggggggmmmgggggggggggggggmmmmggmmmmmmmmmmggggggsssssssssssssssggggsssssssdddddddddddddddddddsssggggggggggggs",
+    "ssssssssssdddddddssssgggggmmmmmmmmmgggmmmggggggggggggggggmmmmggggggssssssssssssssssssssssssssdddddddddddddddddddsssggggggggggggg",
+    "ggggssssssdddddddssssgggggmmmmmmmmmmmmmmmmgggggggggggggggmmmmggggggssssssssssssssssssssssssssssssdddddddddddddddsssggggggggggggg",
+    "gggggsssssdddddddssssgggggmmmmmmmmmmmmmmmmgggggggggggggggggggggggggsssssssssssssssssddddssssssssssdddddddddddddsssssgggggggggggg",
+    "ggggggssssssssssssssssggggggmmmmmmmmmmmmmmgggggssssgggggggggggggggggggssssssssdddddddddddsssssssssssddddddddddsssssssggggggggggg",
+    "gggggggssssssssssssssssgggggmmmmmmmmmmmmmmggggssssssssgggggggggggggggggsssssssdddddddddddddsssssssssssddddssssssssssssggggggggmm",
+    "ggggggggsssssssssssssssgggggmmmmmmmmmmmmmmmgggssssssssssssssggggggggggggsssssdddddddddddddddsssssssssssssssssssssssssssggggggmmm",
+    "gggggggggggggsssssssssssggggmmmmmmmmmmmmmmmggggsssssssssssssssgggggggggggssssdddddddddddddddsssssssssssssssssssssssssssssggggmmm",
+    "gggggggggggggggsssssssssggggmmmmmmmmmmmmmmmgggggsssssssssssssssssggggggggssssddddddddddddddddddsssssssssgggggssssssssssssgggggmm",
+    "gggggggggggggggggssssssgggggmmmmmmmmmmmmmmmggggggsssssssdddssssssggggggggssssdddddddddddddddddddsssssgggggggggggsssssssssggggggm",
+    "sgggggggmmmgggggggssssggggggmmmmmmmmmmmmmmmmgggggssssdddddddsssssggggggggsssssddddddddddddddddddssssggggggggggggsssssssssggggggg",
+    "sggggggmmmmmggggggggggggggggmmmmmmmmmmmmmmmmgggggssssdddddddssssssggggggsssssssdddddddddddddddddsssggggmmmgggggggssssssssggggggg",
+    "sggggggmmmmmggggggggggggggggggggmmmmmmmmmmmmggggssssddddddddddssssssssssssssssssddddddddddddddddsssgggmmmmmmmggggggggggggggggggg",
+    "sggggggmmmmmgmmggggggggggggggggggggggmmmmmmmggggssssdddddddddddssssssssssssssssssddddddddddddddssssgggmmmmmmmmmggggggggggggsssgg",
+    "sggggggmmmmgmmmmmmmmmmmgggggggggggggggmmmmggggggsssssdddddddddddsssssssssssssssssssddddddddddddssssgggmmmmmmmmmmmmmgggggggsssssg",
+    "ggggggggggggmmmmmmmmmmmmgggggggggggggggggggggggssssssddddddddddddddddssssssssssssssdddddddddddsssssgggggmmmmmmmmmmmmggggggsssssg",
+    "ggggggggggggmmmmmmmmmmmmmgggggggggggggggggggggssssssssssssdddddddddddsssssssssssssssdddddddddssssssggggggmmmmmmmmmmmmggggsssssss",
+    "gggsggggggggmmmmmmmmmmmmmmggggggggssggggssssssssssssssssssddddddddddddssssssssssssssddddddddsssssssggggggmmmmmmmmmmmmgggggssssss",
+    "ggssssggggggmmmmmmmmmmmmmmgggggggsssssssssssssssssssssssssdddddddddddddssssssssssssssssssssssssssssggggggmmmmmmmmmmmmgggggsssggg",
+    "gssssssssgggmmmmmmmmmmmmmmggggggsssssssssssssssssssssssssssdddddddddddddsssssssssssssssssssssssssssggggggmmmmmmmmmmmmmgggggggggg",
+    "gssssssssgggmmmmmmmmmmmmmmggggggssssssdddddddssssssssssssssddddddddddddddsssssssssssssggggggggsssssggggggmmmmmmmmmmmmmmggggggggg",
+    "gssssssssgggggmmmmmmmmmmmmmgggggsssssdddddddddssssssssssssssssddddddddddddddddssssssgggggggggggssggggggggmmmmmmmmmmmmmmggggggggg",
+    "ggssssssgggggggmmmmmmmmmmmmmmgggssssdddddddddddsssssssssssssssssddddddddddddddsssssggggggggggggggggggggggmmmmmmmmmmmmmmmmmmggggg",
+    "gggggsssgggggggggggmmmmmmmmmmgggsssddddddddddddsssssssssssssssssssssddddddddddsssssggggggggggggggggggggggggggggggggmmmmmmmmmgggg",
+    "ggggggggggggggggggggmmmmmmmmmggssssdddddddddddddddssssssssssssssssssddddddddddssssgggggggmmmmgggmmgggggggggggggggggmmmmmmmmmgggg",
+    "gggggggggggsssgggggggmmmmmmmgggssssdddddddddddddddddsssssssggsssssssddddddddddssssggggggmmmmmmmmmmmmmmggggggggggggggmmmmmmmmgggg",
+    "mmmgggggggssssssgggggmmmmmmggggssssdddddddddddddddddssssssggggggssssdddddddddsssssggggggmmmmmmmmmmmmmmmgggggggggggggggmmmmmggggg",
+    "mmmmgggggsssssssssggggggggggggsssssddddddddddddddddddssssggggggggssssssdddddsssssssgggggmmmmmmmmmmmmmmmggggsssssggggggggmmgggggg",
+    "mmmmgggggsssssssssgggggggggggsssssssdddddddddddddddddssssggggggggssssssssdsssssssssgggggmmmmmmmmmmmmmmmggggssssssggggggggggggggg",
+    "mmmmgggggssssssssssgggssggssssssssssssdddddddddddddddssssggggggggsssssssssssssssssssggggmmmmmmmmmmmmmmggggggssssssgggggggggggggg",
+    "mmmmggggggsssssssssssssssssssssssssssssddddddddddddddsssssggggggggssgssssssssssssssssggmmmmmmmmmmmmmmmggggggsssssssssssggggggggg",
+    "mmmgggggggggggsssssssssssssssssssssssssddddddddddddddssssssssgggggggggggssssssssssssgggmmmmmmmmmmmmmmmmgggggsssssssssssssssggggg",
+    "ggggggggggggggsssssssdddddddsssssssssssddddddddddddddssssssssgggggggggggggggssssssssgggmmmmmmmmmmmmmmmmggggggssssssssssssssggggg",
+    "ggggggggggggggssssssdddddddddssssssssssdddddddddddddssssssssssggggggggggggggsssssssggggmmmmmmmmmmmmmmmmmmggggsssssdddssssssggggg",
+    "gggggggggggggggssssddddddddddddddssssssdsssssssssssssssssssssssggggggggggggggggggggggggmmmmmmmmmmmmmmmmmmggggsssssddddssssssgggg",
+    "sggggggggggggggssssddddddddddddddddssssssssssssssssssssssssssssgggggggggggggggggggggggggggmmmmmmmmmmmmmmmggggssssdddddddssssssss",
+    "ssgggggggmgggggsssddddddddddddddddddddsssssssssssssssssssssssssgggggggggmgggggggggggggggggggggggmmmmmmmmmggggssssdddddddssssssss",
+    "sssggggggggggggssssdddddddddddddddddddssssssggggsssssssssssssssgggggggggmmgmmmmmmmmmmmgggggggggggmmmmmmmgggggsssssssssddssssssss",
+    "ssssgggggggggggsssssddddddddddddddddddssssgggggggssssssssssssssgggggggggmmmmmhhhmmmmmmgggggggggggggggggggggggsssssssssddsssdddds",
+    "ssssssgggggggggssssssdddddddddddddddddsssgggggggggggssssssssssssggggggggmmmmhhhhhhhmmmggggggggggggggggggggggssssssssssssdddddddd",
+    "sssssssggssssgssssssssdddddddddddddddssssggggggggggggggssgssssssssssggggmmmhhhhhhhhhmmggggggggggggggggggssssssssssssssssdddddddd",
+    "ssssssssssssssssssssssdddddddddddddddssssggggggggggggggggggsssssssssggggmmhhhhhhhhhhmmggggggggggssssssssssssssssssssssssdddddddd",
+    "ssssssssssssssssssssssdddddddddddddddsssssggggggggmmggggggggssssssssggggmmhhhhhhhhhhmmmgggggggssssssssssssssssssggssssssdddddddd",
+    "sdddddssssssssssssssssdddddddddddddddsssssggggggmmmmmmmmggggssssssssgggggmhhhhhhhhhhmmmmgggggssssssssdddsssssssgggsssssssddddddd",
+    "ddddddddddssssssssssssddddddddddddddssssssgggggmmmmmmmmmmggggsssssssgggggmmmhhhhhhhhmmmmmggggssssddddddddsssssssggsssssssddddddd",
+    "ddddddddddssssssssssssssddddddddddddssssssgggggmmhhhmmmmmgggggsssssggggggmmmmmmhhhhhhhmmmggggsssdddddddddssssssssssssssssssssddd",
+    "ddddddddddssssssssssssssssddssssddssssssssgggggmmhhhhhhmmgggggggsggggggggggggmmmmhhhhhhmmggggssdddddddddddssssssssssssssssssssdd",
+    "dddddddddddddddsssssssssssssssssssssssssssgggggmmmmmhhmmmgggggggggggggggggggggmmmmmmhhmmmgggsssddddddddddddddsssssssssssssssssdd",
+    "ddddddddddddddddddddssssssssssssssssssssssggggmmmmmmmmmmmmmmgggggggggggggggggggmmmmmmmmmggggsssdddddddddddddddsssssssssssssssssd",
+    "ssssddddddddddddddddsssssssgggsssssssssssggggggmmmmmmmmmmmmmmmgggggggggggggggggggmmmmmmgggggsssdddddddddddddddddsssssssggggsssss",
+    "sssssdddddddddddddddssssssgggggggggssssggggggggggggmmmmmmmmmmmmmmggggggggssggggggggmmggggggssssssddddddddddddddddsssssgggggsssss",
+    "sssssssdddddddddddddsssssggggggggggggggggggggggggggggmmmmmmmmmmmmmgggggggsssggggggggggggggssssssssdddddddddddddddssssssggggsssss",
+    "ssssssssddddddddddddsssssggggggggggggggggggggggggggggggmmmmhmmmmmmgggggggssggggggggggsssssssssssssdddddddddddddddssssssgggssssss",
+    "ggssssssddddddddddddsssssgggggggmmmmmmmmggggggggggggggggmmmmmmmmmmggggggggggggsssssssssssssssssssssddddddddddddddsssssssssssssss",
+    "gggsssssddddddddddddsssssggggggmmmmmmmmmmgggggggsgggggggmmmmmmmmmmgggggggggggssssssssssssssssssssssddddddddddddddsssssssssssssgs",
+    "gggssssssdddddddddddssssssggggmmmhhhhhhmmmgggggssggggggggmmmmmmmmmggggggggggsssssssddddsssssssssssssdddddddddddddssssssssssssggg",
+    "ggssssssssddddddddddddssssggggmhhhhhhhhhmmmgggggggggggggggggggmmmgmmmmggggggsssssddddddddssssssssssssdddddddddddssdddsssssssgggg",
+    "ssssssssssssssddddddddsssssggmmhhhhhhhhhmmmgggggggggggggggggggggggmmmmmgggggssssddddddddddddsssssssssssssssssssssddddsssssssgggg",
+    "sssssssssssssssssssdddssssgggmmhhhhhhhhhhmmmgggggggssssssssgggggggmmmmmgggggsssddddddddddddddddddssssssssssssssssdddddssssssgggg",
+    "sssssssssggsssssssssssssssgggmmhhhhhhhhhhhmmmggggggsssssssssggggggmmmmmggggsssssdddddddddddddddddssssssssssssssssdddddssssssgggg",
+    "sssssgggggggssssssssssssssgggmmmhhhhhhhhhhhmmmgggggssssssssssgggggmmmmgggggsssssdddddddddddddddddssssssggggsssssssddsssssssssggg",
+    "sssssggggggggssssssssssssggggmmmmhhhhhhhhhhmmmmggggsssssssssssgggggggggggggsssssdddddddddddddddddsssssggggggsssssssssssssssssssg",
+    "sssssgggggggggggsssssgggggggggmmmmmmmhhhhhhhmmmmggsssssssssssssgggggggggggsssssssddddddddddddddddssssgggggggggsssssssssssssssssg",
+    "sssssgggggggggggggggggggggggggggmmmmmmhhhhhhmmmgggssssssssssssssggggggggggsssssssddddddddddddddddssssggggggggggsssssssssssssssss",
+    "ssssssggggggggggggggggggggggggggggmmmmmhhhhmmmmggggsssssssssssssssssssssssssssssssdddddddddddddddssssgggggggggggggggssssssssssss",
+    "ssssssggggggggggggmmmmmgggggggggggggmmmmmmmmmmggggggssssssssssssssssssssssssssssssdddddddddddddddsssssggggggggggggggggssssssssss",
+    "ssssssssgggggggmmmmmmmmmmmgggggggggggmmmmmmmmgggggggssssssssssssssssssssssssssssssdddddddddddddddssssssggggggggggggggggsssssssss",
+    "ssssssssssggggmmmhhhhhmmmmmggggggggggggggggggggggggggsssssssssssddddsssssssssssssssdddddddddddddddssssssggggmmmmmmmgggggssssssss",
+    "ssssssssssgggmmmhhhhhhhmmmmgggggggggggggggggggggggggggggssssssdddddddssssssssssssssdddddddddddddddssssssggggmmmmmmmggggggssssssg",
+    "ssssssssssgggmmmhhhhhhhhhmmmggggggggggggssgggggggggggggggsssssddddddddddsssssssssssdddsssdddsssdddssssssggggmmmmmmmggggggggggggg",
+    "ssssssssssgggmmmhhhhhhhhhhmmmmmggggggssssssssssgggggggggssssssddddddddddddddddddssssssssssssssssssssssssggggmmmmmmmggggggggggggg",
+    "sssssssssgggggmmhhhhhhhhhhhmmmmgggggssssssssssssggggggggsssssssdddddddddddddddddsssssssssssssssssssssssggggggmmmmmmmmmmggggggggg",
+    "sssssssssgggggmmmhhhhhhhhhhhhmmggggsssssssssssssggggggggssssssssdddddddddddddddddssssssssssssssssssssssgggggggmmmggmmmmmmmmmmggg",
+    "sssssssssggggggmmmmmhhhhhhhhhmmgggssssddddrrrrrrrrsssggsssssssssssdddddddddddddddsssssgggggggsssssssssgggggggggggggmmmmmmmmmmmgg",
+    "gggggssgggggggggmmmmhhhhhhhhhmmgggssssrrrrrrrrrrrrrrrssssssssssssssddddddddddddddssssggggggggggggggrrrrrrrrrrrrrgggmmmmmmhhmmmgg",
+    "ggggggggggggggggggmmhhhhhhhhhmmgggsrrrrrbbbbbbbbbbbrrrrssssgsssssssddddddddddddddssssgggggrrrrrrrrrrrrrbbbbbbrrrrrrmmmmmhhhmmmmm",
+    "gggggggggggggggggggmmhhhhhhhmmrrrrrrbbbbwwwwwwwwwwwbbbrrrrgggssssssddddddddddrrrrrrrrrrrrrrrrrrrbbbbbbbbwwwwbbbbbrrrrmmmhhhmmmmm",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbbbbwwwwvvvvvvvvvwwwwbbbrrrrssssssddddddrrrrrrrbbbbbbbbbbbbbbbbbwwwwwwwwwwwwwwwwbbbrrrrmhmmmmmm",
+    "brrrrrrrrrrrrrbbbbbbbbbbbbbbbbbbbwwwwvvvvvvvvvvvvvvvvwwwbbbrrrrrrrrrrrrrrrrbbbbbbwwwwwwwwwwwwwwwwwvvvvvvvvvvvvvvwwwwbbbrrrrmmmmm",
+    "bbbbbbbbbbbbbbbbwwwwwwwwbwwwwwwwwwvvvvvvvvvvvvvvvvvvvvvvwwwbbbrrrrrrrrrbbbbbwwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwwwbbbrrrrrrr",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwwwwbbbbbbbbbwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwwwbbbbbbb",
+    "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwwwwwwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwwwwwwww",
+]
+
+[[terrain]]
+char = "g"
+name = "moor"
+color = "#88a15e"
+texture = "grass"
+
+[[terrain]]
+char = "s"
+name = "sward"
+color = "#7f9754"
+texture = "grass"
+
+[[terrain]]
+char = "m"
+name = "meadow"
+color = "#a1ab61"
+texture = "grass"
+
+[[terrain]]
+char = "d"
+name = "dale"
+color = "#759455"
+texture = "grass"
+
+[[terrain]]
+char = "h"
+name = "heather"
+color = "#9c7978"
+texture = "grass"
+
+[[terrain]]
+char = "r"
+name = "rushes"
+color = "#a1a361"
+texture = "grass"
+
+[[terrain]]
+char = "b"
+name = "bank"
+color = "#cab987"
+texture = "dirt"
+
+[[terrain]]
+char = "w"
+name = "brook"
+color = "#378492"
+texture = "plain"
+build = false
+
+[[terrain]]
+char = "v"
+name = "pool"
+color = "#2c737f"
+texture = "plain"
+build = false
+
+# The first twelve cells of the west highway belong to the region.
+[[entity]]
+prefab = "highway"
+cells = [[0,64],[1,64],[2,64],[3,64],[4,64],[5,64],[6,64],[7,64],[8,64],[9,64],[10,64],[11,64]]
+
+# Patches of alder and reeds grow in the brook, outside the building area.
+[[entity]]
+prefab = "alder"
+cells = [[6,127],[7,127],[10,127],[28,126],[29,127],[31,126],[36,125],[38,126],[39,127],[59,127],[63,127],[84,126],[88,127],[95,126],[96,126],[98,126],[100,125],[102,125],[121,127]]
+
+# The toolbar stays clear of the town at the highest camera setting.
+[[entity]]
+name = "mast"
+screen_pos = [16, 16]
+sprite = { shape = "rect", color = "#132e33", size = [205, 67] }
+label = { text = "LARKMOOR", scale = 3, offset = [29, 22], color = "#ffdb8e" }
+[[entity]]
+name = "town"
+screen_pos = [225, 16]
+sprite = { shape = "rect", color = "#132e33", size = [1039, 67] }
+label = { text = "DAY {day}   {clock}   {speed}     CASH {money}      PEOPLE {residents}      JOBS {jobs}      DRIVING {driving}\n\n{tool}                 DEMAND   Homes {homes_bar}    Shops {shops_bar}    Works {works_bar}", scale = 2, offset = [18, 7], color = "#fff4db" }
+[entity.props]
+day = 1
+clock = "06:00"
+ticks = 3600
+speed = "1x"
+money = 4800
+taxes = 0
+upkeep = 0
+residents = 0
+jobs = 0
+workers = 0
+employed = 0
+at_work = 0
+walking = 0
+driving = 0
+waiting = 0
+timed = 0
+trucks = 0
+deliveries = 0
+walked = 0
+drove = 0
+rerouted = 0
+evicted = 0
+roads = 12
+signals = 0
+segments = 1
+nodes = 2
+parks = 0
+homes = 0
+shops = 0
+works = 0
+shop_level = 0
+land_value = 0
+tool = "Road"
+anchor_x = -1
+anchor_y = -1
+homes_bar = "+++"
+shops_bar = "---"
+works_bar = "---"
+
+[[entity]]
+name = "hint"
+screen_pos = [184, 664]
+sprite = { shape = "rect", color = "#132e33", size = [971, 40] }
+label = { text = "{msg}", scale = 2, offset = [16, 12], color = "#fff1ca" }
+props = { msg = "Extend the west highway. Tap both ends of a road, then zone its sides." }
+
+[[entity]]
+name = "Road"
+screen_pos = [16, 110]
+sprite = { shape = "rect", color = "#2e464d", size = [150, 54] }
+label = { text = "{pick} ROAD   8", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = ">" }
+
+[[entity]]
+name = "Bulldoze"
+screen_pos = [16, 172]
+sprite = { shape = "rect", color = "#763a30", size = [150, 54] }
+label = { text = "{pick} BULLDOZE", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Homes"
+screen_pos = [16, 234]
+sprite = { shape = "rect", color = "#af4d39", size = [150, 54] }
+label = { text = "{pick} HOMES", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Shops"
+screen_pos = [16, 296]
+sprite = { shape = "rect", color = "#255e7c", size = [150, 54] }
+label = { text = "{pick} SHOPS", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Works"
+screen_pos = [16, 358]
+sprite = { shape = "rect", color = "#8a5c24", size = [150, 54] }
+label = { text = "{pick} WORKS", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Park"
+screen_pos = [16, 420]
+sprite = { shape = "rect", color = "#226048", size = [150, 54] }
+label = { text = "{pick} PARK 400", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Pause"
+screen_pos = [16, 482]
+sprite = { shape = "rect", color = "#1c393b", size = [150, 54] }
+label = { text = "{pick} PAUSE", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Faster"
+screen_pos = [16, 544]
+sprite = { shape = "rect", color = "#1c393b", size = [150, 54] }
+label = { text = "{pick} FASTER", scale = 2, offset = [13, 19], color = "#fffae8" }
+props = { pick = " " }
+
+[[entity]]
+name = "Up"
+screen_pos = [16, 610]
+sprite = { shape = "rect", color = "#152f36", size = [73, 48] }
+label = { text = "UP", scale = 2, offset = [24, 16], color = "#ffedb3" }
+[[entity]]
+name = "Down"
+screen_pos = [93, 610]
+sprite = { shape = "rect", color = "#152f36", size = [73, 48] }
+label = { text = "DOWN", scale = 2, offset = [12, 16], color = "#ffedb3" }
+
+# Beyond the boundary the road and hills recede into the distance.
+[[entity]]
+prefab = "fell"
+cells = [
+    [-192,-128], [-128,-128], [-64,-128], [0,-128], [64,-128], [128,-128], [192,-128], [256,-128],
+    [-192,-64], [-128,-64], [-64,-64], [0,-64], [64,-64], [128,-64], [192,-64], [256,-64],
+    [-192,0], [-128,0], [-64,0], [128,0], [192,0], [256,0],
+    [-192,64], [-128,64], [-64,64], [128,64], [192,64], [256,64],
+    [-192,128], [-128,128], [-64,128], [0,128], [64,128], [128,128], [192,128], [256,128],
+    [-192,192], [-128,192], [-64,192], [0,192], [64,192], [128,192], [192,192], [256,192],
+]
+
+[[entity]]
+prefab = "copse"
+cells = [
+    [-17,8],[-11,7],[-9,12],[-15,13],[-13,18],[-40,34],[-34,37],[-42,39],[-34,42],[-40,45],
+    [-26,94],[-21,99],[-15,96],[-20,104],[-14,108],[-11,117],[-31,105],[-27,101],
+    [133,2],[138,7],[133,10],[144,10],[140,14],[133,15],[163,35],[169,32],[164,30],[161,52],
+    [153,61],[161,62],[146,64],[154,65],[167,67],[144,70],[151,76],[158,78],[137,76],
+    [130,102],[134,98],[133,107],[132,114],[141,101],[143,106],[146,99],[139,111],
+    [5,-17],[9,-11],[2,-9],[12,-15],[26,-13],[30,-9],[36,-12],[42,-9],[48,-11],[55,-8],
+    [85,-13],[91,-11],[91,-17],[100,-19],[105,-11],[110,-9],[115,-16],[116,-11],[122,-8],
+]
+
+[[entity]]
+name = "west_link"
+pos = [-1, 64]
+allow = ["W0202", "W0208", "W0301", "W0303"]
+shape = [
+    { kind = "box", at = [-127,0,-0.085], size = [64,1,0.085], color = "#384359", texture = "asphalt", repeat = 2, step = [64,0,0] },
+    { kind = "box", at = [-63.9,0.48,0.004], size = [0.8,0.04,0.002], color = "#ffe3a2", repeat = 64, step = [1,0,0] },
+]
+
+# Distant ridges are scenery, beyond the playable boundary.
+[[entity]]
+name = "ridges"
+pos = [-1, -1]
+allow = ["W0202", "W0208", "W0301", "W0303"]
+shape = [
+    { kind = "sphere", at = [-69, -17, -4], size = [56, 59, 8.3], texture = "grass", color = "#4d683e" },
+    { kind = "sphere", at = [-42, 10, -3.5], size = [26, 37, 6], texture = "grass", color = "#678046" },
+    { kind = "sphere", at = [-75, 16, -3], size = [52, 44, 8], texture = "grass", color = "#627549" },
+    { kind = "sphere", at = [-65, 88, -2.4], size = [32, 42, 5], texture = "grass", color = "#7b7354" },
+    { kind = "sphere", at = [-58, 108, -2], size = [53, 46, 4], texture = "grass", color = "#637a47" },
+    { kind = "sphere", at = [142, -17, -2], size = [35, 44, 4.25], texture = "grass", color = "#536838" },
+    { kind = "sphere", at = [155, -11, -5], size = [53, 62, 10.85], texture = "grass", color = "#75794c" },
+    { kind = "sphere", at = [163, 18, -2], size = [41, 30, 5.7], texture = "grass", color = "#65774a" },
+    { kind = "sphere", at = [158, 70, -3], size = [50, 32, 6.6], texture = "grass", color = "#648347" },
+    { kind = "sphere", at = [139, 80, -2], size = [40, 16, 4.2], texture = "grass", color = "#436248" },
+    { kind = "sphere", at = [158, 119, -5], size = [64, 53, 10.85], texture = "grass", color = "#516634" },
+    { kind = "sphere", at = [16, -47, -4], size = [62, 38, 10.6], texture = "grass", color = "#496443" },
+    { kind = "sphere", at = [52, -36, -3], size = [30, 26, 6.9], texture = "grass", color = "#748548" },
+    { kind = "sphere", at = [84, -68, -6], size = [47, 51, 13.6], texture = "grass", color = "#596043" },
+]
+
+[[entity]]
+name = "south_bank"
+pos = [0, 128]
+allow = ["W0202", "W0208", "W0301", "W0303"]
+shape = [
+    { kind = "box", at = [0, 0, -0.045], size = [64, 3, 0.04], color = "#2c737f", repeat = 2, step = [64,0,0] },
+    { kind = "box", at = [0, 3, -0.05], size = [64, 1.5, 0.03], color = "#7c8753", texture = "grass", repeat = 2, step = [64,0,0] },
+]

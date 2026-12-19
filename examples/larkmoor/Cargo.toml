@@ -1,0 +1,15 @@
+[package]
+name = "larkmoor"
+description = "Larkmoor, a town built from streets, parks and the trips people make."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rwgpuengine = { workspace = true, features = ["city-builder"] }
+
+[lints]
+workspace = true

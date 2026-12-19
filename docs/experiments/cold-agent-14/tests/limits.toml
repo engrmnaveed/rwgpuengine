@@ -1,0 +1,139 @@
+[test]
+doc = "Highway, water, funds, frontage, park and refund checks."
+frames = 17
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+tap = [80, 207]
+
+[[input]]
+frame = 0
+tap_cell = [11, 64]
+
+[[input]]
+frame = 1
+tap = [80, 269]
+
+[[input]]
+frame = 1
+tap_cell = [19, 60]
+
+[[input]]
+frame = 2
+tap = [80, 533]
+
+[[input]]
+frame = 2
+tap = [80, 533]
+
+[[input]]
+frame = 2
+camera = { pan = [50, 0] }
+
+[[input]]
+frame = 3
+tap = [80, 145]
+
+[[input]]
+frame = 3
+tap_cell = [64, 125]
+
+[[input]]
+frame = 4
+tap_cell = [12, 64]
+
+[[input]]
+frame = 4
+tap_cell = [126, 64]
+
+[[input]]
+frame = 5
+tap = [80, 455]
+
+[[input]]
+frame = 5
+tap_cell = [40, 62]
+
+[[input]]
+frame = 6
+tap_cell = [45, 62]
+
+[[input]]
+frame = 7
+tap_cell = [50, 62]
+
+[[input]]
+frame = 8
+tap_cell = [55, 62]
+
+[[input]]
+frame = 9
+tap = [80, 145]
+
+[[input]]
+frame = 9
+tap_cell = [10, 45]
+
+[[input]]
+frame = 9
+tap_cell = [120, 45]
+
+[[input]]
+frame = 10
+tap = [80, 207]
+
+[[input]]
+frame = 10
+tap = [582, 354]
+
+[[input]]
+frame = 11
+tap_cell = [20, 64]
+
+[[input]]
+frame = 11
+tap_cell = [25, 64]
+
+[[expect]]
+frame = 1
+entity = "hint"
+props = { msg = "The western highway is protected." }
+
+[[expect]]
+frame = 2
+entity = "hint"
+props = { msg = "Zones need a road beside them and a clear 2 x 2 site." }
+
+[[expect]]
+frame = 4
+entity = "hint"
+props = { msg = "Keep the brook clear." }
+
+[[expect]]
+frame = 5
+entity = "town"
+props = { money = 1480, roads = 127 }
+
+[[expect]]
+frame = 9
+entity = "hint"
+props = { msg = "A park costs 400. Wait for taxes." }
+
+[[expect]]
+frame = 10
+entity = "hint"
+props = { msg = "Not enough money for 111 road cells: 888" }
+
+[[expect]]
+frame = 10
+entity = "town"
+props = { money = 280, parks = 3 }
+
+[[expect]]
+frame = 12
+entity = "town"
+props = { money = 304, parks = 2, lots = 2, roads = 121, ticks = 3900 }

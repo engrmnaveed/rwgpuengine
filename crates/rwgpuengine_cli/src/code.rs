@@ -69,7 +69,11 @@ pub fn crate_name(project: &str) -> String {
 /// `template` is the project's template name (`"open-world"` enables
 /// `features = ["open-world"]` on `rwgpuengine`).
 pub fn cargo_toml(crate_name: &str, engine: Option<&str>, template: &str) -> String {
-    let features = if template == "open-world" { ", features = [\"open-world\"]" } else { "" };
+    let features = match template {
+        "open-world" => ", features = [\"open-world\"]",
+        "city-builder" => ", features = [\"city-builder\"]",
+        _ => "",
+    };
     let dependency = match engine {
         Some(dir) => {
             let norm = dir.replace('\\', "/");

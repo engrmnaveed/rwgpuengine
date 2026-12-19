@@ -1,0 +1,8 @@
+[template]
+name = "city-builder"
+kind = "A growing city on an editable road network"
+about = "Lay roads, grow homes and workplaces, route commuters and freight, and measure services by road distance. Use --code to write the town's rules in Rust."
+parts = ["grid", "shapes", "city", "look", "reference-renderer", "gpu-renderer", "native-player", "web-player", "cpu-web-player", "game-code"]
+budgets = "city-builder"
+reference_game = "examples/larkmoor"
+bands = [90, 260, 900]

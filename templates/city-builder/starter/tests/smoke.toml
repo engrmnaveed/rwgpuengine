@@ -1,0 +1,46 @@
+[test]
+doc = "Extend Meadow Lane and use all three building tools."
+frames = 60
+
+[[input]]
+frame = 2
+tap = [80, 325]  # Road
+
+[[input]]
+frame = 3
+tap_cell = [24, 16]
+
+[[input]]
+frame = 5
+tap = [240, 325]  # Homes
+
+[[input]]
+frame = 6
+tap_cell = [8, 14]
+
+[[input]]
+frame = 8
+tap = [400, 325]  # Shops
+
+[[input]]
+frame = 9
+tap_cell = [15, 14]
+
+[[input]]
+frame = 11
+tap = [560, 325]  # Works
+
+[[input]]
+frame = 12
+tap_cell = [21, 17]
+
+[[expect]]
+frame = 60
+entity = "town"
+props = { tool = "Works", homes = 3, shops = 1, works = 1 }
+
+[[expect]]
+frame = 4
+prefab = "road"
+pos = [24, 16]
+count = 1

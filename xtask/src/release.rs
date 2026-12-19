@@ -656,6 +656,11 @@ pub fn pack(args: &[String]) -> Result {
         &stage_root.join(rwgpuengine_cli::web::CPU_MODULE_OPEN_WORLD),
         &mut staged,
     )?;
+    copy(
+        &release.join(rwgpuengine_cli::web::CPU_MODULE_CITY),
+        &stage_root.join(rwgpuengine_cli::web::CPU_MODULE_CITY),
+        &mut staged,
+    )?;
     if !agent_only {
         let player_src = root().join("players/target-release/release").join(format!("rwgpu-player{exe}"));
         copy(&player_src, &stage_root.join(format!("rwgpu-player{exe}")), &mut staged)?;

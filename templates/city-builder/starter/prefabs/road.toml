@@ -1,0 +1,3 @@
+# Neighbouring road cells automatically form lanes, bends and crossings.
+road = { speed = 50 }
+tile = { color = "#394856" }

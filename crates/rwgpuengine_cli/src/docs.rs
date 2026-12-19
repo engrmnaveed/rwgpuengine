@@ -454,6 +454,41 @@ pub fn codes_summary_markdown() -> String {
     out
 }
 
+pub const CITY_GUIDE: &str = r##"## City builder
+
+A cell is 8 m in this starter. Use `cargo run --release -- test .` for a city with Rust systems. The data
+starter uses ordinary rules and `rwgpu test`. The coded starter shows how to edit a network and grow
+lots. Keep the price list, demand formulas and day length in your game. Set `template = "city-builder"`
+and enable `features = ["city-builder"]` on the engine dependency. When using a preview build, create
+the crate with `--code --engine PATH_TO_ENGINE` so it uses the checkout containing the new feature.
+
+- Make a road prefab with a tile and `road = { speed = 50 }` (km/h). Spawn or disable it in
+  `Phase::AfterInput`. The graph rebuilds before traffic. Map taps with `step.input().taps`. A city
+  drag sends both ends as taps. Use `tap_cell = [x, y]` in playtests. It needs a visible tile or ground.
+- `step.network()` has nodes, edges and directed lanes. Check the result with
+  `cargo run --release -- inspect . --network --json`. Inspect a route with `--route 0,16:12,16`.
+  Use the bounded queue (`request_route`, `take_route`) when many trips are due.
+- `step.paint_lot([x,y], CityZone::Homes)` returns an optional lot id. Other zones are `Shops`,
+  `Works` and `Park`. Each footprint covers 2 by 2 cells and needs road frontage within four cells.
+  Use `step.city_lots().at(cell)` and `step.land_value(cell)` to inspect one. A park reaches 600 m
+  by road. `step.bulldoze_lot(cell, minute)` clears the building and retains its zone.
+- After movement, call `step.grow_lots(entry, minute, 1440, |lot, value, people| ...)` at most once
+  per tick. The callback supplies a demand decision. The returned changes say which capacities to
+  update with `step.set_premises(lot.id, lot.road, PopulationUse::Homes, places)`. Use the matching
+  `Shops` and `Works` kinds for jobs. Zero withdraws a site. Watch the custom signals `grew`, `rose`
+  and `emptied`. The engine draws buildings on developed lots. Supply your own park model and street furniture.
+- Set the worker share as a percentage and `set_city_traffic_cap` once, then `set_commute_speed`
+  (0 pauses, up to 60 traffic steps per tick). Call `step.advance_population(minute)` after movement,
+  using total elapsed minutes across days. Read `residents`, `jobs`, `at_work`, `driving`, `walking`,
+  `waiting`, `timed` and `deliveries` from the returned counts and expose them as props for tests.
+  `step.population().shop_supplied(lot.id, minute)` checks deliveries. The game computes taxes and
+  upkeep from those counts and `step.network().road_cells`.
+- Set `[camera] view = "perspective"` with `zoom = 0.125` for an overview. `step.city_zoom(2.0)`
+  moves closer. Use `[look]` for light and materials and `step.set_look_hour(hour)` for a game clock.
+  A `[[shot]]` with `downsample = 2` checks a compact PNG and the exact hash of the full frame.
+
+"##;
+
 /// The AGENTS.md written into new projects: how to work, core patterns, and an
 /// index of the `rwgpu explain` topics that hold the full reference. Written
 /// for an agent starting cold.
@@ -995,6 +1030,7 @@ and `[sim] tick_rate = 60`.
   - Cars with `drive` automatically emit a speed-pitched `"engine"` sound; collisions emit `"hit"`. Game code
     adds chimes/events with `world.play_sound("deliver", 0.85, 1.25, Some(courier))` and background music with
     `world.set_music(Some("night_harbour"))`.
+  - `[[input]] tap_cell = [x, y]` taps a visible tile or ground after camera moves. A hidden cell fails with E0405.
   - Playtests use `[[input]]` (`frame`, `press`, or `hold` with `for = N`, or `tap = [x, y]`), `[[expect]]`
     (`entity`/`props`/`event`/`other`/`against`/`signal`/`at_least`/`at_most`/`sound`/`volume_min`/`volume_max`/
     `pitch_min`/`pitch_max`/`count`/`music`), and `[[shot]]` (`frame`, `reference = "tests/refs/<name>.png"`).
@@ -1170,7 +1206,7 @@ game code moves (`at`, `heading`). See the Recipes.
 | **Turning things on cells by less than a quarter turn, moving free things by data, tilting the camera from data** | Things on cells turn in quarter turns only, and the footprint turns with them: `turn = 90` makes a 2 x 3 building cover 3 along x and 2 along y, and a `spawn` can read the turn from a prop (see "Turning" under File formats). A free thing (`at`, `heading`) turns to any angle, but only game code moves it; no data rule does (see "Free places"); with a `body`, game code says where its driver wants to go and the physics moves it (see "Bodies"). Data camera moves (`[camera]`, `[[input]] camera`) turn about the vertical axis, zoom and pan at 30 degrees above the horizon; game code can set perspective elevation tilt (`10..=75` deg) and distance per step via `follow_camera_view`. |
 | **Jumps, slopes, things that tumble, stack or hang from joints** (a ramp to jump, a crate that topples, a car on a hill) | Bodies move on level ground (`body`, see "Bodies"): they drive, walk, collide and slide, and nothing leaves the ground or turns over. Fake a jump in game code with `put_at` and a shape's height, or keep the ground level and say so in the game. |
 | **Rules about where copies stand, or whether things connect** (count only the bridges that cross a river, a road that reaches the far bank, houses within reach of a well) | `counts` counts every enabled copy of a prefab, wherever it stands. A prefab's `place` looks at the cells one copy covers and the cells beside them, once, when that copy is placed; no condition asks about a path. Count copies (a crossing of a river three cells wide as three bridge cells), and say in the game what is counted. A path, or any rule that asks where things are, is game code's: see "Game code in Rust" (the road network answers the way along roads, `copy_on` what stands on a cell). |
-| **Dragging** (drag to build a row, drag to move a building) | Taps only: one tap, one `spawn`. Moving a building is clear (disable) and build again. |
+| **Dragging** | City-builder sends both endpoints as taps. In other templates, use taps to build and clear before moving a building. |
 | **A signal when a `when` stops something** | `skipped` is logged but emits nothing. Write the opposite case as its own `[[connect]]` on the same signal. For prices use `cost` on the spawn instead: too few coins is then a refusal (`refused`, reason `funds`). |
 | **Terrain that blocks walking** | `build = false` only stops spawning; movers walk on every terrain. Put solid entities (`cells = [...]`) where they must not walk. |
 | **Deleting entities from the world's list** (removing what the player taps *is* supported, see above) | `disable` is the removal: a disabled copy takes no space, is not drawn and cannot be tapped, but stays in `inspect` (and keeps its id). |

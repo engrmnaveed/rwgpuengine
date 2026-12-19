@@ -1,0 +1,10 @@
+# The street camera shows only a small part of town.
+allow = ["W0301", "W0303"]
+doc = "Brass-capped street lantern on the kerb."
+shape = [
+    { kind = "box", at = [0.473, 0.022, 0.015], size = [0.054, 0.054, 0.076], color = "#243e46", texture = "metal" },
+    { kind = "box", at = [0.49, 0.039, 0.091], size = [0.02, 0.02, 0.56], color = "#293943", texture = "metal" },
+    { kind = "box", at = [0.489, 0.038, 0.651], size = [0.022, 0.17, 0.018], color = "#91714a", texture = "metal" },
+    { kind = "box", at = [0.458, 0.142, 0.608], size = [0.084, 0.08, 0.041], color = "#ffd597", glow = 18 },
+    { kind = "roof", at = [0.448, 0.136, 0.669], size = [0.104, 0.102, 0.028], color = "#385761", texture = "metal" },
+]

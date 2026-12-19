@@ -1,0 +1,28 @@
+# The street camera shows only a small part of town.
+allow = ["W0301", "W0303"]
+doc = "Wishing green. Four lime trees shade two benches under lanterns. The tiled fountain marks the crossroads."
+footprint = [2, 2]
+tile = { color = "#598948" }
+
+# Sandstone paths in a cross, a stone basin and a two-tiered copper fountain.
+shape = [
+    { kind = "box", at = [0.855, 0, 0.001], size = [0.29, 2, 0.009], color = "#e5cd9a", texture = "pavers" },
+    { kind = "box", at = [0, 0.855, 0.001], size = [0.85, 0.29, 0.009], mirror = "x", color = "#e5cd9a", texture = "pavers" },
+    { kind = "cylinder", at = [0.735, 0.735, 0.01], size = [0.53, 0.53, 0.053], color = "#d9d6c5", texture = "concrete" },
+    { kind = "cylinder", at = [0.769, 0.769, 0.065], size = [0.462, 0.462, 0.01], color = "#4caccc", glass = true },
+    { kind = "cylinder", at = [0.96, 0.96, 0.075], size = [0.08, 0.08, 0.15], color = "#517f74", texture = "metal" },
+    { kind = "cylinder", at = [0.91, 0.91, 0.225], size = [0.18, 0.18, 0.031], color = "#6b998b" },
+    { kind = "sphere", at = [0.969, 0.969, 0.256], size = [0.062, 0.062, 0.074], color = "#d2f4e8", glow = 4 },
+    # Lime trees with trimmed grass beds.
+    { kind = "cylinder", at = [0.167, 0.167, 0.001], size = [0.43, 0.43, 0.022], color = "#45633d", mirror = "xy", texture = "grass" },
+    { kind = "cylinder", at = [0.362, 0.362, 0.024], size = [0.04, 0.04, 0.44], color = "#734427", mirror = "xy", texture = "bark" },
+    { kind = "sphere", at = [0.059, 0.059, 0.342], size = [0.65, 0.65, 0.491], color = "#457a38", mirror = "xy", texture = "leaves" },
+    { kind = "sphere", at = [0.11, 0.16, 0.562], size = [0.46, 0.47, 0.381], color = "#85a948", mirror = "xy", texture = "leaves" },
+    # Matching oak benches facing the fountain.
+    { kind = "box", at = [0.755, 0.456, 0.002], size = [0.051, 0.021, 0.051], repeat = 2, step = [0, 0.174, 0], mirror = "x", color = "#35404a" },
+    { kind = "box", at = [0.74, 0.41, 0.054], size = [0.085, 0.27, 0.015], mirror = "x", color = "#b8703a", texture = "planks" },
+    { kind = "box", at = [0.732, 0.415, 0.069], size = [0.013, 0.26, 0.06], mirror = "x", color = "#985531", texture = "planks" },
+    { kind = "box", at = [0.782, 1.47, 0.002], size = [0.023, 0.023, 0.425], mirror = "x", color = "#2f393c", texture = "metal" },
+    { kind = "box", at = [0.763, 1.452, 0.43], size = [0.061, 0.061, 0.074], mirror = "x", color = "#ffe4aa", glow = 11 },
+    { kind = "roof", at = [0.751, 1.441, 0.505], size = [0.085, 0.083, 0.036], mirror = "x", color = "#435a55" },
+]

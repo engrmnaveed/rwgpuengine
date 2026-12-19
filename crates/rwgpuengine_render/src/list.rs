@@ -63,7 +63,7 @@ impl Light {
 /// A solid thing in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Instance {
-    /// `None` for ground cells.
+    /// `None` for ground cells, distant city blocks and simulated traffic.
     pub entity: Option<EntityId>,
     pub part: Part,
     /// Grid cell, for ground cells and reports.
@@ -95,10 +95,23 @@ pub struct Instance {
     pub skin_base: u32,
 }
 
+impl Instance {
+    /// Distant buildings have no entity, model or shadows. They come
+    /// after all ordinary boxes, including those that cast shadows.
+    pub fn far_building(&self) -> bool {
+        self.entity.is_none() && self.part == Part::Block && self.mesh == Mesh::Box
+    }
+}
+
 /// The look a frame is drawn with (ADR 0037, ADR 0041, ADR 0042): only in an
 /// open world's scene with a `[look]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
+    /// The overview sees across a whole city. Scale atmospheric density to its extent.
+    pub fog_scale: f32,
+    /// City blocks are deliberately omitted from the sun map at distance.
+    /// An empty shadow texel must remain sunlit even beyond the caster range.
+    pub sparse_shadows: bool,
     /// The hour of the day, 0 to 24.
     pub hour: f32,
     /// Hour of sunrise (default 6.0).
@@ -238,11 +251,11 @@ pub const LIFT_LABEL: u8 = 1;
 /// disabled entities are in the list too, marked: picking uses that to say
 /// "the button under your finger is disabled".
 pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool) -> RenderList {
-    #[cfg(feature = "district")]
+    #[cfg(any(feature = "district", feature = "city"))]
     {
         build_with_stream(world, view, camera, include_disabled, None)
     }
-    #[cfg(not(feature = "district"))]
+    #[cfg(not(any(feature = "district", feature = "city")))]
     {
         build_inner(world, view, camera, include_disabled, Vec::new(), [0.0; 3])
     }
@@ -250,7 +263,7 @@ pub fn build(world: &World, view: &View, camera: &Camera, include_disabled: bool
 
 /// Build the list using a persistent [`DistrictStream`](crate::DistrictStream)
 /// so district block chunks stay cached across frames and drop when out of reach.
-#[cfg(feature = "district")]
+#[cfg(any(feature = "district", feature = "city"))]
 pub fn build_with_stream(
     world: &World,
     view: &View,
@@ -258,7 +271,46 @@ pub fn build_with_stream(
     include_disabled: bool,
     stream: Option<&mut crate::district::DistrictStream>,
 ) -> RenderList {
-    let (chunks, eye) = if world.district.is_some() {
+    #[cfg(feature = "district")]
+    let district = world.district.is_some();
+    #[cfg(not(feature = "district"))]
+    let district = false;
+    #[cfg(feature = "city")]
+    if !district && (!world.city_lots().is_empty() || !world.network().is_empty()) {
+        let mut temporary;
+        let stream = match stream {
+            Some(s) => s,
+            None => {
+                temporary = crate::district::DistrictStream::default();
+                &mut temporary
+            }
+        };
+        let proj = Projector::new(view, camera);
+        let eye = proj.eye().unwrap_or([f64::from(camera.center[0]), f64::from(camera.center[1]), 0.0]);
+        let eye_m = eye.map(|x| x * world.cell);
+        let (chunks, far) = stream.city(world, eye_m, &proj, view, camera);
+        let mut list = build_inner(world, view, camera, include_disabled, chunks, eye);
+        let mut seq = world.entities.len() as u32;
+        list.instances.extend(far.into_iter().map(|mut i| {
+            seq += 1;
+            i.seq = seq;
+            i
+        }));
+        crate::city_mobility::append(
+            world,
+            eye_m,
+            stream.bands,
+            &mut seq,
+            &mut list.instances,
+            &mut list.models,
+            &mut list.skin_bones,
+        );
+        return list;
+    }
+    #[cfg(not(feature = "district"))]
+    let (chunks, eye) = (Vec::new(), [0.0; 3]);
+    #[cfg(feature = "district")]
+    let (chunks, eye) = if district {
         let proj = Projector::new(view, camera);
         let eye = proj.eye().unwrap_or([f64::from(camera.center[0]), f64::from(camera.center[1]), 0.0]);
         let chunks = match stream {
@@ -288,8 +340,15 @@ fn build_inner(
     let mut instances = Vec::new();
     let mut cards = Vec::new();
     if let Some(g) = &world.ground {
-        for y in 0..g.size[1] {
-            for x in 0..g.size[0] {
+        // A uniformly lit plain underneath a city has one material.
+        // Picking still needs individual cell owners.
+        #[cfg(feature = "city")]
+        let merge = !include_disabled && view.look.is_some() && g.terrains.len() == 1 && !world.city_lots().is_empty();
+        #[cfg(not(feature = "city"))]
+        let merge = false;
+        let [sx, sy] = if merge { [1, 1] } else { g.size };
+        for y in 0..sy {
+            for x in 0..sx {
                 let Some(t) = g.terrain_at([x, y]) else { continue };
                 // The grid builder's checkerboard; a looked ground is its texture.
                 let color = if (x + y) % 2 == 0 || view.look.is_some() { t.color } else { t.alt_color };
@@ -300,7 +359,7 @@ fn build_inner(
                     enabled: true,
                     mesh: Mesh::Flat,
                     pos: [x as f32 - 0.5, y as f32 - 0.5, 0.0],
-                    size: [1.0, 1.0, 0.0],
+                    size: if merge { [g.size[0] as f32, g.size[1] as f32, 0.0] } else { [1.0, 1.0, 0.0] },
                     color,
                     top: color,
                     layer: 0,
@@ -435,6 +494,14 @@ fn build_inner(
         models,
         chunks,
         look: view.look.map(|l| Look {
+            fog_scale: 1.0,
+            #[cfg(feature = "city")]
+            sparse_shadows: !world.network().is_empty() || !world.city_lots().is_empty(),
+            #[cfg(not(feature = "city"))]
+            sparse_shadows: false,
+            #[cfg(feature = "city")]
+            hour: world.city_hour().map_or_else(|| l.hour_at(world.frame), |hour| hour as f32),
+            #[cfg(not(feature = "city"))]
             hour: l.hour_at(world.frame),
             sunrise: l.sunrise,
             sunset: l.sunset,

@@ -294,6 +294,16 @@ async function main() {
   // down-left = down (+y), up-left = left (-x), down-right = right (+x).
   const canvas = $('screen');
   let start0 = null;
+  const city = project.template === 'city-builder';
+  const pointers = new Map();
+  const pair = () => {
+    const [[x, y], [u, v]] = pointers.values();
+    return { x: (x + u) / 2, y: (y + v) / 2, angle: Math.atan2(v - y, u - x), distance: Math.hypot(u - x, v - y) };
+  };
+  const moveCity = (...args) => {
+    w.rwgpu_city_camera?.(...args);
+    if (paused) draw();
+  };
   const toFrame = (e) => {
     const r = canvas.getBoundingClientRect();
     return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
@@ -301,27 +311,56 @@ async function main() {
   canvas.addEventListener('pointerdown', (e) => {
     unlockAudio();
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (city) {
+      pointers.set(e.pointerId, toFrame(e));
+      if (pointers.size > 1 || e.button === 1) { start0 = heldTap = null; return; }
+    }
     start0 = toFrame(e);
     heldTap = [Math.floor(start0[0]), Math.floor(start0[1])];
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (city && pointers.has(e.pointerId)) {
+      const before = pointers.size === 2 && pair();
+      const from = pointers.get(e.pointerId), to = toFrame(e);
+      pointers.set(e.pointerId, to);
+      if (before) {
+        const after = pair();
+        if (before.distance > 2 && after.distance > 2)
+          moveCity(before.x, before.y, after.x, after.y, after.distance / before.distance, (before.angle - after.angle) * 180 / Math.PI);
+      } else if (pointers.size === 1 && !start0) moveCity(...from, ...to, 1, 0);
+    }
     if (!start0 || !heldTap) return;
     const [x1, y1] = toFrame(e);
     if (Math.hypot(x1 - start0[0], y1 - start0[1]) >= 12) heldTap = null;
   });
+  if (city) {
+    $('city-help').style.display = '';
+    $('swipe-help').style.display = 'none';
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const at = toFrame(e);
+      moveCity(...at, ...at, e.deltaY < 0 ? 1.15 : 1 / 1.15, 0);
+    }, { passive: false });
+  }
   canvas.addEventListener('pointerup', (e) => {
+    pointers.delete(e.pointerId);
     heldTap = null;
     if (!start0) return;
     const [x0, y0] = start0, [x1, y1] = toFrame(e);
     start0 = null;
     const dx = x1 - x0, dy = y1 - y0;
     if (Math.hypot(dx, dy) < 12) { taps.push([Math.floor(x0), Math.floor(y0)]); if (paused) { step(); draw(); } return; }
+    if (city) {
+      taps.push([Math.floor(x0), Math.floor(y0)], [Math.floor(x1), Math.floor(y1)]);
+      if (paused) { step(); step(); draw(); }
+      return;
+    }
     const a = dy < 0 ? (dx > 0 ? 'up' : 'left') : (dx > 0 ? 'right' : 'down');
     pressed |= ACTION[a];
     if (paused) { step(); draw(); }
   });
   for (const ev of ['pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(ev, () => { start0 = null; heldTap = null; });
+    canvas.addEventListener(ev, (e) => { pointers.delete(e.pointerId); start0 = null; heldTap = null; });
   }
 
   // Data edits reload instantly under `rwgpu serve`: poll the bundle hash.

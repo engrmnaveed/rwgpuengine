@@ -29,6 +29,7 @@ rwgpuengine_web.workspace = true
 open-world = ["rwgpuengine_runtime/look", "rwgpuengine_runtime/physics", "rwgpuengine_runtime/district", "rwgpuengine_web/open-world"]
 # City-builder road graph and network simulation (ADR 0046).
 city = ["rwgpuengine_runtime/city", "rwgpuengine_web/city"]
+city-builder = ["city", "rwgpuengine_runtime/city-builder", "rwgpuengine_web/city-builder"]
 
 [lints]
 workspace = true

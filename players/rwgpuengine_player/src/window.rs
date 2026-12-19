@@ -185,6 +185,7 @@ impl App {
         surface.configure(&gpu.device, &config);
         self.steps = Steps::new(session.project.sim.tick_rate);
         self.input.set_drag_pans(play::drag_pans(&session));
+        self.input.set_city_tools(session.project.template == "city-builder");
         let player = Player::new(session, &gpu.device, self.end);
         let audio = AudioOut::open();
         let area = fit::letterbox(player.frame_size(), [config.width, config.height]);

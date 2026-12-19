@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask", "examples/river_town", "examples/tiny_town_stroll", "examples/car_yard", "examples/lantern_quarter"]
+members = ["crates/*", "xtask", "examples/river_town", "examples/tiny_town_stroll", "examples/car_yard", "examples/lantern_quarter", "examples/larkmoor"]
 # `cargo build` / `cargo test` at the root cover the engine crates; xtask is
 # dev automation and is run through the `cargo xtask` alias. River Town's game
 # code (examples/river_town, ADR 0034) is built by `cargo xtask ci`.
@@ -90,3 +90,14 @@ opt-level = 3
 
 [profile.web.package.rwgpuengine_core]
 opt-level = 3
+
+# Limit the city game's CPU fallback size without changing the hot render
+# profile of the grid builder or open world. The browser gate replays both.
+[profile.city-web]
+inherits = "web"
+
+[profile.city-web.package.rwgpuengine_render]
+opt-level = "s"
+
+[profile.city-web.package.rwgpuengine_core]
+opt-level = "s"

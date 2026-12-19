@@ -1,0 +1,66 @@
+[test]
+doc = "Roadside workshops close one day after the highway is cut."
+frames = 270
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [22, 64]
+
+[[input]]
+frame = 1
+tap = [80, 393]
+
+[[input]]
+frame = 1
+tap_cell = [18, 62]
+
+[[input]]
+frame = 2
+tap = [80, 269]
+
+[[input]]
+frame = 2
+tap_cell = [16, 62]
+
+[[input]]
+frame = 3
+tap = [1190, 50]
+
+[[input]]
+frame = 3
+tap = [1190, 50]
+
+[[input]]
+frame = 3
+tap = [1050, 50]
+
+[[input]]
+frame = 7
+tap = [80, 207]
+
+[[input]]
+frame = 7
+tap_cell = [12, 64]
+
+[[expect]]
+frame = 247
+entity = "town"
+props = { works = 1, homes = 1, residents = 4 }
+
+[[expect]]
+frame = 248
+entity = "town"
+props = { works = 0, homes = 0, lots = 2, residents = 0, jobs = 0 }
+
+[[expect]]
+event = "custom"
+signal = "emptied"
+at_least = 2

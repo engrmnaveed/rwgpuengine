@@ -164,6 +164,15 @@ pub struct Frame {
     pub ref_origin: [f64; 3],
 }
 
+impl Look {
+    /// Identical light and atmospheric density in the reference and GPU uniforms.
+    pub fn environment(self) -> Env {
+        let mut env = Env::at_schedule(self.hour, self.sunrise, self.sunset);
+        env.fog *= self.fog_scale;
+        env
+    }
+}
+
 impl Frame {
     pub fn new(
         look: Look,
@@ -174,7 +183,7 @@ impl Frame {
     ) -> Frame {
         Frame {
             look,
-            env: Env::at_schedule(look.hour, look.sunrise, look.sunset),
+            env: look.environment(),
             faces: Vec::new(),
             corners: Vec::new(),
             polygons: Vec::new(),
@@ -217,7 +226,7 @@ pub fn casters(list: &RenderList, baked: &[Baked]) -> (Vec<[f32; 3]>, Vec<[u32; 
     };
     for inst in list.instances.iter().filter(|i| i.enabled) {
         match inst.mesh {
-            Mesh::Box if inst.color.a == 255 && inst.top.a == 255 => {
+            Mesh::Box if inst.color.a == 255 && inst.top.a == 255 && !inst.far_building() => {
                 let (p, s) = (inst.pos, inst.size);
                 let corner = |i: usize| {
                     [
@@ -407,6 +416,7 @@ pub struct ShadowMap {
     /// The side of a texel in cells, and one cell of depth in the map's units.
     pub texel: f32,
     pub per_cell: f32,
+    pub sparse: bool,
 }
 
 impl ShadowMap {
@@ -488,7 +498,7 @@ impl ShadowMap {
                 }
             }
         }
-        Some(ShadowMap { rows, depth, texel, per_cell })
+        Some(ShadowMap { rows, depth, texel, per_cell, sparse: frame.look.sparse_shadows })
     }
 
     /// How much of the sun reaches a point of a surface whose outward normal
@@ -501,13 +511,16 @@ impl ShadowMap {
         let row = |r: &[f64; 4]| r[0] * p[0] + r[1] * p[1] + r[2] * p[2] + r[3];
         let (fx, fy, d) = (row(&self.rows[0]) as f32, row(&self.rows[1]) as f32, row(&self.rows[2]) as f32);
         let bias = 0.6 * self.texel * self.per_cell;
+        // A city can extend past its local sun map. Depth 1 is the clear
+        // value, so a ray through an empty texel always reaches the sun.
+        let receiver = if self.sparse { (d - bias).min(1.0) } else { d - bias };
         let (cx, cy) = (fx.floor() as i64, fy.floor() as i64);
         let n = SHADOW_SIZE as i64;
         let mut open = 0;
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let (x, y) = (cx + dx, cy + dy);
-                if x < 0 || y < 0 || x >= n || y >= n || d - bias <= self.depth[(y * n + x) as usize] {
+                if x < 0 || y < 0 || x >= n || y >= n || receiver <= self.depth[(y * n + x) as usize] {
                     open += 1;
                 }
             }

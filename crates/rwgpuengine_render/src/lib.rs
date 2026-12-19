@@ -16,7 +16,9 @@
 
 pub mod camera;
 pub mod chunk;
-#[cfg(feature = "district")]
+#[cfg(feature = "city")]
+pub mod city_mobility;
+#[cfg(any(feature = "district", feature = "city"))]
 pub mod district;
 pub mod draw;
 pub mod font;
@@ -35,7 +37,7 @@ pub mod view;
 
 pub use camera::{Camera, CardPlace, FacePlanes, Projector};
 pub use chunk::{ChunkFace, ChunkId, ChunkLamp, ChunkMesh, ChunkRef};
-#[cfg(feature = "district")]
+#[cfg(any(feature = "district", feature = "city"))]
 pub use district::{DistrictStream, StreamStats};
 pub use draw::{DrawItem, Part, Rect, Shape};
 pub use list::{Card, CardBody, Instance, Light, Look, Mesh, RenderList};

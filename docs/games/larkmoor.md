@@ -1,13 +1,21 @@
-# Larkmoor — reference game 4 (draft spec)
+# Larkmoor — reference game 4
 
-> **Status: approved by the owner on 2026-12-11 (decision Q40), with its choices K1 to K6 as proposed;
-> K7, publishing, is asked again when it is built. Nothing is built.** Drafted with the
-> [city-builder proposal](../proposals/city-builder.md) (its point C9). It is the
-> reference game of the city-builder template, in the form of [Lantern Quarter's spec](lantern-quarter.md).
-> Approved, this page is the source of truth for what the game is. Original design: its own town, name,
-> people, buildings and art. Nothing of an existing game is copied, named or imitated.
+> **Status, 2026-12-20.** [The game](../../examples/larkmoor) implements the
+> [city-builder proposal](../proposals/city-builder.md). The owner approved K1 to K6 under Q40.
+> K7, publishing on Pages, remains a separate decision.
 
-## For the owner to decide
+## Run the game from this repository
+
+```bash
+cargo run --release -p larkmoor -- test examples/larkmoor
+cargo run --release -p larkmoor -- serve examples/larkmoor
+cargo run --release -p larkmoor -- inspect examples/larkmoor --input tests/town.toml --frame 36000 --network --json
+```
+
+[Street](../../examples/larkmoor/tests/refs/high_street.png) · [Noon](../../examples/larkmoor/tests/refs/noon.png) ·
+[Night](../../examples/larkmoor/tests/refs/lamplight.png)
+
+## Owner choices
 
 | # | choice | proposed |
 |---|---|---|
@@ -82,9 +90,9 @@ it.
 
 ## Controls
 
-- **Tools:** tap a tool, then drag on the ground (roads, zones, bulldoze) or tap (park). Everything is
+- **Tools:** tap a tool, then drag or tap two endpoints on the ground (roads, zones, bulldoze) or tap (park). Everything is
   reachable by touch alone.
-- **Camera:** drag to move, two fingers to turn and zoom; Up and Down rise to the overview and come down
+- **Camera:** pan with two fingers or the middle mouse button, twist to turn, pinch or use the wheel to zoom; Up and Down rise to the overview and come down
   to a street.
 
 ## The town
@@ -161,8 +169,12 @@ other than a park, disasters, terrain with hills, saving a town, a second map.
   from "In one sentence" to "The things as models". It passes if every rule is supported, `rwgpu check`
   is clean, its own playtests pass, its pictures read as a small town on a moor, and it took about an hour.
 
-## Pieces and agents
+## Implementation
 
-The engine's pieces are E8.1 to E8.8 of the proposal's order of work, built by Neon. The game itself is
-E8.9 (the town, its models, its code, its nine playtests, the measurements), by Neon, and E8.10, the
-cold-agent run, by the supervisor.
+- [Residents and freight](../decisions/0049-city-population.md) use the road graph. A first household
+  starts demand. Half the residents can work. Homes and works start with four places and shops with
+  two, doubling each level.
+- [Growth and parks](../decisions/0050-zones-growth-and-park-coverage.md) run on the game clock.
+  A building permit is available per zone per game minute. The treasury starts at 4,800.
+- [City rendering](../decisions/0051-city-blocks-and-far-buildings.md) is held to the CPU reference.
+  The three PNGs are half-width previews with full-frame hashes embedded in them.

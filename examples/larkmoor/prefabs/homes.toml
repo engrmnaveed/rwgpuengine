@@ -1,0 +1,4 @@
+# The street camera shows only a small part of town.
+allow = ["W0301", "W0303"]
+footprint = [2, 2]
+tile = { color = "#bc9879" }

@@ -1,0 +1,8 @@
+doc = "A stand of pine beyond the town boundary."
+allow = ["W0202", "W0208", "W0301", "W0303"]
+shape = [
+    { kind = "cone", at = [0, 0, -0.07], size = [1.25, 1.31, 2.1], color = "#214535", texture = "leaves", repeat = 6, step = [1.05, 0.44, 0] },
+    { kind = "cone", at = [0.33, 1.23, -0.07], size = [1.24, 1.25, 2.45], color = "#31563a", texture = "leaves", repeat = 5, step = [1.22, 0.36, 0] },
+    { kind = "cone", at = [0.68, 2.1, -0.07], size = [1.27, 1.45, 1.89], color = "#486238", texture = "leaves", repeat = 6, step = [1.11, 0.57, 0] },
+    { kind = "cone", at = [1.38, 4.6, -0.07], size = [1.15, 1.19, 2.2], color = "#2e5030", texture = "leaves", repeat = 4, step = [1.28, -0.2, 0] },
+]

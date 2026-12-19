@@ -13,10 +13,8 @@ use crate::schema::{self, Checker, Fields};
 /// The file's name in a template's folder.
 pub const TEMPLATE_FILE: &str = "template.toml";
 
-/// Streaming detail bands [near, full, far] in metres for the open-world
-/// template (ADR 0039; held equal to `templates/open-world/template.toml` by a
-/// test in `rwgpuengine_cli::templates`).
-pub const OPEN_WORLD_BANDS: [f64; 3] = [90.0, 260.0, 900.0];
+// Compiled at documentation generation time to keep template parsing out of the players.
+include!("template_bands.rs");
 
 /// A template's file, checked against [`schema::TEMPLATE_FILE`].
 #[derive(Clone, Debug)]

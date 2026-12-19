@@ -1,0 +1,9 @@
+# The street camera shows only a small part of town.
+allow = ["W0301", "W0303"]
+doc = "A coppice rooting at the edge of the brook."
+shape = [
+    { kind = "cylinder", at = [0.435, 0.452, 0], size = [0.055, 0.055, 0.57], color = "#6c4834", texture = "bark" },
+    { kind = "sphere", at = [0.066, 0.1, 0.31], size = [0.76, 0.76, 0.72], color = "#43704b", texture = "leaves" },
+    { kind = "sphere", at = [0.312, 0.256, 0.72], size = [0.54, 0.62, 0.58], color = "#8eac5e", texture = "leaves" },
+    { kind = "cone", at = [0.04, 0.56, 0], size = [0.17, 0.22, 0.26], color = "#adab58", texture = "grass", repeat = 3, step = [0.083, 0.049, 0] },
+]

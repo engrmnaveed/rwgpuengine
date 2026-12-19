@@ -1,0 +1,5 @@
+# The street camera shows only a small part of town.
+allow = ["W0301", "W0303"]
+doc = "Town paving. Connections and signals follow the cells."
+road = { speed = 50 }
+tile = { color = "#384555" }

@@ -23,7 +23,7 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > 13. Realism beyond level 3 (Level 4 on level 3 by rule, eight parts each on or off. Six of them (buildings that are not boxes, detail by distance, skinned people, reflections, light, smaller targets) cost what level 3 costs: 3.36 ms a frame at 1920 x 1080, 304 MB on the GPU. Leaves cut out of cards add 0.65 ms; a wet night with reflections 4.22 ms at best. Every part exact; no file.).
 > 14. One home per fact, views generated (20 facts stood in two or more files and 7 disagreed; now one home each. 668 links checked. The view: 47 files, 814,540 bytes.).
 >
-> **Being built:** E1, maintenance and verification; E8, the other templates. **Waiting for the owner:** 4 questions ([open questions](docs/open-questions.md)).
+> **Being built:** E1, maintenance and verification; E8, the city builder and further templates. **Waiting for the owner:** 5 questions ([open questions](docs/open-questions.md)).
 <!-- status: end -->
 
 Where it is going: a 3D engine on the GPU through wgpu, native and web, for every kind of game through
@@ -135,6 +135,20 @@ camera, right-drag turns it freely, middle-drag pans, the wheel zooms and V swit
 (`rwgpu help play` lists them all). The web player has the same bindings, and on a touch screen a finger
 taps and swipes and two fingers pinch.
 
+## Try the city builder
+
+[Larkmoor](docs/games/larkmoor.md) starts with an empty moor and a road in from the west. Lay streets,
+paint homes, shops and works, then follow the morning commute and the daily accounts.
+
+```bash
+cargo run --release -p larkmoor -- serve examples/larkmoor
+cargo run --release -p larkmoor -- test examples/larkmoor
+cargo rwgpu new meadow --template city-builder --code --engine "$PWD"
+```
+
+The city builder is a source preview. The published 0.2.0 binaries predate this template.
+Use the path of this checkout for the Rust dependency until a release includes it.
+
 ## Repository map
 
 | path | what |
@@ -154,6 +168,8 @@ taps and swipes and two fingers pinch.
 | `examples/river_town` | **reference game 2** ([spec](docs/games/river-town.md)): a planning builder on a river valley of 40 × 28 cells larger than the screen, built of shapes written as text — roads, houses, a well, farms, a mill on the river, a market, bridges, workshops and a hall on the far bank's meadow, each turned in quarter turns and placed by what is beside it, in three stages paid by a charter; 7 playtests (the whole charter played through, each of its rules one at a time, rule 3's refusals, Turn and Clear, every building at every turn), pictures in both views |
 | `examples/tiny_town` | **reference game 1** ([spec](docs/games/tiny-town.md)): a builder — terrain map, tap to build 2 × 2 houses, trees and a well within a coin budget, clear with refund, a job card that counts copies, hints that say why nothing was built; 4 playtests, one of which turns the camera and builds in perspective |
 | `examples/tiny_town_stroll` | free places ([ADR 0035](docs/decisions/0035-free-places-off-the-grid.md)): Tiny Town's island and town (copied, so that Tiny Town keeps no code) with a walker who stands free, off the grid, and walks from stop to stop at any angle, moved by game code in Rust; 1 playtest with a picture, its own command (`cargo run -p tiny_town_stroll -- test examples/tiny_town_stroll`) |
+| `examples/lantern_quarter` | [Lantern Quarter](docs/games/lantern-quarter.md), the open-world courier game |
+| `examples/larkmoor` | [Larkmoor](docs/games/larkmoor.md), the city builder |
 | `examples/car_yard` | bodies on the ground plane ([ADR 0038](docs/decisions/0038-owned-physics-on-the-ground-plane.md)): a walled yard where a car (the model catalog's, with a `body` and a `drive`) is driven by the arrow keys and two people pace, all moved by owned physics and stopped by walls, bollards and each other; 2 playtests with pictures, one of which drives into a wall and checks the `hit` that names it; its own command (`cargo run -p car_yard -- test examples/car_yard`) |
 | `xtask` | dev automation: `cargo xtask` with no command lists them, and [AGENTS.md](AGENTS.md#commands) says what each does |
 | `web/` | the CPU player's page and glue; `check.mjs`, which holds its wasm module to the native command; `export-check.mjs` and `static-host.mjs`, which play an exported folder from a plain static host |

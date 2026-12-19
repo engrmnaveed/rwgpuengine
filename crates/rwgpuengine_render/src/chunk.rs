@@ -14,9 +14,9 @@ use rwgpuengine_core::color::Rgba;
 /// `ChunkId` carry identical geometry and lights.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ChunkId {
-    /// Deterministic hash of the [`DistrictDef`](rwgpuengine_data::DistrictDef).
+    /// Deterministic hash of the district or the visible building data in one city block.
     pub district: u64,
-    /// `0` = block chunk `(bx, by)`, `1` = bent road segment `(seg_idx, 0)`.
+    /// `0` = block chunk `(bx, by)`, `1` = bent road segment `(seg_idx, 0)`, `2` = city block.
     pub kind: u8,
     pub bx: u32,
     pub by: u32,

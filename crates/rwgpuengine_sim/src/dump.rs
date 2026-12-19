@@ -408,7 +408,10 @@ pub fn network_json(world: &World) -> Json {
     #[cfg(feature = "city")]
     {
         let net = world.network();
-        if net.is_empty() {
+        if net.is_empty()
+            && world.city_lots().is_empty()
+            && world.population().stats() == crate::PopulationStats::default()
+        {
             return Json::Null;
         }
         let nodes: Vec<Json> = net
@@ -476,9 +479,35 @@ pub fn network_json(world: &World) -> Json {
             .with("nodes", nodes)
             .with("edges", edges)
             .with("lanes", lanes);
+        let lots = world.city_lots();
+        let people = world.population().stats();
+        if !lots.is_empty() || people != crate::PopulationStats::default() {
+            let mut zones = Json::object();
+            use crate::CityZone::*;
+            for (key, zone) in [("homes", Homes), ("shops", Shops), ("works", Works), ("parks", Park)] {
+                zones.set(key, Json::Arr((0..=3).map(|level| Json::from(lots.count(zone, level))).collect()));
+            }
+            out.set("lots_by_level", zones);
+            out.set(
+                "population",
+                Json::object()
+                    .with("residents", people.residents)
+                    .with("jobs", people.jobs)
+                    .with("workers", people.workers)
+                    .with("employed", people.employed)
+                    .with("at_work", people.at_work)
+                    .with("waiting", people.waiting)
+                    .with("walking", people.walking)
+                    .with("driving", people.driving)
+                    .with("timed", people.timed)
+                    .with("trucks", people.trucks)
+                    .with("deliveries", people.deliveries),
+            );
+        }
         let ct = world.city_traffic();
         if !ct.is_pristine() {
             let s = ct.stats;
+            let audit = ct.audit(net);
             out.set(
                 "traffic",
                 Json::object()
@@ -490,7 +519,11 @@ pub fn network_json(world: &World) -> Json {
                     .with("turns", s.turns)
                     .with("rerouted", s.rerouted)
                     .with("evicted", s.evicted)
-                    .with("stranded", s.stranded),
+                    .with("stranded", s.stranded)
+                    .with("red_light_entries", audit.red_light_entries)
+                    .with("overlapping", audit.overlapping)
+                    .with("out_of_lane", audit.out_of_lane)
+                    .with("on_removed_segment", audit.on_removed_segment),
             );
         }
         out

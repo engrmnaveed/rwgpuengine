@@ -103,6 +103,17 @@ impl World {
             h.u8(0xAA);
             self.city_traffic.hash_into(&mut h);
         }
+        #[cfg(feature = "city")]
+        {
+            if !self.city_lots.is_pristine() {
+                h.u8(0xAB);
+                self.city_lots.hash_into(&mut h);
+            }
+            self.population.hash_into(&mut h);
+            if let Some(hour) = self.city_hour {
+                h.u8(0xAD).f64(hour);
+            }
+        }
         // The shape lists, each once (none in a scene without shapes, so
         // older scenes keep their hashes); an entity then says which is its.
         if !self.shapes.is_empty() {

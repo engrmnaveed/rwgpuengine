@@ -1,0 +1,121 @@
+[test]
+doc = "An overbuilt bypass and disconnected estates fail to attract anyone."
+frames = 2400
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+camera = { pan = [50, 0] }
+
+[[input]]
+frame = 1
+tap_cell = [20, 64]
+
+[[input]]
+frame = 1
+tap_cell = [115, 64]
+
+[[input]]
+frame = 2
+tap_cell = [20, 45]
+
+[[input]]
+frame = 2
+tap_cell = [115, 45]
+
+[[input]]
+frame = 3
+tap_cell = [20, 75]
+
+[[input]]
+frame = 3
+tap_cell = [115, 75]
+
+[[input]]
+frame = 4
+tap = [80, 455]
+
+[[input]]
+frame = 4
+tap_cell = [30, 62]
+
+[[input]]
+frame = 5
+tap = [80, 393]
+
+[[input]]
+frame = 5
+tap_cell = [22, 62]
+
+[[input]]
+frame = 5
+tap_cell = [28, 62]
+
+[[input]]
+frame = 6
+tap = [80, 269]
+
+[[input]]
+frame = 6
+tap_cell = [40, 62]
+
+[[input]]
+frame = 6
+tap_cell = [90, 62]
+
+[[input]]
+frame = 7
+tap = [80, 331]
+
+[[input]]
+frame = 7
+tap_cell = [25, 65]
+
+[[input]]
+frame = 7
+tap_cell = [31, 65]
+
+[[input]]
+frame = 8
+tap = [1050, 50]
+
+[[input]]
+frame = 8
+tap = [1190, 50]
+
+[[input]]
+frame = 8
+tap = [1190, 50]
+
+[[input]]
+frame = 300
+tap = [80, 145]
+
+[[input]]
+frame = 300
+tap_cell = [12, 64]
+
+[[input]]
+frame = 300
+tap_cell = [19, 64]
+
+[[expect]]
+frame = 301
+entity = "hint"
+props = { msg = "Debt. Wait for tax income or remove roads." }
+
+[[expect]]
+frame = 2400
+entity = "town"
+props = { roads = 300, money = -2904, residents = 0, jobs = 0, parks = 0 }

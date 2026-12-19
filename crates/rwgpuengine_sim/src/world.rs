@@ -36,6 +36,8 @@ pub mod district;
 mod entity;
 mod hashing;
 mod index;
+#[cfg(feature = "city")]
+pub mod lots;
 mod movement;
 mod near;
 #[cfg(feature = "city")]
@@ -44,6 +46,8 @@ mod payment;
 #[cfg(feature = "physics")]
 mod physics;
 mod placement;
+#[cfg(feature = "city")]
+pub mod population;
 mod roads;
 #[cfg(feature = "city")]
 pub mod routes;
@@ -154,6 +158,10 @@ struct Work {
     /// City route searches reached [`limits::ROUTE_NODES_PER_STEP`] (`E0310`).
     #[cfg(feature = "city")]
     routes_cut: bool,
+    #[cfg(feature = "city")]
+    coverage_cells: usize,
+    #[cfg(feature = "city")]
+    lots_visited: bool,
 }
 
 /// Game code: what the world calls at each [`Phase`] of a step
@@ -273,6 +281,10 @@ pub struct World {
     /// Routed city traffic on `network` (hashed when active; ADR 0048).
     #[cfg(feature = "city")]
     city_traffic: city_traffic::CityTraffic,
+    #[cfg(feature = "city")]
+    pub(super) city_lots: lots::CityLots,
+    #[cfg(feature = "city")]
+    pub(super) population: population::Population,
     /// Game code runs in this scene ([`World::set_code_runs`]): messages say
     /// that a signal no `[[connect]]` hears may be the code's.
     code_runs: bool,
@@ -286,6 +298,10 @@ pub struct World {
     step_hits: Vec<Hit>,
     /// Camera follow target requested by game code for this step (not hashed).
     camera_follow: Option<CameraFollow>,
+    #[cfg(feature = "city")]
+    pub(crate) city_zoom: Option<f32>,
+    #[cfg(feature = "city")]
+    pub(crate) city_hour: Option<f64>,
     /// Active background music track name, if any (hashed only when `Some`).
     music: Option<String>,
 }
@@ -396,12 +412,20 @@ impl World {
             route_queue: routes::RouteQueue::default(),
             #[cfg(feature = "city")]
             city_traffic: city_traffic::CityTraffic::new(60),
+            #[cfg(feature = "city")]
+            city_lots: lots::CityLots::default(),
+            #[cfg(feature = "city")]
+            population: population::Population::default(),
             code_runs: false,
             check: false,
             drivers: Vec::new(),
             step_sounds: Vec::new(),
             step_hits: Vec::new(),
             camera_follow: None,
+            #[cfg(feature = "city")]
+            city_zoom: None,
+            #[cfg(feature = "city")]
+            city_hour: None,
             music: None,
         };
         for e in &world.entities {
@@ -483,6 +507,10 @@ impl World {
     /// Current hour of the day (`0.0..24.0`) from the scene's `[look]` clock,
     /// matching `LookClock::hour_at` bit-for-bit.
     pub fn look_hour(&self) -> Option<f64> {
+        #[cfg(feature = "city")]
+        if let Some(hour) = self.city_hour {
+            return Some(hour);
+        }
         self.look_hour_at(self.frame)
     }
 
@@ -491,6 +519,18 @@ impl World {
         let (start_hour, mps) = self.look_clock?;
         let h = start_hour + frame as f64 * (mps / f64::from(self.tick_rate.max(1))) / 60.0;
         Some(h - (h / 24.0).floor() * 24.0)
+    }
+
+    /// Camera gesture requested by a city game's controls this step.
+    #[cfg(feature = "city")]
+    pub fn city_zoom(&self) -> Option<f32> {
+        self.city_zoom
+    }
+
+    /// Time on the city's simulation clock, including paused and accelerated play.
+    #[cfg(feature = "city")]
+    pub fn city_hour(&self) -> Option<f64> {
+        self.city_hour
     }
 
     /// Camera follow target requested by game code during the latest step.
@@ -728,6 +768,7 @@ impl World {
         self.network.rebuild_from_index(&self.index, self.bounds, self.cell, &mut self.network_scratch);
         self.network_at = changes;
         self.sync_city_traffic_to_network();
+        self.sync_lot_network();
         #[cfg(any(test, debug_assertions))]
         if self.checking() || cfg!(debug_assertions) {
             let mut fresh = network::RoadGraph::empty(self.cell);
@@ -822,6 +863,10 @@ impl World {
         self.step_sounds.clear();
         self.step_hits.clear();
         self.camera_follow = None;
+        #[cfg(feature = "city")]
+        {
+            self.city_zoom = None;
+        }
         self.apply_input(input);
         systems.run(Phase::AfterInput, self, input);
         #[cfg(feature = "city")]

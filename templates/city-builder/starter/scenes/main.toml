@@ -1,0 +1,123 @@
+# A 32 x 32 meadow with an entry road from the west. One cell is 8 metres.
+[scene]
+name = "Meadow Lane"
+cell = 8
+
+[look]
+hour = 12
+
+[camera]
+view = "perspective"
+center = [15, 16]
+turn = 326
+zoom = 0.96
+
+[ground]
+size = [32, 32]
+color = "#89ab69"
+texture = "grass"
+
+[[entity]]
+prefab = "road"
+cells = [
+    [0, 16], [1, 16], [2, 16], [3, 16], [4, 16], [5, 16], [6, 16], [7, 16],
+    [8, 16], [9, 16], [10, 16], [11, 16], [12, 16], [13, 16], [14, 16], [15, 16],
+    [16, 16], [17, 16], [18, 16], [19, 16], [20, 16], [21, 16], [22, 16], [23, 16],
+    [12, 13], [12, 14], [12, 15], [12, 17], [12, 18], [12, 19],
+]
+
+[[entity]]
+prefab = "homes"
+cells = [[4, 14], [6, 14]]
+
+[[entity]]
+name = "town"
+screen_pos = [8, 8]
+sprite = { shape = "rect", size = [624, 48], color = "#143437" }
+label = { text = "Meadow Lane / {tool}  Homes {homes}  Shops {shops}  Works {works}\nChoose a tool, then tap beside a road.", scale = 2, offset = [10, 7] }
+props = { tool = "Homes" }
+counts = { homes = "homes", shops = "shops", works = "works" }
+
+[[entity]]
+name = "Road"
+screen_pos = [8, 302]
+sprite = { shape = "rect", color = "#394856", size = [150, 50] }
+label = { text = "Road", scale = 2, offset = [42, 17] }
+
+[[entity]]
+name = "Homes"
+screen_pos = [166, 302]
+sprite = { shape = "rect", color = "#a94e37", size = [150, 50] }
+label = { text = "Homes", scale = 2, offset = [42, 17] }
+
+[[entity]]
+name = "Shops"
+screen_pos = [324, 302]
+sprite = { shape = "rect", color = "#28689a", size = [150, 50] }
+label = { text = "Shops", scale = 2, offset = [42, 17] }
+
+[[entity]]
+name = "Works"
+screen_pos = [482, 302]
+sprite = { shape = "rect", color = "#8d571e", size = [150, 50] }
+label = { text = "Works", scale = 2, offset = [42, 17] }
+
+[[connect]]
+from = "Road"
+signal = "tapped"
+action = "set"
+to = "town"
+prop = "tool"
+value = "Road"
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "Road" }]
+action = "spawn"
+prefab = "road"
+
+[[connect]]
+from = "Homes"
+signal = "tapped"
+action = "set"
+to = "town"
+prop = "tool"
+value = "Homes"
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "Homes" }]
+action = "spawn"
+prefab = "homes"
+
+[[connect]]
+from = "Shops"
+signal = "tapped"
+action = "set"
+to = "town"
+prop = "tool"
+value = "Shops"
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "Shops" }]
+action = "spawn"
+prefab = "shops"
+
+[[connect]]
+from = "Works"
+signal = "tapped"
+action = "set"
+to = "town"
+prop = "tool"
+value = "Works"
+
+[[connect]]
+from = "ground"
+signal = "tapped"
+when = [{ entity = "town", prop = "tool", equals = "Works" }]
+action = "spawn"
+prefab = "works"

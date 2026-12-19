@@ -23,6 +23,7 @@ physics = ["rwgpuengine_sim/physics"]
 district = ["rwgpuengine_data/district", "rwgpuengine_sim/district", "rwgpuengine_render/district"]
 # City road graph derived from road prefabs (ADR 0046).
 city = ["rwgpuengine_data/city", "rwgpuengine_sim/city"]
+city-builder = ["city", "look", "rwgpuengine_render/city"]
 
 [lints]
 workspace = true

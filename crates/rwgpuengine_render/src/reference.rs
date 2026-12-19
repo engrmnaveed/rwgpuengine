@@ -43,7 +43,7 @@ use rwgpuengine_core::hash::fnv1a64;
 use rwgpuengine_sim::EntityId;
 
 use crate::camera::{CardPlace, FacePlanes, Hom, Projector, dot4, to_fixed};
-#[cfg(feature = "district")]
+#[cfg(any(feature = "district", feature = "city"))]
 use crate::chunk::ChunkMesh;
 use crate::draw::{self, Part, Rect, Shape};
 use crate::list::{Card, CardBody, Instance, Light, Mesh, RenderList};
@@ -265,7 +265,7 @@ pub fn project(list: &RenderList) -> Projected {
             c += 1;
         }
     }
-    #[cfg(feature = "district")]
+    #[cfg(any(feature = "district", feature = "city"))]
     for chunk in &list.chunks {
         let [lo, hi] = chunk.0.bounds;
         if !proj.visible_aabb(lo.map(f64::from), hi.map(f64::from)) {
@@ -536,7 +536,7 @@ impl Projected {
 
     /// Add one streamed district chunk: one item per contiguous `group` (ground,
     /// road, or building) so adjacent buildings have distinct pixel owners.
-    #[cfg(feature = "district")]
+    #[cfg(any(feature = "district", feature = "city"))]
     #[inline(never)]
     fn push_chunk(&mut self, proj: &Projector, planes: &FacePlanes, chunk: &ChunkMesh, scratch: &mut Scratch) {
         if chunk.faces.is_empty() {
@@ -548,6 +548,13 @@ impl Projected {
         let mut idx = 0;
         while idx < chunk.faces.len() {
             let group = chunk.faces[idx].group;
+            // Each city building owns its lot, rather than the entire block.
+            #[cfg(feature = "city")]
+            let cell = if chunk.id.kind == 2 {
+                [cell[0] + i32::from(group % 8), cell[1] + i32::from(group / 8)]
+            } else {
+                cell
+            };
             let start = self.tris.len();
             while idx < chunk.faces.len() && chunk.faces[idx].group == group {
                 let face = &chunk.faces[idx];
@@ -570,7 +577,7 @@ impl Projected {
             if self.tris.len() > start {
                 self.items.push(Item {
                     entity: None,
-                    part: Part::Ground,
+                    part: if chunk.id.kind == 2 { Part::Block } else { Part::Ground },
                     cell,
                     enabled: true,
                     bounds: tri_bounds(&self.tris[start..]),

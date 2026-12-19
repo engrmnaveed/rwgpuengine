@@ -1,0 +1,102 @@
+[test]
+doc = "Cross two streets and add a dead end. Charge once at crossings, refund a cleared cell, preserve the highway and refuse the brook."
+frames = 45
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 0
+tap_cell = [40, 64]
+
+[[input]]
+frame = 0
+tap_cell = [22, 58]
+
+[[input]]
+frame = 0
+tap_cell = [22, 72]
+
+[[input]]
+frame = 0
+tap_cell = [32, 64]
+
+[[input]]
+frame = 0
+tap_cell = [32, 68]
+
+[[expect]]
+frame = 1
+entity = "town"
+props = { roads = 59, segments = 7, nodes = 8, signals = 2, money = 4424 }
+
+[[input]]
+frame = 1
+tap = [79, 199]  # Bulldoze
+
+[[input]]
+frame = 1
+tap_cell = [40, 64]
+
+[[input]]
+frame = 1
+tap_cell = [40, 64]
+
+[[expect]]
+frame = 2
+entity = "town"
+props = { roads = 58, money = 4428 }
+
+[[input]]
+frame = 2
+tap_cell = [1, 64]
+
+[[input]]
+frame = 2
+tap_cell = [4, 64]
+
+[[expect]]
+frame = 3
+entity = "town"
+props = { roads = 58, money = 4428 }
+
+[[expect]]
+frame = 3
+entity = "hint"
+props = { msg = "The west highway stays open" }
+
+[[input]]
+frame = 3
+tap = [79, 137]  # Road
+
+[[input]]
+frame = 3
+tap_cell = [40, 120]
+
+[[input]]
+frame = 3
+tap_cell = [40, 127]
+
+[[input]]
+frame = 3
+tap = [79, 509]  # Pause
+
+[[expect]]
+frame = 40
+entity = "town"
+props = { roads = 58, money = 4428, ticks = 3603, speed = "Paused" }
+
+[[expect]]
+frame = 40
+entity = "hint"
+props = { msg = "Keep streets on the moor" }
+
+[[input]]
+frame = 40
+tap = [79, 509]  # Pause
+
+[[expect]]
+frame = 45
+entity = "town"
+props = { ticks = 3608, speed = "1x" }

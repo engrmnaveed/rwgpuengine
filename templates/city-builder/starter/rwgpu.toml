@@ -1,0 +1,14 @@
+# The project root. See AGENTS.md or `rwgpu explain rwgpu.toml`.
+[project]
+name = "{{name}}"
+engine = "{{engine}}"
+template = "city-builder"
+main_scene = "scenes/main.toml"
+
+[display]
+width = 640
+height = 360
+
+[sim]
+tick_rate = 60
+seed = 1

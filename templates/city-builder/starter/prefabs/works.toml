@@ -1,0 +1,7 @@
+footprint = [2, 2]
+place = { touching = ["road"] }
+shape = [
+    { kind = "box", at = [0.12, 0.24, 0], size = [1.76, 1.52, 0.88], color = "#bd7542", texture = "brick" },
+    { kind = "box", at = [0.09, 0.21, 0.88], size = [1.82, 1.58, 0.11], color = "#535962", texture = "metal" },
+    { kind = "cylinder", at = [0.24, 0.36, 0.99], size = [0.26, 0.26, 0.85], color = "#874538", texture = "brick" },
+]

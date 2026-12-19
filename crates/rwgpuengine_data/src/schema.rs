@@ -145,7 +145,7 @@ pub const SPRITE_SHAPES: &[&str] = &["circle", "rect", "diamond"];
 /// The solids a `[[shape]]` can be.
 pub const SHAPE_KINDS: &[&str] = &["box", "roof", "wedge", "cylinder", "cone", "sphere", "prism", "capsule", "loft"];
 /// The templates a project can be made from (`templates/`; the CLI's list is held to this one).
-pub const TEMPLATES: &[&str] = &["grid-builder", "open-world"];
+pub const TEMPLATES: &[&str] = &["grid-builder", "open-world", "city-builder"];
 /// The textures made by rule that a shape's `texture` names (the open world's look, ADR 0037).
 pub const TEXTURES: &[&str] = &[
     "plain",
@@ -195,6 +195,7 @@ pub const TEMPLATE_PARTS: &[&str] = &[
     "web-player",
     "cpu-web-player",
     "game-code",
+    "city",
 ];
 
 // ---------------------------------------------------------------------------
@@ -230,7 +231,7 @@ pub static PROJECT: Spec = Spec {
             "template",
             Ty::Enum(TEMPLATES),
             Some("\"grid-builder\""),
-            "The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a \
+            "The template the project is made from (`rwgpu templates`). An `open-world` or `city-builder` project may have a \
              `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog.",
         ),
     ],
@@ -1660,7 +1661,7 @@ pub static INPUT: Spec = Spec {
     id: "playtest.input",
     title: "[[input]]",
     doc: cli_text(
-        "One input event. Use exactly one of `press`, `hold`, `tap` or `camera`. Input at frame N is applied by \
+        "One input event. Use one of `press`, `hold`, `tap`, `tap_cell` or `camera`. Input at frame N is applied by \
           step N (the step from frame N to N+1). A `camera` move at frame N happens before that frame's taps.",
     ),
     fields: &[
@@ -1674,6 +1675,12 @@ pub static INPUT: Spec = Spec {
             None,
             "Tap the screen at pixel [x, y]; hits the topmost enabled entity drawn there. Add `for` to hold the touch \
              across `for` frames (`held_taps`) and fire the tap on release (at `frame + for`), matching the players.",
+        ),
+        opt(
+            "tap_cell",
+            Ty::Cell,
+            None,
+            "Tap a visible tile or the ground at [x, y] after camera moves. E0405 if hidden.",
         ),
         opt(
             "camera",
@@ -1876,6 +1883,12 @@ pub static SHOT: Spec = Spec {
     fields: &[
         opt("frame", FRAME, None, "Frame to render. Default: the last frame."),
         req("reference", Ty::Path, "Reference PNG, relative to the project root (e.g. tests/refs/smoke.png)."),
+        opt(
+            "downsample",
+            Ty::Int { min: 1, max: 4 },
+            Some("1"),
+            "Store a smaller reference PNG with the exact full-resolution image hash. Above 1, max_diff_pixels must be zero.",
+        ),
         opt("max_diff_pixels", Ty::Int { min: 0, max: i64::MAX }, Some("0"), "Pixels allowed to differ."),
     ],
 };
@@ -1899,7 +1912,7 @@ pub static TEMPLATE: Spec = Spec {
     title: "[template]",
     doc: cli_text(
         "What the template is for, what it uses, what it is held to and what proves it. The parts of the engine: \
-         `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and \
+         `city` (road graph, zoning, traffic and coverage), `grid` (a world of cells: moves, plates, signals and spawns), `shapes` (tiles, blocks, sprites, labels and \
          `[[shape]]` models, drawn from a render list), `reference-renderer` (the CPU reference renderer: the same \
          pixels on every machine), `gpu-renderer` (the wgpu renderer, held to the reference), `native-player` (a \
          window: `rwgpu play`), `web-player` (the WebGPU web player), `cpu-web-player` (the CPU web player, \
@@ -1918,7 +1931,7 @@ pub static TEMPLATE: Spec = Spec {
             None,
             "Streaming detail bands [near, full, far] in metres (strictly increasing) for districts of this template \
              (ADR 0039): full building detail within `near`, simplified buildings within `full`, bare volumes within \
-             `far`, dropped beyond.",
+             `far`. Beyond that, districts stop and city lots use simple boxes.",
         ),
     ],
 };

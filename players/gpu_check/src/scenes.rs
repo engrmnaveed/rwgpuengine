@@ -1260,11 +1260,14 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
         "street",
         "district",
         "lantern_quarter",
+        "larkmoor",
     ] {
         example(&mut out, root, name)?;
     }
     look(&mut out, root)?;
     district_scenes(&mut out, root)?;
+    city_buildings(&mut out)?;
+    city_mobility(&mut out)?;
     out.push(Scene { name: "town of 5,000 boxes".into(), list: town_list(5_000, false)?, source: None });
     // The same town through the iso view, straight and turned, far and near: its boxes stand wall to wall.
     for cam in [
@@ -1966,4 +1969,230 @@ pub fn random_shapes(seed: u64) -> Result<Scene, String> {
         // The one undefined thing (the top of this file): look from a tenth of a degree further round.
         cam.1 = (cam.1 * 10.0 + 1.0).round() % 3600.0 / 10.0;
     }
+}
+
+/// A three-zone street at eye level and above the last detail band.
+/// Both renderers receive the same city chunks and instanced far boxes.
+fn city_buildings(out: &mut Vec<Scene>) -> Result<(), String> {
+    use rwgpuengine_sim::CityZone;
+    let mut vfs = Vfs::new();
+    vfs.insert("rwgpu.toml", "[project]\nname=\"city\"\ntemplate=\"city-builder\"\n");
+    vfs.insert("prefabs/road.toml", "tile={ color=\"#53575b\" }\nroad={ speed=50 }\nfootprint=[64,1]\n");
+    vfs.insert(
+        "scenes/main.toml",
+        r#"
+[scene]
+cell = 8
+[camera]
+view = "perspective"
+center = [31, 6]
+turn = 327
+[look]
+hour = 14
+minutes_per_second = 0
+[ground]
+size = [64, 14]
+[[entity]]
+prefab = "road"
+pos = [0, 7]
+"#,
+    );
+    let mut s = session(&vfs, None)?;
+    for x in (0..64).step_by(2) {
+        let zone = [CityZone::Homes, CityZone::Shops, CityZone::Works][(x / 2) as usize % 3];
+        s.world.paint_lot([x, 5], zone).ok_or("city building site refused")?;
+    }
+    for t in 0..3 {
+        s.world.grow_lots([0, 7], t, 1, |lot, _, _| u32::from(lot.level) <= lot.id % 3);
+        s.step(&Default::default());
+    }
+    for (tag, view, distance) in [("street", PER, 8.0), ("iso", ISO, 8.0), ("far", PER, 150.0)] {
+        s.camera.view = view;
+        s.camera.distance = Some(distance);
+        let list = s.render_list(false);
+        if tag == "far" {
+            if !list.chunks.is_empty()
+                || list
+                    .instances
+                    .iter()
+                    .filter(|i| i.mesh == Mesh::Box && i.part == rwgpuengine_render::Part::Block)
+                    .count()
+                    < 32
+            {
+                return Err("city overview did not use a far box for each building".into());
+            }
+        } else if !list.chunks.iter().any(|c| c.0.id.kind == 2 && c.0.id.band == 0) {
+            return Err(format!("city {tag} lost its detailed buildings"));
+        }
+        out.push(Scene { name: format!("city: buildings {tag}"), list, source: None });
+    }
+    Ok(())
+}
+
+/// An 8.1 km map entirely in view at 14:00, for the study's overview
+/// measurement. Real road strips, 2 × 2 lots, growth and the player's list.
+pub fn city_overview() -> Result<RenderList, String> {
+    use rwgpuengine_core::{color::Rgba, rng::Rng};
+    use rwgpuengine_data::{LookCurve, SceneLoader};
+    use rwgpuengine_render::{Camera, DistrictStream, LookClock, View, list};
+    use rwgpuengine_sim::{CityZone, InputFrame, NoSystems, World};
+    use std::fmt::Write;
+
+    const BLOCKS: i32 = 113;
+    const PITCH: i32 = 9;
+    const SIDE: i32 = BLOCKS * PITCH + 1;
+    let mut text = format!("[scene]\ncell=8\n[ground]\nsize=[{SIDE},{SIDE}]\ncolor=\"#779353\"\n");
+    for i in 0..=BLOCKS {
+        let p = i * PITCH;
+        writeln!(text, "[[entity]]\nprefab=\"row\"\npos=[0,{p}]").unwrap();
+        for j in 0..BLOCKS {
+            let y = j * PITCH + 1;
+            writeln!(text, "[[entity]]\nprefab=\"column\"\npos=[{p},{y}]").unwrap();
+        }
+    }
+    let mut vfs = Vfs::new();
+    vfs.insert("scenes/main.toml", text);
+    for (key, width, height) in [("row", SIDE, 1), ("column", 1, PITCH - 1)] {
+        vfs.insert(
+            format!("prefabs/{key}.toml"),
+            format!("tile={{ color=\"#474c50\" }}\nfootprint=[{width},{height}]\nroad={{speed=50}}\n"),
+        );
+    }
+    let mut loader = SceneLoader::new(&vfs);
+    let scene = loader.load_scene("scenes/main.toml").ok_or_else(|| format!("city overview: {:?}", loader.diags))?;
+    let mut world = World::new(&scene, 7);
+    let mut rng = Rng::new(7);
+    for y in 0..BLOCKS {
+        for x in 0..BLOCKS {
+            for dy in [1, 3, 5, 7] {
+                for dx in [1, 3, 5, 7] {
+                    let zone = match rng.below(100) {
+                        0..55 => CityZone::Homes,
+                        55..70 => CityZone::Shops,
+                        70..89 => CityZone::Works,
+                        _ => continue,
+                    };
+                    world.paint_lot([x * PITCH + dx, y * PITCH + dy], zone).ok_or("city overview: lot refused")?;
+                }
+            }
+        }
+    }
+    let turns = world.city_lots().len().div_ceil(rwgpuengine_core::limits::LOT_VISITS_PER_STEP.get());
+    for i in 0..3 * turns {
+        world.grow_lots([0, 0], i as u64, 1, |lot, _, _| u32::from(lot.level) <= lot.id % 3);
+        world.tick(&InputFrame::default(), &mut NoSystems);
+    }
+    let count = world.city_lots().iter().filter(|lot| lot.level > 0).count();
+    if count < 180_000 || !world.limits_hit().is_empty() {
+        return Err(format!("city overview: {count} buildings, {:?}", world.limits_hit()));
+    }
+    let view = View {
+        width: 1920,
+        height: 1080,
+        background: Rgba::BLACK,
+        tile_w: 64,
+        tile_h: 32,
+        z_h: 32,
+        pivot: [960., 540.],
+        look: Some(LookClock {
+            hour: 14.0,
+            minutes_per_step: 0.0,
+            sunrise: 6.0,
+            sunset: 18.0,
+            cell: 8.0,
+            ao: true,
+            clouds: 0.5,
+            bloom: 0.2,
+            curve: LookCurve::Aces,
+            wet: 0.0,
+            reflect: false,
+            light: true,
+        }),
+    };
+    let camera = Camera {
+        view: CameraView::Perspective,
+        center: [508.5; 2],
+        turn: 315.0,
+        // The overview frames even the nearest corners of the 8 km square.
+        zoom: 0.0206,
+        tilt: 60.0,
+        distance: None,
+    };
+    let mut stream = DistrictStream::new([90., 260., 900.]);
+    let t = std::time::Instant::now();
+    let mut list = list::build_with_stream(&world, &view, &camera, false, Some(&mut stream));
+    list.look.as_mut().unwrap().fog_scale = 0.01;
+    let proj = Projector::new(&view, &camera);
+    for [x, y] in [[0., 0.], [0., 1017.], [1017., 0.], [1017., 1017.]] {
+        if !proj.screen([x, y, 0.]).is_some_and(|[a, b]| (0.0..1920.0).contains(&a) && (0.0..1080.0).contains(&b)) {
+            return Err("city overview must include all four corners".into());
+        }
+    }
+    if list.instances.iter().filter(|i| i.mesh == Mesh::Box).count() != count {
+        return Err("city overview lost a building".into());
+    }
+    eprintln!(
+        "city overview: {count} buildings, {} visible boxes, {} detailed chunks; cold list {:.2} ms",
+        list.instances.iter().filter(|i| i.mesh == Mesh::Box).count(),
+        list.chunks.len(),
+        t.elapsed().as_secs_f64() * 1e3
+    );
+    Ok(list)
+}
+
+/// A worker on the pavement, a car and a truck approaching opposite
+/// signal phases. The same render list supplies geometry, lamps and bones.
+fn city_mobility(out: &mut Vec<Scene>) -> Result<(), String> {
+    use rwgpuengine_data::{SceneLoader, load_project};
+    use rwgpuengine_render::{Camera, View, list};
+    use rwgpuengine_sim::{InputFrame, NoSystems, PopulationUse, Step, World};
+
+    let mut files = Vfs::new();
+    files.insert(
+        "rwgpu.toml",
+        "[project]\nname = \"traffic\"\ntemplate = \"city-builder\"\n[display]\nwidth = 640\nheight = 360\n",
+    );
+    files.insert("prefabs/road.toml", "tile = { color = \"#435160\" }\nroad = { speed = 50 }\n");
+    let mut text = String::from(
+        "[scene]\ncell = 8\n[look]\nhour = 14\nminutes_per_second = 0\nbloom = 0.2\n[ground]\nsize = [9,9]\ncolor = \"#86a467\"\n",
+    );
+    for x in 0..=8 {
+        for y in 0..=8 {
+            if x == 4 || y == 4 {
+                text.push_str(&format!("[[entity]]\nprefab = \"road\"\npos = [{x},{y}]\n"));
+            }
+        }
+    }
+    files.insert("scenes/main.toml", text);
+    let (project, diags) = load_project(&files);
+    let project = project.ok_or_else(|| format!("city mobility: {diags:?}"))?;
+    let mut loader = SceneLoader::new(&files);
+    let scene = loader.load_scene("scenes/main.toml").ok_or_else(|| format!("city mobility: {:?}", loader.diags))?;
+    let mut world = World::new(&scene, 7);
+    let input = InputFrame::default();
+    let mut step = Step::new(&mut world, &input, "morning");
+    step.set_premises(1, [3, 4], PopulationUse::Homes, 1);
+    step.set_premises(2, [0, 4], PopulationUse::Works, 1);
+    step.set_premises(3, [8, 4], PopulationUse::Shops, 1);
+    step.spawn_city_trip([4, 0], [4, 8], 7);
+    for _ in 0..270 {
+        world.tick(&input, &mut NoSystems);
+        Step::new(&mut world, &input, "morning").advance_population(540);
+    }
+    let stats = world.population().stats();
+    if stats.trucks != 1 || stats.walking != 1 || world.city_traffic().driving() != 2 {
+        return Err(format!("city mobility: missing travellers {stats:?}"));
+    }
+    let view = View::new(&project, &scene);
+    for (name, projection, hour) in [("morning", PER, 9.), ("night", PER, 22.), ("iso", ISO, 15.)] {
+        let camera =
+            Camera { view: projection, center: [3.1, 3.4], turn: 32., zoom: 2.4, tilt: 43., distance: Some(5.2) };
+        let mut list = list::build(&world, &view, &camera, false);
+        list.look.as_mut().ok_or("city mobility needs a look")?.hour = hour;
+        if list.skin_bones.is_empty() || list.models.len() < 7 {
+            return Err(format!("city mobility: {name} lost a model"));
+        }
+        out.push(Scene { name: format!("city: mobility {name}"), list, source: None });
+    }
+    Ok(())
 }

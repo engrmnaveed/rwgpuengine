@@ -65,6 +65,7 @@ pub fn game_for(example: &str) -> rwgpuengine_runtime::Game {
         "tiny_town_stroll" => tiny_town_stroll::game(),
         "car_yard" => car_yard::game(),
         "lantern_quarter" => lantern_quarter::game(),
+        "larkmoor" => larkmoor::game(),
         _ => rwgpuengine_runtime::Game::data_only(),
     }
 }
@@ -98,11 +99,13 @@ struct Args {
     frame_budget_us: u64,
     river_town_frame_budget_us: u64,
     look_frame_budget_us: u64,
+    city_frame_budget_us: u64,
     only: Option<String>,
     pictures: bool,
     study: bool,
     timing: bool,
     random: u64,
+    city_bench: bool,
     district_bench: bool,
     look_parts_bench: bool,
     skin_bench: bool,
@@ -126,11 +129,13 @@ fn args() -> Result<Args, String> {
         frame_budget_us: 4_000,
         river_town_frame_budget_us: 2_000,
         look_frame_budget_us: 4_000,
+        city_frame_budget_us: 6_000,
         only: None,
         pictures: false,
         study: false,
         timing: true,
         random: 0,
+        city_bench: false,
         district_bench: false,
         look_parts_bench: false,
         skin_bench: false,
@@ -153,6 +158,10 @@ fn args() -> Result<Args, String> {
                     .parse()
                     .map_err(|e| format!("--river-town-frame-budget-us: {e}"))?
             }
+            "--city-frame-budget-us" => {
+                a.city_frame_budget_us =
+                    value("--city-frame-budget-us")?.parse().map_err(|e| format!("--city-frame-budget-us: {e}"))?;
+            }
             "--look-frame-budget-us" => {
                 a.look_frame_budget_us =
                     value("--look-frame-budget-us")?.parse().map_err(|e| format!("--look-frame-budget-us: {e}"))?
@@ -163,6 +172,7 @@ fn args() -> Result<Args, String> {
             "--study" => a.study = true,
             "--no-timing" => a.timing = false,
             "--random" => a.random = value("--random")?.parse().map_err(|e| format!("--random: {e}"))?,
+            "--city-bench" => a.city_bench = true,
             "--district-bench" => a.district_bench = true,
             "--look-parts-bench" => a.look_parts_bench = true,
             "--skin-bench" => a.skin_bench = true,
@@ -656,6 +666,12 @@ fn run() -> Result<bool, String> {
     }
     let gpu = gpu()?;
     println!("adapter: {}", describe(&gpu.info));
+    if a.city_bench {
+        let mut results = String::new();
+        city_bench(&gpu, &a, &mut results)?;
+        println!("{results}");
+        return Ok(true);
+    }
     if a.district_bench {
         return district_bench(&gpu);
     }
@@ -827,6 +843,9 @@ fn run() -> Result<bool, String> {
         }
     }
     if a.timing && a.only.is_none() && a.random == 0 {
+        if gpu.real() {
+            city_bench(&gpu, &a, &mut results)?;
+        }
         // A town of shapes (ADR 0029): one mesh for each of its 24 models, an instance a building.
         // Printed, not a budget; a software adapter draws the smaller town only.
         println!("\nframe time, generated town of shapes at 1280 x 720 (median; the GPU has finished the frame)");
@@ -1072,6 +1091,64 @@ fn process_rss_bytes() -> Option<u64> {
     let out = std::process::Command::new("ps").args(["-o", "rss=", "-p", &pid]).output().ok()?;
     let kb: u64 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
     Some(kb * 1024)
+}
+
+/// Measure the whole map separately from the three scripted views. Reframe
+/// after replay so the inputs retain their original screen coordinates.
+fn city_bench(gpu: &Gpu, a: &Args, results: &mut String) -> Result<(), String> {
+    use rwgpuengine_runtime::{Session, SessionConfig};
+    let world = scenes::city_overview()?;
+    let peak = time_city(gpu, "city_gpu_frame_us", &[("8 km", world)], a.city_frame_budget_us, results)?;
+    let files = rwgpuengine_data::Vfs::from_dir(&root().join("examples/larkmoor")).map_err(|e| e.to_string())?;
+    let cfg = SessionConfig { script: Some("tests/overview.toml".into()), ..SessionConfig::default() };
+    let mut game = Session::load(&files, &cfg, larkmoor::game()).map_err(|d| format!("{d:?}"))?;
+    let mut views = Vec::new();
+    let shots = game.playtest.as_ref().unwrap().shots.clone();
+    for shot in &shots {
+        game.run_to(shot.frame.unwrap_or_else(|| game.script_frames().unwrap()));
+        let saved = game.view;
+        game.view.width = 1920;
+        game.view.height = 1080;
+        game.view.pivot = [960.0, 540.0];
+        views.push((shot.reference.as_str(), game.render_list(false)));
+        game.view = saved;
+    }
+    if views.len() != 3 || !game.limit_diagnostics().is_empty() {
+        return Err(format!("expected three Larkmoor views: {:?}", game.limit_diagnostics()));
+    }
+    let bytes = time_city(gpu, "larkmoor_gpu_frame_us", &views, a.look_frame_budget_us, results)?;
+    results.push_str(&format!("city_gpu_memory_bytes {}\n", peak.max(bytes)));
+    Ok(())
+}
+
+fn time_city(
+    gpu: &Gpu,
+    label: &str,
+    views: &[(&str, RenderList)],
+    budget: u64,
+    results: &mut String,
+) -> Result<u64, String> {
+    let mut memory = 0u64;
+    let (attempts, _, ()) = measure_with_retries(label, budget, gpu.real(), |_| {
+        let mut worst = 0;
+        for (name, list) in views {
+            let mut renderer = Renderer::new(&gpu.device, Options::default());
+            let start = Instant::now();
+            draw_and_wait(gpu, &mut renderer, list);
+            let cold = start.elapsed().as_secs_f64() * 1000.0;
+            timed(4, 1000.0, || draw_and_wait(gpu, &mut renderer, list));
+            let (median, n) = timed(60, 3000.0, || draw_and_wait(gpu, &mut renderer, list));
+            memory = memory.max(renderer.memory_bytes());
+            worst = worst.max((median * 1e3).round() as u64);
+            println!(
+                "{name}: first draw {cold:.2} ms, median {median:.3} ms ({n} frames), {} bytes on GPU",
+                renderer.memory_bytes()
+            );
+        }
+        Ok::<_, String>((worst, ()))
+    })?;
+    results.push_str(&format!("{label} {}\n", format_attempts(&attempts)));
+    Ok(memory)
 }
 
 /// Measure all N2 district & streaming metrics on this GPU (ADR 0039):

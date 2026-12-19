@@ -55,9 +55,12 @@ use std::time::Instant;
 
 mod budgets;
 mod city;
+mod city_lots;
+mod city_population;
 mod cli_texts;
 mod dist;
 mod lantern_quarter;
+mod larkmoor;
 mod links;
 mod load_bench;
 mod md;
@@ -86,7 +89,7 @@ fn main() -> ExitCode {
         "ci" => ci(),
         "repo-check" => repo_check(),
         "dist" => dist_all(rest),
-        "web" => web().and_then(|_| web_open_world()).map(|_| ()),
+        "web" => web().and_then(|_| web_open_world()).and_then(|_| web_city()).map(|_| ()),
         "web-player" => dist::Machine::here(&root()).and_then(|m| web::build(&m)).map(|_| ()),
         "smoke" => smoke().map(|_| ()),
         "budgets" => budgets(),
@@ -108,6 +111,8 @@ fn main() -> ExitCode {
         "load-bench" => load_bench::run(rest, &root()),
         "load-check" => load_bench::budget_check_ms(&root()).map(|ms| println!("{ms}")),
         "river-town-bench" => river_town::bench(&root()).map(|(check, step, frame)| println!("{check} {step} {frame}")),
+        "population-bench" => city_population::budget_us().map(|(mean, slowest)| println!("{mean} {slowest}")),
+        "larkmoor-bench" => larkmoor::bench(),
         "lantern-quarter-bench" => {
             lantern_quarter::bench(&root()).map(|(load, step, frame)| println!("{load} {step} {frame}"))
         }
@@ -192,7 +197,13 @@ fn ci() -> Result {
     for example in EXAMPLES {
         let (package, bin) = game_of(example).unwrap_or(("rwgpuengine_cli", "rwgpu"));
         run("cargo", &["run", "--quiet", "-p", package, "--bin", bin, "--", "check", example])?;
-        run("cargo", &["run", "--quiet", "-p", package, "--bin", bin, "--", "test", example])?;
+        if package == "larkmoor" {
+            // Ten game days. The full-index scans in debug builds are
+            // exercised by the city unit tests on smaller worlds.
+            run("cargo", &["run", "--release", "--quiet", "-p", package, "--bin", bin, "--", "test", example])?;
+        } else {
+            run("cargo", &["run", "--quiet", "-p", package, "--bin", bin, "--", "test", example])?;
+        }
     }
     step("budgets (builds web + release, runs smoke)");
     budgets()?;
@@ -217,7 +228,7 @@ fn release_check() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 10] = [
+const EXAMPLES: [&str; 11] = [
     "examples/iso_garden",
     "examples/coin_vault",
     "examples/tiny_town",
@@ -228,6 +239,7 @@ const EXAMPLES: [&str; 10] = [
     "examples/street",
     "examples/district",
     "examples/lantern_quarter",
+    "examples/larkmoor",
 ];
 
 /// An example with game code in Rust (ADR 0034). Every gate plays it with
@@ -243,7 +255,7 @@ struct GameCode {
     player_program: &'static str,
 }
 
-const GAMES: [GameCode; 4] = [
+const GAMES: [GameCode; 5] = [
     GameCode {
         example: "examples/river_town",
         package: "river_town",
@@ -271,6 +283,13 @@ const GAMES: [GameCode; 4] = [
         command: "lantern-quarter",
         player: "lantern_quarter_player",
         player_program: "lantern-quarter-player",
+    },
+    GameCode {
+        example: "examples/larkmoor",
+        package: "larkmoor",
+        command: "larkmoor",
+        player: "larkmoor_player",
+        player_program: "larkmoor-player",
     },
 ];
 
@@ -303,20 +322,21 @@ fn example_name(example: &str) -> &str {
 /// and checked for paths of this machine.
 fn game_web(package: &str) -> Result<PathBuf> {
     let machine = dist::Machine::here(&root())?;
+    let profile = if package == "larkmoor" { "city-web" } else { "web" };
     let args = [
         "rustc",
         "-p",
         package,
         "--lib",
         "--profile",
-        "web",
+        profile,
         "--target",
         "wasm32-unknown-unknown",
         "--crate-type",
         "cdylib",
     ];
     dist::cargo_release(&machine, &root(), &args)?;
-    let wasm = root().join(format!("target/wasm32-unknown-unknown/web/{package}.wasm"));
+    let wasm = root().join(format!("target/wasm32-unknown-unknown/{profile}/{package}.wasm"));
     eprintln!("built {} ({} bytes)", display(&wasm), file_size(&wasm)?);
     dist::check_artifacts(&machine, &root(), std::slice::from_ref(&wasm))?;
     Ok(wasm)
@@ -947,7 +967,16 @@ fn web() -> Result<PathBuf> {
 /// in, in a target folder of its own so that the grid builder's is not built
 /// again each time.
 fn web_open_world() -> Result<PathBuf> {
-    step("web build: the open world's module");
+    web_template("open-world")
+}
+
+fn web_city() -> Result<PathBuf> {
+    web_template("city-builder")
+}
+
+fn web_template(template: &str) -> Result<PathBuf> {
+    let target = format!("target/{template}");
+    step(&format!("web build: {template}"));
     let machine = dist::Machine::here(&root())?;
     let args = [
         "rustc",
@@ -955,7 +984,7 @@ fn web_open_world() -> Result<PathBuf> {
         "rwgpuengine_web",
         "--lib",
         "--features",
-        "open-world",
+        template,
         "--target",
         "wasm32-unknown-unknown",
         "--profile",
@@ -963,10 +992,10 @@ fn web_open_world() -> Result<PathBuf> {
         "--crate-type",
         "cdylib",
         "--target-dir",
-        "target/open-world",
+        &target,
     ];
     dist::cargo_release(&machine, &root(), &args)?;
-    let wasm = root().join("target/open-world/wasm32-unknown-unknown/web/rwgpuengine_web.wasm");
+    let wasm = root().join(target).join("wasm32-unknown-unknown/web/rwgpuengine_web.wasm");
     eprintln!("built {} ({} bytes)", display(&wasm), file_size(&wasm)?);
     dist::check_artifacts(&machine, &root(), std::slice::from_ref(&wasm))?;
     Ok(wasm)
@@ -984,13 +1013,14 @@ fn release_cli() -> Result<PathBuf> {
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
 /// The native player of each game with code (GAMES) is one of them.
-const PLAYER_PROGRAMS: [&str; 6] = [
+const PLAYER_PROGRAMS: [&str; 7] = [
     "gpu_check",
     "rwgpu-player",
     "river-town-player",
     "tiny-town-stroll-player",
     "car-yard-player",
     "lantern-quarter-player",
+    "larkmoor-player",
 ];
 
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
@@ -1021,7 +1051,9 @@ fn dist_all(args: &[String]) -> Result {
     // Next to rwgpu, where `rwgpu serve` and `rwgpu export web` look for them.
     let beside = module_beside(&wasm, &cli, rwgpuengine_cli::web::CPU_MODULE)?;
     let open_world_beside = module_beside(&open_world, &cli, rwgpuengine_cli::web::CPU_MODULE_OPEN_WORLD)?;
-    let mut artifacts = vec![cli, wasm, beside, open_world, open_world_beside];
+    let city = web_city()?;
+    let city_beside = module_beside(&city, &cli, rwgpuengine_cli::web::CPU_MODULE_CITY)?;
+    let mut artifacts = vec![cli, wasm, beside, open_world, open_world_beside, city, city_beside];
     if args.is_empty() {
         step("dist: the players' programs");
         let machine = dist::Machine::here(&root())?;
@@ -1127,29 +1159,37 @@ sprite = { shape = "diamond", color = "#4fc3f7", size = [20, 28] }
     Ok(ms)
 }
 
-/// A fresh `rwgpu new quarter --template open-world --code` passes its own
+/// Each generated Rust starter passes its own
 /// playtest natively and in wasm32 with no edits (N12).
 fn starter_code_check() -> Result {
-    step("starter-check: open-world --code passes test natively and in wasm32");
+    for template in ["open-world", "city-builder"] {
+        starter_for(template)?;
+    }
+    Ok(())
+}
+
+fn starter_for(template: &str) -> Result {
+    step(&format!("starter-check: {template} --code passes test natively and in wasm32"));
     let rwgpu = release_cli()?;
     let rwgpu_s = rwgpu.to_string_lossy().to_string();
-    let dir = root().join("target/xtask-starter-open-world");
+    let dir = root().join(format!("target/xtask-starter-{template}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let engine = root().to_string_lossy().replace('\\', "/");
-    let (ok, out) = capture(
-        &rwgpu_s,
-        &["new", "quarter", "--template", "open-world", "--code", "--engine", &engine, "--json"],
-        &dir,
-    )?;
-    let created = Json::parse(&out).map_err(|e| format!("rwgpu new open-world --code: bad JSON ({e}): {out}"))?;
+    if template == "city-builder" {
+        run_in(&dir, &rwgpu_s, &["new", "meadow", "--template", template])?;
+        run_in(&dir, &rwgpu_s, &["test", "meadow"])?;
+    }
+    let (ok, out) =
+        capture(&rwgpu_s, &["new", "quarter", "--template", template, "--code", "--engine", &engine, "--json"], &dir)?;
+    let created = Json::parse(&out).map_err(|e| format!("rwgpu new {template} --code: bad JSON ({e}): {out}"))?;
     if !ok || created.get("ok").and_then(Json::as_bool) != Some(true) {
-        return Err(format!("rwgpu new open-world --code failed: {}", created.to_pretty()));
+        return Err(format!("rwgpu new {template} --code failed: {}", created.to_pretty()));
     }
     let project = dir.join("quarter");
     let cargo_toml = std::fs::read_to_string(project.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
-    if !cargo_toml.contains("features = [\"open-world\"]") {
-        return Err("open-world starter Cargo.toml is missing `features = [\"open-world\"]`".into());
+    if !cargo_toml.contains(&format!("features = [\"{template}\"]")) {
+        return Err(format!("{template} starter Cargo.toml is missing its feature"));
     }
     let target_dir = root().join("target/xtask-starter-target");
     let out = Command::new("cargo")
@@ -1157,29 +1197,29 @@ fn starter_code_check() -> Result {
         .current_dir(&project)
         .env("CARGO_TARGET_DIR", &target_dir)
         .output()
-        .map_err(|e| format!("cargo run test in open-world starter: {e}"))?;
+        .map_err(|e| format!("cargo run test in {template} starter: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     let j = Json::parse(&stdout).map_err(|e| {
-        format!("open-world starter `cargo run -- test .`: bad JSON ({e})\nstdout: {stdout}\nstderr: {stderr}")
+        format!("{template} starter `cargo run -- test .`: bad JSON ({e})\nstdout: {stdout}\nstderr: {stderr}")
     })?;
     if !out.status.success() || j.get("ok").and_then(Json::as_bool) != Some(true) {
-        return Err(format!("open-world starter `cargo run -- test .` failed:\n{}\nstderr: {stderr}", j.to_pretty()));
+        return Err(format!("{template} starter `cargo run -- test .` failed:\n{}\nstderr: {stderr}", j.to_pretty()));
     }
     expect_eq(&j, "passed", 1)?;
     expect_eq(&j, "failed", 0)?;
-    if node("the open-world starter wasm32 check")? {
+    if node(&format!("the {template} starter wasm32 check"))? {
         let compared = j.pointer("wasm32/compared").and_then(Json::as_i64).unwrap_or(0);
         let differ = j.pointer("wasm32/differ").and_then(Json::as_i64).unwrap_or(-1);
         if compared < 1 || differ != 0 {
             return Err(format!(
-                "open-world starter wasm32 check did not compare cleanly (compared={compared}, differ={differ}): {}",
+                "{template} starter wasm32 check did not compare cleanly (compared={compared}, differ={differ}): {}",
                 j.to_pretty()
             ));
         }
-        eprintln!("open-world starter ok (native + wasm32 matched {compared} playtest)");
+        eprintln!("{template} starter ok (native + wasm32 matched {compared} playtest)");
     } else {
-        eprintln!("open-world starter ok (native; Node unavailable for wasm32)");
+        eprintln!("{template} starter ok (native; Node unavailable for wasm32)");
     }
     Ok(())
 }
@@ -1214,6 +1254,15 @@ fn docs(check_only: bool) -> Result {
         }
         Ok(())
     };
+    let mut bands = String::from("// Generated by cargo xtask docs from templates/*/template.toml.\n");
+    for template in rwgpuengine_cli::templates::ALL {
+        let def = template.def().map_err(|d| format!("{d:?}"))?;
+        if let Some(thresholds) = def.bands {
+            let name = def.name.replace('-', "_").to_ascii_uppercase();
+            bands.push_str(&format!("pub const {name}_BANDS: [f64; 3] = {thresholds:?};\n"));
+        }
+    }
+    write("crates/rwgpuengine_data/src/template_bands.rs", &bands)?;
     write(release::HASH_HISTORY, &release::hash_history(&root())?)?;
     for (rel, text) in rwgpuengine_cli::commands::reference_files() {
         write(&format!("docs/reference/{rel}"), &text)?;
@@ -1385,6 +1434,9 @@ fn budgets() -> Result {
     let open_world = web_open_world()?;
     cli_texts::check(&open_world)?;
     let mut open_world_bytes = file_size(&open_world)?;
+    let city = web_city()?;
+    cli_texts::check(&city)?;
+    let mut city_bytes = file_size(&city)?;
     // A game with code ships its own module (ADR 0034): its template's row holds it too.
     for GameCode { example, package, .. } in &GAMES {
         let game = game_web(package)?;
@@ -1392,7 +1444,9 @@ fn budgets() -> Result {
         cli_texts::check(&game)?;
         let template = template_of(example)?;
         eprintln!("{example}'s web module ({template}), with its game code: {bytes} bytes");
-        if template == "open-world" {
+        if template == "city-builder" {
+            city_bytes = city_bytes.max(bytes);
+        } else if template == "open-world" {
             open_world_bytes = open_world_bytes.max(bytes);
         } else {
             wasm_bytes = wasm_bytes.max(bytes);
@@ -1400,6 +1454,7 @@ fn budgets() -> Result {
     }
     m.add_for("grid-builder", "web.wasm_bytes", wasm_bytes);
     m.add_for("open-world", "web.wasm_bytes", open_world_bytes);
+    m.add_for("city-builder", "web.wasm_bytes", city_bytes);
 
     let cli = release_cli()?;
     m.add("cli.binary_bytes", file_size(&cli)?);
@@ -1441,6 +1496,19 @@ fn budgets() -> Result {
         "river-town-bench",
         &["time.river_town_check_us", "time.river_town_step_us", "time.river_town_frame_us"],
     )?;
+
+    bench(
+        "Larkmoor and the 8 km road graph",
+        "larkmoor-bench",
+        &[
+            "time.larkmoor_load_ms",
+            "time.larkmoor_step_us",
+            "time.larkmoor_frame_ms",
+            "time.network_edit_us",
+            "time.route_us",
+        ],
+    )?;
+    bench("a morning of 100,000 citizens", "population-bench", &["time.city_step_us", "time.city_slowest_step_us"])?;
 
     let smoke_ms = budgets::timed(&b, &["time.smoke_chain_ms"], || Ok(vec![smoke()? as i64]))?;
     m.add_attempts("time.smoke_chain_ms", smoke_ms.into_iter().next().unwrap_or_default());
@@ -1671,6 +1739,7 @@ fn gpu(args: &[String]) -> Result {
     // (scaled by RWGPU_TIME_BUDGET_SCALE), retrying up to three times when over.
     let frame_us = b.tightest("players.gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
     let river_town_frame_us = b.tightest("players.river_town_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
+    let city_frame_us = b.tightest("players.city_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
     let look_frame_us = b.tightest("players.look_gpu_frame_us").unwrap_or(i64::from(u32::MAX)).to_string();
     // The open world's tolerance (ADR 0037), from its own rows.
     let look_limits = format!(
@@ -1688,6 +1757,8 @@ fn gpu(args: &[String]) -> Result {
         river_town_frame_us.as_str(),
         "--look-frame-budget-us",
         look_frame_us.as_str(),
+        "--city-frame-budget-us",
+        city_frame_us.as_str(),
         "--look-limits",
         look_limits.as_str(),
     ];
@@ -1738,6 +1809,8 @@ fn gpu(args: &[String]) -> Result {
             "car_yard_player",
             "-p",
             "lantern_quarter_player",
+            "-p",
+            "larkmoor_player",
         ],
     )?;
     step("players: clippy (native)");
@@ -1757,6 +1830,8 @@ fn gpu(args: &[String]) -> Result {
         "car_yard_player",
         "-p",
         "lantern_quarter_player",
+        "-p",
+        "larkmoor_player",
         "--target",
         "wasm32-unknown-unknown",
         "--",
@@ -1822,7 +1897,9 @@ fn gpu(args: &[String]) -> Result {
     }
     // Only a real GPU is held to the frame times; a software adapter's are printed.
     let real_gpu = measured("real_gpu") == Some(1);
-    for row in ["gpu_frame_us", "river_town_gpu_frame_us", "look_gpu_frame_us"] {
+    for row in
+        ["gpu_frame_us", "river_town_gpu_frame_us", "look_gpu_frame_us", "larkmoor_gpu_frame_us", "city_gpu_frame_us"]
+    {
         if let Some(attempts) = parse_result_attempts(&text, row) {
             let name = format!("players.{row}");
             if real_gpu {
@@ -1839,6 +1916,7 @@ fn gpu(args: &[String]) -> Result {
         "look_mean_milli",
         "look_gpu_memory_bytes",
         "drive_gpu_memory_bytes",
+        "city_gpu_memory_bytes",
     ] {
         if let Some(v) = measured(row) {
             m.add(&format!("players.{row}"), v);
@@ -1856,7 +1934,11 @@ fn gpu(args: &[String]) -> Result {
     let px_limit = b.engine("players.pixels_apart");
     match web::build(&machine) {
         Ok(dir) => {
-            let mut download = web::download_bytes(&dir)?;
+            let download = web::download_bytes(&dir)?;
+            let mut downloads = std::collections::BTreeMap::new();
+            for name in ["grid-builder", "open-world"] {
+                downloads.insert(name.to_owned(), download);
+            }
             cli_texts::check(&dir.join("rwgpu_web_bg.wasm"))?;
             // Each game with code: its own web player, the engine's page around a module with its code
             // (ADR 0034), held to the same row.
@@ -1866,10 +1948,13 @@ fn gpu(args: &[String]) -> Result {
                 let bytes = web::download_bytes(&gdir)?;
                 eprintln!("{}'s web player, with its game code: {bytes} bytes (the engine's: {download})", g.example);
                 cli_texts::check(&gdir.join("rwgpu_web_bg.wasm"))?;
-                download = download.max(bytes);
+                let current = downloads.entry(template_of(g.example)?).or_default();
+                *current = (*current).max(bytes);
                 games.push((g, gdir));
             }
-            m.add("players.web_download_bytes", download);
+            for (name, bytes) in downloads {
+                m.add_for(&name, "players.web_download_bytes", bytes);
+            }
             if let Ok(expected) = &played {
                 // Who plays what: the engine's player and `rwgpu` the examples without code, each game's
                 // own player and command the game's (built in release for fast `shot` / `serve`).
@@ -1890,6 +1975,7 @@ fn gpu(args: &[String]) -> Result {
                 let mut river_town = None;
                 let mut lantern_quarter = None;
                 exported = export_folders(&runs, &machine).and_then(|folders| {
+                    m.add("players.larkmoor_folder_bytes", folder_bytes(&folders.join("larkmoor"))?);
                     river_town = Some(folder_bytes(&folders.join("river_town"))?);
                     lantern_quarter = Some(folder_bytes(&folders.join("lantern_quarter"))?);
                     let mut all = web::Measured::default();

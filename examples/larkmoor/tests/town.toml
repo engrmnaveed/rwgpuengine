@@ -1,0 +1,189 @@
+[test]
+doc = "Ten days on the moor. Build three residential and industrial streets, fund parks from first-day revenue and reach 3,000 people in the black."
+frames = 36000
+
+[[input]]
+frame = 0
+tap = [79, 571]  # Faster
+
+[[input]]
+frame = 0
+tap_cell = [12, 46]
+
+[[input]]
+frame = 0
+tap_cell = [12, 64]
+
+[[input]]
+frame = 1
+tap_cell = [12, 46]
+
+[[input]]
+frame = 1
+tap_cell = [96, 46]
+
+[[input]]
+frame = 1
+tap_cell = [12, 55]
+
+[[input]]
+frame = 1
+tap_cell = [96, 55]
+
+[[input]]
+frame = 1
+tap_cell = [12, 64]
+
+[[input]]
+frame = 1
+tap_cell = [96, 64]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [13, 42]
+
+[[input]]
+frame = 2
+tap_cell = [96, 45]
+
+[[input]]
+frame = 2
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 2
+tap_cell = [13, 47]
+
+[[input]]
+frame = 2
+tap_cell = [54, 50]
+
+[[input]]
+frame = 2
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 2
+tap_cell = [55, 47]
+
+[[input]]
+frame = 2
+tap_cell = [96, 50]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [13, 51]
+
+[[input]]
+frame = 2
+tap_cell = [96, 54]
+
+[[input]]
+frame = 2
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 2
+tap_cell = [13, 56]
+
+[[input]]
+frame = 2
+tap_cell = [54, 59]
+
+[[input]]
+frame = 2
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 2
+tap_cell = [55, 56]
+
+[[input]]
+frame = 2
+tap_cell = [96, 59]
+
+[[input]]
+frame = 2
+tap = [79, 261]  # Homes
+
+[[input]]
+frame = 2
+tap_cell = [13, 60]
+
+[[input]]
+frame = 2
+tap_cell = [96, 63]
+
+[[input]]
+frame = 2
+tap = [79, 385]  # Works
+
+[[input]]
+frame = 2
+tap_cell = [13, 65]
+
+[[input]]
+frame = 2
+tap_cell = [54, 68]
+
+[[input]]
+frame = 2
+tap = [79, 323]  # Shops
+
+[[input]]
+frame = 2
+tap_cell = [55, 65]
+
+[[input]]
+frame = 2
+tap_cell = [96, 68]
+
+[[expect]]
+frame = 3
+entity = "town"
+props = { roads = 283, money = 2632 }
+
+[[expect]]
+frame = 2700
+entity = "town"
+props = { day = 2 }
+
+[[expect]]
+frame = 2700
+entity = "town"
+props_at_least = { taxes = 800, money = 400 }
+
+[[input]]
+frame = 2800
+tap = [79, 447]  # Park
+
+[[input]]
+frame = 2800
+tap_cell = [8, 46]
+
+[[input]]
+frame = 2800
+tap_cell = [8, 55]
+
+[[expect]]
+frame = 36000
+entity = "town"
+props = { day = 11, clock = "06:00" }
+
+[[expect]]
+frame = 36000
+entity = "town"
+props_at_least = { residents = 3000, employed = 1500, deliveries = 100, money = 1 }
+
+[[expect]]
+frame = 36000
+entity = "town"
+props_at_most = { residents = 3300 }

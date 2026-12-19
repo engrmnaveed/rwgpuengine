@@ -1,0 +1,200 @@
+[test]
+doc = "Cross-town drive on a long avenue with a detour."
+frames = 350
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [80, 533]
+
+[[input]]
+frame = 0
+tap = [1050, 50]
+
+[[input]]
+frame = 0
+camera = { pan = [50, 0] }
+
+[[input]]
+frame = 1
+tap_cell = [12, 64]
+
+[[input]]
+frame = 1
+tap_cell = [120, 64]
+
+[[input]]
+frame = 2
+tap_cell = [38, 64]
+
+[[input]]
+frame = 2
+tap_cell = [38, 50]
+
+[[input]]
+frame = 3
+tap_cell = [38, 50]
+
+[[input]]
+frame = 3
+tap_cell = [85, 50]
+
+[[input]]
+frame = 4
+tap_cell = [85, 50]
+
+[[input]]
+frame = 4
+tap_cell = [85, 64]
+
+[[input]]
+frame = 5
+tap = [80, 393]
+
+[[input]]
+frame = 5
+tap_cell = [116, 62]
+
+[[input]]
+frame = 5
+tap_cell = [118, 62]
+
+[[input]]
+frame = 6
+tap = [80, 269]
+
+[[input]]
+frame = 6
+tap_cell = [4, 62]
+
+[[input]]
+frame = 6
+tap_cell = [10, 62]
+
+[[input]]
+frame = 7
+tap = [80, 331]
+
+[[input]]
+frame = 7
+tap_cell = [112, 62]
+
+[[input]]
+frame = 7
+tap_cell = [114, 62]
+
+[[input]]
+frame = 8
+tap = [1050, 50]
+
+[[input]]
+frame = 8
+tap = [1190, 50]
+
+[[input]]
+frame = 8
+tap = [1190, 50]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 45
+tap = [80, 595]
+
+[[input]]
+frame = 46
+tap = [80, 595]
+
+[[input]]
+frame = 47
+camera = { pan = [-4, 0], turn = 25, zoom = 2 }
+
+[[expect]]
+frame = 31
+entity = "town"
+props = { driving = 5, roads = 195 }
+
+[[expect]]
+frame = 32
+entity = "town"
+props = { roads = 194, rerouted = 0 }
+
+[[expect]]
+frame = 100
+entity = "town"
+props = { rerouted = 5, driving = 8 }
+
+[[expect]]
+frame = 180
+entity = "town"
+props = { at_work = 8, driving = 0, stranded = 0, walked = 0, drove = 8 }
+
+[[shot]]
+frame = 60
+reference = "tests/refs/cars.png"
+downsample = 2
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]
+
+[[input]]
+frame = 31
+tap = [80, 207]
+
+[[input]]
+frame = 31
+tap_cell = [65, 64]

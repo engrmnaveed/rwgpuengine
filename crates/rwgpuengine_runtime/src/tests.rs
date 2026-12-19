@@ -712,7 +712,7 @@ fn follow_camera_applies_distance_tilt_and_pulls_in_for_walls() {
     }
 
     let mut vfs = Vfs::new();
-    vfs.insert("rwgpu.toml", "[project]\nname = \"cam\"\ntemplate = \"open-world\"\n");
+    vfs.insert("rwgpu.toml", "[project]\nname = \"cam\"\n");
     vfs.insert(
         "scenes/main.toml",
         r##"
@@ -781,7 +781,7 @@ fn follow_camera_pull_in_respects_building_height_under_high_camera() {
 
     let make_scene = |shed_height: f64, dist: f64, tilt: f64| -> Session {
         let mut vfs = Vfs::new();
-        vfs.insert("rwgpu.toml", "[project]\nname = \"high\"\ntemplate = \"open-world\"\n");
+        vfs.insert("rwgpu.toml", "[project]\nname = \"high\"\n");
         vfs.insert(
             "scenes/main.toml",
             format!(
@@ -853,7 +853,7 @@ color = "#9a5a42"
 
     // 4. District building behind the actor: high 58 deg camera clearing the roof stays at 170 m,
     //    while a low 20 deg camera whose ray hits the building wall pulls in and keeps the eye outside.
-    #[cfg(feature = "district")]
+    #[cfg(all(feature = "district", feature = "look", feature = "physics"))]
     {
         let district_scene = |dist: f64, tilt: f64| -> Session {
             let mut vfs = Vfs::new();
@@ -1166,4 +1166,54 @@ fn playtest_city_traffic_edit_reroutes_and_stays_clean() {
         };
         assert_eq!(run(), run(), "{path}: playtest state hash must be deterministic");
     }
+}
+
+#[test]
+fn cell_taps_pick_visible_surfaces_after_camera_moves_and_report_misses() {
+    let mut v = Vfs::new();
+    v.insert("rwgpu.toml", "[project]\nname=\"cell-test\"\n");
+    v.insert(
+        "scenes/main.toml",
+        r##"
+[ground]
+size = [8, 8]
+[[entity]]
+name = "street"
+pos = [3, 4]
+tile = { color = "#555" }
+"##,
+    );
+    let path = "tests/cells.toml";
+    v.insert(
+        path,
+        r#"
+[test]
+frames = 2
+[[input]]
+frame = 0
+camera = {turn = 90}
+[[input]]
+frame = 0
+tap_cell = [3,4]
+[[input]]
+frame = 0
+tap_cell = [4,4]
+[[expect]]
+event = "tap"
+entity = "street"
+at_least = 1
+[[expect]]
+event = "tap_miss"
+at_least = 1
+"#,
+    );
+    let run = run_playtest(&v, path, Game::data_only()).unwrap();
+    assert!(run.failures.is_empty(), "{:?}", run.failures);
+    v.insert(path, "[test]\nframes=1\n[[input]]\nframe=0\ntap_cell = [100,100]\n");
+    let bad = run_playtest(&v, path, Game::data_only()).unwrap();
+    assert_eq!(bad.failures.len(), 1);
+    assert_eq!(bad.failures[0].code, "E0405");
+    v.insert(path, "[test]\nframes=1\n[[input]]\nframe=0\ntap_cell = [1,1]\ntap=[5,6]\n");
+    let invalid = rwgpuengine_data::load_playtest(&v, path);
+    assert_eq!(invalid.1[0].code, "E0105");
 }

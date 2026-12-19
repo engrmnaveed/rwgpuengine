@@ -132,7 +132,9 @@ pub fn in_template(vfs: &Vfs, project: &ProjectDef, scene: &SceneDef) -> Vec<Dia
     let mut out = Vec::new();
     let src = rwgpuengine_core::diag::SourceFile::new(scene.path.clone(), vfs.get(&scene.path).unwrap_or_default());
     let fix = "set `template = \"open-world\"` under [project] in rwgpu.toml";
-    if let Some(look) = &scene.look {
+    if let Some(look) = &scene.look
+        && project.template != "city-builder"
+    {
         out.push(
             Diagnostic::new(
                 &codes::INVALID_VALUE,
