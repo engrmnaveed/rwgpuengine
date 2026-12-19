@@ -1,5 +1,5 @@
 //! `rwgpu serve`: a tiny HTTP server (std only) for the web player. It
-//! serves the player's files (`web::find_player`) and the game's, made from
+//! serves the player's files (`web::find_player_for`) and the game's, made from
 //! disk on every request, so data edits show up in the browser without any
 //! build step. With `--site` it serves a folder as it is, as a static web
 //! host would: a folder made by `rwgpu export web`.
@@ -67,17 +67,11 @@ pub fn serve_with(p: &Parsed, games: &crate::GameFactory) -> Outcome {
                 Ok(l) => l,
                 Err(d) => return Outcome::failed(vec![d]),
             };
-            let template = rwgpuengine_data::load_project(&loc.vfs).0.map_or_else(String::new, |p| p.template);
-            let game_handle = games();
-            let game_name = (!game_handle.is_data_only()).then(|| game_handle.name().to_string());
-            let player = match web::find_player_for(p, &template, &loc.root, &loc.vfs, game_name.as_deref()) {
+            let player = match project_player(p, &loc, games) {
                 Ok(player) => player,
                 Err(d) if d.code == codes::BAD_ARGUMENT.code => return Outcome::usage(d),
                 Err(d) => return Outcome::failed(vec![d]).with_root(&loc.root),
             };
-            if let Some(d) = crate::export::game_module_missing(&player, &loc.vfs) {
-                return Outcome::failed(vec![d]).with_root(&loc.root);
-            }
             let which = format!("{}; {}", display_path(&loc.root), player.describe());
             (Site::Project { root: loc.root.clone(), player: player.files() }, Some(loc.root), which)
         }
@@ -101,6 +95,22 @@ pub fn serve_with(p: &Parsed, games: &crate::GameFactory) -> Outcome {
         Some(r) => o.with_root(&r),
         None => o,
     }
+}
+
+/// Resolve once at startup. A browser request must never trigger a build.
+fn project_player(
+    p: &Parsed,
+    loc: &crate::project::Located,
+    games: &crate::GameFactory,
+) -> Result<web::Player, Diagnostic> {
+    let template = rwgpuengine_data::load_project(&loc.vfs).0.map_or_else(String::new, |p| p.template);
+    let game = games();
+    let name = (!game.is_data_only()).then(|| game.name());
+    let player = web::find_player_for(p, &template, &loc.root, &loc.vfs, name)?;
+    if let Some(d) = crate::export::game_module_missing(&player, &loc.vfs) {
+        return Err(d);
+    }
+    Ok(player)
 }
 
 /// How long a connection may stay silent before it is dropped.
@@ -275,6 +285,72 @@ mod tests {
         asked.read_to_string(&mut answer).unwrap();
         assert!(answer.starts_with("HTTP/1.1 200 OK") && answer.ends_with("<player.js>"), "{answer}");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn serve_and_export_rebuild_game_code_and_refuse_stale_modules() {
+        struct Noop;
+        impl rwgpuengine_sim::System for Noop {
+            const NAME: &'static str = "noop";
+            const RUNS: rwgpuengine_sim::Phase = rwgpuengine_sim::Phase::AfterInput;
+            fn step(&self, _: &mut rwgpuengine_sim::Step<'_>) {}
+        }
+        let game = || rwgpuengine_runtime::Game::new("my-game").system(Noop);
+        let base = folder("rebuild", &[]);
+        let project = base.join("my-game");
+        let out = base.join("site");
+        let write = |file: &str, text: &str| crate::project::write_file(&project.join(file), text.as_bytes()).unwrap();
+        write("Cargo.toml", "[package]\nname = \"my-game\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n");
+        write("rwgpu.toml", "[project]\nname = \"my-game\"\n");
+        write("scenes/main.toml", "[scene]\nname = \"main\"\nsystems = [\"noop\"]\n");
+        // A dependency-free stand-in exposing the same game marker as web_module!.
+        let edit = |value: u32| {
+            write(
+                "src/lib.rs",
+                &format!("#[unsafe(no_mangle)] pub extern \"C\" fn rwgpu_use_game() -> u32 {{ {value} }}"),
+            );
+        };
+        edit(1);
+        let path = project.to_str().unwrap();
+        let parse =
+            |args: &[&str]| crate::args::parse(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap();
+        let serve = parse(&["serve", path]);
+        let export = parse(&["export", "web", path, "--out", out.to_str().unwrap(), "--force"]);
+        let serve_game = || project_player(&serve, &locate(Some(path)).unwrap(), &game);
+        let exported = || {
+            let result = crate::export::export_with(&export, &game);
+            assert!(result.ok, "{:?}", result.diagnostics);
+            std::fs::read(out.join("player.wasm")).unwrap()
+        };
+
+        // Plain rwgpu cannot run the crate's build scripts.
+        let generic = crate::export::export(&export);
+        assert_eq!(generic.diagnostics[0].code, "E0210");
+        assert!(!project.join("Cargo.lock").exists());
+        let first = exported();
+        assert_eq!(web::module_has_game(&first), Some(true));
+        let stale = project.join("target/wasm32-unknown-unknown/web/my_game.wasm");
+        crate::project::write_file(&stale, &first).unwrap();
+        edit(22);
+        let files = serve_game().unwrap().files();
+        let second = project_reply("/player.wasm", &project, &files).2;
+        assert_eq!(web::module_has_game(&second), Some(true));
+        assert_ne!(second, first);
+        edit(333);
+        let third = exported();
+        assert_ne!(third, first);
+        assert_ne!(third, second);
+        assert_eq!(project_reply("/player.wasm", &project, &files).2, third);
+
+        // A failed build cannot replace an export with last time's module.
+        write("src/lib.rs", "compile_error!(\"broken\");");
+        assert_eq!(serve_game().unwrap_err().code, "E0008");
+        let failed = crate::export::export_with(&export, &game);
+        assert_eq!(failed.diagnostics[0].code, "E0008");
+        assert_eq!(std::fs::read(out.join("player.wasm")).unwrap(), third);
+        let named = parse(&["serve", path, "--wasm", stale.to_str().unwrap()]);
+        assert_eq!(project_player(&named, &locate(Some(path)).unwrap(), &game).unwrap().place, stale);
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

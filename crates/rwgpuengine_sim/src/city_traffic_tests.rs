@@ -425,3 +425,66 @@ fn one_hour_invariant_audit_zero_violations() {
     assert!(final_audit.arrived >= min_arrived, "expected steady arrivals, got {final_audit:?}");
     assert!(w.city_traffic().stats.turns >= min_turns, "expected steady turns, got {:?}", w.city_traffic().stats);
 }
+
+#[test]
+fn audit_detects_an_actual_red_light_turn_even_when_the_driver_sees_green() {
+    use crate::world::{city_traffic::CityTraffic, routes::Router};
+    let roads: Vec<_> = (0..=4)
+        .flat_map(|x| (0..=4).map(move |y| (x, y)))
+        .filter(|&(x, y)| x == 2 || y == 2)
+        .map(|(x, y)| ("", x, y, 50, true))
+        .collect();
+    let mut w = world_from_roads(8.0, &[], &roads);
+    let route = w.route([0, 2], [4, 2]).into_route().unwrap();
+    let lane = route.lanes[0];
+    let mut traffic = CityTraffic::new(60);
+    let mut router = Router::new();
+    let mut net = w.network().clone();
+    let red = if traffic.is_green(&net, lane, 0) { traffic.green_frames } else { 0 };
+    assert!(!traffic.is_green(&net, lane, red));
+    // Inject a bad cached approach axis. The signal observer must still use
+    // the actual incoming direction and retain the violation after arrival.
+    net.lanes[lane as usize].horizontal = false;
+    assert!(traffic.is_green(&net, lane, red));
+    assert!(matches!(traffic.spawn_on_route(&net, &route, 7), TripStart::Driving(_)));
+    for frame in red..red + traffic.green_frames {
+        traffic.step(&net, &mut router, frame, 1.0 / 60.0, 0, 0);
+    }
+    assert_eq!(traffic.stats.arrived, 1);
+    let audit = traffic.audit(&net);
+    assert_eq!(audit.red_light_entries, 1);
+    assert!(!audit.is_clean());
+}
+
+#[test]
+fn state_hash_distinguishes_different_turns_beyond_the_next_lane() {
+    // Two equally long branches around a block. Cache a route via each side,
+    // then use them on identical maps with equal speeds.
+    fn map(fast_row: i32) -> World {
+        let mut roads = Vec::new();
+        for x in 0..=12 {
+            for y in 0..=4 {
+                if x == 4
+                    || x == 10
+                    || (x == 2 && y <= 2)
+                    || ((4..=10).contains(&x) && (y == 0 || y == 4))
+                    || (y == 2 && !(4..=10).contains(&x))
+                {
+                    roads.push(("", x, y, if y == fast_row { 75 } else { 50 }, true));
+                }
+            }
+        }
+        world_from_roads(8.0, &[], &roads)
+    }
+    let via = |row| map(row).route([0, 2], [12, 2]).into_route().unwrap();
+    let (north, south) = (via(0), via(4));
+    assert_eq!(north.keys.len(), south.keys.len());
+    assert_eq!(north.keys[..2], south.keys[..2]);
+    assert_ne!(north.keys[2], south.keys[2]);
+    let (mut a, mut b) = (map(-1), map(-1));
+    assert_eq!(a.state_hash(), b.state_hash());
+    assert_eq!(a.spawn_city_trip_on_route(&north, 42), TripStart::Driving(0));
+    assert_eq!(b.spawn_city_trip_on_route(&south, 42), TripStart::Driving(0));
+    assert_eq!(a.city_traffic().car(0), b.city_traffic().car(0));
+    assert_ne!(a.state_hash(), b.state_hash());
+}

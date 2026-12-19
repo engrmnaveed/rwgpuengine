@@ -223,7 +223,7 @@ pub static PROJECT: Spec = Spec {
             Ty::Str,
             None,
             "rwgpu version the project targets down to the patch, e.g. \"0.2.0\" (shorthand \"0.2\" also accepted). \
-             `check` errors (E0105) if malformed and warns (W0205) if the running rwgpu differs.",
+             `check` errors (E0105) if malformed and warns (W0205) for a different major or minor, an older engine, or a newer patch that crosses a state hash change.",
         ),
         opt("main_scene", Ty::Path, Some("\"scenes/main.toml\""), "Scene used when a command is given no scene."),
         opt(

@@ -347,8 +347,9 @@ it is never applied.
 Fix: lower the frame, or raise `frames` in `[test]`.";
 
     ENGINE_MISMATCH = "W0205", "engine-mismatch", Warning, "Project targets a different engine version",
-"`engine` in rwgpu.toml does not match the running rwgpu version. File formats
-may differ. Docs for the running version: `rwgpu docs`.
+"The running engine is older than the project pin, uses another major or minor,
+or includes a patch that changed state hashes since the pin. A major.minor
+pin accepts every patch in that series. See `rwgpu docs`.
 
 Fix: update `engine`, or install the matching rwgpu version.";
 
@@ -536,6 +537,15 @@ it stopped.
 Fix: use the route queue (`request_route`, default 16 routes a step) instead of
 calling `Step::route` in a tight loop, or lower the per-step route budget.
 `rwgpu explain limits` lists every limit.";
+
+    CITY_TRIP_LIMIT = "E0311", "city-trip-limit", Error, "Too many city trips in transit",
+"The city already has 200000 trips in transit, counting cars on lanes, timed
+trips and cars waiting to re-route after a road edit. The trip that would
+exceed the limit and further starts this step return `Cut`. Trips already
+accepted continue, and an `error` event identifies the limit.
+
+Fix: spread departures over more steps and retry a refused trip once another
+arrives. Lowering the drawn-car cap alone still leaves timed trips in transit.";
 
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.

@@ -25,7 +25,7 @@ Project identity.
 | key | type | default | meaning |
 |---|---|---|---|
 | `name` | string | **required** | Project name. |
-| `engine` | string | — | rwgpu version the project targets down to the patch, e.g. "0.2.0" (shorthand "0.2" also accepted). `check` errors (E0105) if malformed and warns (W0205) if the running rwgpu differs. |
+| `engine` | string | — | rwgpu version the project targets down to the patch, e.g. "0.2.0" (shorthand "0.2" also accepted). `check` errors (E0105) if malformed and warns (W0205) for a different major or minor, an older engine, or a newer patch that crosses a state hash change. |
 | `main_scene` | path | `"scenes/main.toml"` | Scene used when a command is given no scene. |
 | `template` | grid-builder \| open-world | `"grid-builder"` | The template the project is made from (`rwgpu templates`). An `open-world` project's scenes may have a `[look]`: textures, the sun and its shadows, a sky, lamps at night, fog. |
 
@@ -674,6 +674,8 @@ single values are in the tables above.
 | contacts tested per step | 500000 | step | E0308 | Pairs the physics tests in one step: each body against each thing entered on the cells around it, twice a step. Past it, the step's collisions stop there and bodies may overlap until the next step. |
 | traffic updates per step | 50000 | step | E0309 | Traffic cars and pedestrians updated, and lane-slot or body checks for returning traffic, in one step. Past it, the rest of the step's traffic work stops with an `error` event. |
 | route nodes searched per step | 250000 | step | E0310 | Road-graph nodes expanded by city route searches in one step. Past it, remaining searches in this step return `Cut` with an `error` event (`E0310`); queued requests wait for the next step. |
+| drawn city cars | 100000 | step | — | Maximum setting for the city's drawn-car cap (default 16384). New trips above the cap travel by time without occupying a lane. |
+| city trips in transit | 200000 | step | E0311 | Drawn cars, timed trips and trips waiting to re-route after road edits. The next trip returns `Cut` and stops further starts this step. Accepted trips keep their places. |
 | events of one kind per step | 256 | events | — | `moved`, `blocked` (for a move), `trigger` and `custom` events written in one step, per kind. The rest are counted, one `omitted` event per kind says how many, and the entities a run watches (`--watch NAME`) have all of theirs written. Every other kind is bounded by the step's limits and always written. |
 | events kept | 100000 | events | — | Events the log keeps. When it is full, the oldest half is dropped and counted (`events_dropped`); ask for an earlier frame (`--frame`, `--since`) to see them. |
 

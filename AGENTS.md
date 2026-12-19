@@ -15,6 +15,13 @@ AGENTS.md from `rwgpu new` (preview it with `cargo rwgpu docs --agents`).
 5. [docs/conventions.md](docs/conventions.md#documents) — where each fact lives. `cargo xtask site` shows all
    of it in one page, with what is open on GitHub.
 
+## Maintainer workflow
+
+The lead reviews and integrates each change. Reuse the same three teammates for independent work on
+simulation, cross-platform verification and the CLI or players when useful. A small task can stay with
+the lead or use a subset of the team. Agree on file ownership before editing a shared checkout.
+Report results, remaining risks and decisions to the owner before starting another phase.
+
 ## Commands
 
 ```bash
@@ -34,7 +41,7 @@ cargo rwgpu export web examples/tiny_town --out target/site   # a folder any sta
 cargo rwgpu serve --site target/site    # that folder, served as a host would serve it
 cargo xtask export-check             # every example exported (CPU player) and played from a static server (part of ci)
 cargo xtask pages                    # the folder the Pages workflow publishes: dist, Tiny Town, River Town, Lantern Quarter (WebGPU players) and the project view, proved in a browser under /rwgpuengine/
-cargo xtask docs                     # regenerate every generated page: docs/reference, the plan's pages, README's status lines
+cargo xtask docs                     # regenerate release hash history and pages: docs/reference, the plan's pages, README's status lines
 cargo xtask docs --check             # part of ci: stale pages, the project's data, every link and #anchor, the Markdown subset
 cargo xtask links                    # list the relative links and #anchors of tracked Markdown that do not resolve
 cargo xtask site                     # the project view in target/project-view: open its index.html, or `cargo rwgpu serve --site target/project-view`
@@ -110,7 +117,7 @@ Where the browser loses the WebGPU device of a canvas (Chrome on SwiftShader, as
   Every other kind is always written. What is written never changes what happens.
 - **Commands are data** (`rwgpuengine_cli::args::COMMANDS`); help and docs are generated from it.
 - **Reference games drive features**: do not add engine features no example or reference game uses.
-- Run `cargo xtask docs` after changing commands, formats, codes or the project's data, and commit what it
+- Run `cargo xtask docs` after changing commands, formats, codes, release notes or the project's data, and commit what it
   regenerates.
 - **One fact, one home** ([conventions](docs/conventions.md#documents)). The plan, the questions and the
   decisions are data in `docs/project/`; `docs/roadmap.md`, `docs/open-questions.md`, README's status lines

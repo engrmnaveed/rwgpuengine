@@ -1038,6 +1038,12 @@ impl World {
                     still_steps: 0,
                 };
                 traffic.stats.crossed += 1;
+                // Observe each completed crossing from its incoming geometry.
+                // Bent streets share phase zero in district::build_network.
+                let phase = u8::from(!lane.bent && lane.dir[1] != 0.0);
+                if !district.crossings[lane.end_crossing as usize].green(frame, green_frames, phase) {
+                    traffic.stats.red_light_entries += 1;
+                }
             } else {
                 traffic.cars[id as usize].v = 0.0;
                 traffic.cars[id as usize].s = lane.length;

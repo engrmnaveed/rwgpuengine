@@ -33,8 +33,7 @@ A **template** is the engine set up for one kind of game:
   to, for that template. A learning game for a browser on a tablet and an open city in 3D do not share them;
 - a reference game that proves the template and pulls its features in.
 
-The first template, a builder on a grid, is built; the [plan](roadmap.md#where-the-engine-stands) says what it
-holds.
+The [plan](roadmap.md#track-e-the-engine) records the grid builder, the open world and work on the city builder.
 
 What a template cannot switch off is the next table. It holds for every template.
 
@@ -52,8 +51,9 @@ What a template cannot switch off is the next table. It holds for every template
 | Budgets are numbers, enforced in CI | Download size, rebuild time, frame time and dependency count fail the build when exceeded. Each template has its own; the engine has none that rules a kind of game out. | `cargo xtask budgets` |
 | Familiar terms for humans | Scenes, entities, prefabs, signals. | everywhere |
 
-"The same pixels with or without a GPU" is true of everything built so far. What it means for a template
-with textures and lighting is an open question for the owner ([Q21](open-questions.md)).
+The CPU reference defines the picture. The grid builder checks exact colour within its edge rule.
+The open world uses the [approved tolerance](decisions/0037-the-look-and-its-tolerance.md) for lighting
+and textures while retaining a separate structural check.
 
 ## Two projects, and a loop between them
 
@@ -115,7 +115,7 @@ decided where it lives: in the game studio, which has Claude Code and Codex buil
 ## Layers
 
 ```text
-Reference games        one per template: Tiny Town, River Town; next, a district of an open city   (drive features)
+Reference games        River Town and Lantern Quarter; Larkmoor is planned   (drive features)
 Templates              a starter, the engine parts a kind of game needs, its budgets
 Agent surface (owned)  CLI + JSON · world query · frame report · MCP (optional)                    ← agents enter here
 Core runtime (owned)   fixed-step simulation · text files and schema · render list · CPU reference renderer

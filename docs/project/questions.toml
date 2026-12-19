@@ -55,10 +55,10 @@ Its other requests: price and refund on the prefab, a label that reads another e
 setting for off-screen warnings.
 """
 recommendation = """
-**(a) and (b) before step 7's game work (now E6), as two small pieces:** an `[[input]]` that taps a cell
-(an error when no pixel shows it), and a report from `rwgpu test` of the `[[connect]]` tables no playtest
-fired. Both make every later game's playtests cheaper to write and tighter, River Town's first. **(c) with
-step 8's templates (now E2)**, where it shortens every template. The rest wait for a second game that asks.
+**Build (a) and (b) as two small changes.** Add an `[[input]]` that taps a cell and reports an error
+when no pixel shows it. Have `rwgpu test` list `[[connect]]` tables that no playtest fired. Both would
+help River Town and future games. Consider (c) when a second template needs it. The remaining requests
+can wait for a second game.
 """
 blocks = "nothing; it sets what every later game's playtests cost"
 record = "experiments/2026-11-30-cold-agent-10.md"
@@ -98,7 +98,7 @@ network, the Village's job "a bridge to the far bank" could also be checked exac
 along roads and bridges, where today it counts bridge cells.
 """
 recommendation = """
-**Yes, as a small piece on Opus.** It is what the spec asked for, and the town's stages read better with
+**Yes, as a separate change.** It is what the spec asked for, and the town's stages read better with
 people in them. The valley's playtests get new numbers on purpose, each looked at, with the commit saying
 so; their pictures are looked at before they are replaced.
 """
@@ -976,3 +976,15 @@ was to keep 0.1.0 and run the release workflow as a dry run). The supervisor fix
 `0.2.0`, and publishes `v0.2.0` by the release workflow.
 """
 record = "decisions/0045-versions-and-releases.md"
+
+[[decision]]
+id = "maintainer-team"
+date = "2026-12-20"
+by = "owner"
+decision = """
+**Codex takes over as lead developer and maintainer.** This replaces the assignments in models-opus
+and builder-neon. The lead may work alone or split independent tasks among up to three continuing
+teammates, reviews their changes together and reports the results to the owner before each new phase.
+The first phase covers maintenance and verification. The approved city-builder design remains in force.
+"""
+record = "roadmap.md"

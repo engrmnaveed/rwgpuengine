@@ -402,13 +402,15 @@ impl<'w> Step<'w> {
     }
 
     /// Route from `from` to `to` and start a city trip (drawn car while under
-    /// `drawn_cap`, timed trip above it; ADR 0048).
+    /// `drawn_cap`, timed trip above it; ADR 0048). Returns `Cut` at the
+    /// route search limit (E0310) or the limit on trips in transit (E0311).
     #[cfg(feature = "city")]
     pub fn spawn_city_trip(&mut self, from: [i32; 2], to: [i32; 2], who: u32) -> crate::TripStart {
         self.world.spawn_city_trip(from, to, who)
     }
 
     /// Start a city trip on an already-solved [`CityRoute`](crate::CityRoute).
+    /// Returns `Cut` at the limit on trips in transit (E0311).
     #[cfg(feature = "city")]
     pub fn spawn_city_trip_on_route(&mut self, route: &crate::CityRoute, who: u32) -> crate::TripStart {
         self.world.spawn_city_trip_on_route(route, who)

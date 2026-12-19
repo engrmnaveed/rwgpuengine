@@ -14,19 +14,22 @@
 //!   are never scanned eagerly — they discover it lazily at the crossing before
 //!   that lane and re-route there (bounded by `ROUTE_NODES_PER_STEP`).
 //! - Trips beyond `drawn_cap` (default 16,384; configurable up to 100,000) are
-//!   timed by their route's exact `f64` travel time instead of placed on lanes,
+//!   scheduled at the first tick covering their route's travel time,
 //!   and both kinds are counted for playtests.
 
 use std::collections::VecDeque;
 
 use rwgpuengine_core::hash::Hasher64;
 use rwgpuengine_core::json::Json;
-use rwgpuengine_core::limits::ROUTE_NODES_PER_STEP;
+use rwgpuengine_core::limits::{CITY_DRAWN_CARS, CITY_TRIPS, ROUTE_NODES_PER_STEP};
 
 use super::World;
 use super::network::{LaneKey, NONE_NODE, RoadGraph};
 use super::routes::{CityRoute, PathResult, Router};
 use crate::events::EventKind;
+
+mod timed;
+use timed::TimedTrips;
 
 /// Standard vehicle length in metres.
 pub const CAR_LENGTH_M: f64 = 4.8;
@@ -43,7 +46,7 @@ pub const DEFAULT_GREEN_SECONDS: f64 = 12.0;
 /// Default cap of drawn cars on lanes (city-builder study C2 / C3 / 4.4).
 pub const DEFAULT_DRAWN_CAP: usize = 16_384;
 /// Maximum configurable drawn-car cap (study reach, 4.1).
-pub const MAX_DRAWN_CAP: usize = 100_000;
+pub const MAX_DRAWN_CAP: usize = CITY_DRAWN_CARS.value as usize;
 
 /// Sentinel in `CarMotion::next_lane` meaning the car is on the final lane of
 /// its route and will arrive at the end of this lane.
@@ -118,7 +121,7 @@ pub enum TripStart {
     WaitingRoom,
     /// No connected road route exists between origin and destination.
     NoRoute,
-    /// Route search cut by `ROUTE_NODES_PER_STEP` (`E0310`).
+    /// Cut by `ROUTE_NODES_PER_STEP` (`E0310`) or `CITY_TRIPS` (`E0311`).
     Cut,
 }
 
@@ -191,8 +194,8 @@ pub struct CityTraffic {
     pub green_seconds: f64,
     /// Duration of each green phase in frames (`max(1)`).
     pub green_frames: u64,
-    /// Trips over `drawn_cap` timed by free-flow travel seconds.
-    timed: Vec<TimedTrip>,
+    /// Trips over `drawn_cap` grouped by arrival tick.
+    timed: TimedTrips,
     /// Cars evicted from bulldozed segments, waiting to re-route from their
     /// removed segment's start cell.
     evicted_queue: VecDeque<EvictedTrip>,
@@ -228,7 +231,7 @@ impl CityTraffic {
             drawn_cap: DEFAULT_DRAWN_CAP,
             green_seconds: DEFAULT_GREEN_SECONDS,
             green_frames: ((DEFAULT_GREEN_SECONDS * f64::from(hz)).round() as u64).max(1),
-            timed: Vec::new(),
+            timed: TimedTrips::new(1.0 / f64::from(hz)),
             evicted_queue: VecDeque::new(),
             synced_version: 0,
             stats: CityTrafficStats::default(),
@@ -253,6 +256,7 @@ impl CityTraffic {
     /// Update `green_frames` when the world's tick rate changes.
     pub fn set_tick_rate(&mut self, tick_rate: u32) {
         let hz = tick_rate.max(1);
+        self.timed.set_interval(1.0 / f64::from(hz));
         self.green_frames = ((self.green_seconds * f64::from(hz)).round() as u64).max(1);
     }
 
@@ -282,9 +286,10 @@ impl CityTraffic {
         self.evicted_queue.len()
     }
 
-    /// Active timed trips.
+    /// Active timed trips in arrival order. Remaining seconds are calculated
+    /// only when requested, once per change or step.
     pub fn timed_trips(&self) -> &[TimedTrip] {
-        &self.timed
+        self.timed.snapshot()
     }
 
     /// Trips that arrived during the latest step: `(who, dest_cell)`.
@@ -499,6 +504,19 @@ impl CityTraffic {
         self.synced_version = net.version;
     }
 
+    /// An evicted car holds its slot until it is taken off the queue to
+    /// restart, so a full city can always re-route without losing a trip.
+    fn admit_trip(&mut self, who: u32, dest_cell: [i32; 2], seconds: f64) -> Option<TripStart> {
+        if self.active + self.evicted_queue.len() + self.timed.len() >= CITY_TRIPS.get() {
+            return Some(TripStart::Cut);
+        }
+        if self.active >= self.drawn_cap.min(MAX_DRAWN_CAP) {
+            self.timed.schedule(TimedTrip { who, dest_cell, remaining_s: seconds.max(0.0) });
+            return Some(TripStart::Timed);
+        }
+        None
+    }
+
     /// Spawn a trip using a pre-solved [`CityRoute`] (zero routing work).
     /// Respects `drawn_cap`: trips beyond `drawn_cap` become [`TimedTrip`]s.
     pub fn spawn_on_route(&mut self, net: &RoadGraph, route: &CityRoute, who: u32) -> TripStart {
@@ -508,9 +526,8 @@ impl CityTraffic {
             self.arrivals.push((who, route.to_cell));
             return TripStart::ArrivedImmediately;
         }
-        if self.active >= self.drawn_cap {
-            self.timed.push(TimedTrip { who, dest_cell: route.to_cell, remaining_s: route.travel_seconds.max(0.0) });
-            return TripStart::Timed;
+        if let Some(outcome) = self.admit_trip(who, route.to_cell, route.travel_seconds) {
+            return outcome;
         }
         let Some(first_lid) = net.lane_by_key(route.keys[0]) else {
             return TripStart::NoRoute;
@@ -556,9 +573,8 @@ impl CityTraffic {
             self.arrivals.push((who, dest_cell));
             return TripStart::ArrivedImmediately;
         };
-        if self.active >= self.drawn_cap {
-            self.timed.push(TimedTrip { who, dest_cell, remaining_s: travel_seconds.max(0.0) });
-            return TripStart::Timed;
+        if let Some(outcome) = self.admit_trip(who, dest_cell, travel_seconds) {
+            return outcome;
         }
         if !self.has_room(net, first_lid) {
             return TripStart::WaitingRoom;
@@ -611,6 +627,20 @@ impl CityTraffic {
         }
         let phase = (frame / self.green_frames + u64::from(end)) % 2;
         (phase == 0) == l.horizontal
+    }
+
+    /// Audit committed turns, including any that slipped past the movement
+    /// guards. Read the approach axis from the stable lane key independently
+    /// of the cached horizontal flag used by the driving rule.
+    fn record_turn(&mut self, net: &RoadGraph, approach: u32, frame: u64) {
+        self.stats.turns += 1;
+        let lane = &net.lanes[approach as usize];
+        if net.nodes[lane.to as usize].signal {
+            let green_axis = ((frame / self.green_frames) ^ u64::from(lane.to)) & 1;
+            if u64::from(lane.key.dir & 1) != green_axis {
+                self.stats.red_light_entries += 1;
+            }
+        }
     }
 
     /// Count how many active cars have a future lane in their route that no
@@ -675,22 +705,8 @@ impl CityTraffic {
         let mut expanded_total = 0usize;
         let mut cut = false;
 
-        // 1. Advance timed trips (above drawn_cap) in deterministic order.
-        if !self.timed.is_empty() {
-            let mut write = 0usize;
-            for read in 0..self.timed.len() {
-                let mut t = self.timed[read];
-                t.remaining_s -= dt;
-                if t.remaining_s <= 0.0 {
-                    self.stats.timed_arrived += 1;
-                    self.arrivals.push((t.who, t.dest_cell));
-                } else {
-                    self.timed[write] = t;
-                    write += 1;
-                }
-            }
-            self.timed.truncate(write);
-        }
+        // 1. Visit only this tick's arrivals, FIFO for ties.
+        self.stats.timed_arrived += self.timed.advance(dt, &mut self.arrivals) as u64;
 
         // 2. Re-route evicted cars (those whose segment was bulldozed) up to `route_budget`.
         let mut reroutes_used = 0usize;
@@ -746,7 +762,12 @@ impl CityTraffic {
                             // Keep waiting for room on the next step.
                             self.evicted_queue.push_back(ev);
                         }
-                        TripStart::NoRoute | TripStart::Cut => {
+                        TripStart::Cut => {
+                            self.evicted_queue.push_front(ev);
+                            self.reroute_lanes = buf;
+                            break;
+                        }
+                        TripStart::NoRoute => {
                             self.stats.stranded += 1;
                         }
                     }
@@ -940,7 +961,7 @@ impl CityTraffic {
                     mc.next_lane = new_next;
                     mc.s = enter_s;
                     self.lanes[next_lid as usize].push_back(cid);
-                    self.stats.turns += 1;
+                    self.record_turn(net, lane_id, frame);
                 }
             }
         }
@@ -1131,18 +1152,28 @@ impl CityTraffic {
             for &cid in q {
                 let m = self.motion[cid as usize];
                 let meta = &self.meta[cid as usize];
-                h.u32(meta.who)
+                h.u32(cid)
+                    .u32(meta.who)
+                    .u32(m.next_lane)
                     .f64(m.s)
                     .f64(m.v)
                     .u32(meta.at)
                     .u64(meta.keys.len() as u64)
                     .i64(i64::from(meta.dest_cell[0]))
                     .i64(i64::from(meta.dest_cell[1]));
+                // Two routes can share the car's current lane, next turn,
+                // destination and length but diverge many crossings later.
+                for key in &meta.keys[meta.at as usize..] {
+                    h.i64(i64::from(key.start[0])).i64(i64::from(key.start[1])).u8(key.dir);
+                }
             }
         }
-        for t in &self.timed {
-            h.u32(t.who).i64(i64::from(t.dest_cell[0])).i64(i64::from(t.dest_cell[1])).f64(t.remaining_s);
+        // Free slots determine the observable ids returned by future spawns.
+        h.u64(self.free.len() as u64);
+        for &id in &self.free {
+            h.u32(id);
         }
+        self.timed.hash_into(h);
         for ev in &self.evicted_queue {
             h.u32(ev.who)
                 .i64(i64::from(ev.from_cell[0]))
@@ -1175,8 +1206,11 @@ impl World {
     /// Route from `from` to `to` and start a city trip (drawn car while under
     /// `drawn_cap`, timed trip above it). Bounded by `ROUTE_NODES_PER_STEP`.
     pub fn spawn_city_trip(&mut self, from: [i32; 2], to: [i32; 2], who: u32) -> TripStart {
+        if self.work.cut {
+            return TripStart::Cut;
+        }
         match self.route(from, to) {
-            super::routes::RouteOutcome::Found(route) => self.city_traffic.spawn_on_route(&self.network, &route, who),
+            super::routes::RouteOutcome::Found(route) => self.spawn_city_trip_on_route(&route, who),
             super::routes::RouteOutcome::NoRoute => TripStart::NoRoute,
             super::routes::RouteOutcome::Cut => TripStart::Cut,
         }
@@ -1184,7 +1218,23 @@ impl World {
 
     /// Start a city trip along an already-solved [`CityRoute`] (zero routing cost).
     pub fn spawn_city_trip_on_route(&mut self, route: &CityRoute, who: u32) -> TripStart {
-        self.city_traffic.spawn_on_route(&self.network, route, who)
+        if self.work.cut {
+            return TripStart::Cut;
+        }
+        let result = self.city_traffic.spawn_on_route(&self.network, route, who);
+        if result == TripStart::Cut {
+            let msg = format!(
+                "city trip for {who} to {:?} refused in frame {}: already {} trips in transit",
+                route.to_cell, self.frame, CITY_TRIPS.value
+            );
+            let data = Json::object()
+                .with("code", CITY_TRIPS.code.map_or("", |c| c.code))
+                .with("limit", CITY_TRIPS.name)
+                .with("max", CITY_TRIPS.value)
+                .with("who", who);
+            self.cut_step(&CITY_TRIPS, None, None, msg, data);
+        }
+        result
     }
 
     /// Trips that arrived during the latest step: `(who, dest_cell)`.

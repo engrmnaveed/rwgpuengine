@@ -54,6 +54,7 @@ use std::process::{Command, ExitCode};
 use std::time::Instant;
 
 mod budgets;
+mod city;
 mod cli_texts;
 mod dist;
 mod lantern_quarter;
@@ -339,6 +340,7 @@ fn wasm_check() -> Result {
     if !node("the wasm check")? {
         return Ok(());
     }
+    city::wasm_check()?;
     let wasm = web()?.to_string_lossy().into_owned();
     let open_world = web_open_world()?.to_string_lossy().into_owned();
     let cli = release_cli()?.to_string_lossy().into_owned();
@@ -728,7 +730,24 @@ fn prove_export(built: &Built, example: &str, out: &Path, bases: &[&str]) -> Res
     std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
     let again = scratch.join(format!("{name}-with-wasm-flag"));
     let _ = std::fs::remove_dir_all(&again);
-    let json = export_web(cli, example, out, None)?;
+    // Exercise the installed game's automatic lookup with only the data
+    // shipped to players. A Cargo.toml would request a source build instead.
+    let installed = if game_of(example).is_some() {
+        let dir = scratch.join(format!("{name}-installed"));
+        // export_check clears the parent. Fail rather than reuse stale files
+        // if that cleanup was incomplete.
+        std::fs::create_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let vfs = rwgpuengine_data::Vfs::from_dir(&root().join(example)).map_err(|e| e.to_string())?;
+        let game = rwgpuengine_cli::web::game(&vfs);
+        for path in game.vfs.paths() {
+            rwgpuengine_cli::project::write_file(&dir.join(path), game.vfs.get(path).unwrap().as_bytes())
+                .map_err(|d| d.render_human())?;
+        }
+        display(&dir)
+    } else {
+        example.to_string()
+    };
+    let json = export_web(cli, &installed, out, None)?;
     // An installed rwgpu has no source tree: it took the module next to itself.
     expect_player(&json, "cpu", beside)?;
     export_web(cli, example, &again, Some(("--wasm", wasm)))?;
@@ -1195,6 +1214,7 @@ fn docs(check_only: bool) -> Result {
         }
         Ok(())
     };
+    write(release::HASH_HISTORY, &release::hash_history(&root())?)?;
     for (rel, text) in rwgpuengine_cli::commands::reference_files() {
         write(&format!("docs/reference/{rel}"), &text)?;
     }

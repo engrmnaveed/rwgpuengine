@@ -85,12 +85,13 @@ pub(super) fn model_cases() -> Vec<Case> {
     v.push(case("model/skeleton-17", scene_with(&skeleton_entity(16))));
     let walk_bad = "[[entity]]\nname = \"walker\"\nat = [2.0, 2.0]\nradius = 0.35\nbody = { mass = 75 }\nshape = [{ kind = \"box\", at = [0.3, 0.3, 0.5], size = [0.4, 0.4, 0.5] }, { kind = \"box\", at = [0.3, 0.3, 0], size = [0.15, 0.15, 0.5], part = \"leg_l\" }, { kind = \"box\", at = [0.3, 0.3, 0], size = [0.15, 0.15, 0.25], part = \"lower_l\" }]\n\n[[entity.part]]\nname = \"leg_l\"\npivot = [0.4, 0.4, 0.5]\n\n[[entity.part]]\nname = \"lower_l\"\nparent = \"leg_l\"\npivot = [0.4, 0.4, 0.25]\n";
     let open_test = "[test]\nscene = \"scenes/main.toml\"\nframes = 1\n";
+    let walk_project = format!(
+        "[project]\nname = \"corpus\"\nengine = \"{}\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n",
+        crate::load::major_minor(rwgpuengine_core::ENGINE_VERSION)
+    );
     let open_scene = |extra: &str| {
         with(&[
-            (
-                "rwgpu.toml",
-                "[project]\nname = \"corpus\"\nengine = \"0.2\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n",
-            ),
+            ("rwgpu.toml", &walk_project),
             ("scenes/main.toml", &format!("[ground]\nsize = [8, 8]\n\n{extra}")),
             ("tests/base.toml", open_test),
         ])
@@ -107,7 +108,7 @@ pub(super) fn model_cases() -> Vec<Case> {
     v.push(case(
         "model/walk-traffic-no-roles",
         with(&[
-            ("rwgpu.toml", "[project]\nname = \"corpus\"\nengine = \"0.2\"\nmain_scene = \"scenes/main.toml\"\ntemplate = \"open-world\"\n"),
+            ("rwgpu.toml", &walk_project),
             ("prefabs/walker.toml", traffic_walker),
             ("scenes/main.toml", traffic_scene),
             ("tests/base.toml", open_test),

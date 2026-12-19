@@ -861,11 +861,12 @@ each at a named place of the step. The project is then also a Rust crate, in the
 // src/lib.rs, under `#[cfg(test)] mod tests {{ use super::*; ... }}`
 {code_test}```
 
-- **On the web (and GPU players):** `cargo run -- serve .` and `cargo run -- export web . --out out/web` find
-  the game's own web module automatically — preferring `target/wasm32-unknown-unknown/web/<crate>.wasm` (the
-  smallest build, made with `cargo rustc --lib --profile web --target wasm32-unknown-unknown --crate-type
-  cdylib`), then `target/wasm32-unknown-unknown/release/<crate>.wasm` (what `test` builds), or building it on
-  demand. Pass `--wasm FILE` only to override that path. An export with a module that lacks the game's code is
+- **On the web (and GPU players):** `cargo run -- serve .` and `cargo run -- export web . --out out/web` ask
+  Cargo for the game's current wasm32 release module, as `test` does. Restart the server and refresh the page
+  after editing Rust. Data edits reload automatically. To use a smaller module, build it with
+  `cargo rustc --lib --profile web --target wasm32-unknown-unknown --crate-type cdylib` and pass
+  `--wasm target/wasm32-unknown-unknown/web/<crate>.wasm`. Explicit overrides bypass the build. Plain `rwgpu`
+  needs an explicit player for scenes with Rust systems. A CPU module without the game's code is
   refused (E0210). Outside the engine's repository, a game with Rust code is checked with the CPU reference
   renderer and played in browsers with the CPU web player; native and WebGPU players for downloaded games with
   code wait for owner decisions (Q7, Q25, Q36).

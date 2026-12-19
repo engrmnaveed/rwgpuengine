@@ -80,7 +80,7 @@ A question for the owner, still open. Its id is unique among pieces, questions a
 | `state` | one of `waiting`, `open` | yes | `waiting`: put to the owner now; `open`: decided with later work. |
 | `title` | one line of Markdown | yes | The question, in one line. |
 | `context` | Markdown | no | What the owner needs to know to answer. |
-| `recommendation` | Markdown | yes | What the supervisor recommends, and why. A bold first sentence is its short form. |
+| `recommendation` | Markdown | yes | What the maintainer recommends, and why. A bold first sentence is its short form. |
 | `blocks` | one line of Markdown | yes | What waits for the answer. Every id in it must name something. |
 | `record` | a link, relative to docs/ | no | The document it is about. |
 

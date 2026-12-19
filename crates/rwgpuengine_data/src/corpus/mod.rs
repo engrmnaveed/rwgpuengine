@@ -209,6 +209,7 @@ fn examples() -> Vec<Case> {
 pub(crate) fn cases() -> Vec<Case> {
     let mut v = examples();
     v.push(case("base", with(&[])));
+    v.extend(engine_cases());
     for (name, text) in PROJECT_FILES {
         v.push(case(format!("project/{name}"), with(&[("rwgpu.toml", text)])));
     }

@@ -3,7 +3,7 @@
 //! both read this module, so a static host serves the files `serve` serves,
 //! under the same names (ADR 0025).
 //!
-//! There are two players, and [`find_player`] is the one lookup for both:
+//! There are two players, and [`find_player_for`] is the one lookup for both:
 //!
 //! | player | files | comes from |
 //! |---|---|---|
@@ -320,16 +320,9 @@ pub fn find_player(p: &Parsed, template: &str) -> Result<Player, Diagnostic> {
     }
 }
 
-/// Like [`find_player`], but for a project with Rust game code (`scenes` naming
-/// systems or run from the game's own command `game_name`) finds the game's own
-/// CPU web module without requiring `--wasm`:
-/// 1. Explicit `--web-player` / `--wasm` / env vars always win.
-/// 2. A module next to the running binary (`<template>.wasm` or `<crate>.wasm`)
-///    that carries game code (`module_has_game != Some(false)`).
-/// 3. The game's own built module under `target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`
-///    (from `CARGO_TARGET_DIR`, `<root>/target`, or the workspace target dir).
-/// 4. If run from the game's own command and `<root>/Cargo.toml` exists, builds
-///    the game's wasm32 release module via [`crate::targets::build`].
+/// Shared lookup for `serve` (at startup) and `export web`. A game's own
+/// command can ask Cargo which module is current. Plain `rwgpu` must never
+/// run Cargo on a project it opens, or guess which cached build to use.
 pub fn find_player_for(
     p: &Parsed,
     template: &str,
@@ -337,98 +330,44 @@ pub fn find_player_for(
     vfs: &Vfs,
     game_name: Option<&str>,
 ) -> Result<Player, Diagnostic> {
-    let named = Named::from(p)?;
-    let explicit = named.web_player.is_some()
-        || named.wasm.is_some()
-        || named.web_player_env.is_some()
-        || named.wasm_env.is_some();
-    let has_code = game_name.is_some() || !scenes_with_code(vfs).is_empty();
-    if explicit || !has_code {
+    if Named::from(p)? != Named::default() {
         return find_player(p, template);
     }
-    let program = program_dir();
-    let (module_name, _) = cpu_module(template);
-    if let Some(dir) = &program {
-        let beside = dir.join(module_name);
-        if beside.is_file() && std::fs::read(&beside).ok().is_some_and(|b| module_has_game(&b) != Some(false)) {
-            return Ok(Player { kind: Kind::Cpu, place: beside, missed: Vec::new() });
-        }
-    }
-    if let Some(place) = find_game_module(root, program.as_deref(), game_name) {
-        return Ok(Player { kind: Kind::Cpu, place, missed: Vec::new() });
-    }
-    if game_name.is_some() && root.join("Cargo.toml").is_file() {
-        match crate::targets::build(root) {
-            Ok(place) if place.is_file() => {
-                return Ok(Player { kind: Kind::Cpu, place, missed: Vec::new() });
-            }
-            Err(why) => {
-                return Err(Diagnostic::new(
-                    &codes::WEB_PLAYER_NOT_FOUND,
-                    format!("could not build the game's web module: {why}"),
-                )
+    let Some(name) = game_name else {
+        if let Some(scene) = scenes_with_code(vfs).first() {
+            return Err(Diagnostic::new(&codes::UNKNOWN_SYSTEM, "this scene needs a player with the game's Rust code")
+                .in_file(scene)
                 .hint(
-                    "install `rustup target add wasm32-unknown-unknown`, or build the module and pass `--wasm FILE`",
+                    "use the game's own command (`cargo run -- serve .` or `cargo run -- export web . --out DIR`), \
+                       or pass its built player with `--wasm FILE` or `--web-player DIR`",
                 ));
-            }
-            Ok(_) => {}
         }
-    }
-    find_player(p, template)
-}
-
-/// Library stem (`[lib] name`, else `[package] name` from `Cargo.toml`, else
-/// `game_name`), with hyphens turned into underscores as cargo names `.wasm` files.
-fn crate_lib_stem(root: &Path, game_name: Option<&str>) -> Option<String> {
-    let manifest = root.join("Cargo.toml");
-    if let Ok(text) = std::fs::read_to_string(&manifest) {
-        let src = rwgpuengine_core::diag::SourceFile::new("Cargo.toml", text);
-        if let Ok(table) = rwgpuengine_data::node::parse_toml(&src) {
-            let name = table
-                .table("lib")
-                .and_then(|l| l.str("name"))
-                .or_else(|| table.table("package").and_then(|p| p.str("name")));
-            if let Some(n) = name {
-                return Some(n.replace('-', "_"));
-            }
-        }
-    }
-    game_name.map(|n| n.replace('-', "_"))
-}
-
-/// Look for a game crate's own compiled `.wasm` module (`web` profile before
-/// `release`, matching what `cargo run -- test .` builds).
-pub fn find_game_module(root: &Path, program: Option<&Path>, game_name: Option<&str>) -> Option<PathBuf> {
-    let stem = crate_lib_stem(root, game_name)?;
-    let filename = format!("{stem}.wasm");
-    if let Some(dir) = program {
-        let beside = dir.join(&filename);
-        if beside.is_file() {
-            return Some(beside);
-        }
-    }
-    let mut target_dirs: Vec<PathBuf> = Vec::new();
-    if let Some(env_dir) = std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()) {
-        target_dirs.push(PathBuf::from(env_dir));
-    }
-    target_dirs.push(root.join("target"));
-    if let Some(dir) = program
-        && let Some(parent) = dir.parent()
-    {
-        target_dirs.push(parent.to_path_buf());
-    }
-    if let Some(tree) = SOURCE_TREE {
-        target_dirs.push(crate::out::normalize(&Path::new(tree).join("target")));
-    }
-    for dir in target_dirs {
-        for profile in ["web", "release"] {
-            let cand = dir.join("wasm32-unknown-unknown").join(profile).join(&filename);
-            if cand.is_file() {
-                return Some(cand);
-            }
-        }
-    }
-    None
+        return find_player(p, template);
+    };
+    // A source game takes precedence even over a module shipped beside the
+    // command. Cargo checks dependencies and reports the exact artifact path.
+    let place = if root.join("Cargo.toml").is_file() {
+        crate::targets::build(root).map_err(|why| {
+            Diagnostic::new(&codes::WEB_PLAYER_NOT_FOUND, format!("could not build the game's web module: {why}"))
+                .in_file("Cargo.toml")
+                .hint("check the build and `rustup target add wasm32-unknown-unknown`, or pass `--wasm FILE`")
+        })?
+    } else {
+        // An installed game has its own command, module and project data.
+        let module = cpu_module(template).0;
+        let game = format!("{}.wasm", name.replace('-', "_"));
+        program_dir()
+            .and_then(|dir| {
+                [dir.join(module), dir.join(game)]
+                    .into_iter()
+                    .find(|file| std::fs::read(file).is_ok_and(|bytes| module_has_game(&bytes) == Some(true)))
+            })
+            .ok_or_else(|| {
+                Diagnostic::new(&codes::WEB_PLAYER_NOT_FOUND, "the game's web module was not found beside its command")
+                    .hint("pass the game's module with `--wasm FILE`, or run in the game project with its Cargo.toml")
+            })?
+    };
+    Ok(Player { kind: Kind::Cpu, place, missed: Vec::new() })
 }
 
 fn player_missing(places: &[(Kind, PathBuf)], how: Option<String>) -> Diagnostic {
@@ -485,12 +424,11 @@ impl Game {
     }
 }
 
-/// The game's files of a project. Never fails: a project with errors (while
-/// `serve` reloads it) still gives every file under the usual folders.
-pub fn game(vfs: &Vfs) -> Game {
-    let (project, _) = load_project(vfs);
+/// A main scene or playtest can refer to a scene outside `scenes/`.
+/// Include these in both the bundle and the check for Rust systems.
+fn extra_scenes(vfs: &Vfs, project: Option<&rwgpuengine_data::ProjectDef>) -> Vec<(String, &'static str)> {
     let mut extra: Vec<(String, &'static str)> = Vec::new();
-    if let Some(p) = &project {
+    if let Some(p) = project {
         extra.push((p.main_scene.clone(), WHY_MAIN_SCENE));
     }
     for test in vfs.paths_under("tests", ".toml") {
@@ -500,6 +438,14 @@ pub fn game(vfs: &Vfs) -> Game {
             extra.push((scene, WHY_PLAYTEST_SCENE));
         }
     }
+    extra
+}
+
+/// The game's files of a project. Never fails: a project with errors (while
+/// `serve` reloads it) still gives every file under the usual folders.
+pub fn game(vfs: &Vfs) -> Game {
+    let (project, _) = load_project(vfs);
+    let extra = extra_scenes(vfs, project.as_ref());
     let mut out = Vfs::new();
     let mut why = Vec::new();
     let mut unread = Vec::new();
@@ -537,7 +483,11 @@ pub fn game(vfs: &Vfs) -> Game {
 /// order: their game needs its own web module (ADR 0034).
 pub fn scenes_with_code(vfs: &Vfs) -> Vec<String> {
     let mut loader = rwgpuengine_data::SceneLoader::new(vfs);
-    let scenes: Vec<String> = vfs.paths_under("scenes", ".toml").map(str::to_string).collect();
+    let mut scenes: Vec<String> = vfs.paths_under("scenes", ".toml").map(str::to_string).collect();
+    let extra = extra_scenes(vfs, load_project(vfs).0.as_ref());
+    scenes.extend(extra.into_iter().map(|(path, _)| path));
+    scenes.sort_unstable();
+    scenes.dedup();
     scenes.into_iter().filter(|p| loader.load_scene(p).is_some_and(|s| !s.systems.is_empty())).collect()
 }
 
@@ -607,9 +557,9 @@ mod tests {
     fn the_bundle_holds_what_the_engine_reads_and_nothing_else() {
         let v = vfs(&[
             ("rwgpu.toml", "[project]\nname = \"G\"\nmain_scene = \"levels/start.toml\"\n"),
-            ("levels/start.toml", "[scene]\n"),
+            ("levels/start.toml", "[scene]\nname = \"start\"\nsystems = [\"run\"]\n"),
             ("levels/other.toml", "[scene]\n"),
-            ("extra/side.toml", "[scene]\n"),
+            ("extra/side.toml", "[scene]\nname = \"side\"\nsystems = [\"run\"]\n"),
             ("scenes/a.toml", "[scene]\n"),
             ("prefabs/p.toml", ""),
             ("tests/t.toml", "[test]\nscene = \"extra/side.toml\"\nframes = 1\n"),
@@ -624,6 +574,7 @@ mod tests {
         assert_eq!(g.unread, ["levels/other.toml", "notes.toml"]);
         assert!(g.why.contains(&("levels/start.toml".to_string(), WHY_MAIN_SCENE)));
         assert!(g.why.contains(&("extra/side.toml".to_string(), WHY_PLAYTEST_SCENE)));
+        assert_eq!(scenes_with_code(&v), ["extra/side.toml", "levels/start.toml"]);
         assert_eq!(g.project_json.get("scenes").and_then(Json::as_array).map(<[Json]>::len), Some(1));
         assert!(g.bundle().starts_with("rwgpu-bundle 1\n"));
     }

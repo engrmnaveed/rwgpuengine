@@ -170,7 +170,7 @@ pub const SPECS: [Spec; 7] = [
                 "recommendation",
                 Kind::Text,
                 true,
-                "What the supervisor recommends, and why. A bold first sentence is its short form.",
+                "What the maintainer recommends, and why. A bold first sentence is its short form.",
             ),
             f("blocks", Kind::Line, true, "What waits for the answer. Every id in it must name something."),
             f("record", Kind::Link, false, "The document it is about."),
@@ -782,13 +782,13 @@ pub fn waiting_on<'a>(p: &'a Project, id: &str) -> Vec<&'a Piece> {
     p.pieces.iter().filter(|x| ids_in(&x.waits_for, &letters).iter().any(|i| i == id)).collect()
 }
 
-/// The first piece of the order that is neither done nor being built.
+/// The next planned piece. A blocked piece still belongs in the owner table.
 pub fn next_piece(p: &Project) -> Option<&Piece> {
     p.order
         .iter()
         .flat_map(|o| bold_ids(o))
         .filter_map(|id| p.pieces.iter().find(|x| x.id == id))
-        .find(|x| x.state == "planned" || x.state == "waiting")
+        .find(|x| x.state == "planned")
 }
 
 /// The label of a record link: `ADR 0024` for a decision record.

@@ -19,14 +19,51 @@ pub(super) const PROJECT_FILES: &[(&str, &str)] = &[
     ("main-path-invalid", "[project]\nname = \"t\"\nmain_scene = \"/abs/main.toml\"\n"),
     ("main-path-backslash", "[project]\nname = \"t\"\nmain_scene = \"scenes\\\\main.toml\"\n"),
     ("engine-mismatch", "[project]\nname = \"t\"\nengine = \"9.9\"\n"),
-    ("engine-match", "[project]\nname = \"t\"\nengine = \"0.2\"\n"),
-    ("engine-patch", "[project]\nname = \"t\"\nengine = \"0.2.0\"\n"),
-    ("engine-patch-mismatch", "[project]\nname = \"t\"\nengine = \"0.2.1\"\n"),
     ("engine-invalid", "[project]\nname = \"t\"\nengine = \"not-a-version\"\n"),
-    ("engine-and-main-missing", "[project]\nname = \"t\"\nengine = \"0.3\"\nmain_scene = \"scenes/nope.toml\"\n"),
     ("display-ok", "[project]\nname = \"t\"\n\n[display]\nwidth = 320\nheight = 240\nbackground = \"#000\"\n"),
     ("project-not-a-table", "project = \"t\"\n"),
 ];
+
+/// Keep the pin's relationship to the running version across releases.
+pub(super) fn engine_cases() -> Vec<Case> {
+    let running = rwgpuengine_core::ENGINE_VERSION;
+    let (major, minor, Some(patch)) = rwgpuengine_core::parse_engine_version(running).unwrap() else { unreachable!() };
+    [
+        ("engine-match", format!("{major}.{minor}"), ""),
+        ("engine-patch", running.to_owned(), ""),
+        ("engine-patch-mismatch", format!("{major}.{minor}.{}", patch + 1), ""),
+        ("engine-and-main-missing", format!("{major}.{}", minor + 1), "main_scene = \"scenes/nope.toml\"\n"),
+    ]
+    .into_iter()
+    .map(|(name, version, extra)| {
+        let project = format!("[project]\nname = \"t\"\nengine = \"{version}\"\n{extra}");
+        case(format!("project/{name}"), with(&[("rwgpu.toml", &project)]))
+    })
+    .collect()
+}
+
+#[test]
+fn patch_warnings_follow_the_release_history() {
+    // The running version here is deliberately synthetic so we exercise
+    // upgrades even when the repository is on the first patch in a series.
+    for (pin, changed, warn) in [
+        ("1.2.4", &[][..], true),
+        ("1.1.3", &[], true),
+        ("2.2.3", &[], true),
+        ("1.2", &[(1, 2, 3)], false),
+        ("1.2.3", &[(1, 2, 3)], false),
+        ("1.2.1", &[(1, 2, 1), (1, 2, 4), (1, 3, 2), (0, 2, 2)], false),
+        ("1.2.1", &[(1, 2, 2)], true),
+        ("1.2.1", &[(1, 2, 3)], true),
+    ] {
+        let text = format!("[project]\nname = \"t\"\nengine = \"{pin}\"\n");
+        let vfs = with(&[("rwgpu.toml", &text)]);
+        let (project, diags) = crate::load::load_project_for(&vfs, "1.2.3", changed);
+        assert!(project.is_some());
+        let codes: Vec<_> = diags.iter().map(|d| d.code).collect();
+        assert_eq!(codes, if warn { &["W0205"][..] } else { &[] }, "{pin} {changed:?}");
+    }
+}
 
 /// Entities, appended to the base scene: (name, text).
 pub(super) const ENTITY_SNIPS: &[(&str, &str)] = &[

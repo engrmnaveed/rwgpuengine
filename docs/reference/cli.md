@@ -286,13 +286,17 @@ Flags:
   --wasm FILE        The CPU player's module, instead of the WebGPU player: rwgpuengine_web.wasm, or for an open world rwgpuengine_web_open_world.wasm (the look built in). Default, when no WebGPU player is found: RWGPU_WEB_WASM, else the project's template's next to rwgpu, else (from the source tree) where `cargo xtask web` writes it.
   --site DIR         Serve a folder as it is, as a static web host would (a folder made by `rwgpu export web`), instead of a project.
 
-Opens nothing by itself; visit the printed URL, and its first line says which player it serves and from where. rwgpu itself never needs a GPU: it only serves files. The project's files are read again on every request, and the page reloads when they change. URL parameters: scene=PATH, input=PATH, frames=N (run N frames immediately, then pause), renderer=cpu (draw with the CPU reference renderer). The page shows the frame number and state hash, which match `rwgpu run` for the same input.
+Opens nothing by itself; visit the printed URL, and its first line says which player it serves and from where. rwgpu itself never needs a GPU: it only serves files. The project's data files are read again on every request, and the page reloads when they change. After a Rust edit, restart the game's serve command and refresh the page. URL parameters: scene=PATH, input=PATH, frames=N (run N frames immediately, then pause), renderer=cpu (draw with the CPU reference renderer). The page shows the frame number and state hash, which match `rwgpu run` for the same input.
 
 The WebGPU player has the bindings of `rwgpu play` (see `rwgpu help play`): keys, taps, swipes and the camera, every camera move by touch alone, and buttons under the frame that turn the view, switch it and go back to the scene's camera. The CPU player has keys, taps and swipes.
 
 --site DIR serves a folder as it is, as a static web host would: one made by `rwgpu export web`.
 
-The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. For a project with Rust game code, when no flag or variable is given, the game's own built module (`target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`, or next to the binary) is picked automatically (and built on demand by the game's own command). Otherwise, `web-player` next to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; `cargo xtask dist` puts both players next to the release rwgpu.
+A flag or variable selects one player. In order of precedence these are --web-player, --wasm, RWGPU_WEB_PLAYER and RWGPU_WEB_WASM.
+
+Without an override, a Rust game's own command asks Cargo for its current wasm32 release module on each invocation. An installed game without Cargo.toml uses its module beside the command. Plain rwgpu needs an explicit player for scenes with Rust systems (E0210).
+
+For data projects, rwgpu looks for the WebGPU player in `web-player` next to rwgpu and then (from the source tree) in target/web-player. This player draws with WebGPU where available and falls back to the CPU reference renderer (ADR 0024). Next it looks for the template's CPU module in the same two places (rwgpuengine_web.wasm or, for an open world, rwgpuengine_web_open_world.wasm). E0008 if no player is found. `cargo xtask dist` puts both players next to the release rwgpu.
 
 Examples:
   rwgpu serve examples/tiny_town
@@ -325,7 +329,11 @@ Every address in the folder is relative, so it works at the root of a site and u
 
 --json says which player, and lists each file with its size, its hash (FNV-1a 64) and what it is, the bundled files and why, the files left out, and how to try the folder. E0005 if the folder is not empty (without --force), E0008 if no player is found, E0003 if --out is the project folder or holds it.
 
-The web player is the WebGPU player when one is found (ADR 0024): the frame is drawn with WebGPU where the browser has it and by the CPU reference renderer where it has not, and the page says which in one line. Otherwise it is the CPU player of the project's template (rwgpuengine_web.wasm; for an open world rwgpuengine_web_open_world.wasm, with the look built in). A flag names the one place and beats a variable: --web-player, --wasm, then RWGPU_WEB_PLAYER, RWGPU_WEB_WASM. For a project with Rust game code, when no flag or variable is given, the game's own built module (`target/wasm32-unknown-unknown/{web,release}/<crate>.wasm`, or next to the binary) is picked automatically (and built on demand by the game's own command). Otherwise, `web-player` next to rwgpu, then (from the source tree) target/web-player, then the CPU module in the same two places. E0008 when none is found; `cargo xtask dist` puts both players next to the release rwgpu.
+A flag or variable selects one player. In order of precedence these are --web-player, --wasm, RWGPU_WEB_PLAYER and RWGPU_WEB_WASM.
+
+Without an override, a Rust game's own command asks Cargo for its current wasm32 release module on each invocation. An installed game without Cargo.toml uses its module beside the command. Plain rwgpu needs an explicit player for scenes with Rust systems (E0210).
+
+For data projects, rwgpu looks for the WebGPU player in `web-player` next to rwgpu and then (from the source tree) in target/web-player. This player draws with WebGPU where available and falls back to the CPU reference renderer (ADR 0024). Next it looks for the template's CPU module in the same two places (rwgpuengine_web.wasm or, for an open world, rwgpuengine_web_open_world.wasm). E0008 if no player is found. `cargo xtask dist` puts both players next to the release rwgpu.
 
 Examples:
   rwgpu export web --out out/web

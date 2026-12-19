@@ -32,3 +32,9 @@ city = ["rwgpuengine_runtime/city", "rwgpuengine_web/city"]
 
 [lints]
 workspace = true
+
+# Test-only web module for xtask wasm-check, separate from the shipped players.
+[[example]]
+name = "city_check"
+crate-type = ["cdylib"]
+required-features = ["city"]

@@ -3,6 +3,9 @@
 **Status:** accepted, built (piece E8.3, Q40)
 **Date:** 2026-12-14
 
+The [amendment of 2026-12-20](#amendment-of-2026-12-20) supersedes the countdown in point 5 and
+records the new limits and checks. The measurements below describe the original implementation.
+
 ## Context
 
 [ADR 0040](0040-traffic-and-people-on-the-road-network.md) drives unrouted street traffic on a fixed
@@ -89,3 +92,32 @@ vehicles at under 1 ms per step without scanning every car's future route on a r
 - **Zero collateral on other templates:** adds zero new diagnostic codes, zero new limits, and **+0 bytes**
   to `grid-builder` and `open-world` wasm modules; no existing state hash, corpus pin, or reference picture
   changes.
+
+## Amendment of 2026-12-20
+
+**Bound all trips in transit.** Reusing a solved route costs no search nodes, so the route budget alone
+could leave an unlimited number of timed trips in the world. The [limits table](../../crates/rwgpuengine_core/src/limits.rs)
+now holds both the drawn-car ceiling (`CITY_DRAWN_CARS`) and the total in transit (`CITY_TRIPS`).
+The latter leaves room for the study's 100,000 commuters plus one simultaneous goods trip per commuter.
+A car on a lane, a timed trip and a car waiting to re-route each occupy one slot. Eviction preserves the
+slot until the car restarts or is stranded. The first excess departure returns `TripStart::Cut` and calls
+`World::cut_step` with E0311. Further starts that step return `Cut`. Trips already accepted continue.
+
+**Schedule arrivals once.** The old countdown visited every timed trip every step and could accumulate
+rounding error. `world/city_traffic/timed.rs` groups trips by the first whole tick covering their travel
+time, at least one tick after departure. Each traffic step removes just the group due that tick in
+submission order. Changing the tick rate reschedules the remaining seconds once. `timed_trips()` still
+returns a slice, now in arrival order, with remaining seconds computed on demand. The hostile scene in
+`scale_tests.rs` fills every slot, checks one error, tests eviction and re-entry at capacity, and verifies
+each simultaneous arrival by id.
+
+**Hash the route that will be driven.** Two cars can have identical positions, speeds, destinations,
+route lengths and next turns, then take opposite sides of a block. The city state hash now includes
+each car id, its cached next lane, the stable keys from its current lane to its destination, and the
+free slots in reuse order. Timed trips contribute their remaining ticks and seconds in arrival order.
+This changes hashes for worlds with city traffic. Worlds with pristine city traffic still omit its hash.
+
+**Observe turns independently.** The original audit read a red-light counter that no turn updated.
+At each committed turn the audit now checks the approach direction from the lane key against the
+signal phase. The driving rule uses the lane's cached axis. A regression test corrupts that cache,
+lets a car through on red and checks that the audit still reports the violation after the car arrives.

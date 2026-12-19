@@ -36,10 +36,10 @@ Its other requests: price and refund on the prefab, a label that reads another e
 `add`, a highlight for the chosen button, `[[expect]]` on the camera and on an entity's turn, a project
 setting for off-screen warnings.
 
-_Recommendation:_ **(a) and (b) before step 7's game work (now E6), as two small pieces:** an `[[input]]` that taps a cell
-(an error when no pixel shows it), and a report from `rwgpu test` of the `[[connect]]` tables no playtest
-fired. Both make every later game's playtests cheaper to write and tighter, River Town's first. **(c) with
-step 8's templates (now E2)**, where it shortens every template. The rest wait for a second game that asks.
+_Recommendation:_ **Build (a) and (b) as two small changes.** Add an `[[input]]` that taps a cell and reports an error
+when no pixel shows it. Have `rwgpu test` list `[[connect]]` tables that no playtest fired. Both would
+help River Town and future games. Consider (c) when a second template needs it. The remaining requests
+can wait for a second game.
 
 **Blocks:** nothing; it sets what every later game's playtests cost. **Record:** [experiments/2026-11-30-cold-agent-10.md](experiments/2026-11-30-cold-agent-10.md).
 
@@ -69,7 +69,7 @@ state hash and pictures, and a walker on a road may stand where a playtest's tap
 network, the Village's job "a bridge to the far bank" could also be checked exactly: the far bank reached
 along roads and bridges, where today it counts bridge cells.
 
-_Recommendation:_ **Yes, as a small piece on Opus.** It is what the spec asked for, and the town's stages read better with
+_Recommendation:_ **Yes, as a separate change.** It is what the spec asked for, and the town's stages read better with
 people in them. The valley's playtests get new numbers on purpose, each looked at, with the commit saying
 so; their pictures are looked at before they are replaced.
 
@@ -206,3 +206,4 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q41 | **`W0205` warns when it matters** (owner, answering "When a project pins engine = "0.2.0" and runs on another patch such as 0.2.1, when should `rwgpu check` warn (W0205)?" with "Warn when it matters"; the other answer offered was Neon's exact pin, a warning on any patch difference): when the running `rwgpu` is older than the pin, of another minor, or newer within the minor while a release between them changed state hashes. A newer patch that keeps ADR 0045's promise is silent. [ADR 0045](decisions/0045-versions-and-releases.md) | 2026-12-14 | owner |
 | Q42 | **One full archive per platform** (owner, answering "What should each release contain per platform?" with "One full archive"; the other answer offered was a full archive and an agent-only one): `rwgpu`, both CPU web modules, the native player and the WebGPU web player, about 5.1 MB compressed. [ADR 0045](decisions/0045-versions-and-releases.md) | 2026-12-14 | owner |
 | Q43 | **ADR 0045 is accepted, and `0.2.0` is cut once batch 4 is on `main`** (owner, answering "Accept ADR 0045 and cut the first release, 0.2.0, once batch 4 is on main?" with "Yes, cut 0.2.0"; the other answer offered was to keep 0.1.0 and run the release workflow as a dry run). The supervisor fixes the release notes' `limits_lifted` and the workflow's version first, bumps the workspace and the examples' `engine` to `0.2.0`, and publishes `v0.2.0` by the release workflow. [ADR 0045](decisions/0045-versions-and-releases.md) | 2026-12-14 | owner |
+| maintainer-team | **Codex takes over as lead developer and maintainer.** This replaces the assignments in models-opus and builder-neon. The lead may work alone or split independent tasks among up to three continuing teammates, reviews their changes together and reports the results to the owner before each new phase. The first phase covers maintenance and verification. The approved city-builder design remains in force. [record](roadmap.md) | 2026-12-20 | owner |

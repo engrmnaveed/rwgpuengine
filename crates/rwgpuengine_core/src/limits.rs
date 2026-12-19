@@ -189,6 +189,30 @@ pub const ROUTE_NODES_PER_STEP: Limit = Limit {
     ),
 };
 
+/// The city-builder study's 8 km traffic benchmark draws this many cars.
+pub const CITY_DRAWN_CARS: Limit = Limit {
+    name: "drawn city cars",
+    value: 100_000,
+    applies: Applies::Step,
+    code: None,
+    doc: crate::cli_text(
+        "Maximum setting for the city's drawn-car cap (default 16384). New trips above the cap travel by \
+          time without occupying a lane.",
+    ),
+};
+
+/// Room for the study's 100,000 commuters and as many simultaneous goods trips.
+pub const CITY_TRIPS: Limit = Limit {
+    name: "city trips in transit",
+    value: 200_000,
+    applies: Applies::Step,
+    code: Some(&codes::CITY_TRIP_LIMIT),
+    doc: crate::cli_text(
+        "Drawn cars, timed trips and trips waiting to re-route after road edits. The next trip returns \
+          `Cut` and stops further starts this step. Accepted trips keep their places.",
+    ),
+};
+
 /// Events of one per-actor kind written in one step; the rest are counted.
 pub const EVENTS_PER_KIND_PER_STEP: Limit = Limit {
     name: "events of one kind per step",
@@ -540,6 +564,8 @@ pub const ALL: &[&Limit] = &[
     &CONTACT_TESTS_PER_STEP,
     &TRAFFIC_UPDATES_PER_STEP,
     &ROUTE_NODES_PER_STEP,
+    &CITY_DRAWN_CARS,
+    &CITY_TRIPS,
     &EVENTS_PER_KIND_PER_STEP,
     &EVENT_LOG,
 ];

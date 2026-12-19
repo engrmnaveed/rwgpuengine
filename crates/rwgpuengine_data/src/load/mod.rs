@@ -24,6 +24,7 @@ mod check;
 #[cfg(feature = "district")]
 mod district;
 mod ground;
+mod hash_changes;
 mod order;
 mod parse;
 mod playtest;
@@ -51,6 +52,16 @@ pub const PROJECT_FILE: &str = "rwgpu.toml";
 
 /// Load `rwgpu.toml`.
 pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
+    load_project_for(vfs, rwgpuengine_core::ENGINE_VERSION, hash_changes::VERSIONS)
+}
+
+// The comparison interval is (pin, running]. A change in the pinned release
+// is already reflected in that project's expected state hashes (ADR 0045).
+pub(crate) fn load_project_for(
+    vfs: &Vfs,
+    running: &str,
+    changed: &[(u32, u32, u32)],
+) -> (Option<ProjectDef>, Vec<Diagnostic>) {
     let mut diags = Vec::new();
     if !vfs.contains(PROJECT_FILE) {
         diags.push(
@@ -73,7 +84,6 @@ pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
         );
     }
     if let Some(engine) = &project.engine {
-        let running = rwgpuengine_core::ENGINE_VERSION;
         match rwgpuengine_core::parse_engine_version(engine) {
             None => {
                 diags.push(
@@ -86,13 +96,15 @@ pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
                 );
             }
             Some((maj, min, patch)) => {
-                let (r_maj, r_min, r_patch) =
-                    rwgpuengine_core::parse_engine_version(running).unwrap_or((0, 0, Some(0)));
-                let matches = match patch {
-                    Some(p) => (maj, min, Some(p)) == (r_maj, r_min, r_patch),
-                    None => (maj, min) == (r_maj, r_min),
+                let Some((major, minor, Some(current))) = rwgpuengine_core::parse_engine_version(running) else {
+                    unreachable!("the workspace version must be MAJOR.MINOR.PATCH")
                 };
-                if !matches {
+                let mismatch = (major, minor) != (maj, min)
+                    || patch.is_some_and(|pin| {
+                        pin > current
+                            || changed.iter().any(|&(m, n, p)| (m, n) == (major, minor) && pin < p && p <= current)
+                    });
+                if mismatch {
                     diags.push(
                         Diagnostic::new(
                             &codes::ENGINE_MISMATCH,

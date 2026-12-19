@@ -319,11 +319,17 @@ A game file must not be able to make one step do unbounded work, or the world gr
 | contacts the bodies test per step | 500,000 | E0308 |
 | traffic cars and pedestrians updated per step | 50,000 | E0309 |
 | city A\* route nodes expanded per step | 250,000 | E0310 |
+| city trips in transit, including trips awaiting a new route | 200,000 | E0311 |
 
 A step that reaches one stops there (`World::cut_step`): the signals still queued are dropped and an `error`
-event says what was cut off. The last three stop only their own work: the road network and `near` answer
+event says what was cut off. Some limits stop only their own work. For example, the road network and `near` answer
 nothing more in that step, and the bodies' collisions stop where they are. The world keeps what it reached (`World::limits_hit`); the session turns that
 into diagnostics, so `rwgpu run`, `inspect`, `shot` and `test` fail with the code. Later steps run as usual.
+
+A city trip above the drawn-car cap occupies a place in an arrival queue. The traffic clock advances
+once per traffic step and drains only the bucket due on that tick, in submission order. Changing the tick
+rate reschedules outstanding trips once. The limits table covers drawn cars and all trips in transit.
+An admission failure leaves accepted journeys intact ([ADR 0048](decisions/0048-city-traffic-with-routes.md)).
 
 ### The event log
 
@@ -357,6 +363,12 @@ f64 for free places and bodies (ADR 0035, ADR 0038), with only IEEE-exact operat
 of `rwgpuengine_core::math` (clippy bans libm transcendental functions); `BTreeMap` only (clippy bans
 `HashMap`/`HashSet`); no wall-clock time in the engine; integer rasterization. `World::state_hash()` and
 `Frame::image_hash()` (FNV-1a 64) make equality a one-line check.
+
+Traffic audits check completed turns against the actual incoming axis independently of the cached
+direction used for driving. The city hash includes remaining lane keys, the next lane, the order of
+reusable car ids and timed arrivals. The CI command builds a separate city game for wasm32 and compares
+its route queue and traffic before and after re-routing with native state. The two shipped template
+modules keep their existing feature sets.
 
 Code the engine did not write, a game's own (ADR 0034), is held by three layers: the game crate's
 `clippy.toml` (written by `rwgpu new --code`) refuses a clock, a hash map and a platform's sine and names
@@ -573,7 +585,7 @@ game ([vision](vision.md#templates)), a folder of the repository:
 
 ```text
  templates/grid-builder/    a builder on a grid (River Town)
- templates/open-world/      a town in metres in the look (the street, until the district)
+ templates/open-world/      a district in metres (Lantern Quarter)
    template.toml   kind of game, parts of the engine, `budgets` (its table), reference_game
    starter/        the project `rwgpu new --template NAME` writes (`gitignore` becomes .gitignore)
 
@@ -635,6 +647,12 @@ finds the player for `serve` and for `export web` ([ADR 0025](decisions/0025-rwg
                                                   PATH --out DIR        static host serves, at a site's root or
                                                                         under a path
 ```
+
+For a game with Rust systems, explicit player choices take precedence. At each `serve` startup or
+`export web`, the game's own command asks Cargo for the current wasm32 artifact when the project has
+a manifest. Restart the server after editing Rust. Data files still reload live. An installed game
+without sources can use its adjacent game module. Plain `rwgpu` asks for an explicit player when scenes
+use game code and never builds arbitrary project sources.
 
 `rwgpu export web` validates the project first, writes the same bytes for the same project and player, and
 never writes outside `--out`; `rwgpu serve --site DIR` serves such a folder as a host would. Each folder is
@@ -702,11 +720,14 @@ off its own folder goes to `api.github.com`, and the page says so in one line wh
 ## Versions and releases
 
 Release artifacts and compatibility promises follow [ADR 0045](decisions/0045-versions-and-releases.md)
-(proposed, piece E3):
+(accepted, piece E3):
 
 - `[project] engine` in `rwgpu.toml` is validated down to the patch (`MAJOR.MINOR.PATCH`; legacy `MAJOR.MINOR`
   accepted) by `rwgpuengine_core::parse_engine_version` (`E0105` malformed, `W0205` mismatch), and
   `rwgpu new --code` pins out-of-repo Rust game code to tag `v<ENGINE_VERSION>` (Q36).
+- `cargo xtask docs` generates `rwgpuengine_data/src/load/hash_changes.rs` from the release notes.
+  The loader checks versions after the pin through the running patch for state hash changes. W0205 also
+  warns for an older engine or a different major or minor. A shorthand pin accepts any patch in its series.
 - `rwgpu version --json` reports `version`, `major`/`minor`/`patch`, `tag`, `repository`, `platform`/`os`/`arch`,
   `json_format`, `release_notes_format`, `templates`, installed `players`, and `diagnostic_codes`.
 - `releases/<version>.toml` holds machine-readable release notes (`fixes`, `limits_lifted`, `adds`,
@@ -723,15 +744,12 @@ What the engine does not do yet, each waiting for a reference game that needs it
 agent sees is generated by the running engine: `rwgpu explain limits`, and "Limits in this version" in a
 project's AGENTS.md.
 
-- **Art and sound:** shapes written as text and flat colors; no image sprites, textures, meshes from files,
-  animation or audio (Q6 and Q13 say how they come). The world is cells; entities turn in quarter turns, and
-  nothing is dragged.
+- **Art and sound** use shapes, procedural materials and synthesized sounds. The open world supports
+  skinned walkers and free movement. Its body physics runs on level ground.
 - **Text** is printable ASCII in one owned pixel font; real fonts and other scripts are open (Q5).
 - **Data logic is deliberately small** ([ADR 0011](decisions/0011-game-logic-data-first-rust-escape-hatch.md),
   D4): `add`/`set` constants on props, `when` conditions that compare with constants, `changed` signals. No
-  expressions, timers or random choices in data; anything beyond that is Rust game code, which runs
-  natively only: the web players run data-only projects (Q7).
-- **No physics**, and no characters that walk paths (River Town's people and carts wait for game code, E6).
+  expressions, timers or random choices in data. Rust systems run in a game's own native and web builds.
 - **A prefab's component cannot leave out a required key** even when every entity gives it: a prefab with
   `patrol = { step_frames = 30 }` fails because `patrol.path` is required; put the patrol in the scene.
 - **Adjacent blocks of one color merge** where their faces meet: there are no outlines.

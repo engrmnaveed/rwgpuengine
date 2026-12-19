@@ -744,3 +744,19 @@ fn handed_over_car_enters_index_with_body_reach_and_near_finds_it() {
     let near = world.near([f.at[0] + 1.8, f.at[1]], 0.5).expect("near query within limit");
     assert!(near.contains(&car_eid), "near() must find handed-over traffic car #{car_eid} across its full reach");
 }
+
+#[test]
+fn district_audit_catches_crossings_with_an_inverted_signal_phase() {
+    let mut w = load_world(&traffic_scene([3, 3], 12, 0, ""), 7);
+    // Give the drivers the opposite signal for every street. The audit
+    // observes actual crossings independently of this cached phase.
+    for lane in &mut std::sync::Arc::make_mut(w.district.as_mut().unwrap()).lanes {
+        lane.phase ^= 1;
+    }
+    for _ in 0..1800 {
+        w.tick(&InputFrame::default(), &mut NoSystems);
+    }
+    let audit = w.traffic.as_ref().unwrap().audit(w.district.as_ref().unwrap());
+    assert!(audit.crossed > 0);
+    assert_eq!(audit.red_light_entries, audit.crossed);
+}

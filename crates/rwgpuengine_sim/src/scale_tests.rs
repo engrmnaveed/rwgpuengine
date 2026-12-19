@@ -588,3 +588,77 @@ fn hostile_route_flood_hits_route_nodes_per_step_e0310_and_resumes_next_step() {
     assert_eq!(hud1.props.get("solved").and_then(|v| v.as_num()), Some(1.0));
     assert_eq!(hud1.props.get("cut").and_then(|v| v.as_num()), Some(0.0));
 }
+
+#[cfg(feature = "city")]
+#[test]
+fn hostile_city_trip_flood_stops_at_e0311_and_keeps_every_accepted_trip() {
+    use crate::{Game, Phase, RoadGraph, Router, Step, System, TripStart};
+    use rwgpuengine_core::limits::{CITY_DRAWN_CARS, CITY_TRIPS};
+
+    // A single solved route can start any number of trips without spending
+    // another A* node. Leave one on the lane and time the rest for one second.
+    struct Flood;
+    impl System for Flood {
+        const NAME: &'static str = "flood";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, s: &mut Step) {
+            if s.frame() != 0 {
+                return;
+            }
+            s.set_city_traffic_cap(usize::MAX);
+            assert_eq!(s.city_traffic().drawn_cap, CITY_DRAWN_CARS.get());
+            s.set_city_traffic_cap(1);
+            let route = s.route([0, 0], [1, 0]).into_route().unwrap();
+            assert_eq!(route.travel_seconds, 1.0);
+            assert!(matches!(s.spawn_city_trip_on_route(&route, 0), TripStart::Driving(_)));
+            for who in 1..CITY_TRIPS.value as u32 {
+                assert_eq!(s.spawn_city_trip_on_route(&route, who), TripStart::Timed);
+            }
+            // Both APIs refuse further starts, with just one error event.
+            assert_eq!(s.spawn_city_trip([0, 0], [1, 0], u32::MAX), TripStart::Cut);
+            assert_eq!(s.spawn_city_trip_on_route(&route, u32::MAX), TripStart::Cut);
+        }
+    }
+
+    let mut w = world(
+        "[scene]\ncell = 10.0\nsystems = [\"flood\"]\n\n\
+         [[entity]]\nprefab = \"street\"\npos = [0, 0]\n\n\
+         [[entity]]\nprefab = \"street\"\npos = [1, 0]\n",
+        &[("street", "tile = { color = \"#555\" }\nroad = { speed = 36 }\n")],
+    );
+    w.set_tick_rate(3);
+    let mut game = Game::new("flood").system(Flood);
+    game.select(&["flood".into()]).unwrap();
+    game.start(&mut w);
+    w.tick(&InputFrame::default(), &mut game);
+    assert_eq!(errors(&w), ["E0311"]);
+    assert_eq!(w.limits_hit()[0].limit, &CITY_TRIPS);
+    assert_eq!(w.city_traffic().driving(), 1);
+    assert_eq!(w.city_traffic().timed_count(), CITY_TRIPS.get() - 1);
+    assert!(w.city_traffic_arrivals().is_empty());
+
+    // Remove the road in a copy of the full city. Restoring it must allow
+    // the evicted car to use its reserved slot, even after the drawn cap falls.
+    let mut edited = w.city_traffic().clone();
+    edited.sync_to_network(&RoadGraph::empty(10.0));
+    assert_eq!(edited.evicted_waiting(), 1);
+    assert_eq!(edited.spawn_from_lane_ids(w.network(), &[0], [1, 0], 1.0, u32::MAX), TripStart::Cut);
+    edited.set_drawn_cap(0);
+    edited.step(w.network(), &mut Router::new(), 1, 1.0 / 3.0, 1, 10);
+    assert_eq!(edited.evicted_waiting(), 0);
+    assert_eq!(edited.timed_count(), CITY_TRIPS.get());
+    assert_eq!(edited.stats.rerouted, 1);
+
+    w.tick(&InputFrame::default(), &mut game);
+    assert!(w.city_traffic_arrivals().is_empty());
+    w.tick(&InputFrame::default(), &mut game);
+    let arrivals = w.city_traffic_arrivals();
+    assert_eq!(arrivals.len(), CITY_TRIPS.get() - 1);
+    assert!(arrivals.iter().enumerate().all(|(i, &trip)| trip == (i as u32 + 1, [1, 0])));
+    assert_eq!(w.city_traffic().timed_count(), 0);
+    assert_eq!(w.spawn_city_trip([0, 0], [1, 0], u32::MAX), TripStart::Timed);
+    idle(&mut w, 10);
+    assert_eq!(w.city_traffic().stats.arrived, 1);
+    assert_eq!(w.city_traffic().stats.timed_arrived, CITY_TRIPS.value);
+    assert_eq!(errors(&w), ["E0311"]);
+}

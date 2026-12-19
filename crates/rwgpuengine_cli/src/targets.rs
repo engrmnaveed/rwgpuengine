@@ -23,17 +23,22 @@ const SCRIPT: &str = include_str!("targets.mjs");
 /// Compare the native state hashes of `native` (playtest path, hash) with the
 /// game's web module's. Returns the diagnostics and a summary for `--json`.
 pub fn compare(loc: &Located, native: &[(String, String)]) -> (Vec<Diagnostic>, Json) {
-    let summary = |compared: usize, differ: usize, module: Option<u64>| {
-        Json::object()
-            .with("compared", compared)
-            .with("differ", differ)
-            .with("module_bytes", module.map(Json::from).unwrap_or(Json::Null))
-    };
-    let module = match build(&loc.root) {
-        Ok(m) => m,
-        Err(why) => return (vec![not_compared(why)], summary(0, 0, None)),
-    };
-    let bytes = std::fs::metadata(&module).map(|m| m.len()).ok();
+    match build(&loc.root) {
+        Ok(module) => compare_module(loc, native, &module),
+        Err(why) => (vec![not_compared(why)], summary(0, 0, None)),
+    }
+}
+
+fn summary(compared: usize, differ: usize, module: Option<u64>) -> Json {
+    Json::object()
+        .with("compared", compared)
+        .with("differ", differ)
+        .with("module_bytes", module.map(Json::from).unwrap_or(Json::Null))
+}
+
+/// Compare against a module already built by the caller (the city fixture in xtask).
+pub fn compare_module(loc: &Located, native: &[(String, String)], module: &Path) -> (Vec<Diagnostic>, Json) {
+    let bytes = std::fs::metadata(module).map(|m| m.len()).ok();
     let out = loc.root.join("out").join("targets");
     let bundle = out.join("bundle.txt");
     let script = out.join("targets.mjs");
@@ -44,14 +49,24 @@ pub fn compare(loc: &Located, native: &[(String, String)]) -> (Vec<Diagnostic>, 
         return (vec![not_compared(format!("{}: {e}", out.display()))], summary(0, 0, bytes));
     }
     let mut node = Command::new("node");
-    node.arg(&script).arg(&module).arg(&bundle).args(native.iter().map(|(p, _)| p));
+    node.arg(&script).arg(module).arg(&bundle).args(native.iter().map(|(p, _)| p));
     let ran = match node.output() {
         Ok(o) => o,
         Err(e) => {
             return (vec![not_compared(format!("Node could not be run ({e}): install Node"))], summary(0, 0, bytes));
         }
     };
-    let lines = String::from_utf8_lossy(&ran.stdout).into_owned();
+    compare_output(native, ran.status.success(), &ran.stdout, &ran.stderr, bytes)
+}
+
+fn compare_output(
+    native: &[(String, String)],
+    success: bool,
+    stdout: &[u8],
+    stderr: &[u8],
+    bytes: Option<u64>,
+) -> (Vec<Diagnostic>, Json) {
+    let lines = String::from_utf8_lossy(stdout);
     let mut found: Vec<(String, Result<String, String>)> = Vec::new();
     for line in lines.lines() {
         let Ok(j) = Json::parse(line) else { continue };
@@ -62,10 +77,10 @@ pub fn compare(loc: &Located, native: &[(String, String)]) -> (Vec<Diagnostic>, 
             _ => {}
         }
     }
-    if !ran.status.success() || found.len() != native.len() {
+    if !success || !native.iter().map(|(path, _)| path).eq(found.iter().map(|(path, _)| path)) {
         let why = found.iter().find_map(|(_, r)| r.as_ref().err().cloned()).unwrap_or_else(|| {
-            let err = String::from_utf8_lossy(&ran.stderr);
-            err.lines().last().unwrap_or("Node stopped").to_string()
+            let err = String::from_utf8_lossy(stderr);
+            err.lines().last().unwrap_or("missing or unexpected playtest results").to_string()
         });
         return (vec![not_compared(format!("the web module did not run every playtest: {why}"))], summary(0, 0, bytes));
     }
@@ -147,4 +162,30 @@ pub(crate) fn build(root: &Path) -> Result<PathBuf, String> {
         }
     }
     Err("cargo built no .wasm file from the project's Cargo.toml".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn city_hash_mismatch_is_a_cross_target_error() {
+        let native = [("tests/routes.toml".into(), "0000000000000001".into())];
+        let output = br#"{"path":"tests/routes.toml","state":"0000000000000002"}"#;
+        let (diags, summary) = compare_output(&native, true, output, b"", None);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "E0404");
+        assert!(diags[0].is_error());
+        assert_eq!(summary.get("differ").and_then(Json::as_i64), Some(1));
+    }
+
+    #[test]
+    fn another_playtests_hash_cannot_stand_in_for_a_missing_result() {
+        let native = [("tests/routes.toml".into(), "0000000000000001".into())];
+        let output = br#"{"path":"tests/other.toml","state":"0000000000000001"}"#;
+        let (diags, summary) = compare_output(&native, true, output, b"", None);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "W0402");
+        assert_eq!(summary.get("compared").and_then(Json::as_i64), Some(0));
+    }
 }
