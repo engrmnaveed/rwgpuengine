@@ -655,7 +655,7 @@ and reports E0402 if the full hash is missing or differs even when the preview m
 module, with the glue the `wasm-bindgen` tool writes; what a browser downloads is a budget row of each
 template, `players.web_download_bytes` in `budgets.toml`.
 It holds the engine, the GPU renderer on WebGPU and the CPU reference painter. The page's own script
-(`players/rwgpuengine_player/web/player.js`, no framework, no build step) hands it the canvas, the events
+(`players/rwgpuengine_player/web/player.js`) hands it the canvas, the events
 and the animation frames:
 
 ```text
@@ -671,6 +671,11 @@ imports, held to the budget row `web.wasm_bytes`), driven by `web/player.js`, wh
 when the picture changed. Diagnostics show in the page. Touch first: tap = tap, swipe = move along the iso
 axes, on-screen pad; the WebGPU player adds the camera's bindings, every camera move by touch, and buttons
 under the frame for the turns, the view and Home.
+
+Both players package `web/saves.js` at the start of `player.js`. The CLI includes it for the CPU
+player and `xtask/src/web.rs` prepends it when packaging WebGPU. The shared dialog handles browser
+storage, file transfer and autosave timing. The wasm modules handle replay and validation. Native
+saves use `rwgpuengine_cli::checkpoint` to write a sibling temporary file before replacing a checkpoint.
 
 Both pages ask only for files next to them, by relative addresses, and one lookup in `rwgpuengine_cli/src/web.rs`
 finds the player for `serve` and for `export web` ([ADR 0025](decisions/0025-rwgpu-export-web.md)):

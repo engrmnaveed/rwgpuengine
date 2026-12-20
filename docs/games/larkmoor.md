@@ -15,6 +15,31 @@ cargo run --release -p larkmoor -- inspect examples/larkmoor --input tests/town.
 [Street](../../examples/larkmoor/tests/refs/high_street.png) · [Noon](../../examples/larkmoor/tests/refs/noon.png) ·
 [Night](../../examples/larkmoor/tests/refs/lamplight.png)
 
+## Save a commute from source
+
+Use a checkout with [checkpoint support](../decisions/0052-portable-checkpoints.md). The published
+v0.3.0 game predates saves. These commands close the road at 08:00, save with traffic on the road,
+inspect the town and continue to midnight. Frame numbers count from the start of the game.
+
+```bash
+cargo run --release -p larkmoor -- run examples/larkmoor --input tests/reroute.toml --frames 1201 --save out/morning.rwsave
+cargo run --release -p larkmoor -- inspect examples/larkmoor --load out/morning.rwsave --entity town
+cargo run --release -p larkmoor -- run examples/larkmoor --load out/morning.rwsave --frames 10800
+```
+
+- To experiment with the road open, add `--undo` to the last command. To keep that branch, use
+  `--save out/alternate.rwsave`. Load the alternate file with `--redo` to reinstate the demolition.
+  A new successful build replaces the redo history. Undo and redo stay at the current frame.
+- In the browser open **Save & undo** or **Resume / saves**. **Save here** and **Load here** use
+  a manual slot in this browser. Live input arms a separate autosave every 20 seconds. On a return visit,
+  resume the protected autosave or choose to replace it. File download and import work without browser
+  storage. The game pauses when you open the menu. Scripted replays use file transfer only.
+- In the native window F5 and F9 save and load. F7 and F8 undo and redo. Use `--autosave FILE` for
+  a separate checkpoint and `--load FILE --autosave FILE` to continue from it.
+- Keep the original game and its input files. A checkpoint records inputs, so loading and undoing
+  take longer as the city ages. Check [the limits](../reference/formats.md#runtime-rules) for the
+  maximum size and frame. The game can keep running past them. A failed save leaves the old file intact.
+
 ## Owner choices
 
 | # | choice | proposed |

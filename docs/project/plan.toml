@@ -286,8 +286,10 @@ title = "Portable saves and construction history"
 what = "Save and resume a game in the command line and the players. Keep checkpoints and autosaves, explain incompatible files and let a player undo or redo construction in [Larkmoor](games/larkmoor.md)."
 done_when = "Save during a commute after a road edit, resume on a different target and finish the day with the same state and accounts as an uninterrupted game."
 runs_on = "Maintainer and contributors"
-state = "active"
-links = ["games/larkmoor.md"]
+state = "done"
+done = "2026-12-20"
+measured = "After a road closure at frame 1201, a native checkpoint resumed in wasm32. A second save returned to native at frame 7200. All three runs reached `93d4f8d17de74650` at midnight with 3,674 cash, 186 in taxes and four reroutes. [Undo and redo](log/2026-12-14.md) reproduced the alternate and original accounts. The [save walkthrough](games/larkmoor.md#save-a-commute-from-source) requires a newer build than v0.3.0."
+links = ["games/larkmoor.md","decisions/0052-portable-checkpoints.md"]
 
 [[piece]]
 id = "D1"
@@ -337,7 +339,7 @@ links = ["architecture.md"]
 text = "**E1** continues with playtest feedback. **E3** delivers the city builder with [v0.3.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.3.0)."
 
 [[order]]
-text = "**E11** uses the city built for **E8** to test saves across targets."
+text = "**E11** proves saves across targets with the city built for **E8**. Before extending the save format, measure restore times in longer games and test the controls on physical touch screens."
 
 [[order]]
 text = "**E4** waits for the owner to set up the studio channel (Q22)."
