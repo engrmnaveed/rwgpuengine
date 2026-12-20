@@ -459,8 +459,8 @@ pub const CITY_GUIDE: &str = r##"## City builder
 A cell is 8 m in this starter. Use `cargo run --release -- test .` for a city with Rust systems. The data
 starter uses ordinary rules and `rwgpu test`. The coded starter shows how to edit a network and grow
 lots. Keep the price list, demand formulas and day length in your game. Set `template = "city-builder"`
-and enable `features = ["city-builder"]` on the engine dependency. When using a preview build, create
-the crate with `--code --engine PATH_TO_ENGINE` so it uses the checkout containing the new feature.
+and enable `features = ["city-builder"]` on the engine dependency. The generated crate pins the matching release tag.
+Pass `--code --engine PATH_TO_ENGINE` to develop against a source checkout.
 
 - Make a road prefab with a tile and `road = { speed = 50 }` (km/h). Spawn or disable it in
   `Phase::AfterInput`. The graph rebuilds before traffic. Map taps with `step.input().taps`. A city

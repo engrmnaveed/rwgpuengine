@@ -5,7 +5,7 @@
 # people's legs. It is a catalog, not a game.
 [project]
 name = "model-catalog"
-engine = "0.2.0"
+engine = "0.3.0"
 main_scene = "scenes/catalog.toml"
 
 [display]

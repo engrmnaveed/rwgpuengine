@@ -997,3 +997,14 @@ decision = """
 game brief. Publish the game beside Tiny Town, River Town, Lantern Quarter and the project view.
 """
 record = "games/larkmoor.md"
+
+[[decision]]
+id = "release-030"
+date = "2026-12-20"
+by = "owner"
+decision = """
+**Publish v0.3.0 with the city builder, then begin persistence.** Include the maintenance changes
+previously drafted for 0.2.1. Use the three-platform release workflow and verify a new external
+game against the public tag.
+"""
+record = "decisions/0045-versions-and-releases.md"

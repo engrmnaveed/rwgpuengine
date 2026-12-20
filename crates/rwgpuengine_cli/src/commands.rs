@@ -53,31 +53,7 @@ pub fn new(p: &Parsed) -> Outcome {
     let name = p.value("--name").map(str::to_string).unwrap_or(folder).replace('"', "'");
     let mut files = template.files(&name);
     if p.has("--code") {
-        // The first published tag predates the city feature. In a source
-        // checkout use that engine, never silently pin an unusable tag.
-        let preview = template.name == "city-builder"
-            && rwgpuengine_core::ENGINE_VERSION == "0.2.0"
-            && p.value("--engine").is_none();
-        let checkout = if preview {
-            let root = std::env::current_exe().ok().and_then(|exe| {
-                exe.ancestors()
-                    .find(|dir| {
-                        dir.join("templates/city-builder/template.toml").is_file()
-                            && dir.join("crates/rwgpuengine/Cargo.toml").is_file()
-                    })
-                    .map(Path::to_path_buf)
-            });
-            let Some(root) = root else {
-                return Outcome::usage(args::bad_arg(
-                    "the published 0.2.0 tag predates city-builder".into(),
-                    Some("pass --engine DIR pointing at the engine checkout with the city template".into()),
-                ));
-            };
-            Some(root.to_string_lossy().into_owned())
-        } else {
-            None
-        };
-        files.extend(code_files(&name, p.value("--engine").or(checkout.as_deref()), template.name));
+        files.extend(code_files(&name, p.value("--engine"), template.name));
         if template.name == "city-builder" {
             for &(file, source) in templates::CITY_CODE {
                 let target = files.iter_mut().find(|(f, _)| f == file).expect("code replaces a starter file");

@@ -178,7 +178,7 @@ pub static COMMANDS: &[Command] = &[
                 "--engine",
                 Some("DIR"),
                 "With --code: the engine's source (a clone of the repository) for the crate's dependency. \
-                 Default: the public repository on GitHub. The city-builder preview uses the source checkout until a tag includes it.",
+                 Default: the matching release tag on GitHub.",
             ),
             JSON,
         ],

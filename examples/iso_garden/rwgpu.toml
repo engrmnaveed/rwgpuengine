@@ -3,7 +3,7 @@
 
 [project]
 name = "iso-garden"
-engine = "0.2.0"
+engine = "0.3.0"
 main_scene = "scenes/garden.toml"
 
 [display]

@@ -3,7 +3,7 @@
 
 [project]
 name = "coin-vault"
-engine = "0.2.0"
+engine = "0.3.0"
 main_scene = "scenes/vault.toml"
 
 [display]

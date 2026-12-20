@@ -1,0 +1,34 @@
+# Includes the city traffic fixes originally drafted for an unreleased 0.2.1.
+format = 1
+version = "0.3.0"
+tag = "v0.3.0"
+date = "2026-12-20"
+summary = "Build a city from text with the city-builder template and play Larkmoor at https://engrmnaveed.github.io/rwgpuengine/larkmoor/. Three starter templates now ship with the CLI, native player and browser players."
+fixes = []
+limits_lifted = []
+adds = [
+  "Start a town with rwgpu new meadow --template city-builder. Add --code for a Rust starter pinned to v0.3.0.",
+  "Residents commute, freight supplies shops, lots grow and parks raise land value along roads. Inspect routes, traffic and population with --network.",
+  "City views stream detailed blocks near the camera and use instanced buildings in the distance. Drag to paint streets and zones, or use two taps.",
+  "Use tap_cell for a visible cell in a playtest. Compact PNG references with downsample still verify the entire original frame.",
+  "The unlit GPU pass draws controls after streamed buildings. City shadows keep clear texels sunlit beyond the last caster.",
+  "E0311 stops new departures when 200,000 city trips are in transit. Accepted trips keep their places.",
+  "City and district traffic audits check the signal at each turn independently of the driver's cached direction.",
+  "Rust game commands ask Cargo for the current module on serve and export web. With plain rwgpu, pass an explicit player for scenes that run Rust systems.",
+  "W0205 accepts newer patches in the same series when no intervening release changed state hashes.",
+]
+changes_state_hashes = true
+hash_changes = [
+  "The new city features include population, lot growth and the game clock in state hashes when used.",
+  "City traffic now hashes vehicle ids, remaining lane keys, next lanes, reusable slots and timed arrival schedules. Timed trips arrive on the first tick covering the duration, avoiding accumulated rounding error.",
+]
+
+[[migration]]
+from = "0.2.0"
+to = "0.3.0"
+summary = "Check projects with rwgpu 0.3.0 and review active city traffic hashes before updating version pins."
+steps = [
+  "Run rwgpu check and the project playtests. Existing grid and open-world scenes require no format migration.",
+  "For Rust games, update the rwgpuengine git dependency to tag v0.3.0 and use the game command for serve and export web. Enable the city-builder feature for city projects.",
+  "Inspect any changed route or arrival hashes before accepting them. Set engine = \"0.3.0\" under [project] once verified.",
+]

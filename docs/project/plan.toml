@@ -249,7 +249,7 @@ links = ["proposals/open-world.md", "games/lantern-quarter.md", "decisions/0035-
 id = "E8"
 track = "E"
 title = "The city builder and further templates"
-what = "The owner selected the [city builder](proposals/city-builder.md) first (Q40). Its road graph, routes and traffic (E8.1 to E8.3) shipped as simulation features in 0.2.0. The source preview now includes [residents and freight](decisions/0049-city-population.md), [lots, growth and services](decisions/0050-zones-growth-and-park-coverage.md), [city rendering](decisions/0051-city-blocks-and-far-buildings.md), the city-builder starter and [Larkmoor](games/larkmoor.md) (E8.4 to E8.9). A [fresh agent](experiments/2026-12-20-cold-agent-14.md) built a second town from the brief (E8.10). The owner approved [Larkmoor on Pages](https://engrmnaveed.github.io/rwgpuengine/larkmoor/) under Q44. Other proposed families are strategy, car building and simulation, children's games and STEM."
+what = "The owner selected the [city builder](proposals/city-builder.md) first (Q40). Its road graph, routes and traffic (E8.1 to E8.3) shipped as simulation features in 0.2.0. Version 0.3.0 includes [residents and freight](decisions/0049-city-population.md), [lots, growth and services](decisions/0050-zones-growth-and-park-coverage.md), [city rendering](decisions/0051-city-blocks-and-far-buildings.md), the city-builder starter and [Larkmoor](games/larkmoor.md) (E8.4 to E8.9). A [fresh agent](experiments/2026-12-20-cold-agent-14.md) built a second town from the brief (E8.10). The owner approved [Larkmoor on Pages](https://engrmnaveed.github.io/rwgpuengine/larkmoor/) under Q44. Other proposed families are strategy, car building and simulation, children's games and STEM."
 done_when = "Each template has a reference game, budgets, cross-platform checks and an independent build from its spec."
 runs_on = "Maintainer and contributors"
 state = "active"
@@ -324,10 +324,10 @@ links = ["architecture.md"]
 # The order of work. A piece's id in bold (`**E1**`) must name a piece.
 
 [[order]]
-text = "**E1** continues with playtest feedback. **E3** supplies the [published 0.2.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.2.0). The city template needs a newer release before it can be used by tag."
+text = "**E1** continues with playtest feedback. **E3** delivers the city builder with [v0.3.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.3.0)."
 
 [[order]]
-text = "**E8** has reached the city builder’s independent build. Before another template, review Larkmoor and prioritize what a real game needs next."
+text = "**E8** has reached the independent city build. Next, prove that a game can be saved and resumed across targets using Larkmoor."
 
 [[order]]
 text = "**E4** waits for the owner to set up the studio channel (Q22)."

@@ -7,7 +7,7 @@
 # (each with its own playtest).
 [project]
 name = "river-town"
-engine = "0.2.0"
+engine = "0.3.0"
 main_scene = "scenes/valley.toml"
 
 [display]
