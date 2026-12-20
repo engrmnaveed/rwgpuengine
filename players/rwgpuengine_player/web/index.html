@@ -48,15 +48,43 @@
     main { padding: 8px; }
     canvas { width: min(100%, calc((100svh - 68px) * var(--frame-ratio, 1.33333))); }
   }
+  #save-menu { min-height: 44px; color: var(--accent); }
+  #saves { width: min(25rem, calc(100% - 24px)); max-height: 90svh; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  #saves::backdrop { background: #080d19b8; }
+  #saves h2 { font-size: 18px; margin: 0 0 8px; }
+  #saves .actions { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+  #saves button { min-height: 44px; background: var(--bg); }
+  #saves button:disabled { opacity: 0.5; cursor: default; }
+  #saves .wide { grid-column: 1 / -1; }
+  #save-status { color: var(--accent); overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header>
   <h1>rwgpu player</h1>
+  <button id="save-menu" aria-haspopup="dialog">Save &amp; undo</button>
   <span class="dim" id="project">loading…</span>
   <label class="dim">scene <select id="scene"></select></label>
   <label class="dim">input <select id="input"><option value="">(live)</option></select></label>
 </header>
+<dialog id="saves" aria-labelledby="saves-title">
+  <h2 id="saves-title">Saved games</h2>
+  <p class="help" id="save-info"></p>
+  <div class="actions">
+    <button class="wide" id="resume-save">Resume autosave</button>
+    <button class="wide" id="adopt-save" hidden>Replace autosave with this game</button>
+    <button id="save-local">Save here</button>
+    <button id="load-local">Load here</button>
+    <button id="save-file">Download save</button>
+    <button id="open-file">Open save file</button>
+    <input id="save-picker" type="file" accept=".rwsave" hidden>
+    <button id="undo">Undo build</button>
+    <button id="redo">Redo build</button>
+  </div>
+  <p id="save-status" role="status"></p>
+  <button id="close-saves">Close</button>
+</dialog>
 <main>
   <div class="stage">
     <canvas id="screen" width="640" height="480"></canvas>

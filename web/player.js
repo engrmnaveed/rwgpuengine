@@ -33,6 +33,7 @@ let heldTap = null;        // stationary held touch on canvas, in frame pixels
 let lastEventFrame = 0;
 let bundleHash = '';
 let stepMs = 1000 / 60;
+let saves;
 
 // Zero-crate Web Audio engine driven by the simulation's sound list (ADR 0043).
 const AudioCtor = (typeof AudioContext !== 'undefined' && AudioContext) || (typeof webkitAudioContext !== 'undefined' && webkitAudioContext) || null;
@@ -154,12 +155,16 @@ function start() {
   lastEventFrame = 0;
   if (status !== 0) { pausedByError = !paused; setPaused(true); return false; }
   if (pausedByError) { pausedByError = false; setPaused(false); }
+  fitCanvas();
+  return true;
+}
+
+function fitCanvas() {
   const cw = w.rwgpu_width(), ch = w.rwgpu_height();
   const canvas = $('screen');
   if (ch) canvas.style.setProperty?.('--frame-ratio', String(cw / ch));
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   stepMs = 1000 / w.rwgpu_tick_rate();
-  return true;
 }
 
 function step() {
@@ -211,6 +216,7 @@ function setPaused(p) {
 }
 
 async function restart(fromUrl) {
+  saves.reset(!!$('input').value || (fromUrl && (params.has('input') || params.has('frames'))));
   if (!start()) { draw(); return; }
   const frames = fromUrl ? parseInt(params.get('frames') || '', 10) : NaN;
   if (Number.isFinite(frames)) {
@@ -256,6 +262,31 @@ async function main() {
   sceneChosen = !!params.get('scene');
   fill($('input'), project.tests, params.get('input') || '');
   if (project.reload) bundleHash = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
+  const pointers = new Map();
+  let start0 = null;
+  let last = performance.now(), acc = 0;
+  saves = rwgpuSaves(project, {
+    save: () => !w.rwgpu_save(),
+    restore: (text) => !withStr(text, (ptr, len) => w.rwgpu_restore(ptr, len)),
+    undo: () => !w.rwgpu_undo(),
+    redo: () => !w.rwgpu_redo(),
+    limit: w.rwgpu_save_limit, history: w.rwgpu_history, frame: w.rwgpu_frame, out, problems: showProblems,
+    pause: () => setPaused(true),
+    restored() {
+      sceneChosen = true;
+      pausedByError = false;
+      setPaused(true);
+      last = performance.now();
+      acc = pressed = lastEventFrame = 0;
+      pointers.clear();
+      start0 = heldTap = null;
+      held.clear();
+      taps.length = 0;
+      $('events').innerHTML = '';
+      fitCanvas();
+      draw();
+    },
+  });
   if (await loadBundle()) await restart(true);
 
   $('scene').onchange = () => { sceneChosen = true; restart(false); };
@@ -267,7 +298,9 @@ async function main() {
   addEventListener('keydown', (e) => {
     unlockAudio();
     const a = KEYS[e.code];
-    if (!a || e.target.tagName === 'SELECT') return;
+    if (!a || $('saves').open || ['SELECT', 'INPUT'].includes(e.target.tagName)
+        || (e.target.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space'))) return;
+    saves.live();
     e.preventDefault();
     if (!e.repeat) pressed |= ACTION[a];
     held.add(a);
@@ -282,6 +315,7 @@ async function main() {
       e.preventDefault();
       try { b.setPointerCapture(e.pointerId); } catch (_) {}
       b.classList.add('down');
+      saves.live();
       pressed |= ACTION[a];
       held.add(a);
     });
@@ -294,14 +328,13 @@ async function main() {
   // a drag is a swipe. Swipes map to the iso axes: up-right = up (-y),
   // down-left = down (+y), up-left = left (-x), down-right = right (+x).
   const canvas = $('screen');
-  let start0 = null;
   const city = project.template === 'city-builder';
-  const pointers = new Map();
   const pair = () => {
     const [[x, y], [u, v]] = pointers.values();
     return { x: (x + u) / 2, y: (y + v) / 2, angle: Math.atan2(v - y, u - x), distance: Math.hypot(u - x, v - y) };
   };
   const moveCity = (...args) => {
+    saves.live();
     w.rwgpu_city_camera?.(...args);
     if (paused) draw();
   };
@@ -310,6 +343,7 @@ async function main() {
     return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
   };
   canvas.addEventListener('pointerdown', (e) => {
+    saves.live();
     unlockAudio();
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     if (city) {
@@ -375,7 +409,6 @@ async function main() {
     } catch (_) { /* server stopped */ }
   }, 1000);
 
-  let last = performance.now(), acc = 0;
   const loop = (now) => {
     acc += Math.min(now - last, 250);
     last = now;
@@ -386,6 +419,7 @@ async function main() {
     } else {
       acc = 0;
     }
+    saves.tick(now);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

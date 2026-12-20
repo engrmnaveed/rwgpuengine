@@ -254,6 +254,8 @@ impl Web {
     }
 
     fn begin(&mut self, session: Session) {
+        self.copy = None;
+        self.show = false;
         self.steps = Steps::new(session.project.sim.tick_rate);
         self.watch = None;
         self.input = Input::default();
@@ -555,6 +557,94 @@ pub fn start(scene: &str, input: &str) -> bool {
             }
         }
     })
+}
+
+/// Maximum UTF-8 bytes in a portable save.
+#[wasm_bindgen]
+pub fn save_limit() -> u32 {
+    rwgpuengine_core::limits::SAVE_BYTES.get() as u32
+}
+
+/// Write portable save text to [`out`], or diagnostics on failure.
+#[wasm_bindgen]
+pub fn save() -> bool {
+    with(|w| {
+        let Some(p) = &w.play else {
+            w.out = problems(&[Diagnostic::new(&codes::SAVE_INVALID, "no session to save")]);
+            return false;
+        };
+        match p.session().save() {
+            Ok(text) => {
+                w.out = text;
+                true
+            }
+            Err(d) => {
+                w.out = problems(&[d]);
+                false
+            }
+        }
+    })
+}
+
+/// Rebuild the session before touching its live player, clock or input.
+/// [`Web::begin`] retains the GPU pipelines but discards pending frames.
+fn replace(text: Option<&str>, redo: bool) -> bool {
+    with(|w| {
+        let Some(vfs) = &w.vfs else {
+            w.out = problems(&[Diagnostic::new(&codes::SAVE_INVALID, "no project loaded")]);
+            return false;
+        };
+        let game = w.game.unwrap_or(Game::data_only)();
+        let result = match (text, &w.play) {
+            (Some(save), _) => Session::restore(vfs, save, game),
+            (None, Some(p)) if redo => p.session().redo(vfs, game),
+            (None, Some(p)) => p.session().undo(vfs, game),
+            _ => {
+                w.out = problems(&[Diagnostic::new(&codes::SAVE_INVALID, "no session to edit")]);
+                return false;
+            }
+        };
+        match result {
+            Ok(session) => {
+                w.out = Json::object()
+                    .with("scene", session.scene.path.as_str())
+                    .with("input", session.playtest.as_ref().map_or("", |t| t.path.as_str()))
+                    .to_compact();
+                w.begin(session);
+                true
+            }
+            Err(diags) => {
+                w.out = problems(&diags);
+                false
+            }
+        }
+    })
+}
+
+/// Verify and resume a portable save. The scene and input paths are in [`out`].
+#[wasm_bindgen]
+pub fn restore(text: &str) -> bool {
+    replace(Some(text), false)
+}
+
+/// Available construction operations (bit 0 undo, bit 1 redo).
+#[wasm_bindgen]
+pub fn history() -> u32 {
+    with(|w| {
+        w.play.as_ref().map_or(0, |p| u32::from(p.session().can_undo()) | (u32::from(p.session().can_redo()) << 1))
+    })
+}
+
+/// Undo the last construction.
+#[wasm_bindgen]
+pub fn undo() -> bool {
+    replace(None, false)
+}
+
+/// Redo a construction.
+#[wasm_bindgen]
+pub fn redo() -> bool {
+    replace(None, true)
 }
 
 /// The text the last call left: problems, or a start's warnings.

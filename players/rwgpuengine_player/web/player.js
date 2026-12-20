@@ -29,6 +29,7 @@ let paused = false;
 let pausedByError = false; // resume automatically once the files are fixed
 let lastEventFrame = 0;
 let bundleHash = '';
+let saves;
 let finished = null;      // resolves a real-time replay of the checks
 
 // What the page did, for people and for `cargo xtask gpu`'s browser check.
@@ -256,8 +257,9 @@ async function loadBundle() {
 // chosen (`?scene=` or the list): an empty scene lets the engine pick (ADR 0031).
 let sceneChosen = false;
 
-function start() {
+function start(fromUrl = false) {
   const input = $('input').value;
+  saves.reset(!!input || (fromUrl && (params.has('input') || params.has('frames'))));
   const ok = rw.start(sceneChosen || !input ? $('scene').value : '', input);
   showProblems(rw.out());
   $('events').innerHTML = '';
@@ -278,7 +280,7 @@ function setPaused(p) {
 }
 
 function restart(fromUrl) {
-  if (!start()) return;
+  if (!start(fromUrl)) return;
   const frames = fromUrl ? parseInt(params.get('frames') || '', 10) : NaN;
   if (Number.isFinite(frames)) {
     handle(rw.replay(frames));
@@ -324,6 +326,7 @@ function wire(c) {
     c.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   }
   c.addEventListener('pointerdown', (e) => {
+    saves?.live();
     ensureAudio(true);
     e.preventDefault();
     c.setPointerCapture(e.pointerId);
@@ -338,7 +341,7 @@ function wire(c) {
   });
   c.addEventListener('pointercancel', (e) => { rw.pointer_up(e.pointerId, touch(e), e.button, ...at(e), true); redraw(); });
   c.addEventListener('contextmenu', (e) => e.preventDefault());
-  c.addEventListener('wheel', (e) => { e.preventDefault(); rw.wheel(e.deltaMode, e.deltaY, e.ctrlKey); }, { passive: false });
+  c.addEventListener('wheel', (e) => { saves?.live(); e.preventDefault(); rw.wheel(e.deltaMode, e.deltaY, e.ctrlKey); }, { passive: false });
 }
 
 // For the checks (`cargo xtask gpu`): play a playtest and say where it ended.
@@ -505,6 +508,22 @@ async function main() {
   sceneChosen = !!params.get('scene');
   fill($('input'), project.tests, params.get('input') || '');
   if (project.reload) bundleHash = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
+  saves = rwgpuSaves(project, {
+    save: rw.save, restore: rw.restore, undo: rw.undo, redo: rw.redo, limit: rw.save_limit, history: rw.history, frame: rw.frame,
+    out: rw.out, problems: showProblems,
+    pause: () => { setPaused(true); rw.blur(); },
+    restored() {
+      sceneChosen = started = true;
+      pausedByError = false;
+      finished = null;
+      setPaused(true);
+      lastEventFrame = 0;
+      $('events').innerHTML = '';
+      fitCanvas();
+      handle(rw.redraw());
+      status();
+    },
+  });
   if (await loadBundle()) restart(true);
 
   $('scene').onchange = () => { sceneChosen = true; restart(false); };
@@ -513,12 +532,13 @@ async function main() {
   $('step').onclick = () => { setPaused(true); stepped(rw.step_once()); };
   $('restart').onclick = () => restart(false);
 
-  const typing = (e) => ['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName);
+  const typing = (e) => $('saves').open || ['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)
+    || (e.target.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space'));
   addEventListener('keydown', (e) => {
     ensureAudio(true);
     if (typing(e)) return;
     rw.shift(e.shiftKey);
-    if (rw.key(e.code, true, e.repeat)) { e.preventDefault(); redraw(); }
+    if (rw.key(e.code, true, e.repeat)) { saves.live(); e.preventDefault(); redraw(); }
   });
   addEventListener('keyup', (e) => { rw.shift(e.shiftKey); rw.key(e.code, false, false); });
   addEventListener('blur', () => rw.blur());
@@ -531,6 +551,7 @@ async function main() {
       e.preventDefault();
       try { b.setPointerCapture(e.pointerId); } catch (_) {}
       b.classList.add('down');
+      saves.live();
       rw.key(code, true, false);
     });
     const up = () => { b.classList.remove('down'); rw.key(code, false, false); };
@@ -539,7 +560,7 @@ async function main() {
   // The camera's buttons, outside the frame: the keys Q, E, V and Home, for a player with no keyboard.
   for (const b of document.querySelectorAll('.camera button')) {
     const code = b.dataset.key;
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); rw.key(code, true, false); redraw(); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); saves.live(); rw.key(code, true, false); redraw(); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => rw.key(code, false, false));
   }
 
@@ -570,6 +591,7 @@ async function main() {
     if (onFrame) onFrame();
     if (started && !paused) stepped(rw.tick(now));
     else if (started) handle(rw.redraw());
+    saves.tick(now);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

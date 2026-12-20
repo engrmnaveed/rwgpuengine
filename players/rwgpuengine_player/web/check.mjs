@@ -72,6 +72,59 @@ function browser() {
   return null;
 }
 
+// Run inside Chromium. Exercise the same controls as a player, including
+// importing a corrupt save while a good game is still loaded.
+async function savesCheck() {
+  const el = (id) => document.getElementById(id);
+  const click = (id) => el(id).click();
+  const state = () => el('hash').textContent;
+  const check = (ok, name) => { if (!ok) throw new Error(name + ': ' + el('save-status').textContent); };
+  const upload = async (text) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([text], 'town.rwsave'));
+    const picker = el('save-picker');
+    picker.files = transfer.files;
+    await picker.onchange();
+  };
+  click('save-menu');
+  check(el('save-local').disabled, 'manual save must be disabled in a replay');
+  click('close-saves');
+  window.rwgpu.touchStart();
+  window.rwgpu.touchStep();
+  const first = state();
+  click('save-menu');
+  click('save-local');
+  const key = Object.keys(localStorage).find((k) => k.startsWith('rwgpu:') && k.endsWith(':manual'));
+  const save = localStorage.getItem(key);
+  check(save && save.length > 0, 'missing local save');
+  click('close-saves');
+  window.rwgpu.touchStep();
+  const second = state();
+  check(first !== second, 'step after save');
+  click('save-menu');
+  await upload('invalid');
+  check(state() === second && el('save-status').textContent.includes('E0316'), 'corrupt import must be atomic');
+  await upload(save);
+  check(state() === first && !el('saves').open, 'portable file round-trip');
+  window.rwgpu.touchStep();
+  check(state() === second, 'continuation after restore');
+  click('save-menu');
+  click('load-local');
+  check(state() === first, 'browser save round-trip');
+}
+
+function historyCheck() {
+  const el = (id) => document.getElementById(id);
+  const state = () => el('hash').textContent;
+  const built = state();
+  el('save-menu').click();
+  el('undo').click();
+  if (state() === built) throw new Error('Undo build: ' + el('save-status').textContent);
+  el('save-menu').click();
+  el('redo').click();
+  if (state() !== built) throw new Error('Redo build: ' + el('save-status').textContent);
+}
+
 // The browser, headless, on a DevTools pipe.
 async function launch(program, flags) {
   mkdirSync(out, { recursive: true });
@@ -304,6 +357,29 @@ async function touchCheck(b, url) {
   await tab.touch('touchEnd', []);
   await new Promise((ok) => setTimeout(ok, 300));
   const control = await ev('window.rwgpu.geometry()');
+  // Both orientations need a reachable close button, even when the
+  // keyboard or a short viewport makes the modal itself scroll.
+  for (const size of [[320, 568], [568, 320]]) {
+    await tab.viewport(size);
+    const bad = await ev(`(() => {
+      scrollTo(0, 0);
+      const menu = document.getElementById('save-menu');
+      const fit = (button) => {
+        const r = button.getBoundingClientRect();
+        return r.height >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+      };
+      if (!fit(menu)) return menu.id;
+      menu.click();
+      const panel = document.getElementById('saves');
+      for (const button of panel.querySelectorAll('button:not([hidden])')) {
+        button.scrollIntoView({ block: 'nearest' });
+        if (!fit(button)) return button.id;
+      }
+      panel.close();
+      return '';
+    })()`);
+    if (bad) throw new Error(`save control ${bad} does not fit ${size.join(' x ')}`);
+  }
   await tab.close();
 
   const cam = (s) => steps.find((x) => x.name === s).camera;
@@ -525,8 +601,16 @@ async function main() {
             row.path_after = after.path;
             row.fallback = after.fallback || row.fallback;
           }
+          if (name === 'larkmoor' && test === 'tests/roads.toml') {
+            await tab.evaluate(`(${historyCheck})()`);
+            log('  history: undo and redo road edits reproduce the city');
+          }
           run.playtests.push(row);
           log(`  ${test}: frame ${r.frame}, state ${r.state}, ${r.path}${row.error ? ': ' + row.error : ''}`);
+        }
+        if (name === 'tiny_town') {
+          await tab.evaluate(`(${savesCheck})()`);
+          log('  saves: local save and file import preserve state and continuation');
         }
         if (name === 'car_yard' && path === paths[0]) {
           const a = JSON.parse(await tab.evaluate(`JSON.stringify(window.rwgpu.audioProbe('tests/into_the_wall.toml', 300))`));

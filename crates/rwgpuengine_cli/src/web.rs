@@ -29,7 +29,9 @@ use crate::args::{Parsed, bad_arg};
 use crate::out::display_path;
 
 pub const INDEX_HTML: &str = include_str!("../../../web/index.html");
-pub const PLAYER_JS: &str = include_str!("../../../web/player.js");
+pub const SAVE_JS: &str = include_str!("../../../web/saves.js");
+pub const PLAYER_JS: &str =
+    concat!(include_str!("../../../web/saves.js"), "\n", include_str!("../../../web/player.js"));
 
 /// The WebGPU player's files, as `cargo xtask web-player` writes them into
 /// one folder, under the names the page asks for.

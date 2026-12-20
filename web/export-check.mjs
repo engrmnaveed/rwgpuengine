@@ -81,13 +81,16 @@ async function openPage(query) {
   }
   let painted = null;
   const ctx2d = { putImageData(img) { painted = { data: Uint8Array.from(img.data), width: img.width, height: img.height }; } };
+  const slots = new Map(), events = {};
+  let quota = false;
   const element = (tag) => ({
     tagName: tag.toUpperCase(), text: '', style: {}, children: [], value: '', dataset: {}, width: 640, height: 480,
     set textContent(v) { this.text = String(v); }, get textContent() { return this.text; },
     set innerHTML(_) { this.children = []; }, get innerHTML() { return ''; },
     appendChild(c) { this.children.push(c); return c; }, prepend(c) { this.children.unshift(c); },
     get lastChild() { const kids = this.children; return { remove() { kids.pop(); } }; },
-    addEventListener() {}, getContext: () => ctx2d,
+    showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); },
+    listeners: {}, addEventListener(name, listener) { this.listeners[name] = listener; }, getContext: () => ctx2d,
     getBoundingClientRect() { return { left: 0, top: 0, width: this.width, height: this.height }; },
   });
   const byId = new Map();
@@ -98,10 +101,14 @@ async function openPage(query) {
   const document = { title: '', getElementById: (id) => byId.get(id) ?? null, createElement: element,
     createTextNode: (t) => ({ textContent: t }), querySelectorAll: () => [] };
   const context = vm.createContext({
-    document, location: { search: page.search, href: page.href }, fetch: pageFetch,
+    document, location: page, fetch: pageFetch,
+    localStorage: {
+      getItem(key) { return slots.get(key) ?? null; },
+      setItem(key, value) { if (quota) throw new Error('quota'); slots.set(key, value); },
+    },
     WebAssembly, TextEncoder, TextDecoder, URLSearchParams, URL, performance, console,
     ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
-    addEventListener() {}, setInterval: (_, ms) => { intervals.push(ms); return 0; },
+    addEventListener(name, listener) { events[name] = listener; }, setInterval: (_, ms) => { intervals.push(ms); return 0; },
     // The page asks for its first animation frame once it has loaded and drawn.
     requestAnimationFrame: () => ready(),
   });
@@ -114,7 +121,38 @@ async function openPage(query) {
   loaded.then(() => { done = true; });
   while (!done && !problems() && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, 5));
   const text = (id) => byId.get(id)?.textContent;
-  return { frame: text('frame'), hash: text('hash'), painted, problems: problems(), asked, intervals, title: document.title };
+  const result = { frame: text('frame'), hash: text('hash'), painted, problems: problems(), asked, intervals, title: document.title };
+  if (done && document.title === 'tiny-town' && !openOnly) {
+    const click = (id) => { const b = byId.get(id); if (!b.disabled) b.onclick(); };
+    click('save-menu');
+    if (slots.size || byId.get('save-local').disabled !== Boolean(query)) fail('unexpected save on startup or replay');
+    if (!query) {
+      click('save-local');
+      click('close-saves');
+      const pointer = { clientX: 384, clientY: 192 };
+      byId.get('screen').listeners.pointerdown(pointer);
+      byId.get('screen').listeners.pointerup(pointer);
+      const house = text('hash');
+      events.pagehide();
+      if (house === result.hash || slots.size !== 2) fail('a live build should autosave separately from Save here');
+      click('save-menu');
+      quota = true;
+      click('save-local');
+      quota = false;
+      if (!text('save-status').includes('Could not save')) fail('quota failure was silent');
+      click('load-local');
+      if (text('hash') !== result.hash) fail('failed write replaced the previous save');
+      click('save-menu');
+      click('resume-save');
+      if (text('hash') !== house) fail('resume lost a live build');
+      click('restart');
+      events.pagehide();
+      click('save-menu');
+      click('resume-save');
+      if (text('hash') !== house) fail('restart overwrote the autosave');
+    }
+  }
+  return result;
 }
 
 // ---- what the native command says

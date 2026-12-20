@@ -162,7 +162,13 @@ fn build_into(machine: &dist::Machine, package: &str, out: &Path) -> Result<Path
     let page = players.join("rwgpuengine_player/web");
     for name in WEB_PLAYER_FILES {
         let from = if name.starts_with("rwgpu_web") { pkg.join(name) } else { page.join(name) };
-        std::fs::copy(&from, out.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
+        if name == "player.js" {
+            let script = std::fs::read_to_string(&from).map_err(|e| format!("{}: {e}", from.display()))?;
+            let combined = format!("{}\n{script}", rwgpuengine_cli::web::SAVE_JS);
+            std::fs::write(out.join(name), combined).map_err(|e| format!("{name}: {e}"))?;
+        } else {
+            std::fs::copy(&from, out.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
     }
     let files: Vec<PathBuf> = WEB_PLAYER_FILES.iter().map(|f| out.join(f)).collect();
     dist::check_artifacts(machine, &root(), &files)?;
