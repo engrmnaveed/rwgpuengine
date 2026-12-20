@@ -19,22 +19,6 @@
 # `state = "open"`: open, and decided with the work its recommendation names.
 
 [[question]]
-id = "Q44"
-state = "waiting"
-title = "Publish Larkmoor alongside the existing games on Pages?"
-context = """
-Decision Q40 reserved K7 for a review of the finished game. Inspect the
-[street](../examples/larkmoor/tests/refs/high_street.png), [overview](../examples/larkmoor/tests/refs/noon.png)
-and [night](../examples/larkmoor/tests/refs/lamplight.png). The static export includes a WebGPU player
-with a CPU fallback. The Pages workflow currently publishes three games and the project view.
-"""
-recommendation = """
-**Yes, after cross-platform verification and a play review.** Keep the current site intact until then.
-"""
-blocks = "Only publication of Larkmoor on the Pages site."
-record = "games/larkmoor.md"
-
-[[question]]
 id = "Q22"
 state = "waiting"
 title = "How a report from the studio proves the channel it came through."
@@ -1003,3 +987,13 @@ teammates, reviews their changes together and reports the results to the owner b
 The first phase covers maintenance and verification. The approved city-builder design remains in force.
 """
 record = "roadmap.md"
+
+[[decision]]
+id = "Q44"
+date = "2026-12-20"
+by = "owner"
+decision = """
+**Keep the name Larkmoor and publish it on GitHub Pages.** The owner confirms K6 and K7 of the
+game brief. Publish the game beside Tiny Town, River Town, Lantern Quarter and the project view.
+"""
+record = "games/larkmoor.md"

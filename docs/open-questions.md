@@ -6,17 +6,6 @@ Things the code cannot decide. Each has a recommendation and what it blocks. Whe
 
 ## Waiting for the owner
 
-### Q44. Publish Larkmoor alongside the existing games on Pages?
-
-Decision Q40 reserved K7 for a review of the finished game. Inspect the
-[street](../examples/larkmoor/tests/refs/high_street.png), [overview](../examples/larkmoor/tests/refs/noon.png)
-and [night](../examples/larkmoor/tests/refs/lamplight.png). The static export includes a WebGPU player
-with a CPU fallback. The Pages workflow currently publishes three games and the project view.
-
-_Recommendation:_ **Yes, after cross-platform verification and a play review.** Keep the current site intact until then.
-
-**Blocks:** Only publication of Larkmoor on the Pages site. **Record:** [games/larkmoor.md](games/larkmoor.md).
-
 ### Q22. How a report from the studio proves the channel it came through.
 
 The repository is public and anyone can type an issue that claims to be from the studio.
@@ -217,3 +206,4 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q42 | **One full archive per platform** (owner, answering "What should each release contain per platform?" with "One full archive"; the other answer offered was a full archive and an agent-only one): `rwgpu`, both CPU web modules, the native player and the WebGPU web player, about 5.1 MB compressed. [ADR 0045](decisions/0045-versions-and-releases.md) | 2026-12-14 | owner |
 | Q43 | **ADR 0045 is accepted, and `0.2.0` is cut once batch 4 is on `main`** (owner, answering "Accept ADR 0045 and cut the first release, 0.2.0, once batch 4 is on main?" with "Yes, cut 0.2.0"; the other answer offered was to keep 0.1.0 and run the release workflow as a dry run). The supervisor fixes the release notes' `limits_lifted` and the workflow's version first, bumps the workspace and the examples' `engine` to `0.2.0`, and publishes `v0.2.0` by the release workflow. [ADR 0045](decisions/0045-versions-and-releases.md) | 2026-12-14 | owner |
 | maintainer-team | **Codex takes over as lead developer and maintainer.** This replaces the assignments in models-opus and builder-neon. The lead may work alone or split independent tasks among up to three continuing teammates, reviews their changes together and reports the results to the owner before each new phase. The first phase covers maintenance and verification. The approved city-builder design remains in force. [record](roadmap.md) | 2026-12-20 | owner |
+| Q44 | **Keep the name Larkmoor and publish it on GitHub Pages.** The owner confirms K6 and K7 of the game brief. Publish the game beside Tiny Town, River Town, Lantern Quarter and the project view. [record](games/larkmoor.md) | 2026-12-20 | owner |

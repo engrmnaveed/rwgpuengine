@@ -689,8 +689,8 @@ use game code and never builds arbitrary project sources.
 never writes outside `--out`; `rwgpu serve --site DIR` serves such a folder as a host would. Each folder is
 played from a plain static host (`web/static-host.mjs`) at `/` and under `/rwgpuengine/`: with the CPU player
 under Node in `cargo xtask ci` (`web/export-check.mjs`), with the WebGPU player in a headless Chrome on both
-paths in `cargo xtask gpu`; `cargo xtask pages` proves the four-part folder the Pages workflow publishes
-(Tiny Town at `/`, River Town at `river-town/`, Lantern Quarter at `lantern-quarter/`, and the project view
+paths in `cargo xtask gpu`; `cargo xtask pages` proves the five-part folder the Pages workflow publishes
+(Tiny Town at `/`, River Town at `river-town/`, Lantern Quarter at `lantern-quarter/`, Larkmoor at `larkmoor/`, and the project view
 at `project/`, with mutual relative links) the same way, plus `web/site-check.mjs` across every page of
 `project/`.
 

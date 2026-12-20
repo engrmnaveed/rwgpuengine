@@ -1,7 +1,5 @@
-# Publishes Tiny Town, River Town, Lantern Quarter and the project view with
-# GitHub Pages from this repository (ADR 0025, Q19, Q24, Q39). The owner
-# approved Tiny Town on 2026-11-26, Lantern Quarter (after E7.9 passed) on
-# 2026-12-10, and River Town plus the project view on 2026-12-11.
+# Publishes Tiny Town, River Town, Lantern Quarter, Larkmoor and the project
+# view with GitHub Pages from this repository (ADR 0025, Q19, Q24, Q39, Q44).
 #
 # Manual only: it runs when someone presses "Run workflow" on this workflow in
 # the Actions tab. No push and no pull request starts it, so merging this file
@@ -13,6 +11,7 @@
 #   - https://engrmnaveed.github.io/rwgpuengine/                 (Tiny Town)
 #   - https://engrmnaveed.github.io/rwgpuengine/river-town/      (River Town)
 #   - https://engrmnaveed.github.io/rwgpuengine/lantern-quarter/ (Lantern Quarter)
+#   - https://engrmnaveed.github.io/rwgpuengine/larkmoor/        (Larkmoor)
 #   - https://engrmnaveed.github.io/rwgpuengine/project/         (Project view)
 # all linked to each other with relative URLs and public.
 #
@@ -20,10 +19,11 @@
 # Tiny Town at the site root (`rwgpu export web examples/tiny_town`), River Town
 # in `river-town/` (`river-town export web examples/river_town` with
 # `river_town_player`), Lantern Quarter in `lantern-quarter/` (`lantern-quarter
-# export web examples/lantern_quarter` with `lantern_quarter_player`), each with
-# its six WebGPU player files (index.html, player.js, rwgpu_web.js,
+# export web examples/lantern_quarter` with `lantern_quarter_player`), Larkmoor
+# in `larkmoor/` (`larkmoor export web examples/larkmoor` with `larkmoor_player`),
+# each with its six WebGPU player files (index.html, player.js, rwgpu_web.js,
 # rwgpu_web_bg.wasm, project.json, bundle.txt), and the project view in
-# `project/` (`cargo xtask site`). All three games draw with WebGPU where the
+# `project/` (`cargo xtask site`). All four games draw with WebGPU where the
 # browser has it and with the CPU reference renderer where not; the project view
 # reads only local files plus GitHub's public API (`api.github.com`).
 name: pages
@@ -58,19 +58,20 @@ jobs:
       # The proof runs the page in the runner's Chrome, driven by Node.
       - name: Node version
         run: node --version
-      # Everything built through `cargo xtask dist` plus River Town's and Lantern
-      # Quarter's release commands and WebGPU players, plus the project view
+      # Everything built through `cargo xtask dist` plus each coded game's
+      # release command and WebGPU player, plus the project view
       # (`cargo xtask site`), with no path of the runner in any artifact
       # (ADR 0023). Tiny Town is exported into target/pages, River Town into
       # target/pages/river-town, Lantern Quarter into target/pages/lantern-quarter,
-      # and the project view into target/pages/project with mutual relative links,
-      # and all four are proved before anything is published: byte-identical second
-      # exports, `site --check`, no path of the runner in any file, and headless
-      # Chrome from a plain static host under /rwgpuengine/ and at / (every
+      # Larkmoor into target/pages/larkmoor, and the project view into
+      # target/pages/project. All five are linked and proved before publication:
+      # byte-identical second exports, `site --check`, no path of the runner in
+      # any file, and headless Chrome from a plain static host under
+      # /rwgpuengine/ and at / (every
       # playtest at the engine's state on WebGPU and CPU; every project view page
       # loaded with relative addresses only and fetching from no host except
       # api.github.com).
-      - name: cargo xtask pages
+      - name: Build and verify all four games and the project view
         env:
           BASE: /${{ github.event.repository.name }}/
         run: cargo xtask pages --out target/pages --base "$BASE"

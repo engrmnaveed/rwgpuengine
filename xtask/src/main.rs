@@ -25,8 +25,8 @@
 //! cargo xtask wasm-check  the wasm module against the native command (needs Node)
 //! cargo xtask export-check  `rwgpu export web` for every example, played from a
 //!                       static server (needs Node)
-//! cargo xtask pages     the folder the GitHub Pages workflow publishes: Tiny
-//!                       Town exported and proved under /rwgpuengine/ (needs Node)
+//! cargo xtask pages     the four games and project view GitHub Pages publishes,
+//!                       proved under /rwgpuengine/ and / (needs Node and Chrome)
 //! cargo xtask gpu       the players' half: the wgpu renderer against the CPU
 //!                       reference, the native player against `rwgpu test`,
 //!                       the web player in a headless browser, and the
@@ -425,23 +425,34 @@ fn export_check() -> Result {
     Ok(())
 }
 
-/// The games and project view the Pages workflow publishes, and the path GitHub
-/// Pages serves a project site under (`https://<owner>.github.io/<repository>/`).
-/// Tiny Town sits at the site root (`<base>`), River Town under `river-town/`
-/// (Q19), Lantern Quarter under `lantern-quarter/` (Q39), and the project view
-/// under `project/` (Q24).
-const PAGES_GAME: &str = "examples/tiny_town";
-const PAGES_RIVER_GAME: &str = "examples/river_town";
-const PAGES_RIVER_SUBDIR: &str = "river-town";
-const PAGES_LANTERN_GAME: &str = "examples/lantern_quarter";
-const PAGES_LANTERN_SUBDIR: &str = "lantern-quarter";
+/// The Pages games in navigation order (ADR 0025, Q19, Q39, Q44).
+/// Export the site root first, before its children make it nonempty.
+/// The same paths drive the exports, cross-links and both browser checks.
+const PAGES_GAMES: [(&str, &str, &str); 4] = [
+    ("", "Tiny Town", "examples/tiny_town"),
+    ("river-town/", "River Town", "examples/river_town"),
+    ("lantern-quarter/", "Lantern Quarter", "examples/lantern_quarter"),
+    ("larkmoor/", "Larkmoor", "examples/larkmoor"),
+];
 const PAGES_PROJECT_SUBDIR: &str = "project";
 const PAGES_BASE: &str = "/rwgpuengine/";
 
+fn link_pages(out: &Path) -> Result<usize> {
+    let games = PAGES_GAMES.map(|(path, title, _)| (path, title));
+    let project = format!("{PAGES_PROJECT_SUBDIR}/");
+    for (here, _) in games {
+        let mut links = games.into_iter().filter(|(path, _)| *path != here).collect::<Vec<_>>();
+        links.push((&project, "Project"));
+        let prefix = if here.is_empty() { "" } else { "../" };
+        inject_pages_links(&out.join(here).join("index.html"), prefix, &links)?;
+    }
+    inject_project_pages_links(&out.join(PAGES_PROJECT_SUBDIR), &games)
+}
+
 /// Inject relative site links into an exported game page's `<header>` so
-/// visitors can move between all four parts of the Pages site without changing
+/// visitors can move between all five parts of the Pages site without changing
 /// single-game `rwgpu export web` output.
-fn inject_pages_links(html_path: &Path, links: &[(&str, &str)]) -> Result {
+fn inject_pages_links(html_path: &Path, prefix: &str, links: &[(&str, &str)]) -> Result {
     for &(href, _) in links {
         if href.starts_with('/') || href.contains("://") {
             return Err(format!("pages link must be relative (got `{href}`)"));
@@ -456,7 +467,7 @@ fn inject_pages_links(html_path: &Path, links: &[(&str, &str)]) -> Result {
         "  <nav class=\"site-links\" style=\"margin-left:auto;display:flex;gap:12px;flex-wrap:wrap\" aria-label=\"Site\">",
     );
     for &(href, label) in links {
-        nav.push_str(&format!("<a class=\"game-link\" style=\"margin-left:0\" href=\"{href}\">{label}</a>"));
+        nav.push_str(&format!("<a class=\"game-link\" style=\"margin-left:0\" href=\"{prefix}{href}\">{label}</a>"));
     }
     nav.push_str(&format!("</nav>\n{marker}"));
     let updated = text.replacen(marker, &nav, 1);
@@ -508,19 +519,10 @@ fn inject_project_pages_links(project_dir: &Path, targets: &[(&str, &str)]) -> R
     Ok(updated_count)
 }
 
-/// `cargo xtask pages [--out DIR] [--base /PATH/]`: the folder the Pages
-/// workflow publishes (ADR 0025, Q19, Q24, Q39). Everything built through
-/// `cargo xtask dist` plus River Town's and Lantern Quarter's release CLIs and
-/// WebGPU web players, plus the project view (`cargo xtask site`); Tiny Town at
-/// `<out>/`, River Town at `<out>/river-town/`, Lantern Quarter at
-/// `<out>/lantern-quarter/`, and the project view at `<out>/project/`, with
-/// relative links across all four. Every part is proved before anything is
-/// published: byte-identical second exports for each game, `site::check` for
-/// the project view, zero paths of this machine in any file, and headless
-/// Chrome verification under `<base>` (and `/`) where each game plays every
-/// playtest to `rwgpu test`'s state on WebGPU (held to the reference picture)
-/// and on CPU, and every page of `project/` loads with relative addresses only
-/// and fetches from no external host other than `api.github.com`.
+/// Publishable folder for the manual Pages workflow. Each game is exported
+/// twice with the same bytes. Once linked, all files are checked for paths of
+/// this machine. Headless Chrome plays every game on WebGPU and CPU and opens
+/// every project page at both the Pages base and the site root.
 fn pages(args: &[String]) -> Result {
     let mut out = root().join("target/pages");
     let mut base = PAGES_BASE.to_string();
@@ -539,148 +541,82 @@ fn pages(args: &[String]) -> Result {
     dist_all(&[])?;
     let machine = dist::Machine::here(&root())?;
 
-    step("pages: River Town's release command and WebGPU web player");
-    let rt_game = game_code(PAGES_RIVER_GAME).ok_or("river_town is not in GAMES")?;
-    let rt_cli = game_cli(rt_game.package, rt_game.command)?;
-    let rt_player = web::build_game(&machine, rt_game.player, example_name(PAGES_RIVER_GAME))?;
-
-    step("pages: Lantern Quarter's release command and WebGPU web player");
-    let lq_game = game_code(PAGES_LANTERN_GAME).ok_or("lantern_quarter is not in GAMES")?;
-    let lq_cli = game_cli(lq_game.package, lq_game.command)?;
-    let lq_player = web::build_game(&machine, lq_game.player, example_name(PAGES_LANTERN_GAME))?;
-
     step("pages: project view (`cargo xtask site --check`)");
     site::check(&root())?;
 
-    step("pages: the folder GitHub Pages publishes, exported and proved");
-    let release = root().join("target/release");
-    let cli = release.join(format!("rwgpu{}", std::env::consts::EXE_SUFFIX));
-    let beside = release.join(rwgpuengine_cli::web::WEB_PLAYER_DIR);
     // A folder of an earlier run of this command is ours to replace; any other
     // folder must be new or empty (`rwgpu export web` refuses otherwise).
     if out == root().join("target/pages") {
         let _ = std::fs::remove_dir_all(&out);
     }
 
-    // 1. Export Tiny Town at the site root (`<out>/`).
-    let json = export_web(&cli, PAGES_GAME, &out, None)?;
-    expect_player(&json, "webgpu", &beside)?;
-    let named = root().join("target/pages-named");
-    let _ = std::fs::remove_dir_all(&named);
-    export_web(&cli, PAGES_GAME, &named, Some(("--web-player", &web::out_dir())))?;
-    let tt_files = same_folders(&out, &named)?;
+    struct GamePage {
+        title: &'static str,
+        path: &'static str,
+        example: &'static str,
+        cli: PathBuf,
+        player: PathBuf,
+        files: Vec<PathBuf>,
+    }
+    let mut games = Vec::new();
+    for (path, title, example) in PAGES_GAMES {
+        step(&format!("pages: {title} with its WebGPU player"));
+        // Tiny Town exercises the installed rwgpu lookup. Each Rust game
+        // needs its own command and its own WebGPU module in both exports.
+        let (cli, player, named) = if path.is_empty() {
+            let release = root().join("target/release");
+            (
+                release_command("rwgpu"),
+                release.join(rwgpuengine_cli::web::WEB_PLAYER_DIR),
+                root().join("target/pages-named"),
+            )
+        } else {
+            let game = game_code(example).ok_or_else(|| format!("{example} is not in GAMES"))?;
+            let cli = game_cli(game.package, game.command)?;
+            let player = web::build_game(&machine, game.player, example_name(example))?;
+            let named = root().join(format!("target/pages-named-{}", path.trim_end_matches('/')));
+            (cli, player, named)
+        };
+        let dir = out.join(path);
+        let first = (!path.is_empty()).then_some(("--web-player", player.as_path()));
+        let json = export_web(&cli, example, &dir, first)?;
+        expect_player(&json, "webgpu", &player)?;
+        let _ = std::fs::remove_dir_all(&named);
+        let explicit = if path.is_empty() { web::out_dir() } else { player.clone() };
+        export_web(&cli, example, &named, Some(("--web-player", &explicit)))?;
+        let files = same_folders(&dir, &named)?;
+        games.push(GamePage { title, path, example, cli, player, files });
+    }
 
-    // 2. Export River Town beside it (`<out>/river-town/`).
-    let rt_out = out.join(PAGES_RIVER_SUBDIR);
-    let rt_json = export_web(&rt_cli, PAGES_RIVER_GAME, &rt_out, Some(("--web-player", &rt_player)))?;
-    expect_player(&rt_json, "webgpu", &rt_player)?;
-    let rt_named = root().join("target/pages-named-river-town");
-    let _ = std::fs::remove_dir_all(&rt_named);
-    export_web(&rt_cli, PAGES_RIVER_GAME, &rt_named, Some(("--web-player", &rt_player)))?;
-    let rt_files = same_folders(&rt_out, &rt_named)?;
-
-    // 3. Export Lantern Quarter beside it (`<out>/lantern-quarter/`).
-    let lq_out = out.join(PAGES_LANTERN_SUBDIR);
-    let lq_json = export_web(&lq_cli, PAGES_LANTERN_GAME, &lq_out, Some(("--web-player", &lq_player)))?;
-    expect_player(&lq_json, "webgpu", &lq_player)?;
-    let lq_named = root().join("target/pages-named-lantern-quarter");
-    let _ = std::fs::remove_dir_all(&lq_named);
-    export_web(&lq_cli, PAGES_LANTERN_GAME, &lq_named, Some(("--web-player", &lq_player)))?;
-    let lq_files = same_folders(&lq_out, &lq_named)?;
-
-    // 4. Write the project view beside them (`<out>/project/`).
     let project_out = out.join(PAGES_PROJECT_SUBDIR);
     let project_files = site::write(&root(), &project_out)?;
-
-    // 5. Link all four parts with relative URLs and check every published file
-    //    for local paths after linking.
-    let to_rt = format!("{PAGES_RIVER_SUBDIR}/");
-    let to_lq = format!("{PAGES_LANTERN_SUBDIR}/");
-    let to_project = format!("{PAGES_PROJECT_SUBDIR}/");
-    let up_rt = format!("../{PAGES_RIVER_SUBDIR}/");
-    let up_lq = format!("../{PAGES_LANTERN_SUBDIR}/");
-    let up_project = format!("../{PAGES_PROJECT_SUBDIR}/");
-    inject_pages_links(
-        &out.join("index.html"),
-        &[(&to_rt, "River Town"), (&to_lq, "Lantern Quarter"), (&to_project, "Project")],
-    )?;
-    inject_pages_links(
-        &rt_out.join("index.html"),
-        &[("../", "Tiny Town"), (&up_lq, "Lantern Quarter"), (&up_project, "Project")],
-    )?;
-    inject_pages_links(
-        &lq_out.join("index.html"),
-        &[("../", "Tiny Town"), (&up_rt, "River Town"), (&up_project, "Project")],
-    )?;
-    let project_pages = inject_project_pages_links(
-        &project_out,
-        &[("", "Tiny Town"), (&to_rt, "River Town"), (&to_lq, "Lantern Quarter")],
-    )?;
+    let project_pages = link_pages(&out)?;
     if project_pages == 0 {
         return Err("project view wrote zero HTML pages".into());
     }
-
-    let mut all_files = Vec::new();
-    all_files.extend(tt_files.iter().cloned());
-    all_files.extend(rt_files.iter().cloned());
-    all_files.extend(lq_files.iter().cloned());
-    all_files.extend(project_files.iter().cloned());
+    let mut all_files = project_files.clone();
+    for game in &games {
+        all_files.extend_from_slice(&game.files);
+    }
     dist::check_artifacts(&machine, &root(), &all_files)?;
 
-    let tt_bytes: i64 = tt_files.iter().map(|p| file_size(p)).collect::<Result<Vec<_>>>()?.into_iter().sum();
-    let rt_bytes = folder_bytes(&rt_out)?;
-    let lq_bytes = folder_bytes(&lq_out)?;
-    let project_bytes = folder_bytes(&project_out)?;
-    let total_bytes = tt_bytes + rt_bytes + lq_bytes + project_bytes;
-
-    // 6. Prove all three games in headless Chrome on WebGPU and CPU under
-    //    `<base>` and at `/`, and prove every page of `project/` in headless
-    //    Chrome under `<base>` and `/`.
-    let tt_expected = web::expected(&cli, &[PAGES_GAME])?;
-    let rt_expected = web::expected(&rt_cli, &[PAGES_RIVER_GAME])?;
-    let lq_expected = web::expected(&lq_cli, &[PAGES_LANTERN_GAME])?;
     let gpu_check =
         root().join("players/target-release/release").join(format!("gpu_check{}", std::env::consts::EXE_SUFFIX));
     let pixels_apart = load_budgets()?.engine("players.pixels_apart");
-
-    let mut tt_summary = Vec::new();
-    for at in [base.as_str(), "/"] {
-        let served = web::Served::Export { folders: &out, base: at };
-        let m = web::check(&beside, &cli, &gpu_check, &tt_expected, pixels_apart, &served)?;
-        if !m.ran {
-            return Err("no Chromium browser was found (set RWGPU_BROWSER): the folder is proved in a browser before \
-                        it is published"
-                .into());
+    let mut game_summary = Vec::new();
+    for game in &games {
+        let expected = web::expected(&game.cli, &[game.example])?;
+        let dir = out.join(game.path);
+        for prefix in [base.as_str(), "/"] {
+            let at = format!("{prefix}{}", game.path);
+            let served = web::Served::Export { folders: &dir, base: &at };
+            let proof = web::check(&game.player, &game.cli, &gpu_check, &expected, pixels_apart, &served)?;
+            if !proof.ran {
+                return Err(format!("{} needs a Chromium browser for the Pages check (set RWGPU_BROWSER)", game.title));
+            }
+            game_summary.push(format!("{} under {at}", game.title));
+            game_summary.extend(proof.summary);
         }
-        tt_summary.extend(m.summary);
-    }
-
-    let rt_base = format!("{base}{PAGES_RIVER_SUBDIR}/");
-    let rt_root = format!("/{PAGES_RIVER_SUBDIR}/");
-    let mut rt_summary = Vec::new();
-    for at in [rt_base.as_str(), rt_root.as_str()] {
-        let served = web::Served::Export { folders: &rt_out, base: at };
-        let m = web::check(&rt_player, &rt_cli, &gpu_check, &rt_expected, pixels_apart, &served)?;
-        if !m.ran {
-            return Err("no Chromium browser was found (set RWGPU_BROWSER): the folder is proved in a browser before \
-                        it is published"
-                .into());
-        }
-        rt_summary.extend(m.summary);
-    }
-
-    let lq_base = format!("{base}{PAGES_LANTERN_SUBDIR}/");
-    let lq_root = format!("/{PAGES_LANTERN_SUBDIR}/");
-    let mut lq_summary = Vec::new();
-    for at in [lq_base.as_str(), lq_root.as_str()] {
-        let served = web::Served::Export { folders: &lq_out, base: at };
-        let m = web::check(&lq_player, &lq_cli, &gpu_check, &lq_expected, pixels_apart, &served)?;
-        if !m.ran {
-            return Err("no Chromium browser was found (set RWGPU_BROWSER): the folder is proved in a browser before \
-                        it is published"
-                .into());
-        }
-        lq_summary.extend(m.summary);
     }
 
     let mut project_summary = Vec::new();
@@ -702,38 +638,32 @@ fn pages(args: &[String]) -> Result {
     }
 
     eprintln!("\nPages folder sizes:");
-    eprintln!("  Tiny Town (`/`):                  {tt_bytes} bytes ({} files)", tt_files.len());
-    eprintln!("  River Town (`{PAGES_RIVER_SUBDIR}/`):         {rt_bytes} bytes ({} files)", rt_files.len());
-    eprintln!("  Lantern Quarter (`{PAGES_LANTERN_SUBDIR}/`): {lq_bytes} bytes ({} files)", lq_files.len());
+    let project_bytes = folder_bytes(&project_out)?;
+    let mut total_bytes = project_bytes;
+    for game in &games {
+        // The root folder also contains the other exports. Count only the
+        // files returned by same_folders, measured after injecting links.
+        let mut bytes = 0;
+        for file in &game.files {
+            bytes += file_size(file)?;
+        }
+        total_bytes += bytes;
+        eprintln!("  {} (`/{}`): {bytes} bytes ({} files)", game.title, game.path, game.files.len());
+    }
     eprintln!(
-        "  Project view (`{PAGES_PROJECT_SUBDIR}/`):         {project_bytes} bytes ({} files, {project_pages} HTML)",
+        "  Project view (`{PAGES_PROJECT_SUBDIR}/`): {project_bytes} bytes ({} files, {project_pages} HTML)",
         project_files.len()
     );
-    eprintln!("  Total:                            {total_bytes} bytes");
-    eprintln!("\nTiny Town's folder in a browser:");
-    for line in &tt_summary {
-        eprintln!("  {line}");
-    }
-    eprintln!("\nRiver Town's folder in a browser:");
-    for line in &rt_summary {
-        eprintln!("  {line}");
-    }
-    eprintln!("\nLantern Quarter's folder in a browser:");
-    for line in &lq_summary {
+    eprintln!("  Total: {total_bytes} bytes");
+    eprintln!("\nGames in a browser:");
+    for line in &game_summary {
         eprintln!("  {line}");
     }
     eprintln!("\nProject view in a browser:");
     for line in &project_summary {
         eprintln!("  {line}");
     }
-    let project_base = format!("{base}{PAGES_PROJECT_SUBDIR}/");
-    let project_root = format!("/{PAGES_PROJECT_SUBDIR}/");
-    eprintln!(
-        "\npages: {} is proved (Tiny Town under {base} and /, River Town under {rt_base} and {rt_root}, Lantern \
-         Quarter under {lq_base} and {lq_root}, project view under {project_base} and {project_root}), ready to \
-         publish as it is",
-        display(&out)
-    );
+    eprintln!("\npages: {} proved under {base} and /, ready to publish", display(&out));
     Ok(())
 }
 
@@ -2312,25 +2242,27 @@ mod tests {
     }
 
     #[test]
-    fn inject_pages_links_adds_relative_anchors_and_rejects_absolute() {
+    fn pages_links_every_game_and_the_project_view_both_ways() {
         let dir = std::env::temp_dir().join(format!("rwgpu-pages-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let paths = ["", "river-town/", "lantern-quarter/", "larkmoor/", "project/"];
+        for path in paths {
+            let folder = dir.join(path);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("index.html"), "<header><nav></nav></header>").unwrap();
+        }
         let file = dir.join("index.html");
-        std::fs::write(&file, "<header>\n  <h1>rwgpu player</h1>\n</header>\n").unwrap();
-
-        assert!(inject_pages_links(&file, &[("/lantern-quarter/", "Bad")]).is_err());
-        assert!(inject_pages_links(&file, &[("https://example.com/", "Bad")]).is_err());
-        inject_pages_links(
-            &file,
-            &[("river-town/", "River Town"), ("lantern-quarter/", "Lantern Quarter"), ("project/", "Project")],
-        )
-        .unwrap();
-        let html = std::fs::read_to_string(&file).unwrap();
-        assert!(html.contains("href=\"river-town/\">River Town</a>"));
-        assert!(html.contains("href=\"lantern-quarter/\">Lantern Quarter</a>"));
-        assert!(html.contains("href=\"project/\">Project</a>"));
-        assert!(html.contains("</header>"));
+        assert!(inject_pages_links(&file, "", &[("/lantern-quarter/", "Bad")]).is_err());
+        assert!(inject_pages_links(&file, "", &[("https://example.com/", "Bad")]).is_err());
+        assert_eq!(link_pages(&dir).unwrap(), 1);
+        for path in paths {
+            let html = std::fs::read_to_string(dir.join(path).join("index.html")).unwrap();
+            assert_eq!(html.matches("<a ").count(), 4);
+            let up = if path.is_empty() { "" } else { "../" };
+            for target in paths.into_iter().filter(|&target| target != path) {
+                assert!(html.contains(&format!("href=\"{up}{target}\"")), "{path} -> {target}: {html}");
+            }
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2348,7 +2280,12 @@ mod tests {
         assert!(inject_project_pages_links(&dir, &[("/bad/", "Bad")]).is_err());
         let count = inject_project_pages_links(
             &dir,
-            &[("", "Tiny Town"), ("river-town/", "River Town"), ("lantern-quarter/", "Lantern Quarter")],
+            &[
+                ("", "Tiny Town"),
+                ("river-town/", "River Town"),
+                ("lantern-quarter/", "Lantern Quarter"),
+                ("larkmoor/", "Larkmoor"),
+            ],
         )
         .unwrap();
         assert_eq!(count, 3);
@@ -2361,6 +2298,7 @@ mod tests {
         let d2_html = std::fs::read_to_string(dir.join("handoff/desktop-app/index.html")).unwrap();
         assert!(d2_html.contains("href=\"../../../\">Tiny Town</a>"));
         assert!(d2_html.contains("href=\"../../../river-town/\">River Town</a>"));
+        assert!(d2_html.contains("href=\"../../../larkmoor/\">Larkmoor</a>"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

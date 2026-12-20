@@ -266,3 +266,10 @@ The owner approved adding River Town (`Q19`) and the project view (`Q24`) to the
 5. **Measured folder sizes (Apple M5 Pro, 2026-12-14):** Tiny Town (`/`) 1,201,137 bytes (6 files), River Town
    (`river-town/`) 1,366,467 bytes (6 files), Lantern Quarter (`lantern-quarter/`) 1,327,609 bytes (6 files),
    and project view (`project/`) ~1.09 MB (59 files, 57 HTML), total ~4.98 MB.
+
+## Larkmoor on Pages, 2026-12-20
+
+Q44 adds [Larkmoor](../games/larkmoor.md) under `larkmoor/`. One table in `xtask` supplies the
+four game exports, navigation and browser checks. The same deployment contains all four games
+and the project view. Each game uses its own player when it has Rust systems. The workflow tests
+the five destinations under both the site root and the repository prefix before deployment.

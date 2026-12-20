@@ -2,7 +2,7 @@
 
 > **Status, 2026-12-20.** [The game](../../examples/larkmoor) implements the
 > [city-builder proposal](../proposals/city-builder.md). The owner approved K1 to K6 under Q40.
-> K7, publishing on Pages, remains a separate decision.
+> Q44 confirms the name and approves [playing Larkmoor on Pages](https://engrmnaveed.github.io/rwgpuengine/larkmoor/).
 
 ## Run the game from this repository
 
@@ -24,8 +24,8 @@ cargo run --release -p larkmoor -- inspect examples/larkmoor --input tests/town.
 | K3 | **Three zones and one service:** homes, shops, works, and a park. No power, water, police, fire, schools or transit. | Yes. Each service is the same mechanism (coverage by road distance); one proves it. |
 | K4 | **No losing, no disasters.** Money below zero stops building until taxes bring it back. | Yes. The engine's users build for every age. |
 | K5 | **All art is text:** buildings by the district rule per zone and level, cars, trucks and people as models written as shapes, textures by rule. | Yes. |
-| K6 | **The name** "Larkmoor" and the folder `examples/larkmoor`. | Yes, as a working title. |
-| K7 | **Publishing** on the Pages site beside the other games. | Asked again when it is built, with the page to look at. |
+| K6 | **The name** "Larkmoor" and the folder `examples/larkmoor`. | Confirmed under Q44. |
+| K7 | **Publishing** on the Pages site beside the other games. | Approved under Q44. |
 
 ## In one sentence
 

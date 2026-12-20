@@ -44,7 +44,7 @@ cargo rwgpu serve examples/tiny_town # web player at http://127.0.0.1:4410/ (Web
 cargo rwgpu export web examples/tiny_town --out target/site   # a folder any static web host can serve, with the same player
 cargo rwgpu serve --site target/site    # that folder, served as a host would serve it
 cargo xtask export-check             # every example exported (CPU player) and played from a static server (part of ci)
-cargo xtask pages                    # the folder the Pages workflow publishes: dist, Tiny Town, River Town, Lantern Quarter (WebGPU players) and the project view, proved in a browser under /rwgpuengine/
+cargo xtask pages                    # the folder the Pages workflow publishes: dist, Tiny Town, River Town, Lantern Quarter, Larkmoor (WebGPU players) and the project view, proved in a browser under /rwgpuengine/
 cargo xtask docs                     # regenerate release hash history and pages: docs/reference, the plan's pages, README's status lines
 cargo xtask docs --check             # part of ci: stale pages, the project's data, every link and #anchor, the Markdown subset
 cargo xtask links                    # list the relative links and #anchors of tracked Markdown that do not resolve

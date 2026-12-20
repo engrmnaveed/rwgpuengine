@@ -12,8 +12,8 @@
 //   - every local request stays under --base and returns HTTP 200;
 //   - no external request goes to any host other than api.github.com (intercepted
 //     and fulfilled locally so the check is offline and deterministic);
-//   - every relative cross-link between Tiny Town, River Town, Lantern Quarter
-//     and the project view resolves under --base to HTTP 200.
+//   - every relative cross-link between Tiny Town, River Town, Lantern Quarter,
+//     Larkmoor and the project view resolves under --base to HTTP 200.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -119,6 +119,14 @@ if (!pages.length) {
   process.exit(1);
 }
 
+// An independent list of the advertised public paths. Verify the destination
+// of each named link, including links on deeply nested project pages.
+const games = [
+  ['Tiny Town', ''],
+  ['River Town', 'river-town/'],
+  ['Lantern Quarter', 'lantern-quarter/'],
+  ['Larkmoor', 'larkmoor/'],
+];
 const t0 = Date.now();
 const site = await host(dir, base);
 const chrome = await launch(program);
@@ -239,46 +247,45 @@ try {
     for (const a of info.badAttrs) pageErrors.push(`${currentPage}: ${a}`);
     for (const img of info.brokenImgs) pageErrors.push(`${currentPage}: broken image ${img}`);
 
-    // Every page of project/ links back to the three games with relative paths that stay under base.
-    for (const expectedGame of ['Tiny Town', 'River Town', 'Lantern Quarter']) {
+    // Every page of project/ links back to the four games with relative paths that stay under base.
+    for (const [expectedGame, path] of games) {
       const link = info.navLinks.find((l) => l.text === expectedGame);
       if (!link) {
         pageErrors.push(`${currentPage}: missing link to ${expectedGame}`);
       } else {
         const u = new URL(link.resolved);
-        if (u.origin !== site.origin || !u.pathname.startsWith(base)) {
-          pageErrors.push(`${currentPage}: link to ${expectedGame} escapes ${base}: ${link.resolved}`);
+        if (u.href !== site.url + path) {
+          pageErrors.push(`${currentPage}: link to ${expectedGame} should resolve to ${base}${path}, got ${link.resolved}`);
         }
       }
     }
   }
 
   // Verify the relative cross-links on each game's index.html resolve to HTTP 200 under base.
-  const gameCrossLinks = [
-    { page: 'index.html', expected: ['river-town/', 'lantern-quarter/', 'project/'] },
-    { page: 'river-town/index.html', expected: ['../', '../lantern-quarter/', '../project/'] },
-    { page: 'lantern-quarter/index.html', expected: ['../', '../river-town/', '../project/'] },
-  ];
-  for (const g of gameCrossLinks) {
-    currentPage = g.page;
-    const res = await fetch(`${site.url}${g.page}`);
+  const destinations = [...games, ['Project', `${subdir}/`]];
+  for (const [, here] of games) {
+    currentPage = `${here}index.html`;
+    const url = site.url + currentPage;
+    const res = await fetch(url);
     if (res.status !== 200) {
-      pageErrors.push(`${g.page}: status ${res.status}`);
+      pageErrors.push(`${currentPage}: status ${res.status}`);
       continue;
     }
     const html = await res.text();
-    for (const href of g.expected) {
-      if (!html.includes(`href="${href}"`)) {
-        pageErrors.push(`${g.page}: missing relative link href="${href}"`);
+    for (const [title, path] of destinations) {
+      if (path === here) continue;
+      const href = (here ? '../' : '') + path;
+      if (!html.includes(`href="${href}">${title}</a>`)) {
+        pageErrors.push(`${currentPage}: missing relative link to ${title} at ${href}`);
         continue;
       }
-      const target = new URL(href, `${site.url}${g.page}`);
-      if (target.origin !== site.origin || !target.pathname.startsWith(base)) {
-        pageErrors.push(`${g.page}: link ${href} escapes ${base}: ${target.href}`);
+      const target = new URL(href, url);
+      if (target.href !== site.url + path) {
+        pageErrors.push(`${currentPage}: link to ${title} resolves to ${target.href}`);
         continue;
       }
-      const tr = await fetch(target.href);
-      if (tr.status !== 200) pageErrors.push(`${g.page}: link ${href} -> ${target.pathname} returned ${tr.status}`);
+      const tr = await fetch(target);
+      if (tr.status !== 200) pageErrors.push(`${currentPage}: link ${href} -> ${target.pathname} returned ${tr.status}`);
     }
   }
 } finally {
