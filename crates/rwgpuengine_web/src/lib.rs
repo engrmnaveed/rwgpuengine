@@ -17,6 +17,7 @@
 
 use std::cell::RefCell;
 
+use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_core::json::Json;
 use rwgpuengine_data::Vfs;
@@ -177,6 +178,105 @@ pub unsafe extern "C" fn rwgpu_start(
             }
         }
     })
+}
+
+/// Maximum UTF-8 bytes in a portable save, for the page's file picker.
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_save_limit() -> u32 {
+    rwgpuengine_core::limits::SAVE_BYTES.get() as u32
+}
+
+fn save_error(s: &mut State, error: Diagnostic) -> u32 {
+    set_out(s, diags_json(&[error]));
+    1
+}
+
+/// Write the portable save text to the output buffer. Zero means success.
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_save() -> u32 {
+    with(|s| {
+        let Some(session) = &s.session else {
+            return save_error(s, Diagnostic::new(&codes::SAVE_INVALID, "no session to save"));
+        };
+        match session.save() {
+            Ok(text) => {
+                set_out(s, text);
+                0
+            }
+            Err(d) => save_error(s, d),
+        }
+    })
+}
+
+/// Replace the session only after the complete replay has been verified.
+/// The page synchronizes its selectors from the validated session.
+fn replace(s: &mut State, text: Option<&str>, redo: bool) -> u32 {
+    let Some(vfs) = &s.vfs else {
+        return save_error(s, Diagnostic::new(&codes::SAVE_INVALID, "no project loaded"));
+    };
+    let game = s.game.unwrap_or(Game::data_only)();
+    let result = match (text, &s.session) {
+        (Some(save), _) => Session::restore(vfs, save, game),
+        (None, Some(session)) if redo => session.redo(vfs, game),
+        (None, Some(session)) => session.undo(vfs, game),
+        _ => return save_error(s, Diagnostic::new(&codes::SAVE_INVALID, "no session to edit")),
+    };
+    match result {
+        Ok(session) => {
+            let info = Json::object()
+                .with("scene", session.scene.path.as_str())
+                .with("input", session.playtest.as_ref().map_or("", |t| t.path.as_str()));
+            s.presenter.reset();
+            s.session = Some(session);
+            set_out(s, info.to_compact());
+            0
+        }
+        Err(diags) => {
+            set_out(s, diags_json(&diags));
+            1
+        }
+    }
+}
+
+/// Restore a portable save. Zero means success and the output buffer has
+/// the scene and input file. Otherwise it has diagnostics.
+///
+/// # Safety
+/// See [`read_str`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rwgpu_restore(ptr: *const u8, len: usize) -> u32 {
+    with(|s| {
+        if len > rwgpu_save_limit() as usize {
+            return save_error(s, Diagnostic::new(&codes::SAVE_LIMIT, "save file exceeds the size limit"));
+        }
+        if ptr.is_null() {
+            return save_error(s, Diagnostic::new(&codes::SAVE_INVALID, "missing save data"));
+        }
+        // SAFETY: the caller provides len initialized bytes in linear memory.
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+        let Ok(text) = std::str::from_utf8(bytes) else {
+            return save_error(s, Diagnostic::new(&codes::SAVE_INVALID, "save file is not UTF-8"));
+        };
+        replace(s, Some(text), false)
+    })
+}
+
+/// Available construction operations (bit 0 undo, bit 1 redo).
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_history() -> u32 {
+    with(|s| s.session.as_ref().map_or(0, |p| u32::from(p.can_undo()) | (u32::from(p.can_redo()) << 1)))
+}
+
+/// Undo the last construction. Same return convention as [`rwgpu_restore`].
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_undo() -> u32 {
+    with(|s| replace(s, None, false))
+}
+
+/// Redo a construction. Same return convention as [`rwgpu_restore`].
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_redo() -> u32 {
+    with(|s| replace(s, None, true))
 }
 
 /// One fixed step. `pressed`/`down` are action bit masks (up=1, down=2,
@@ -356,6 +456,94 @@ mod tests {
 
     fn out() -> String {
         with(|s| String::from_utf8(s.out.clone()).unwrap())
+    }
+
+    #[test]
+    fn live_save_round_trips_through_native_and_failed_restore_keeps_the_session() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/tiny_town");
+        let vfs = Vfs::from_dir(&root).unwrap();
+        let bundle = vfs.to_bundle();
+        // SAFETY: pointers refer to the live bundle or an empty string.
+        unsafe {
+            assert_eq!(rwgpu_set_bundle(bundle.as_ptr(), bundle.len()), 0);
+            assert_eq!(rwgpu_start(std::ptr::null(), 0, std::ptr::null(), 0), 0);
+        }
+        rwgpu_step(0, 0, 1, 384., 192.); // Build a house.
+        rwgpu_hash();
+        let built = out();
+        assert_eq!(rwgpu_save(), 0, "{}", out());
+        let native = Session::restore(&vfs, &out(), Game::data_only()).unwrap();
+        assert_eq!(native.hash_hex(), built);
+
+        // Tiny Town uses data rules and doesn't mark construction edits.
+        assert_eq!(rwgpu_history(), 0);
+        assert_eq!(rwgpu_undo(), 1);
+        assert!(out().contains("E0320"));
+        rwgpu_hash();
+        assert_eq!(out(), built);
+        rwgpu_run_to(4);
+        assert_eq!(rwgpu_present(), 1);
+        let restore = |bytes: &[u8]| {
+            // SAFETY: the slice is valid for the duration of this call.
+            unsafe { rwgpu_restore(bytes.as_ptr(), bytes.len()) }
+        };
+        for bad in [&b"incomplete"[..], &[255], &vec![0; rwgpu_save_limit() as usize + 1]] {
+            assert_eq!(restore(bad), 1);
+            assert!(out().contains(if bad.len() > rwgpu_save_limit() as usize { "E0318" } else { "E0316" }));
+            assert_eq!(rwgpu_frame(), 4);
+            assert_eq!(rwgpu_present(), 0);
+        }
+        assert_eq!(restore(native.save().unwrap().as_bytes()), 0);
+        assert!(out().contains("scenes/island.toml"));
+        assert_eq!(rwgpu_frame(), 1);
+        assert_eq!(rwgpu_present(), 1);
+        rwgpu_hash();
+        assert_eq!(out(), built);
+    }
+
+    #[test]
+    fn construction_history_survives_a_save_after_undo() {
+        struct Build;
+        impl rwgpuengine_sim::System for Build {
+            const NAME: &'static str = "build";
+            const RUNS: rwgpuengine_sim::Phase = rwgpuengine_sim::Phase::AfterInput;
+            fn step(&self, step: &mut rwgpuengine_sim::Step) {
+                if step.construction_enabled(0) {
+                    step.set(step.find("town").unwrap(), "roads", 1_i64);
+                    step.built(0);
+                }
+            }
+        }
+        use_game(|| Game::new("builder").system(Build));
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"town\"");
+        vfs.insert(
+            "scenes/main.toml",
+            "[scene]\nname = \"meadow\"\nsystems = [\"build\"]\n[[entity]]\nname = \"town\"\nprops = { roads = 0 }",
+        );
+        let bundle = vfs.to_bundle();
+        // SAFETY: pointers refer to the live bundle or an empty string.
+        unsafe {
+            assert_eq!(rwgpu_set_bundle(bundle.as_ptr(), bundle.len()), 0);
+            assert_eq!(rwgpu_start(std::ptr::null(), 0, std::ptr::null(), 0), 0, "{}", out());
+        }
+        rwgpu_step(0, 0, 1, 10., 10.);
+        rwgpu_hash();
+        let built = out();
+        assert_eq!(rwgpu_history(), 1);
+        assert_eq!(rwgpu_undo(), 0, "{}", out());
+        assert_eq!(rwgpu_history(), 2);
+        rwgpu_hash();
+        assert_ne!(out(), built);
+        assert_eq!(rwgpu_save(), 0);
+        let saved = out();
+        // SAFETY: the buffer is owned by saved.
+        unsafe {
+            assert_eq!(rwgpu_restore(saved.as_ptr(), saved.len()), 0);
+        }
+        assert_eq!(rwgpu_redo(), 0, "{}", out());
+        rwgpu_hash();
+        assert_eq!(out(), built);
     }
 
     #[test]

@@ -375,7 +375,11 @@ fn wasm_check() -> Result {
             None if template_of(example)? == "open-world" => (open_world.clone(), cli.clone()),
             None => (wasm.clone(), cli.clone()),
         };
-        run("node", &["web/check.mjs", &wasm, example, "--native", &cli])?;
+        let mut args = vec!["web/check.mjs", &wasm, example, "--native", &cli];
+        if example == "examples/larkmoor" {
+            args.push("--city-save");
+        }
+        run("node", &args)?;
     }
     Ok(())
 }

@@ -10,7 +10,8 @@
 // reference rasterizer's) with the wasm's: the real native-equals-web check.
 // `--bench` times rwgpu_render: rasterize + report before ADR 0018, paint
 // after. Exits 1 if anything differs.
-import { readFileSync, readdirSync, statSync, mkdtempSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { writeFileSync, rmSync, readFileSync, readdirSync, statSync, mkdtempSync } from 'node:fs';
 import { join, relative, sep, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -104,5 +105,57 @@ for (const t of tests) {
     line += ` render_ms=${batches[2].toFixed(3)} (${w.rwgpu_width()}x${w.rwgpu_height()})`;
   }
   console.log(line);
+}
+// Larkmoor starts at 06:00. At 08:00 the mayor removes a busy road.
+// Cross the target boundary twice and compare every account at midnight.
+if (flags.includes('--city-save')) {
+  const scratch = mkdtempSync(join(tmpdir(), 'rwgpu-saves-'));
+  const morning = join(scratch, 'morning.rwsave');
+  const evening = join(scratch, 'evening.rwsave');
+  const script = 'tests/reroute.toml';
+  const cli = (...args) => {
+    const result = spawnSync(native, [...args, '--json'], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 24 });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return JSON.parse(result.stdout);
+  };
+  const inspect = (...args) => cli('inspect', '--entity', 'town', ...args);
+  const state = () => { w.rwgpu_hash(); return out(); };
+  try {
+    const saved = cli('run', '--input', script, '--frames', '1201', '--save', morning);
+    const town = inspect('--load', morning);
+    assert.equal(town.frame, 1201);
+    assert.ok(town.entities[0].props.driving > 0);
+    const load = () => withStr(readFileSync(morning, 'utf8'), (ptr, len) => w.rwgpu_restore(ptr, len));
+    assert.equal(load(), 0, out());
+    assert.equal(state(), saved.state_hash);
+    assert.equal(w.rwgpu_undo(), 0, out());
+    assert.notEqual(state(), saved.state_hash);
+    assert.equal(w.rwgpu_save(), 0, out());
+    writeFileSync(evening, out());
+    const redone = cli('run', '--load', evening, '--redo');
+    assert.equal(redone.state_hash, saved.state_hash);
+    assert.equal(w.rwgpu_redo(), 0, out());
+    assert.equal(state(), saved.state_hash);
+    w.rwgpu_run_to(7200);
+    assert.equal(w.rwgpu_save(), 0, out());
+    writeFileSync(evening, out());
+    w.rwgpu_run_to(10800);
+    const full = inspect('--input', script, '--frame', '10800');
+    const resumed = inspect('--load', evening, '--frame', '10800');
+    assert.equal(resumed.state_hash, full.state_hash);
+    assert.equal(state(), full.state_hash);
+    const props = full.entities[0].props;
+    assert.equal(props.clock, '00:00');
+    assert.equal(props.day, 2);
+    assert.ok(props.rerouted > 0);
+    assert.deepEqual(resumed.entities[0].props, props);
+    w.rwgpu_inspect();
+    assert.deepEqual(JSON.parse(out()).entities.find(e => e.name === 'town').props, props);
+    console.log('native -> wasm32 -> native at midnight', full.state_hash,
+      'money', props.money, 'taxes', props.taxes, 'rerouted', props.rerouted);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 if (failed) process.exit(1);
