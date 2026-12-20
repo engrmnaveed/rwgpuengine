@@ -12,6 +12,7 @@
 //!                       tool into players/target-tools the first time)
 //! cargo xtask smoke     the first-milestone command chain on a fresh project
 //! cargo xtask budgets   measure and enforce budgets.toml
+//! cargo run --release -p xtask -- checkpoint-bench   save Larkmoor during a road edit and replay to midnight
 //! cargo xtask docs      regenerate every generated page: docs/reference, the
 //!                       plan's pages from docs/project, README's status lines,
 //!                       the lists of the log and the experiments (`--check`:
@@ -113,6 +114,7 @@ fn main() -> ExitCode {
         "river-town-bench" => river_town::bench(&root()).map(|(check, step, frame)| println!("{check} {step} {frame}")),
         "population-bench" => city_population::budget_us().map(|(mean, slowest)| println!("{mean} {slowest}")),
         "larkmoor-bench" => larkmoor::bench(),
+        "checkpoint-bench" => larkmoor::checkpoint_bench(),
         "lantern-quarter-bench" => {
             lantern_quarter::bench(&root()).map(|(load, step, frame)| println!("{load} {step} {frame}"))
         }
@@ -126,7 +128,7 @@ fn main() -> ExitCode {
                  pages [--out DIR] [--base /PATH/] | \
                  gpu [--fast | --study | --window] [-- <options of players/gpu_check>] | \
                  sim-bench [town | plates | wired | build ...] [N ...] [--steps S] [--all] [--loader] | \
-                 load-bench [town | plates | wired | build | linked | crowded ...] [N ...] | shape-bench [N ...]>"
+                 checkpoint-bench | load-bench [town | plates | wired | build | linked | crowded ...] [N ...] | shape-bench [N ...]>"
             );
             return ExitCode::from(2);
         }
