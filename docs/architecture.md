@@ -391,6 +391,15 @@ playtests reach the same state hashes on aarch64 and x86-64 macOS, aarch64 and x
 the wasm's pixels hash to native `rwgpu shot`'s image hashes. The current fingerprints are in the
 [baseline](baselines/2026-11-25.md); this page does not repeat them, because copies go stale.
 
+### Saving a session
+
+`rwgpuengine_data::save` validates the versioned header, checksum and size. The runtime's
+`session/journal.rs` records the live inputs and camera moves that enter a session. To restore, replay
+the journal and the original playtest into a fresh session and check both world and camera hashes.
+A game can mark a construction by its finishing tap. Undo and redo replay with that edit omitted or
+restored. These per-tick markers carry no simulation state across steps.
+[ADR 0052](decisions/0052-portable-checkpoints.md) describes the wire format and compatibility.
+
 ## Rendering
 
 [ADR 0020](decisions/0020-render-list-camera-and-cpu-reference-renderer.md). The world is drawn in 3D, and the

@@ -2,6 +2,8 @@
 //! frame by frame. Every command is a pure function of (files, script, seed,
 //! frame): `shot --frame 300` simply replays 300 steps.
 
+mod journal;
+
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_core::hash;
@@ -121,6 +123,7 @@ pub struct Session {
     /// part of the world: a view of its models.
     pub pose: Option<rwgpuengine_render::model::Pose>,
     script: Script,
+    journal: journal::Journal,
     input_error: Option<Diagnostic>,
     /// The game's code: its systems, of which the scene names those that run.
     game: Game,
@@ -242,6 +245,7 @@ impl Session {
             std::cell::RefCell::new(rwgpuengine_render::DistrictStream::new(bands))
         };
         Ok(Session {
+            journal: journal::Journal::new(vfs, &scene.path, cfg.script.as_deref()),
             project,
             scene,
             playtest,
@@ -281,10 +285,15 @@ impl Session {
     /// camera moves for this frame happen first, so its taps see the moved
     /// camera.
     pub fn step(&mut self, live: &LiveInput) {
+        self.step_count(live);
+    }
+
+    // The combined tap count also validates construction indices on restore.
+    fn step_count(&mut self, live: &LiveInput) -> usize {
         let frame = self.world.frame;
         let moves: Vec<CameraMove> = self.script.camera_at(frame).copied().collect();
         for m in &moves {
-            self.move_camera(m);
+            self.apply_camera(m);
         }
         let mut seen = None;
         let mut surface = None;
@@ -360,11 +369,13 @@ impl Session {
         if let Some(zoom) = self.world.city_zoom()
             && self.project.template == "city-builder"
         {
-            self.move_camera(&CameraMove { zoom, turn: 0.0, pan: [0.0; 2], view: None });
+            self.apply_camera(&CameraMove { zoom, turn: 0.0, pan: [0.0; 2], view: None });
         }
         if let Some(follow) = self.world.camera_follow() {
             self.apply_camera_follow(follow);
         }
+        self.journal.step(frame, live, self.world.construction());
+        input.taps.len()
     }
 
     /// Apply game code's per-step camera follow target: center, heading swing,
@@ -603,6 +614,11 @@ impl Session {
     /// [`Session::camera_bound`]: a pan past the edge of the ground stops at
     /// the edge.
     pub fn move_camera(&mut self, m: &CameraMove) {
+        self.journal.camera(self.world.frame, m);
+        self.apply_camera(m);
+    }
+
+    fn apply_camera(&mut self, m: &CameraMove) {
         self.camera.apply_within(m, &self.camera_bound);
         #[cfg(feature = "city-builder")]
         if self.project.template == "city-builder" {
