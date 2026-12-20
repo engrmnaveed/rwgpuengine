@@ -37,6 +37,12 @@ const JSON: Flag = flag("--json", None, "Print one JSON object on stdout instead
 const INPUT: Flag =
     flag("--input", Some("FILE"), "Drive the scene with a playtest's [[input]] (and use its scene and seed).");
 const SEED: Flag = flag("--seed", Some("N"), "Override the random seed.");
+const LOAD: Flag = flag(
+    "--load",
+    Some("FILE"),
+    "Resume a .rwsave checkpoint in this project. It supplies scene, input and seed. Frame numbers remain absolute.",
+);
+const SAVE: Flag = flag("--save", Some("FILE"), "Write a portable .rwsave checkpoint after a successful run.");
 const WATCH: Flag = flag(
     "--watch",
     Some("NAMES"),
@@ -221,9 +227,17 @@ pub static COMMANDS: &[Command] = &[
         summary: "Run a scene headless for N frames",
         args: &[PATH_ARG],
         flags: &[
-            flag("--frames", Some("N"), "Frames (fixed steps) to run. Default: the playtest's frames, else 300."),
+            flag(
+                "--frames",
+                Some("N"),
+                "Stop at this frame. Defaults to the saved frame with --load, else the playtest length or 300.",
+            ),
             INPUT,
             SEED,
+            LOAD,
+            SAVE,
+            flag("--undo", None, "Undo the last successful construction in --load before continuing."),
+            flag("--redo", None, "Restore the last undone construction in --load before continuing."),
             flag("--events", None, "Include the event log."),
             WATCH,
             flag("--hash-every", Some("N"), "Record the state hash every N frames (to find where two runs diverge)."),
@@ -241,6 +255,8 @@ pub static COMMANDS: &[Command] = &[
                   that reaches a limit on work (`rwgpu explain limits`) is reported with the limit's code.",
         examples: &[
             "rwgpu run --frames 300",
+            "rwgpu run --input tests/walkthrough.toml --frames 60 --save out/start.rwsave",
+            "rwgpu run --load out/start.rwsave --frames 300",
             "rwgpu run tests/walkthrough.toml --events",
             "rwgpu run --frames 38 --watch walker_17 --events",
             "rwgpu run --frames 120 --track guard",
@@ -252,7 +268,12 @@ pub static COMMANDS: &[Command] = &[
         summary: "Render a frame to PNG, with a text report of what is drawn where",
         args: &[PATH_ARG],
         flags: &[
-            flag("--frame", Some("N"), "Frame to render. Default: the playtest's last frame, else 0."),
+            LOAD,
+            flag(
+                "--frame",
+                Some("N"),
+                "Frame to render. Defaults to the saved frame with --load, else the playtest length or 0.",
+            ),
             INPUT,
             SEED,
             flag("--out", Some("FILE"), "PNG path. Default: out/<scene>_f<frame>.png in the project."),
@@ -288,7 +309,12 @@ pub static COMMANDS: &[Command] = &[
         summary: "Dump the world state at a frame as JSON (or a table)",
         args: &[PATH_ARG],
         flags: &[
-            flag("--frame", Some("N"), "Frame to inspect. Default: the playtest's last frame, else 0."),
+            LOAD,
+            flag(
+                "--frame",
+                Some("N"),
+                "Frame to inspect. Defaults to the saved frame with --load, else the playtest length or 0.",
+            ),
             INPUT,
             SEED,
             flag(

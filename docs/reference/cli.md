@@ -96,9 +96,13 @@ Arguments:
   [PATH]       Project folder, scene file or playtest file (default: current folder). The project is found by walking up to rwgpu.toml.
 
 Flags:
-  --frames N         Frames (fixed steps) to run. Default: the playtest's frames, else 300.
+  --frames N         Stop at this frame. Defaults to the saved frame with --load, else the playtest length or 300.
   --input FILE       Drive the scene with a playtest's [[input]] (and use its scene and seed).
   --seed N           Override the random seed.
+  --load FILE        Resume a .rwsave checkpoint in this project. It supplies scene, input and seed. Frame numbers remain absolute.
+  --save FILE        Write a portable .rwsave checkpoint after a successful run.
+  --undo             Undo the last successful construction in --load before continuing.
+  --redo             Restore the last undone construction in --load before continuing.
   --events           Include the event log.
   --watch NAMES      Write every event of these, however many happen: entity names or #ID, event kinds (moved, blocked, trigger, hit), or `all`; comma-separated. Past 256 events of one of those kinds in a step, the others are counted, not written.
   --hash-every N     Record the state hash every N frames (to find where two runs diverge).
@@ -109,6 +113,8 @@ Deterministic: the same files, input and seed always give the same state hash, o
 
 Examples:
   rwgpu run --frames 300
+  rwgpu run --input tests/walkthrough.toml --frames 60 --save out/start.rwsave
+  rwgpu run --load out/start.rwsave --frames 300
   rwgpu run tests/walkthrough.toml --events
   rwgpu run --frames 38 --watch walker_17 --events
   rwgpu run --frames 120 --track guard
@@ -126,7 +132,8 @@ Arguments:
   [PATH]       Project folder, scene file or playtest file (default: current folder). The project is found by walking up to rwgpu.toml.
 
 Flags:
-  --frame N          Frame to render. Default: the playtest's last frame, else 0.
+  --load FILE        Resume a .rwsave checkpoint in this project. It supplies scene, input and seed. Frame numbers remain absolute.
+  --frame N          Frame to render. Defaults to the saved frame with --load, else the playtest length or 0.
   --input FILE       Drive the scene with a playtest's [[input]] (and use its scene and seed).
   --seed N           Override the random seed.
   --out FILE         PNG path. Default: out/<scene>_f<frame>.png in the project.
@@ -156,7 +163,8 @@ Arguments:
   [PATH]       Project folder, scene file or playtest file (default: current folder). The project is found by walking up to rwgpu.toml.
 
 Flags:
-  --frame N          Frame to inspect. Default: the playtest's last frame, else 0.
+  --load FILE        Resume a .rwsave checkpoint in this project. It supplies scene, input and seed. Frame numbers remain absolute.
+  --frame N          Frame to inspect. Defaults to the saved frame with --load, else the playtest length or 0.
   --input FILE       Drive the scene with a playtest's [[input]] (and use its scene and seed).
   --seed N           Override the random seed.
   --entity NAME      Only this entity, by name or `#ID` (a spawned copy has no name), and, with --events, its events (every one of them written for a name, or an id there at the start).

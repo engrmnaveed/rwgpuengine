@@ -12,6 +12,7 @@
 //! ```
 
 pub mod args;
+pub mod checkpoint;
 pub mod code;
 pub mod commands;
 pub mod docs;

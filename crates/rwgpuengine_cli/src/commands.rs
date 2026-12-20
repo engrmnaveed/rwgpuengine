@@ -205,6 +205,36 @@ pub struct Loaded {
 /// argument, the scene or playtest it points at, `--input` and `--seed`.
 pub fn load_session(p: &Parsed, games: &GameFactory) -> Result<Loaded, Outcome> {
     let mut loc = locate(p.positional(0)).map_err(|d| Outcome::failed(vec![d]))?;
+    if let Some(file) = p.value("--load") {
+        if loc.file.is_some() || p.has("--input") || p.has("--seed") || (p.has("--undo") && p.has("--redo")) {
+            return Err(Outcome::usage(args::bad_arg(
+                "conflicting checkpoint arguments".into(),
+                Some("pass the project folder with --load, no scene, input or seed, and at most one of --undo and --redo".into()),
+            )));
+        }
+        let text = crate::checkpoint::read(Path::new(file)).map_err(|d| Outcome::failed(vec![d]))?;
+        let restored = Session::restore(&loc.vfs, &text, games()).and_then(|s| {
+            if p.has("--undo") {
+                s.undo(&loc.vfs, games())
+            } else if p.has("--redo") {
+                s.redo(&loc.vfs, games())
+            } else {
+                Ok(s)
+            }
+        });
+        let session = restored.map_err(|mut diags| {
+            for d in &mut diags {
+                if d.file.as_deref().is_none_or(|f| f == "save") {
+                    d.file = Some(file.into());
+                }
+            }
+            Outcome::failed(diags).with_root(&loc.root).settle()
+        })?;
+        return Ok(Loaded { loc, session });
+    }
+    if p.has("--undo") || p.has("--redo") {
+        return Err(Outcome::usage(args::bad_arg("construction history needs --load FILE".into(), None)));
+    }
     let seed = p.number("--seed").map_err(Outcome::usage)?;
     let script = match p.value("--input") {
         Some(i) => Some(input_script(&mut loc, i).map_err(|d| Outcome::failed(vec![d]))?),
@@ -259,7 +289,15 @@ fn watch_arg(p: &Parsed, session: &mut Session, loc: &Located) -> Result<(), Out
 }
 
 fn frame_arg(p: &Parsed, name: &str, session: &Session, default: u64) -> Result<u64, Outcome> {
-    Ok(p.number(name).map_err(Outcome::usage)?.or(session.script_frames()).unwrap_or(default))
+    let fallback = if p.has("--load") { session.frame() } else { session.script_frames().unwrap_or(default) };
+    let frame = p.number(name).map_err(Outcome::usage)?.unwrap_or(fallback);
+    if frame < session.frame() {
+        return Err(Outcome::usage(args::bad_arg(
+            format!("{name} precedes saved frame {}", session.frame()),
+            Some("choose a later frame or an earlier checkpoint".into()),
+        )));
+    }
+    Ok(frame)
 }
 
 pub fn run(p: &Parsed, games: &GameFactory) -> Outcome {
@@ -321,6 +359,17 @@ pub fn run(p: &Parsed, games: &GameFactory) -> Outcome {
     o.diagnostics = session.warnings.clone();
     o.diagnostics.extend(session.limit_diagnostics());
     o.data = session.summary();
+    if let Some(file) = p.value("--save")
+        && !o.diagnostics.iter().any(Diagnostic::is_error)
+    {
+        match crate::checkpoint::write(Path::new(file), &session) {
+            Ok(()) => {
+                o.data.set("save", file);
+                o.line(format!("saved frame {} to {file}", session.frame()));
+            }
+            Err(d) => o.diagnostics.push(d),
+        }
+    }
     let watched = session.watched();
     if !watched.is_empty() {
         o.data.set("watch", watched.iter().map(|w| Json::from(w.as_str())).collect::<Vec<_>>());
@@ -437,6 +486,12 @@ pub fn shot(p: &Parsed, games: &GameFactory) -> Outcome {
         Some(o) => PathBuf::from(o),
         None => loc.root.join("out").join(format!("{stem}_f{frame}.png")),
     };
+    if p.value("--load").is_some_and(|path| display_path(Path::new(path)) == display_path(&out_path)) {
+        return Outcome::usage(args::bad_arg(
+            "the screenshot would overwrite the checkpoint".into(),
+            Some("choose a separate --out path".into()),
+        ));
+    }
     let png = match image::encode_png(fb.width, fb.height, &fb.rgba) {
         Ok(b) => b,
         Err(e) => {
