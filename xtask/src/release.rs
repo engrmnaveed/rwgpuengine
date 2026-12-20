@@ -624,6 +624,9 @@ pub fn pack(args: &[String]) -> Result {
         }
     }
 
+    if version != rwgpuengine_core::ENGINE_VERSION {
+        return Err(format!("cannot package rwgpu {} as {version}", rwgpuengine_core::ENGINE_VERSION));
+    }
     let dist_args: Vec<String> = if agent_only { vec!["--agent".into()] } else { Vec::new() };
     crate::dist_all(&dist_args)?;
 
@@ -753,6 +756,7 @@ pub fn pack(args: &[String]) -> Result {
     let parsed = Json::parse(&String::from_utf8_lossy(&out_cmd.stdout))
         .map_err(|e| format!("unpacked rwgpu version --json bad JSON: {e}"))?;
     if parsed.get("ok").and_then(Json::as_bool) != Some(true)
+        || parsed.get("version").and_then(Json::as_str) != Some(version.as_str())
         || parsed.get("platform").and_then(Json::as_str) != Some(platform.as_str())
     {
         return Err(format!("unexpected unpacked version JSON: {}", parsed.to_pretty()));
@@ -928,6 +932,12 @@ steps = [
             .is_err()
         );
         assert!(ReleaseNotes::parse_toml("bad.toml", &base.replace("fixes = []", "fixes = [5, 5]")).is_err());
+    }
+
+    #[test]
+    fn pack_rejects_a_mislabeled_archive_before_building() {
+        let error = pack(&["--version".into(), "999.0.0".into()]).unwrap_err();
+        assert!(error.contains("cannot package"), "{error}");
     }
 
     #[test]

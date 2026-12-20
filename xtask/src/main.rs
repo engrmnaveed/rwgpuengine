@@ -221,7 +221,8 @@ fn ci() -> Result {
 fn release_check() -> Result {
     release::check(&root())?;
     if node("the release fetch check")? {
-        let cli = release_cli()?;
+        dist_all(&["--agent".to_owned()])?;
+        let cli = release_command("rwgpu");
         let cli_s = cli.to_string_lossy().into_owned();
         run("node", &["scripts/test-fetch-release.mjs", "--rwgpu", &cli_s])?;
     }

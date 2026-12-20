@@ -92,6 +92,9 @@ if (actualNotesSha !== expectedNotesSha) {
   throw new Error(`release-notes.json sha256 mismatch: expected ${expectedNotesSha}, got ${actualNotesSha}`);
 }
 const notes = JSON.parse(notesBuf.toString('utf8'));
+if (notes.version !== version || notes.tag !== tag) {
+  throw new Error(`release-notes.json version/tag mismatch: expected ${version} (${tag}), got ${notes.version} (${notes.tag})`);
+}
 
 const archiveBuf = await fetchBuffer(archiveAsset.browser_download_url);
 const expectedArchiveSha = sums.get(archiveName);
@@ -118,6 +121,9 @@ if (!skipRun) {
   const out = execFileSync(rwgpuPath, ['version', '--json'], { encoding: 'utf8' });
   binaryVersion = JSON.parse(out);
   if (!binaryVersion.ok) throw new Error(`downloaded rwgpu version --json returned ok=false`);
+  if (binaryVersion.version !== version || binaryVersion.tag !== tag || binaryVersion.platform !== platform) {
+    throw new Error(`downloaded rwgpu mismatch: expected ${version} (${tag}, ${platform}), got ${binaryVersion.version} (${binaryVersion.tag}, ${binaryVersion.platform})`);
+  }
 }
 
 const report = {
@@ -131,6 +137,8 @@ const report = {
   sha256: actualArchiveSha,
   rwgpu_path: rwgpuPath,
   binary_version: binaryVersion ? binaryVersion.version : null,
+  templates: binaryVersion?.templates ?? null,
+  players: binaryVersion?.players ?? null,
   fixes: notes.fixes,
   limits_lifted: notes.limits_lifted,
   adds: notes.adds,
