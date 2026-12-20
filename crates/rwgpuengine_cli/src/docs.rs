@@ -813,6 +813,8 @@ Data first: everything above is a rule in a file. When the game needs what no ru
 roads, a schedule, goods that flow, an opponent that plans), write it as **game code**: systems in Rust,
 each at a named place of the step. The project is then also a Rust crate, in the same folder.
 
+- **Versioned saves.** Use `Game::new("meadow").with_version(env!("CARGO_PKG_VERSION"))` with a
+  checkpoint-capable engine. Change this version when your rules change. Restore requires a match.
 - **Construction history.** For a completed stroke, consume the endpoints and clear the anchor. Apply
   the edit only if `step.construction_enabled(i)`, where `i` is the finishing tap's index in
   `step.input().taps`. Call `step.built(i)` once if anything changed. A refused edit adds no history.

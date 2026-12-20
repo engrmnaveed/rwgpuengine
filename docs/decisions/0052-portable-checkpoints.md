@@ -14,7 +14,9 @@ Store an ordered [checkpoint header](../reference/formats.md#portable-checkpoint
 inputs needed to reach its frame. Keep full seed and float bits. The game supplies its systems again.
 A fingerprint covers project settings, the selected scene and playtest, and prefab files, in path order
 with CRLF normalized to LF. Cargo files, unrelated tests and machine paths stay out. The game name
-identifies the registered systems. It cannot detect a code change whose effects only begin after the save.
+and optional code version must match exactly. Register the game crate's own package version with
+`Game::with_version` and bump it when rules change. Without a version bump, replay can only detect
+changes that affect state up to the save point.
 
 The runtime loads the same script in a fresh session and replays external input once. The script, game
 camera changes and follow rules run in their ordinary step order. A camera gesture can follow the last

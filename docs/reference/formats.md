@@ -994,6 +994,7 @@ A .rwsave checkpoint. One key and a space per line in the order below, then the 
 | `format` | string | **required** | rwgpu-save format version, currently 1. |
 | `engine` | string | **required** | Engine version that wrote the checkpoint. |
 | `game` | string | **required** | Name of the registered game or data-only. |
+| `game_version` | string | **required** | Version supplied by the game. Empty for data-only or unversioned games. |
 | `project` | string | **required** | Fingerprint of the settings, scene, prefabs and chosen script. |
 | `scene` | path | **required** | Scene in the project. |
 | `script` | string | **required** | Playtest in the project, empty for a live game. |

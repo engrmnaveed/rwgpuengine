@@ -47,7 +47,9 @@ pub fn write(path: &Path, session: &Session) -> Result<(), Diagnostic> {
             let same_game = || {
                 let old = Save::decode(&read(path)?).map_err(|d| d.in_file(name.as_ref()))?;
                 let new = Save::decode(&text)?;
-                Ok::<_, Diagnostic>(old.game == new.game && old.project == new.project)
+                Ok::<_, Diagnostic>(
+                    old.game == new.game && old.game_version == new.game_version && old.project == new.project,
+                )
             };
             if !meta.is_file() || !same_game().unwrap_or(false) {
                 return Err(Diagnostic::new(&codes::ALREADY_EXISTS, "this path already holds a different file")

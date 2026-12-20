@@ -109,6 +109,7 @@ struct Registered {
 /// need from the world. Build one with [`Game::new`] and [`Game::system`].
 pub struct Game {
     name: String,
+    version: Option<&'static str>,
     systems: Vec<Registered>,
     roads: Vec<String>,
     spawns: Vec<String>,
@@ -130,12 +131,23 @@ impl Default for Game {
 impl Game {
     /// A game with no systems yet.
     pub fn new(name: &str) -> Game {
-        Game { name: name.to_string(), systems: Vec::new(), roads: Vec::new(), spawns: Vec::new() }
+        Game { name: name.to_string(), version: None, systems: Vec::new(), roads: Vec::new(), spawns: Vec::new() }
     }
 
     /// No game code: everything comes from the files (what `rwgpu` runs).
     pub fn data_only() -> Game {
         Game::new("data-only")
+    }
+
+    /// Pin the game's own save compatibility independently of the engine.
+    /// Usually called with `env!("CARGO_PKG_VERSION")` in the game crate.
+    pub fn with_version(mut self, version: &'static str) -> Game {
+        self.version = Some(version);
+        self
+    }
+
+    pub fn version(&self) -> Option<&'static str> {
+        self.version
     }
 
     /// Add a system. Within a phase, systems run in the order they are added.

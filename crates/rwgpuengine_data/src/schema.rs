@@ -1947,6 +1947,7 @@ pub static SAVE: Spec = Spec {
         req("format", Ty::Str, "rwgpu-save format version, currently 1."),
         req("engine", Ty::Str, "Engine version that wrote the checkpoint."),
         req("game", Ty::Str, "Name of the registered game or data-only."),
+        req("game_version", Ty::Str, "Version supplied by the game. Empty for data-only or unversioned games."),
         req("project", Ty::Str, "Fingerprint of the settings, scene, prefabs and chosen script."),
         req("scene", Ty::Path, "Scene in the project."),
         req("script", Ty::Str, "Playtest in the project, empty for a live game."),

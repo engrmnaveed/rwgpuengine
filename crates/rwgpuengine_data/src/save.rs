@@ -30,6 +30,7 @@ pub fn fingerprint(vfs: &Vfs, scene: &str, script: Option<&str>) -> u64 {
 #[derive(Debug, PartialEq)]
 pub struct Save {
     pub game: String,
+    pub game_version: Option<String>,
     pub project: u64,
     pub scene: String,
     pub script: Option<String>,
@@ -70,7 +71,12 @@ impl Save {
         }
         if !relative(&self.scene)
             || self.script.as_deref().is_some_and(|path| !relative(path))
-            || [&self.scene, &self.game].into_iter().chain(&self.script).any(|s| s.contains(['\0', '\r', '\n']))
+            || self.game_version.as_deref() == Some("")
+            || [&self.scene, &self.game]
+                .into_iter()
+                .chain(&self.script)
+                .chain(&self.game_version)
+                .any(|s| s.contains(['\0', '\r', '\n']))
             || self.journal.contains('\0')
         {
             return Err(invalid());
@@ -88,6 +94,7 @@ impl Save {
             "1",
             ENGINE_VERSION,
             &self.game,
+            self.game_version.as_deref().unwrap_or(""),
             &hash::hex(self.project),
             &self.scene,
             self.script.as_deref().unwrap_or(""),
@@ -118,7 +125,7 @@ impl Save {
             return Err(limit());
         }
         let mut rest = text;
-        let mut values = [""; 11];
+        let mut values = [""; 12];
         let mut header_len = 0;
         for (field, value) in SAVE.fields.iter().zip(&mut values) {
             header_len = text.len() - rest.len();
@@ -126,7 +133,7 @@ impl Save {
             *value = line.strip_prefix(field.name).and_then(|s| s.strip_prefix(' ')).ok_or_else(invalid)?;
             rest = more;
         }
-        let [format, engine, game, project, scene, script, seed, frame, state, camera, checksum] = values;
+        let [format, engine, game, game_version, project, scene, script, seed, frame, state, camera, checksum] = values;
         if format != "1" || !compatible_save(engine) {
             return Err(Diagnostic::new(&codes::SAVE_INCOMPATIBLE, "incompatible save format or engine version")
                 .in_file("save")
@@ -138,6 +145,7 @@ impl Save {
         }
         let save = Save {
             game: game.into(),
+            game_version: (!game_version.is_empty()).then(|| game_version.into()),
             project: number(project)?,
             scene: scene.into(),
             script: (!script.is_empty()).then(|| script.into()),
@@ -159,6 +167,7 @@ mod tests {
     fn example() -> Save {
         Save {
             game: "Lake City".into(),
+            game_version: Some("0.1.2".into()),
             project: 99,
             scene: "scenes/été.toml".into(),
             script: Some("tests/a b.toml".into()),
@@ -173,7 +182,7 @@ mod tests {
     #[test]
     fn envelope_detects_damage_to_header_and_journal() {
         let mut save = example();
-        assert_eq!(SAVE.fields.len(), 11);
+        assert_eq!(SAVE.fields.len(), 12);
         let text = save.encode().unwrap();
         assert_eq!(Save::decode(&text).unwrap(), save);
         for bad in [text.replace("Lake", "Hill"), text.replace("20 i", "21 i"), text.replace("seed ", "bad ")] {

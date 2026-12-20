@@ -190,6 +190,21 @@ fn undo_fails_closed_if_it_would_commit_a_later_refusal() {
 }
 
 #[test]
+fn game_version_is_checked_before_a_future_code_change_can_affect_play() {
+    let vfs = project();
+    let first = || game().with_version("1.0.0");
+    let s = Session::load(&vfs, &SessionConfig::default(), first()).unwrap();
+    let text = s.save().unwrap();
+    assert_eq!(Save::decode(&text).unwrap().game_version.as_deref(), Some("1.0.0"));
+    Session::restore(&vfs, &text, first()).unwrap();
+    for other in [game(), game().with_version("1.1.0")] {
+        let error = Session::restore(&vfs, &text, other).unwrap_err();
+        assert_eq!(error[0].code, "E0317");
+        assert!(error[0].message.contains("1.0.0"));
+    }
+}
+
+#[test]
 fn rejects_other_projects_scripts_games_and_replay_divergence() {
     let mut vfs = project();
     let s = start(&vfs, true);

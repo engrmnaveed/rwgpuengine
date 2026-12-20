@@ -282,6 +282,7 @@ impl Session {
         }
         Ok(Save {
             game: self.game.name().to_owned(),
+            game_version: self.game.version().map(str::to_owned),
             project: self.journal.project,
             scene: self.scene.path.clone(),
             script: self.playtest.as_ref().map(|p| p.path.clone()),
@@ -357,6 +358,20 @@ impl Session {
 
     fn replay(vfs: &Vfs, save: Save, game: Game, edit: Option<(Edit, bool)>) -> Result<Self, Vec<Diagnostic>> {
         let mut replay = Replay::parse(&save.journal, save.frame).ok_or_else(|| vec![invalid()])?;
+        if game.version() != save.game_version.as_deref() {
+            return Err(vec![
+                Diagnostic::new(
+                    &codes::SAVE_INCOMPATIBLE,
+                    format!(
+                        "checkpoint needs game version {}, running {}",
+                        save.game_version.as_deref().unwrap_or("unversioned"),
+                        game.version().unwrap_or("unversioned")
+                    ),
+                )
+                .in_file("save")
+                .hint("open the checkpoint with the matching version of the game"),
+            ]);
+        }
         if game.name() != save.game || fingerprint(vfs, &save.scene, save.script.as_deref()) != save.project {
             return Err(vec![problem(&codes::SAVE_INCOMPATIBLE, "the game's code or project files differ")]);
         }
