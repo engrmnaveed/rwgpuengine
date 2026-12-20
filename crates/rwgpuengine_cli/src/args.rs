@@ -137,6 +137,10 @@ twist of 20 degrees or more turns the view, which settles on a quarter turn, the
 when they let go. A tap of two fingers switches between iso and perspective; a tap of three fingers goes back to the \
 scene's camera.
 
+In the native window F5 saves to the --save file (default out/checkpoint.rwsave in the project). F9 loads \
+that file. F7 undoes the last construction and F8 redoes it. With --load, headless play defaults to the saved \
+frame and the window continues playing. Use --frames for an absolute stopping frame.
+
 E0006 when the player is not installed: build it from a clone of the repository with \
 `cargo install --locked --path players/rwgpuengine_player`.";
 
@@ -498,6 +502,13 @@ pub static COMMANDS: &[Command] = &[
         flags: &[
             INPUT,
             SEED,
+            LOAD,
+            SAVE,
+            flag(
+                "--autosave",
+                Some("FILE"),
+                "Interactive only. Save every 20 seconds of game time and on clean exit. Use a separate file. To reuse one, start with --load FILE.",
+            ),
             flag(
                 "--frames",
                 Some("N"),
@@ -508,7 +519,7 @@ pub static COMMANDS: &[Command] = &[
                 "--headless",
                 None,
                 "No window: take the steps as fast as they go and draw each changed frame off screen. Needs --frames \
-                 or --input.",
+                 or --input or --load.",
             ),
             flag(
                 "--screenshot",
@@ -520,6 +531,7 @@ pub static COMMANDS: &[Command] = &[
         details: PLAY_DETAILS,
         examples: &[
             "rwgpu play examples/tiny_town",
+            "rwgpu play examples/tiny_town --autosave out/town.rwsave",
             "rwgpu play examples/tiny_town --input tests/turn_and_build.toml --screenshot out/turned.png",
             "rwgpu play tests/build_town.toml --headless --json",
         ],

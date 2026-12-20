@@ -6,10 +6,13 @@
 //! once, and draws and shows it only if it changed. A still scene costs a
 //! step and a list comparison 60 times a second, and no drawing.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use rwgpuengine_cli::{GameFactory, checkpoint, out::display_path};
 use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::Diagnostic;
+use rwgpuengine_data::Vfs;
 use rwgpuengine_gpu::wgpu;
 use rwgpuengine_runtime::Session;
 use winit::application::ApplicationHandler;
@@ -25,6 +28,78 @@ use crate::fit;
 use crate::gpu::{self, Gpu, failed};
 use crate::input::{Button, Gesture, Input};
 use crate::play::{self, Player};
+
+/// A window may replace only its own autosave or the one explicitly loaded.
+pub(crate) struct Autosave {
+    pub(crate) path: PathBuf,
+    previous: Option<String>,
+}
+
+impl Autosave {
+    fn current(path: &Path) -> Result<Option<String>, Diagnostic> {
+        match checkpoint::read(path) {
+            Ok(text) => Ok(Some(text)),
+            Err(d) if d.code == codes::FILE_NOT_FOUND.code => Ok(None),
+            Err(d) => Err(d),
+        }
+    }
+
+    fn protected(path: &Path) -> Diagnostic {
+        Diagnostic::new(&codes::ALREADY_EXISTS, "another checkpoint occupies the autosave slot")
+            .in_file(&display_path(path))
+            .hint("resume that checkpoint with `--load PATH --autosave PATH`, or choose a new autosave path")
+    }
+
+    pub(crate) fn new(path: &Path, load: Option<&Path>, session: &Session) -> Result<Self, Diagnostic> {
+        let previous = Self::current(path)?;
+        // Re-encoding normalizes a compatible older patch to this engine
+        // version. Preserve the original bytes for the next conflict check.
+        if let Some(old) = &previous
+            && (load.is_none_or(|p| display_path(p) != display_path(path))
+                || session.save()? != rwgpuengine_data::save::Save::decode(old)?.encode()?)
+        {
+            return Err(Self::protected(path));
+        }
+        Ok(Self { path: path.to_owned(), previous })
+    }
+
+    pub(crate) fn write(&mut self, session: &Session) -> Result<(), Diagnostic> {
+        if Self::current(&self.path)? != self.previous {
+            return Err(Self::protected(&self.path));
+        }
+        let text = session.save()?;
+        if self.previous.as_ref() != Some(&text) {
+            checkpoint::write(&self.path, session)?;
+            self.previous = Some(text);
+        }
+        Ok(())
+    }
+}
+
+pub(crate) struct Checkpoints<'a> {
+    pub manual: PathBuf,
+    pub autosave: Option<Autosave>,
+    pub games: &'a GameFactory,
+    pub vfs: &'a Vfs,
+    pub frames: Option<u64>,
+}
+
+impl Checkpoints<'_> {
+    /// Compute the replacement before touching live state. A failed load
+    /// or history action leaves the running player usable.
+    fn replacement(&self, code: KeyCode, current: &Session) -> Result<Session, Vec<Diagnostic>> {
+        let game = (self.games)();
+        match code {
+            KeyCode::F7 => current.undo(self.vfs, game),
+            KeyCode::F8 => current.redo(self.vfs, game),
+            KeyCode::F9 => {
+                let text = checkpoint::read(&self.manual).map_err(|d| vec![d])?;
+                Session::restore(self.vfs, &text, game)
+            }
+            _ => unreachable!("only load, undo or redo replaces the session"),
+        }
+    }
+}
 
 /// A picture the window showed, read back for `--screenshot`.
 #[derive(Debug)]
@@ -60,12 +135,22 @@ pub struct Ran {
 
 /// Open a window and play `session` in it until `end` (or until it is closed).
 pub fn play(session: Session, end: Option<u64>, screenshot: bool) -> Result<Ran, Diagnostic> {
+    play_with_checkpoints(session, end, screenshot, None)
+}
+
+pub(crate) fn play_with_checkpoints(
+    session: Session,
+    end: Option<u64>,
+    screenshot: bool,
+    checkpoints: Option<&mut Checkpoints<'_>>,
+) -> Result<Ran, Diagnostic> {
     let event_loop = EventLoop::new().map_err(|e| no_window(e.to_string()))?;
     let mut app = App {
         title: session.project.name.clone(),
         session: Some(session),
         end,
         screenshot,
+        checkpoints,
         open: None,
         input: Input::default(),
         watch: Watch::start(),
@@ -113,12 +198,13 @@ fn no_window(why: String) -> Diagnostic {
     )
 }
 
-struct App {
+struct App<'app, 'game> {
     title: String,
     /// Until the window is open.
     session: Option<Session>,
     end: Option<u64>,
     screenshot: bool,
+    checkpoints: Option<&'app mut Checkpoints<'game>>,
     open: Option<Open>,
     input: Input,
     watch: Watch,
@@ -145,7 +231,45 @@ struct Open {
     area: [u32; 4],
 }
 
-impl App {
+impl App<'_, '_> {
+    /// Function keys are native host commands. They never enter the game's
+    /// key bindings or the input journal.
+    fn checkpoint(&mut self, key: KeyCode) {
+        let (Some(c), Some(open)) = (&self.checkpoints, &mut self.open) else { return };
+        let result = if key == KeyCode::F5 {
+            checkpoint::write(&c.manual, &open.player.session)
+                .map(|()| format!("Saved {}", display_path(&c.manual)))
+                .map_err(|d| vec![d])
+        } else {
+            c.replacement(key, &open.player.session).and_then(|session| {
+                let end = if key == KeyCode::F9 { c.frames } else { open.player.end };
+                crate::cli::check_end(&session, end).map_err(|d| vec![d])?;
+                self.input = Input::default();
+                self.input.set_drag_pans(play::drag_pans(&session));
+                self.input.set_city_tools(session.project.template == "city-builder");
+                self.cursor = None;
+                let mut sound = session.sound_list();
+                sound.sounds.retain(|s| s.looping);
+                open.audio.sync(&sound);
+                open.player.replace_session(session, end);
+                open.area = fit::letterbox(open.player.frame_size(), [open.config.width, open.config.height]);
+                self.camera_moved = true;
+                let message = match key {
+                    KeyCode::F7 => "Construction undone",
+                    KeyCode::F8 => "Construction redone",
+                    _ => "Loaded",
+                };
+                Ok(format!("{message} at frame {}", open.player.session.frame()))
+            })
+        };
+        let status = result.unwrap_or_else(|diags| diagnostic_title(&diags));
+        open.window.set_title(&format!("{} — {status}", self.title));
+        // A replay or synchronous disk write can take many tick intervals.
+        // Start the clock here so no catch-up steps undo the user's choice.
+        self.watch = Watch::start();
+        self.steps = Steps::new(open.player.session.project.sim.tick_rate);
+    }
+
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Open, Diagnostic> {
         let session = self.session.take().ok_or_else(|| no_window("asked for a second window".into()))?;
         let (w, h) = (session.view.width, session.view.height);
@@ -259,7 +383,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler for App<'_, '_> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.open.is_some() || self.error.is_some() {
             return;
@@ -312,8 +436,14 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => self.present(false),
             WindowEvent::Focused(false) => self.input.lost_focus(),
             WindowEvent::ModifiersChanged(m) => self.input.shift(m.state().shift_key()),
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
+                    if matches!(code, KeyCode::F5 | KeyCode::F7 | KeyCode::F8 | KeyCode::F9) {
+                        if event.state == ElementState::Pressed && !event.repeat && !is_synthetic {
+                            self.checkpoint(code);
+                        }
+                        return;
+                    }
                     let g = self.input.key(&code_name(code), event.state == ElementState::Pressed, event.repeat);
                     self.gesture(g);
                 }
@@ -361,6 +491,20 @@ impl ApplicationHandler for App {
             let live = self.input.take_step();
             open.player.step(&live);
             open.audio.sync(&open.player.session.sound_list());
+            if open.player.finished() {
+                break;
+            }
+            if let Some(slot) = self.checkpoints.as_mut().and_then(|c| c.autosave.as_mut()) {
+                let session = &open.player.session;
+                let interval = 20 * u64::from(session.project.sim.tick_rate.max(1));
+                if session.frame().is_multiple_of(interval) {
+                    let status = match slot.write(session) {
+                        Ok(()) => format!("Autosaved frame {}", session.frame()),
+                        Err(d) => diagnostic_title(&[d]),
+                    };
+                    open.window.set_title(&format!("{} — {status}", self.title));
+                }
+            }
         }
         let mut show = false;
         if due > 0 || self.camera_moved {
@@ -382,6 +526,10 @@ impl ApplicationHandler for App {
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(self.watch.at(self.steps.next())));
     }
+}
+
+fn diagnostic_title(diags: &[Diagnostic]) -> String {
+    diags.iter().map(|d| format!("[{}] {}", d.code, d.message)).collect::<Vec<_>>().join(" · ")
 }
 
 /// A key's W3C `code`, the name the bindings use ([`crate::input::KEYS`]).
@@ -479,6 +627,64 @@ fn offscreen(open: &mut Open) -> Result<Shot, Diagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checkpoint_commands_keep_the_running_session_and_protect_autosaves() {
+        use rwgpuengine_runtime::{Game, LiveInput, Phase, Step, System};
+        struct Stamp;
+        impl System for Stamp {
+            const NAME: &'static str = "stamp";
+            const RUNS: Phase = Phase::AfterInput;
+
+            fn step(&self, s: &mut Step) {
+                if s.construction_enabled(0) {
+                    s.set(s.find("town").unwrap(), "parks", 1);
+                    s.built(0);
+                }
+            }
+        }
+        fn game() -> Game {
+            Game::new("town").system(Stamp)
+        }
+        let dir = std::env::temp_dir().join(format!("rwgpu-native-checkpoints-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut vfs = Vfs::new();
+        vfs.insert("rwgpu.toml", "[project]\nname = \"test\"\n");
+        vfs.insert(
+            "scenes/main.toml",
+            "[scene]\nsystems = [\"stamp\"]\n[[entity]]\nname = \"town\"\nprops = { parks = 0 }\n",
+        );
+        let c =
+            Checkpoints { manual: dir.join("manual.rwsave"), autosave: None, games: &game, vfs: &vfs, frames: None };
+        let mut s = Session::load(&vfs, &Default::default(), game()).unwrap();
+        let path = dir.join("autosave.rwsave");
+        let mut slot = Autosave::new(&path, None, &s).unwrap();
+        assert!(c.replacement(KeyCode::F9, &s).is_err());
+        assert!(c.replacement(KeyCode::F7, &s).is_err());
+        s.step(&LiveInput { taps: vec![(1.0, 1.0)], ..Default::default() });
+        let built = s.state_hash();
+        let undo = c.replacement(KeyCode::F7, &s).unwrap();
+        assert_ne!(undo.state_hash(), built);
+        assert_eq!(c.replacement(KeyCode::F8, &undo).unwrap().state_hash(), built);
+        assert_eq!(s.state_hash(), built);
+        for saved in [&s, &undo, &s] {
+            checkpoint::write(&c.manual, saved).unwrap();
+            let restored = c.replacement(KeyCode::F9, &s).unwrap();
+            assert_eq!(restored.save().unwrap(), saved.save().unwrap());
+            assert!(crate::cli::check_end(&restored, Some(0)).is_err());
+            assert!(crate::cli::check_end(&restored, Some(1)).is_ok());
+        }
+        slot.write(&s).unwrap();
+        assert!(Autosave::new(&path, None, &s).is_err());
+        assert!(Autosave::new(&path, Some(&path), &undo).is_err());
+        let mut resumed = Autosave::new(&path, Some(&path), &s).unwrap();
+        resumed.write(&undo).unwrap();
+        assert!(slot.write(&s).is_err(), "refuse to overwrite another player's progress");
+        s.world.frame = rwgpuengine_core::limits::SAVE_FRAMES.value + 1;
+        assert_eq!(resumed.write(&s).unwrap_err().code, codes::SAVE_LIMIT.code);
+        assert_eq!(checkpoint::read(&path).unwrap(), undo.save().unwrap());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn a_missing_display_is_e0502_in_winits_own_words_without_its_source_path() {

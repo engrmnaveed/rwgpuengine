@@ -363,8 +363,11 @@ Arguments:
 Flags:
   --input FILE       Drive the scene with a playtest's [[input]] (and use its scene and seed).
   --seed N           Override the random seed.
+  --load FILE        Resume a .rwsave checkpoint in this project. It supplies scene, input and seed. Frame numbers remain absolute.
+  --save FILE        Write a portable .rwsave checkpoint after a successful run.
+  --autosave FILE    Interactive only. Save every 20 seconds of game time and on clean exit. Use a separate file. To reuse one, start with --load FILE.
   --frames N         Close after N frames and print the result. Default: the playtest's frames with --input, else play until the window is closed.
-  --headless         No window: take the steps as fast as they go and draw each changed frame off screen. Needs --frames or --input.
+  --headless         No window: take the steps as fast as they go and draw each changed frame off screen. Needs --frames or --input or --load.
   --screenshot FILE  At the end, save what the window shows as a PNG (with --headless, the frame itself).
   --json             Print one JSON object on stdout instead of text.
 
@@ -376,10 +379,13 @@ Camera: Q and E turn a quarter turn; right-drag turns freely; middle-drag or Shi
 
 Touch, where the screen has it: one finger taps, and drags as the mouse does (a pan in a game with no mover, else a swipe). With two fingers the ground stays under them: moved together they pan, apart or together they zoom, and a twist of 20 degrees or more turns the view, which settles on a quarter turn, the next one the way it was twisted, when they let go. A tap of two fingers switches between iso and perspective; a tap of three fingers goes back to the scene's camera.
 
+In the native window F5 saves to the --save file (default out/checkpoint.rwsave in the project). F9 loads that file. F7 undoes the last construction and F8 redoes it. With --load, headless play defaults to the saved frame and the window continues playing. Use --frames for an absolute stopping frame.
+
 E0006 when the player is not installed: build it from a clone of the repository with `cargo install --locked --path players/rwgpuengine_player`.
 
 Examples:
   rwgpu play examples/tiny_town
+  rwgpu play examples/tiny_town --autosave out/town.rwsave
   rwgpu play examples/tiny_town --input tests/turn_and_build.toml --screenshot out/turned.png
   rwgpu play tests/build_town.toml --headless --json
 ```

@@ -8,15 +8,15 @@
 
 use std::path::{Path, PathBuf};
 
-use rwgpuengine_cli::GameFactory;
 use rwgpuengine_cli::args::{self, Parsed};
 use rwgpuengine_cli::commands::{Loaded, load_session};
 use rwgpuengine_cli::out::{self, Outcome, display_path};
 use rwgpuengine_cli::project::write_file;
+use rwgpuengine_cli::{GameFactory, checkpoint};
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_core::json::Json;
 use rwgpuengine_render::image::encode_png;
-use rwgpuengine_runtime::Game;
+use rwgpuengine_runtime::{Game, Session};
 
 use crate::audio::AudioState;
 use crate::clock::{Timings, Watch};
@@ -53,39 +53,98 @@ pub fn main_with_game(args: Vec<String>, games: &GameFactory) -> i32 {
 }
 
 fn play(p: &Parsed, games: &GameFactory) -> Outcome {
+    let headless = p.has("--headless");
+    if headless && p.has("--autosave") {
+        return Outcome::usage(args::bad_arg(
+            "`--autosave` requires a window".into(),
+            Some("use `--save PATH` to save the final headless frame".into()),
+        ));
+    }
     let Loaded { loc, session } = match load_session(p, games) {
         Ok(l) => l,
         Err(o) => return o,
     };
-    let end = match p.number("--frames") {
-        Ok(n) => n.or(session.script_frames()),
+    let frames = match p.number("--frames") {
+        Ok(n) => n,
         Err(d) => return Outcome::usage(d),
     };
-    let headless = p.has("--headless");
+    if let Err(d) = check_end(&session, frames) {
+        return Outcome::usage(d);
+    }
+    let end =
+        frames.or_else(|| if p.has("--load") { headless.then_some(session.frame()) } else { session.script_frames() });
     if headless && end.is_none() {
         return Outcome::usage(args::bad_arg(
-            "`--headless` needs an end: `--frames N`, or `--input` with a playtest".into(),
+            "`--headless` needs `--frames N`, `--load` or a playtest".into(),
             Some("for example `rwgpu play --headless --frames 300`".into()),
         ));
     }
     let screenshot = p.value("--screenshot").map(|s| std::env::current_dir().unwrap_or_default().join(s));
+    let save = p.value("--save").map(Path::new);
+    let autosave = p.value("--autosave").map(Path::new);
+    let manual = save.map_or_else(|| loc.abs("out/checkpoint.rwsave"), Path::to_owned);
+    if autosave.is_some_and(|a| display_path(a) == display_path(&manual))
+        || screenshot.as_deref().is_some_and(|s| {
+            display_path(s) == display_path(&manual)
+                || p.value("--load").is_some_and(|path| display_path(s) == display_path(Path::new(path)))
+                || autosave.is_some_and(|a| display_path(s) == display_path(a))
+        })
+    {
+        return Outcome::usage(args::bad_arg(
+            "a screenshot, manual save and autosave each need a separate path".into(),
+            Some("choose distinct paths for `--screenshot`, `--save` and `--autosave`".into()),
+        ));
+    }
     let warnings = session.warnings.clone();
     let mut o = if headless {
-        headless_run(session, end, screenshot.as_deref())
+        headless_run(session, end, screenshot.as_deref(), save)
     } else {
-        windowed(session, end, screenshot.as_deref())
+        let autosave = match autosave {
+            Some(path) => match window::Autosave::new(path, p.value("--load").map(Path::new), &session) {
+                Ok(slot) => Some(slot),
+                Err(d) => return Outcome::failed(vec![d]),
+            },
+            None => None,
+        };
+        let controls = window::Checkpoints { manual, autosave, games, vfs: &loc.vfs, frames };
+        windowed(session, end, screenshot.as_deref(), save, controls)
     }
     .unwrap_or_else(|d| Outcome::failed(vec![d]));
     o.diagnostics.splice(0..0, warnings);
     o.with_root(&loc.root).settle()
 }
 
+/// A loaded frame is already part of the run. An explicit end is absolute.
+pub(crate) fn check_end(session: &Session, frames: Option<u64>) -> Result<(), Diagnostic> {
+    if let Some(end) = frames
+        && end < session.frame()
+    {
+        return Err(args::bad_arg(
+            format!("`--frames {end}` is earlier than saved frame {}", session.frame()),
+            Some("select an end frame at or after the saved frame".into()),
+        ));
+    }
+    Ok(())
+}
+
+fn finish(o: &mut Outcome, session: &Session, path: Option<&Path>) -> Result<(), Diagnostic> {
+    if let Some(path) = path {
+        checkpoint::write(path, session)?;
+        let shown = display_path(path);
+        o.data.set("save", shown.as_str());
+        o.line(format!("  saved       {shown}"));
+    }
+    Ok(())
+}
+
 fn windowed(
-    session: rwgpuengine_runtime::Session,
+    session: Session,
     end: Option<u64>,
     shot: Option<&Path>,
+    save_path: Option<&Path>,
+    mut controls: window::Checkpoints<'_>,
 ) -> Result<Outcome, Diagnostic> {
-    let ran = window::play(session, end, shot.is_some())?;
+    let ran = window::play_with_checkpoints(session, end, shot.is_some(), Some(&mut controls))?;
     let mut o = result(&ran.player, &ran.gpu, true, ran.closed_early);
     let [w, h] = ran.window;
     let area = crate::fit::letterbox(ran.player.frame_size(), ran.window);
@@ -140,13 +199,24 @@ fn windowed(
             ran.shot.ok_or_else(|| gpu::failed("the window closed before its last picture was read back".into()))?;
         save(&mut o, path, s.width, s.height, &s.rgba, s.from)?;
     }
+    finish(&mut o, &ran.player.session, save_path)?;
+    if let Some(slot) = &mut controls.autosave {
+        if let Err(d) = slot.write(&ran.player.session) {
+            o.diagnostics.push(d);
+        } else {
+            let shown = display_path(&slot.path);
+            o.data.set("autosave", shown.as_str());
+            o.line(format!("  autosaved   {shown}"));
+        }
+    }
     Ok(o)
 }
 
 fn headless_run(
-    session: rwgpuengine_runtime::Session,
+    session: Session,
     end: Option<u64>,
     shot: Option<&Path>,
+    save_path: Option<&Path>,
 ) -> Result<Outcome, Diagnostic> {
     let gpu = Gpu::open(&gpu::instance(), None)?;
     let watch = Watch::start();
@@ -158,6 +228,7 @@ fn headless_run(
         let [w, h] = player.frame_size();
         save(&mut o, path, w, h, &rgba, "frame")?;
     }
+    finish(&mut o, &player.session, save_path)?;
     Ok(o)
 }
 

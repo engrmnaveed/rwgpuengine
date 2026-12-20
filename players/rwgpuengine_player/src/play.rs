@@ -68,6 +68,19 @@ impl Player {
         self.end.is_some_and(|e| self.session.frame() >= e)
     }
 
+    /// A native history command restores a fresh session on the same GPU.
+    /// Invalidate both lists, even if the restored world is visually still.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn replace_session(&mut self, session: Session, end: Option<u64>) {
+        self.session = session;
+        self.end = end;
+        self.pending = None;
+        self.drawn = None;
+        self.draws = 0;
+        self.list_us = Timings::default();
+        self.draw_us = Timings::default();
+    }
+
     /// One fixed step with the live input, unless the session is finished.
     pub fn step(&mut self, live: &LiveInput) {
         if !self.finished() {
