@@ -25,7 +25,7 @@ direct them. The name is **R**ust + **wgpu** + engine; the command is `rwgpu`.
 > 13. Realism beyond level 3 (Level 4 on level 3 by rule, eight parts each on or off. Six of them (buildings that are not boxes, detail by distance, skinned people, reflections, light, smaller targets) cost what level 3 costs: 3.36 ms a frame at 1920 x 1080, 304 MB on the GPU. Leaves cut out of cards add 0.65 ms; a wet night with reflections 4.22 ms at best. Every part exact; no file.).
 > 14. One home per fact, views generated (20 facts stood in two or more files and 7 disagreed; now one home each. 668 links checked. The view: 47 files, 814,540 bytes.).
 >
-> **Being built:** E1, maintenance and verification; E8, the city builder and further templates. **Waiting for the owner:** 4 questions ([open questions](docs/open-questions.md)).
+> **Being built:** E1, maintenance and verification; E8, the city builder and further templates; E11, portable saves and construction history. **Waiting for the owner:** 4 questions ([open questions](docs/open-questions.md)).
 <!-- status: end -->
 
 Where it is going: a 3D engine on the GPU through wgpu, native and web, for every kind of game through
