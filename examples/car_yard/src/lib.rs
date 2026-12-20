@@ -20,7 +20,7 @@ mod tests;
 
 /// The yard's game code.
 pub fn game() -> Game {
-    Game::new("car-yard").system(Drive).system(Pace)
+    Game::new("car-yard").with_version(env!("CARGO_PKG_VERSION")).system(Drive).system(Pace)
 }
 
 rwgpuengine::web_module!(game);

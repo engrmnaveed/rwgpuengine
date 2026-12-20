@@ -28,7 +28,7 @@ pub const LANDMARKS: [&str; 4] = ["house", "tree", "well", "boulder"];
 
 /// The stroll's game code.
 pub fn game() -> Game {
-    Game::new("tiny-town-stroll").system(Stroll)
+    Game::new("tiny-town-stroll").with_version(env!("CARGO_PKG_VERSION")).system(Stroll)
 }
 
 rwgpuengine::web_module!(game);

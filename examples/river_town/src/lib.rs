@@ -63,6 +63,7 @@ pub const TOOL_TIME: u64 = 120;
 /// River Town's game code.
 pub fn game() -> Game {
     Game::new("river-town")
+        .with_version(env!("CARGO_PKG_VERSION"))
         .roads(&["road", "bridge"])
         .spawns(&["person"])
         .system(Settle)

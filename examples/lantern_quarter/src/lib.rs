@@ -45,7 +45,13 @@ const SHIFT_HOURS: f64 = 12.0;
 
 /// Lantern Quarter's game code.
 pub fn game() -> Game {
-    Game::new("lantern-quarter").system(Controls).system(Repairs).system(Jobs).system(Clock).system(Hud)
+    Game::new("lantern-quarter")
+        .with_version(env!("CARGO_PKG_VERSION"))
+        .system(Controls)
+        .system(Repairs)
+        .system(Jobs)
+        .system(Clock)
+        .system(Hud)
 }
 
 rwgpuengine::web_module!(game);

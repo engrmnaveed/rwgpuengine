@@ -123,6 +123,9 @@ if (flags.includes('--city-save')) {
   const state = () => { w.rwgpu_hash(); return out(); };
   try {
     const saved = cli('run', '--input', script, '--frames', '1201', '--save', morning);
+    const header = readFileSync(morning, 'utf8').split('\n');
+    // Each game in this workspace currently uses the workspace version.
+    assert.ok(header.includes('game_version ' + saved.rwgpu));
     const town = inspect('--load', morning);
     assert.equal(town.frame, 1201);
     assert.ok(town.entities[0].props.driving > 0);

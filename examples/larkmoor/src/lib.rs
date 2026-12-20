@@ -14,6 +14,7 @@ const TICKS: u64 = 10;
 
 pub fn game() -> Game {
     Game::new("larkmoor")
+        .with_version(env!("CARGO_PKG_VERSION"))
         .spawns(&["road", "homes", "works", "shops", "park", "pavement", "lantern"])
         .system(tools::Tools)
         .system(Town)
