@@ -580,10 +580,29 @@ pub const HINTS_PER_FILE: Limit = Limit {
     ),
 };
 
+/// A portable checkpoint is replayed from the start of the session.
+pub const SAVE_FRAMES: Limit = Limit {
+    name: "frames per save",
+    value: 216_000,
+    applies: Applies::Load,
+    code: Some(&codes::SAVE_LIMIT),
+    doc: crate::cli_text("Last frame a checkpoint may replay. Reaching it does not stop play."),
+};
+
+pub const SAVE_BYTES: Limit = Limit {
+    name: "bytes per save",
+    value: 1_048_576,
+    applies: Applies::Load,
+    code: Some(&codes::SAVE_LIMIT),
+    doc: crate::cli_text("UTF-8 bytes in a portable checkpoint, including the input journal."),
+};
+
 /// Every limit, in the order tables show them: at load, in a step, and the
 /// event log's.
 pub const ALL: &[&Limit] = &[
     &FILE_BYTES,
+    &SAVE_BYTES,
+    &SAVE_FRAMES,
     &SCENE_ENTITIES,
     &GROUND_CELLS,
     &TERRAINS,

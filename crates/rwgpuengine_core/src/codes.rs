@@ -73,7 +73,8 @@ Fix: check the path in the message and that its parent folder is writable.";
 has files, so they can never overwrite your work. `rwgpu export web --force`
 writes its own files into such a folder and leaves everything else as it is,
 but it never writes through a link, or over a folder, that has the name of one
-of its files.
+of its files. Saving also refuses to replace an unrelated file or an
+autosave another session has changed.
 
 Fix: choose a new folder name, or empty the folder first.";
 
@@ -559,6 +560,29 @@ arrives. Lowering the drawn-car cap alone still leaves timed trips in transit.";
     CITY_COVERAGE_LIMIT = "E0315", "city-coverage-limit", Error, "Park coverage exceeded its road search limit",
 "Park coverage visits at most 16777216 road cells in one step.
 Fix: reduce the number of parks or spread changes across more steps.";
+
+    SAVE_INVALID = "E0316", "invalid-save", Error, "Save file is incomplete or invalid",
+"The save header, checksum or input record is invalid. Keep the original and try
+another checkpoint. Use a project-relative scene and input file when saving.";
+
+    SAVE_INCOMPATIBLE = "E0317", "incompatible-save", Error, "Save requires a different game or version",
+"Use the project files, game code and engine version that wrote this save.
+A newer patch can read an older patch of the same series if no intervening
+release changed state hashes. Load it and save again to migrate. Unknown
+formats, older engines and changes of series are refused.";
+
+    SAVE_LIMIT = "E0318", "save-limit", Error, "Save exceeds the replay limits",
+"A checkpoint can cover at most 216000 frames and occupy 1048576 bytes.
+These limits bound the replay and its input history. Continue from an earlier
+checkpoint or start a new session. A failed save leaves the old file intact.";
+
+    SAVE_DIVERGED = "E0319", "save-diverged", Error, "Replay did not reproduce the saved session",
+"The world or camera differed at the saved frame. Check the game code and
+its version. Keep the original checkpoint for reproducing the difference.";
+
+    NO_CONSTRUCTION = "E0320", "no-construction", Error, "No construction to undo or redo",
+"Only a completed construction edit enters the history. A new edit after
+undo starts a new branch and closes the previous redo history.";
 
     OFFSCREEN = "W0301", "offscreen", Warning, "Entity is drawn entirely off-screen",
 "The entity is enabled and visible but nothing of it lands inside the frame.

@@ -60,6 +60,11 @@ Codes are stable: never renumbered or reused. `E` codes are errors (the command 
 | [E0313](#e0313) | `city-premise-limit` | Too many city lots |
 | [E0314](#e0314) | `city-park-limit` | Too many city parks |
 | [E0315](#e0315) | `city-coverage-limit` | Park coverage exceeded its road search limit |
+| [E0316](#e0316) | `invalid-save` | Save file is incomplete or invalid |
+| [E0317](#e0317) | `incompatible-save` | Save requires a different game or version |
+| [E0318](#e0318) | `save-limit` | Save exceeds the replay limits |
+| [E0319](#e0319) | `save-diverged` | Replay did not reproduce the saved session |
+| [E0320](#e0320) | `no-construction` | No construction to undo or redo |
 | [W0301](#w0301) | `offscreen` | Entity is drawn entirely off-screen |
 | [W0302](#w0302) | `occluded` | Sprite is mostly hidden |
 | [W0303](#w0303) | `clipped` | Entity is partly off-screen |
@@ -123,7 +128,8 @@ Fix: check the path in the message and that its parent folder is writable.
 has files, so they can never overwrite your work. `rwgpu export web --force`
 writes its own files into such a folder and leaves everything else as it is,
 but it never writes through a link, or over a folder, that has the name of one
-of its files.
+of its files. Saving also refuses to replace an unrelated file or an
+autosave another session has changed.
 
 Fix: choose a new folder name, or empty the folder first.
 
@@ -758,6 +764,44 @@ The simulation permits up to 8192 city parks. Parks with road-distance coverage.
 
 Park coverage visits at most 16777216 road cells in one step.
 Fix: reduce the number of parks or spread changes across more steps.
+
+## E0316
+
+**Save file is incomplete or invalid** (`invalid-save`, error)
+
+The save header, checksum or input record is invalid. Keep the original and try
+another checkpoint. Use a project-relative scene and input file when saving.
+
+## E0317
+
+**Save requires a different game or version** (`incompatible-save`, error)
+
+Use the project files, game code and engine version that wrote this save.
+A newer patch can read an older patch of the same series if no intervening
+release changed state hashes. Load it and save again to migrate. Unknown
+formats, older engines and changes of series are refused.
+
+## E0318
+
+**Save exceeds the replay limits** (`save-limit`, error)
+
+A checkpoint can cover at most 216000 frames and occupy 1048576 bytes.
+These limits bound the replay and its input history. Continue from an earlier
+checkpoint or start a new session. A failed save leaves the old file intact.
+
+## E0319
+
+**Replay did not reproduce the saved session** (`save-diverged`, error)
+
+The world or camera differed at the saved frame. Check the game code and
+its version. Keep the original checkpoint for reproducing the difference.
+
+## E0320
+
+**No construction to undo or redo** (`no-construction`, error)
+
+Only a completed construction edit enters the history. A new edit after
+undo starts a new branch and closes the previous redo history.
 
 ## W0301
 

@@ -16,6 +16,7 @@ pub mod defs;
 pub mod district;
 pub mod load;
 pub mod node;
+pub mod save;
 pub mod schema;
 pub mod shapes;
 pub mod template;

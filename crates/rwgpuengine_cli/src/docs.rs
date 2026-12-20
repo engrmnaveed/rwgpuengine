@@ -41,7 +41,7 @@ fn section(out: &mut String, h: &str, title: &str, intro: &str, specs: &[&Spec])
 /// template file (not in a project's AGENTS.md, which holds only the first).
 pub fn formats_markdown() -> String {
     let mut out = format!(
-        "{GENERATED}\n# rwgpu {} file formats\n\nAll files are TOML. Unknown keys are errors (E0103), never ignored. \
+        "{GENERATED}\n# rwgpu {} file formats\n\nProject files are TOML. Unknown keys are errors (E0103), never ignored. \
          Paths are relative to the project root (the folder with rwgpu.toml).\n{}",
         rwgpuengine_core::ENGINE_VERSION,
         formats_body("##")
@@ -54,6 +54,13 @@ pub fn formats_markdown() -> String {
          it and the starter project, the folder `starter`; both are held inside `rwgpu`, and `rwgpu templates` \
          lists them.",
         &[&schema::TEMPLATE_FILE, &schema::TEMPLATE],
+    );
+    section(
+        &mut out,
+        "##",
+        "Portable checkpoints",
+        "Players write UTF-8 text with LF line endings. The ordered header is followed by the recorded inputs.",
+        &[&schema::SAVE],
     );
     out
 }

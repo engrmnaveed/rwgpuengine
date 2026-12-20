@@ -55,6 +55,27 @@ pub fn load_project(vfs: &Vfs) -> (Option<ProjectDef>, Vec<Diagnostic>) {
     load_project_for(vfs, rwgpuengine_core::ENGINE_VERSION, hash_changes::VERSIONS)
 }
 
+/// Shared by W0205 and checkpoint migration. The legacy two-field form is
+/// meaningful only for projects, which can opt out of pinning a patch.
+pub(crate) fn compatible(
+    (maj, min, patch): (u32, u32, Option<u32>),
+    running: &str,
+    changed: &[(u32, u32, u32)],
+) -> bool {
+    let Some((major, minor, Some(current))) = rwgpuengine_core::parse_engine_version(running) else {
+        return false;
+    };
+    (major, minor) == (maj, min)
+        && patch.is_none_or(|pin| {
+            pin <= current && !changed.iter().any(|&(m, n, p)| (m, n) == (major, minor) && pin < p && p <= current)
+        })
+}
+
+pub(crate) fn compatible_save(version: &str) -> bool {
+    rwgpuengine_core::parse_engine_version(version)
+        .is_some_and(|pin| pin.2.is_some() && compatible(pin, rwgpuengine_core::ENGINE_VERSION, hash_changes::VERSIONS))
+}
+
 // The comparison interval is (pin, running]. A change in the pinned release
 // is already reflected in that project's expected state hashes (ADR 0045).
 pub(crate) fn load_project_for(
@@ -95,16 +116,8 @@ pub(crate) fn load_project_for(
                     .hint(format!("set `engine = \"{running}\"`")),
                 );
             }
-            Some((maj, min, patch)) => {
-                let Some((major, minor, Some(current))) = rwgpuengine_core::parse_engine_version(running) else {
-                    unreachable!("the workspace version must be MAJOR.MINOR.PATCH")
-                };
-                let mismatch = (major, minor) != (maj, min)
-                    || patch.is_some_and(|pin| {
-                        pin > current
-                            || changed.iter().any(|&(m, n, p)| (m, n) == (major, minor) && pin < p && p <= current)
-                    });
-                if mismatch {
+            Some(pin) => {
+                if !compatible(pin, running, changed) {
                     diags.push(
                         Diagnostic::new(
                             &codes::ENGINE_MISMATCH,

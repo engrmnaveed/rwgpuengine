@@ -1936,6 +1936,28 @@ pub static TEMPLATE: Spec = Spec {
     ],
 };
 
+/// Ordered fields in a .rwsave header. The journal follows as raw lines.
+pub static SAVE: Spec = Spec {
+    id: "save",
+    title: "save",
+    doc: cli_text(
+        "A .rwsave checkpoint. One key and a space per line in the order below, then the input journal. The checksum covers all preceding fields and the journal.",
+    ),
+    fields: &[
+        req("format", Ty::Str, "rwgpu-save format version, currently 1."),
+        req("engine", Ty::Str, "Engine version that wrote the checkpoint."),
+        req("game", Ty::Str, "Name of the registered game or data-only."),
+        req("project", Ty::Str, "Fingerprint of the settings, scene, prefabs and chosen script."),
+        req("scene", Ty::Path, "Scene in the project."),
+        req("script", Ty::Str, "Playtest in the project, empty for a live game."),
+        req("seed", Ty::Str, "Initial seed as sixteen hexadecimal digits."),
+        req("frame", Ty::Int { min: 0, max: limits::SAVE_FRAMES.value as i64 }, "Next step to run."),
+        req("state", Ty::Str, "World hash after the last completed step."),
+        req("camera", Ty::Str, "Hash of the camera and follow offset."),
+        req("checksum", Ty::Str, "FNV-1a 64 checksum to detect accidental corruption."),
+    ],
+};
+
 /// Every spec, for `rwgpu explain`, docs and schema export.
 pub static ALL_SPECS: &[&Spec] = &[
     &PROJECT_FILE,
@@ -1986,6 +2008,7 @@ pub static ALL_SPECS: &[&Spec] = &[
     &SHOT,
     &TEMPLATE_FILE,
     &TEMPLATE,
+    &SAVE,
 ];
 
 /// File-level specs, exported as JSON Schemas.
