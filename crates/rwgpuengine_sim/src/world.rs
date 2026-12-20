@@ -252,6 +252,10 @@ pub struct World {
     counted_by: BTreeMap<String, Vec<EntityId>>,
     /// The work of this step so far.
     work: Work,
+    /// Tap indices suppressed on the next tick and committed on the last
+    /// tick. Like resolved input, neither belongs to the state hash.
+    skip_construction: Vec<usize>,
+    construction: Vec<usize>,
     /// The limits reached so far, in the order first reached.
     limits_hit: Vec<LimitHit>,
     /// [`limits::ENTITIES`]; lower in tests, which cannot step a million
@@ -397,6 +401,8 @@ impl World {
             counters: Vec::new(),
             counted_by: BTreeMap::new(),
             work: Work::default(),
+            skip_construction: Vec::new(),
+            construction: Vec::new(),
             limits_hit: Vec::new(),
             max_entities: limits::ENTITIES.get(),
             roads: roads::RoadNet::default(),
@@ -860,6 +866,7 @@ impl World {
     /// determinism contract (docs/architecture.md#the-step).
     pub fn tick(&mut self, input: &InputFrame, systems: &mut dyn Systems) {
         self.work = Work::default();
+        self.construction.clear();
         self.step_sounds.clear();
         self.step_hits.clear();
         self.camera_follow = None;
@@ -892,6 +899,7 @@ impl World {
         self.run_triggers();
         self.dispatch_signals();
         systems.run(Phase::AfterSignals, self, input);
+        self.skip_construction.clear();
         #[cfg(feature = "city")]
         self.sync_network();
         self.events.close_step();

@@ -806,6 +806,9 @@ Data first: everything above is a rule in a file. When the game needs what no ru
 roads, a schedule, goods that flow, an opponent that plans), write it as **game code**: systems in Rust,
 each at a named place of the step. The project is then also a Rust crate, in the same folder.
 
+- **Construction history.** For a completed stroke, consume the endpoints and clear the anchor. Apply
+  the edit only if `step.construction_enabled(i)`, where `i` is the finishing tap's index in
+  `step.input().taps`. Call `step.built(i)` once if anything changed. A refused edit adds no history.
 - **Start one:** `rwgpu new my-game --code --engine DIR` (DIR: a clone of the engine's repository; without it
   the crate depends on the public repository). It adds `Cargo.toml`, `clippy.toml`, `rust-toolchain.toml`,
   `src/lib.rs` (one system) and `src/main.rs`. To add code to a project made without `--code`, make a project

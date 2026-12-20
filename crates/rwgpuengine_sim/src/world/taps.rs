@@ -9,6 +9,31 @@ use crate::events::EventKind;
 use crate::input::InputFrame;
 
 impl World {
+    /// Replace the list of construction commits to skip on the next tick.
+    /// Indices are zero-based in the combined scripted and live tap list.
+    /// All taps still reach game code so strokes consume both endpoints.
+    pub fn skip_construction(&mut self, taps: &[usize]) {
+        self.skip_construction.clear();
+        let max = TAPS_PER_STEP.get();
+        self.skip_construction.extend(taps.iter().take(max).copied().filter(|&i| i < max));
+    }
+
+    /// Tap indices game code marked as successful edits, in commit order,
+    /// for the last tick. The next tick clears this list before input.
+    pub fn construction(&self) -> &[usize] {
+        &self.construction
+    }
+
+    pub(crate) fn construction_enabled(&self, tap: usize) -> bool {
+        tap < TAPS_PER_STEP.get() && !self.skip_construction.contains(&tap)
+    }
+
+    pub(crate) fn built(&mut self, tap: usize) {
+        if self.construction_enabled(tap) && !self.construction.contains(&tap) {
+            self.construction.push(tap);
+        }
+    }
+
     pub(super) fn apply_input(&mut self, input: &InputFrame) {
         if !input.pressed.is_empty() {
             let names = input.pressed.names();

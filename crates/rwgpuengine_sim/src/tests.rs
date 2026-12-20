@@ -1615,3 +1615,43 @@ fn a_turn_is_part_of_the_state_and_a_spawn_can_fix_it() {
     w.tick(&ground_tap([0, 3]), &mut NoSystems);
     assert_eq!(w.entities.last().unwrap().turn, 0);
 }
+
+#[test]
+fn construction_marks_are_bounded_ephemeral_and_do_not_change_the_simulation() {
+    use crate::{Game, Phase, Step, System};
+    use rwgpuengine_core::limits::TAPS_PER_STEP;
+
+    // Deliberately mark each index twice, including indices that are
+    // suppressed, beyond the step limit or not in the input at all.
+    struct Mark;
+    impl System for Mark {
+        const NAME: &'static str = "mark";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, s: &mut Step) {
+            for i in 0..=s.input().taps.len() {
+                s.built(i);
+                s.built(i);
+            }
+        }
+    }
+
+    let mut game = Game::new("construction").system(Mark);
+    game.select(&["mark".to_string()]).unwrap();
+    let mut w = world(SCENE, 7);
+    let mut plain = w.clone();
+    let max = TAPS_PER_STEP.get();
+    let mut input = InputFrame { taps: vec![Tap::default(); max + 1], ..Default::default() };
+    w.skip_construction(&[0, 2]);
+    w.skip_construction(&[1, 1, usize::MAX]);
+    assert_eq!(plain.state_hash(), w.state_hash());
+    w.tick(&input, &mut game);
+    plain.tick(&input, &mut NoSystems);
+    assert_eq!(w.construction(), (0..max).filter(|&i| i != 1).collect::<Vec<_>>());
+    assert_eq!(plain.state_hash(), w.state_hash());
+    assert_eq!(kinds(&plain), kinds(&w));
+    input.taps.truncate(2);
+    w.tick(&input, &mut game);
+    assert_eq!(w.construction(), &[0, 1]);
+    w.tick(&InputFrame::default(), &mut game);
+    assert!(w.construction().is_empty());
+}

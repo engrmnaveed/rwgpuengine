@@ -278,6 +278,21 @@ impl<'w> Step<'w> {
         self.input
     }
 
+    /// Check the index of the tap that finishes an edit after consuming
+    /// its endpoints. A replay can suppress the edit while keeping later
+    /// taps in the same order.
+    pub fn construction_enabled(&self, tap: usize) -> bool {
+        tap < self.input.taps.len() && self.world.construction_enabled(tap)
+    }
+
+    /// Mark an edit that changed at least one cell. A stroke is a single
+    /// undo unit even when it changes several cells.
+    pub fn built(&mut self, tap: usize) {
+        if tap < self.input.taps.len() {
+            self.world.built(tap);
+        }
+    }
+
     /// A random number in `0..n` from the world's one generator, the only
     /// source of chance (its state is in the state hash). `n` must be > 0.
     pub fn random(&mut self, n: u32) -> u32 {

@@ -78,7 +78,7 @@ fn dress(step: &mut Step, cells: &[Cell]) {
     }
 }
 
-fn road(step: &mut Step, town: EntityId, cells: &[Cell]) {
+fn road(step: &mut Step, town: EntityId, tap: usize, cells: &[Cell]) {
     let mut fresh = Vec::new();
     for &cell in cells {
         if step.copy_on(cell, &["road", "highway"]).is_some() {
@@ -105,11 +105,15 @@ fn road(step: &mut Step, town: EntityId, cells: &[Cell]) {
     }
     dress(step, cells);
     step.set(town, "money", money - made * 8);
+    if made > 0 {
+        step.built(tap);
+    }
     hint(step, format!("Built {made} road cells for {}", made * 8));
 }
 
-fn clear(step: &mut Step, town: EntityId, cells: &[Cell]) {
+fn clear(step: &mut Step, town: EntityId, tap: usize, cells: &[Cell]) {
     let mut refund = 0;
+    let mut cleared_lot = false;
     let now = ticks(step, town) / TICKS;
     let mut protected = false;
     for &cell in cells {
@@ -122,6 +126,7 @@ fn clear(step: &mut Step, town: EntityId, cells: &[Cell]) {
             }
             _ => {
                 if let Some(mut lot) = step.bulldoze_lot(cell, now) {
+                    cleared_lot = true;
                     if lot.zone == CityZone::Park {
                         step.enable(id, false);
                     } else {
@@ -134,6 +139,9 @@ fn clear(step: &mut Step, town: EntityId, cells: &[Cell]) {
     }
     dress(step, cells);
     step.set(town, "money", step.int(town, "money").unwrap_or_default() + refund);
+    if refund > 0 || cleared_lot {
+        step.built(tap);
+    }
     if protected {
         hint(step, "The west highway stays open");
     } else {
@@ -141,7 +149,7 @@ fn clear(step: &mut Step, town: EntityId, cells: &[Cell]) {
     }
 }
 
-fn paint(step: &mut Step, town: EntityId, start: Cell, end: Cell, zone: CityZone) {
+fn paint(step: &mut Step, town: EntityId, tap: usize, start: Cell, end: Cell, zone: CityZone) {
     let money = step.int(town, "money").unwrap_or_default();
     if money < 0 || (zone == CityZone::Park && money < 400) {
         return hint(step, "Not enough money to build");
@@ -171,8 +179,10 @@ fn paint(step: &mut Step, town: EntityId, start: Cell, end: Cell, zone: CityZone
         }
     }
     if count == 0 {
-        hint(step, "Zones need a free 2 x 2 lot beside a road");
-    } else if zone == CityZone::Park {
+        return hint(step, "Zones need a free 2 x 2 lot beside a road");
+    }
+    step.built(tap);
+    if zone == CityZone::Park {
         step.set(town, "money", money - 400);
         hint(step, "Park opened. Coverage: 600 m by road.");
     } else {
@@ -180,12 +190,15 @@ fn paint(step: &mut Step, town: EntityId, start: Cell, end: Cell, zone: CityZone
     }
 }
 
-fn apply(step: &mut Step, town: EntityId, cell: Cell) {
+fn apply(step: &mut Step, town: EntityId, tap: usize, cell: Cell) {
     if !step.inside(cell) {
         return hint(step, "Build on the lighter ground inside the moor");
     }
     if step.text(town, "tool") == Some("Park") {
-        return paint(step, town, cell, cell, CityZone::Park);
+        if step.construction_enabled(tap) {
+            paint(step, town, tap, cell, cell, CityZone::Park);
+        }
+        return;
     }
     let x = step.int(town, "anchor_x").unwrap_or(-1);
     if x < 0 {
@@ -195,6 +208,11 @@ fn apply(step: &mut Step, town: EntityId, cell: Cell) {
     }
     let start = [x as i32, step.int(town, "anchor_y").unwrap_or_default() as i32];
     step.set(town, "anchor_x", -1);
+    // Suppress only the transaction. Leaving its anchor set would pair
+    // the first tap of the next stroke with the previous stroke's start.
+    if !step.construction_enabled(tap) {
+        return hint(step, "Choose the start of the next stroke.");
+    }
     let zone = match step.text(town, "tool") {
         Some("Homes") => Some(CityZone::Homes),
         Some("Shops") => Some(CityZone::Shops),
@@ -202,7 +220,7 @@ fn apply(step: &mut Step, town: EntityId, cell: Cell) {
         _ => None,
     };
     if let Some(z) = zone {
-        return paint(step, town, start, cell, z);
+        return paint(step, town, tap, start, cell, z);
     }
     // Snap streets to the longer axis of the stroke.
     let dx = cell[0] - start[0];
@@ -217,9 +235,9 @@ fn apply(step: &mut Step, town: EntityId, cell: Cell) {
         })
         .collect();
     if step.text(town, "tool") == Some("Road") {
-        road(step, town, &cells);
+        road(step, town, tap, &cells);
     } else {
-        clear(step, town, &cells);
+        clear(step, town, tap, &cells);
     }
 }
 
@@ -238,12 +256,12 @@ impl System for Tools {
             let tap = &step.input().taps[i];
             if let Some(id) = tap.hit {
                 if step.entity(id).in_world() {
-                    apply(step, town, step.cell(id));
+                    apply(step, town, i, step.cell(id));
                 } else {
                     select(step, town, id);
                 }
             } else if let Some(cell) = tap.ground {
-                apply(step, town, cell);
+                apply(step, town, i, cell);
             }
         }
         step.set_commute_speed((speed(step, town) * 15) as u32);
