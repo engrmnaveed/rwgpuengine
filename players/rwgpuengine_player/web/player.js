@@ -211,6 +211,7 @@ function useCpu(why) {
 function fitCanvas() {
   const w = rw.width(), h = rw.height();
   if (!w) return;
+  canvas.style.setProperty('--frame-ratio', String(w / h));
   canvas.style.aspectRatio = `${w} / ${h}`;
   if (page.path === 'cpu' && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
 }

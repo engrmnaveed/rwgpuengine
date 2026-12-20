@@ -156,6 +156,7 @@ function start() {
   if (pausedByError) { pausedByError = false; setPaused(false); }
   const cw = w.rwgpu_width(), ch = w.rwgpu_height();
   const canvas = $('screen');
+  if (ch) canvas.style.setProperty?.('--frame-ratio', String(cw / ch));
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   stepMs = 1000 / w.rwgpu_tick_rate();
   return true;

@@ -32,6 +32,14 @@
   #events .f { color: var(--dim); }
   #errors { display: none; color: var(--bad); white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
   .help { color: var(--dim); font-size: 13px; margin: 0; }
+  /* Touches on the canvas belong to the game. On short screens keep
+     every tool reachable without having to scroll through the canvas. */
+  @media (orientation: landscape) and (max-height: 540px) {
+    header { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; padding: 6px 12px; }
+    header > * { flex: none; }
+    main { padding: 8px; }
+    canvas { width: min(100%, calc((100svh - 68px) * var(--frame-ratio, 1.33333))); }
+  }
 </style>
 </head>
 <body>
