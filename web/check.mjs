@@ -129,8 +129,8 @@ if (flags.includes('--city-save')) {
     const town = inspect('--load', morning);
     assert.equal(town.frame, 1201);
     assert.ok(town.entities[0].props.driving > 0);
-    const load = () => withStr(readFileSync(morning, 'utf8'), (ptr, len) => w.rwgpu_restore(ptr, len));
-    assert.equal(load(), 0, out());
+    const load = (file) => withStr(readFileSync(file, 'utf8'), (ptr, len) => w.rwgpu_restore(ptr, len));
+    assert.equal(load(morning), 0, out());
     assert.equal(state(), saved.state_hash);
     assert.equal(w.rwgpu_undo(), 0, out());
     assert.notEqual(state(), saved.state_hash);
@@ -157,6 +157,31 @@ if (flags.includes('--city-save')) {
     assert.deepEqual(JSON.parse(out()).entities.find(e => e.name === 'town').props, props);
     console.log('native -> wasm32 -> native at midnight', full.state_hash,
       'money', props.money, 'taxes', props.taxes, 'rerouted', props.rerouted);
+
+    // Use the large, busy town until the last frame allowed in a save.
+    // One more step must still run and the previous file must stay usable.
+    const end = Number(flags[flags.indexOf('--city-save') + 1]);
+    assert.ok(Number.isSafeInteger(end) && end > 36000);
+    const last = join(scratch, 'last.rwsave');
+    const atLimit = cli('run', '--input', 'tests/town.toml', '--frames', String(end), '--save', last);
+    const bytes = readFileSync(last);
+    const start = performance.now();
+    assert.equal(load(last), 0, out());
+    const ms = performance.now() - start;
+    assert.equal(w.rwgpu_frame(), end);
+    assert.equal(state(), atLimit.state_hash);
+    assert.equal(w.rwgpu_save(), 0, out());
+    assert.deepEqual(Buffer.from(out()), bytes);
+    w.rwgpu_run_to(end + 1);
+    assert.equal(w.rwgpu_frame(), end + 1);
+    assert.equal(w.rwgpu_save(), 1);
+    assert.match(out(), /E0318/);
+    const after = spawnSync(native, ['run', '--load', last, '--frames', String(end + 1),
+      '--save', last, '--json'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(after.status, 1, after.stderr);
+    assert.equal(JSON.parse(after.stdout).diagnostics[0].code, 'E0318');
+    assert.deepEqual(readFileSync(last), bytes);
+    console.log('last checkpoint', end, atLimit.state_hash, bytes.length, 'bytes, wasm32 restore', ms.toFixed(1), 'ms');
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -7,19 +7,41 @@ use std::fmt::Write;
 use rwgpuengine_core::codes::{self, CodeInfo};
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_core::hash::Hasher64;
-use rwgpuengine_core::limits::{SAVE_BYTES, SAVE_FRAMES, TAPS_PER_STEP};
+use rwgpuengine_core::limits::{PLAYTEST_TABLES, SAVE_BYTES, SAVE_FRAMES, TAPS_PER_STEP};
 use rwgpuengine_data::save::{Save, fingerprint};
 use rwgpuengine_data::{CameraMove, CameraView, Vfs};
 use rwgpuengine_sim::{ActionSet, EventKind, Game};
 
 use super::{LiveInput, Session, SessionConfig};
 
-/// (zero-based step, index in the combined scripted and live taps).
-type Edit = (u64, usize);
+/// Zero-based step and index into its combined scripted and live taps.
+/// Keep the stacks compact even for a script with thousands of edits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Edit(u32);
+
+impl Edit {
+    const PER_STEP: u32 = TAPS_PER_STEP.value as u32;
+
+    fn new(frame: u64, tap: usize) -> Self {
+        const { assert!(SAVE_FRAMES.value * TAPS_PER_STEP.value <= u32::MAX as u64) };
+        debug_assert!(frame < SAVE_FRAMES.value && tap < TAPS_PER_STEP.get());
+        Self(frame as u32 * Self::PER_STEP + tap as u32)
+    }
+
+    fn frame(self) -> u64 {
+        u64::from(self.0 / Self::PER_STEP)
+    }
+
+    fn tap(self) -> usize {
+        (self.0 % Self::PER_STEP) as usize
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Journal {
     project: u64,
+    replaying: bool,
+    frames: u64,
     inputs: String,
     undo: Vec<Edit>,
     // A new successful edit makes the old redo branch permanent. Its taps
@@ -59,10 +81,11 @@ impl Journal {
     }
 
     fn check_bounds(&mut self) {
-        // Even a script-only game must not grow a construction stack forever.
-        // The shortest marker is six bytes ("0 s 0\n") on every architecture.
+        // A successful edit needs one tap. Scripted taps need no journal
+        // bytes. Each live tap needs at least four (" 0 0"), even before
+        // counting the frame's action masks and touch counts.
         if self.inputs.len() > SAVE_BYTES.get()
-            || (self.undo.len() + self.suppressed.len() + self.redo.len()) > SAVE_BYTES.get() / 6
+            || self.undo.len() + self.suppressed.len() + self.redo.len() > PLAYTEST_TABLES.get() + SAVE_BYTES.get() / 4
         {
             self.failed = Some(&codes::SAVE_LIMIT);
         }
@@ -72,7 +95,7 @@ impl Journal {
         if self.failed.is_some() || frame > SAVE_FRAMES.value {
             return;
         }
-        if ![m.turn, m.zoom, m.pan[0], m.pan[1]].iter().all(|f| f.is_finite()) {
+        if frame != self.frames || ![m.turn, m.zoom, m.pan[0], m.pan[1]].iter().all(|f| f.is_finite()) {
             self.failed = Some(&codes::SAVE_INVALID);
             return;
         }
@@ -92,12 +115,19 @@ impl Journal {
         if self.failed.is_some() || frame >= SAVE_FRAMES.value {
             return;
         }
+        if frame != self.frames {
+            self.failed = Some(&codes::SAVE_INVALID);
+            return;
+        }
+        self.frames += 1;
         if !built.is_empty() {
             self.suppressed.append(&mut self.redo);
-            self.undo.extend(built.iter().map(|&i| (frame, i)));
+            self.undo.extend(built.iter().map(|&i| Edit::new(frame, i)));
             self.check_bounds();
         }
-        if live.pressed.is_empty() && live.down.is_empty() && live.taps.is_empty() && live.held_taps.is_empty() {
+        if self.replaying
+            || (live.pressed.is_empty() && live.down.is_empty() && live.taps.is_empty() && live.held_taps.is_empty())
+        {
             return;
         }
         if live.taps.len() > TAPS_PER_STEP.get() || live.held_taps.len() > TAPS_PER_STEP.get() {
@@ -124,13 +154,14 @@ impl Journal {
     }
 }
 
-enum Input {
+enum Record {
     Camera(CameraMove),
     Live(LiveInput),
+    Marker { tap: usize, redo: bool },
 }
 
 struct Replay {
-    actions: Vec<(u64, Input)>,
+    input_bytes: usize,
     suppressed: Vec<Edit>,
     redo: Vec<Edit>,
 }
@@ -155,34 +186,77 @@ fn actions(s: &str) -> Option<ActionSet> {
     (set.bits() == bits).then_some(set)
 }
 
+// The first pass checks every line, including its position in the log.
+// Replay reads the same validated bytes one input at a time. In particular,
+// never expand an entire near-limit save into owned lists of touches.
+fn record(row: &str) -> Option<(u64, Record)> {
+    let mut words = row.split(' ');
+    let frame = u64::from(number(words.next()?)?);
+    let kind = words.next()?;
+    let action = match kind {
+        "s" | "r" => Record::Marker { tap: number(words.next()?)? as usize, redo: kind == "r" },
+        "c" => {
+            let view = match words.next()? {
+                "0" => None,
+                "1" => Some(CameraView::Iso),
+                "2" => Some(CameraView::Perspective),
+                _ => return None,
+            };
+            Record::Camera(CameraMove {
+                view,
+                turn: component(words.next()?)?,
+                zoom: component(words.next()?)?,
+                pan: [component(words.next()?)?, component(words.next()?)?],
+            })
+        }
+        "i" => {
+            let pressed = actions(words.next()?)?;
+            let down = actions(words.next()?)?;
+            let taps = number(words.next()?)? as usize;
+            let held = number(words.next()?)? as usize;
+            if taps > TAPS_PER_STEP.get()
+                || held > TAPS_PER_STEP.get()
+                || (taps == 0 && held == 0 && pressed.is_empty() && down.is_empty())
+            {
+                return None;
+            }
+            let mut points = |count| {
+                (0..count)
+                    .map(|_| Some((component(words.next()?)?, component(words.next()?)?)))
+                    .collect::<Option<Vec<_>>>()
+            };
+            Record::Live(LiveInput { pressed, down, taps: points(taps)?, held_taps: points(held)? })
+        }
+        _ => return None,
+    };
+    if words.next().is_some() {
+        return None;
+    }
+    Some((frame, action))
+}
+
 impl Replay {
-    /// Camera and input rows in time order, then permanently suppressed
-    /// edits and the redo stack in push order. Parse the entire bounded
-    /// journal before taking even one simulation step.
     fn parse(text: &str, end: u64) -> Option<Self> {
         if !text.is_empty() && !text.ends_with('\n') {
             return None;
         }
-        let mut out = Replay { actions: Vec::new(), suppressed: Vec::new(), redo: Vec::new() };
+        let mut out = Replay { input_bytes: 0, suppressed: Vec::new(), redo: Vec::new() };
         let mut next = 0;
         for row in text.split_terminator('\n') {
-            let mut words = row.split(' ');
-            let frame = u64::from(number(words.next()?)?);
-            let kind = words.next()?;
-            if matches!(kind, "s" | "r") {
-                let tap = number(words.next()?)? as usize;
-                if frame >= end || tap >= TAPS_PER_STEP.get() || words.next().is_some() {
+            let (frame, action) = record(row)?;
+            if let Record::Marker { tap, redo } = action {
+                if frame >= end || tap >= TAPS_PER_STEP.get() {
                     return None;
                 }
-                if kind == "r" {
-                    // Undo pops the latest successful edit. Multiple taps
-                    // in one frame can commit in the game's own order.
-                    if out.redo.last().is_some_and(|&(f, _)| f < frame) {
+                let edit = Edit::new(frame, tap);
+                if redo {
+                    // Taps in one frame can commit in the game's own order.
+                    if out.redo.last().is_some_and(|e| e.frame() < frame) {
                         return None;
                     }
-                    out.redo.push((frame, tap));
+                    out.redo.push(edit);
                 } else if out.redo.is_empty() {
-                    out.suppressed.push((frame, tap));
+                    out.suppressed.push(edit);
                 } else {
                     return None;
                 }
@@ -191,47 +265,11 @@ impl Replay {
             if frame < next || frame > end || !out.suppressed.is_empty() || !out.redo.is_empty() {
                 return None;
             }
-            next = frame;
-            let action = match kind {
-                "c" => {
-                    let view = match words.next()? {
-                        "0" => None,
-                        "1" => Some(CameraView::Iso),
-                        "2" => Some(CameraView::Perspective),
-                        _ => return None,
-                    };
-                    Input::Camera(CameraMove {
-                        view,
-                        turn: component(words.next()?)?,
-                        zoom: component(words.next()?)?,
-                        pan: [component(words.next()?)?, component(words.next()?)?],
-                    })
-                }
-                "i" if frame < end => {
-                    let pressed = actions(words.next()?)?;
-                    let down = actions(words.next()?)?;
-                    let taps = number(words.next()?)? as usize;
-                    let held = number(words.next()?)? as usize;
-                    if taps > TAPS_PER_STEP.get()
-                        || held > TAPS_PER_STEP.get()
-                        || (taps == 0 && held == 0 && pressed.is_empty() && down.is_empty())
-                    {
-                        return None;
-                    }
-                    let mut points = |count| {
-                        (0..count)
-                            .map(|_| Some((component(words.next()?)?, component(words.next()?)?)))
-                            .collect::<Option<Vec<_>>>()
-                    };
-                    next = frame + 1;
-                    Input::Live(LiveInput { pressed, down, taps: points(taps)?, held_taps: points(held)? })
-                }
-                _ => return None,
-            };
-            if words.next().is_some() {
+            next = frame + u64::from(matches!(action, Record::Live(_)));
+            if next > end {
                 return None;
             }
-            out.actions.push((frame, action));
+            out.input_bytes += row.len() + 1;
         }
         Some(out)
     }
@@ -266,15 +304,17 @@ impl Session {
         if let Some(code) = self.journal.failed {
             return Err(problem(code, "this session's input cannot be saved"));
         }
+        if self.journal.frames != self.frame() {
+            return Err(invalid());
+        }
         Ok(())
     }
 
-    fn snapshot(&self) -> Result<Save, Diagnostic> {
-        self.valid_history()?;
+    fn snapshot(&self, redo: &[Edit]) -> Result<Save, Diagnostic> {
         let mut journal = self.journal.inputs.clone();
-        for (tag, items) in [("s", &self.journal.suppressed), ("r", &self.journal.redo)] {
-            for (frame, tap) in items {
-                let _ = writeln!(journal, "{frame} {tag} {tap}");
+        for (tag, items) in [("s", self.journal.suppressed.as_slice()), ("r", redo)] {
+            for edit in items {
+                let _ = writeln!(journal, "{} {tag} {}", edit.frame(), edit.tap());
                 if journal.len() > SAVE_BYTES.get() {
                     return Err(limit());
                 }
@@ -296,18 +336,20 @@ impl Session {
 
     /// Save the script selection, external inputs and expected end state.
     pub fn save(&self) -> Result<String, Diagnostic> {
-        self.snapshot()?.encode()
+        self.valid_history()?;
+        self.snapshot(&self.journal.redo)?.encode()
     }
 
     /// Rebuild a fresh session, verifying the project, state and camera.
     pub fn restore(vfs: &Vfs, text: &str, game: Game) -> Result<Self, Vec<Diagnostic>> {
         let save = Save::decode(text).map_err(|e| vec![e])?;
-        Self::replay(vfs, save, game, None)
+        Self::replay(vfs, save, game, true)
     }
 
     fn history_available(&self) -> bool {
         self.journal.failed.is_none()
             && self.frame() <= SAVE_FRAMES.value
+            && self.frame() == self.journal.frames
             && self.input_error.is_none()
             && self.world.limits_hit().is_empty()
     }
@@ -333,7 +375,7 @@ impl Session {
     }
 
     fn edit(&self, vfs: &Vfs, game: Game, redo: bool) -> Result<Self, Vec<Diagnostic>> {
-        let save = self.snapshot().map_err(|e| vec![e])?;
+        self.valid_history().map_err(|e| vec![e])?;
         let stack = if redo { &self.journal.redo } else { &self.journal.undo };
         let Some(&target) = stack.last() else {
             return Err(vec![
@@ -342,9 +384,19 @@ impl Session {
                     .hint("only successful construction actions enter the history"),
             ]);
         };
+        let mut markers = self.journal.redo.clone();
+        if redo {
+            markers.pop();
+        } else {
+            markers.push(target);
+        }
+        let save = self.snapshot(&markers).map_err(|e| vec![e])?;
+        // Include the complete header in the budget. A new undo marker
+        // must not leave the player with a session that can no longer save.
+        save.encode().map_err(|e| vec![e])?;
+        let out = Self::replay(vfs, save, game, false)?;
         // Removing a building may turn a later refusal into a successful
         // build. Never accept a replacement history with extra or missing edits.
-        let out = Self::replay(vfs, save, game, Some((target, redo)))?;
         let expected = if redo {
             out.journal.undo.split_last() == Some((&target, self.journal.undo.as_slice()))
         } else {
@@ -356,8 +408,8 @@ impl Session {
         Ok(out)
     }
 
-    fn replay(vfs: &Vfs, save: Save, game: Game, edit: Option<(Edit, bool)>) -> Result<Self, Vec<Diagnostic>> {
-        let mut replay = Replay::parse(&save.journal, save.frame).ok_or_else(|| vec![invalid()])?;
+    fn replay(vfs: &Vfs, mut save: Save, game: Game, verify: bool) -> Result<Self, Vec<Diagnostic>> {
+        let replay = Replay::parse(&save.journal, save.frame).ok_or_else(|| vec![invalid()])?;
         if game.version() != save.game_version.as_deref() {
             return Err(vec![
                 Diagnostic::new(
@@ -375,37 +427,37 @@ impl Session {
         if game.name() != save.game || fingerprint(vfs, &save.scene, save.script.as_deref()) != save.project {
             return Err(vec![problem(&codes::SAVE_INCOMPATIBLE, "the game's code or project files differ")]);
         }
-        match edit {
-            Some((_, true)) => {
-                replay.redo.pop();
-            }
-            Some((target, false)) => replay.redo.push(target),
-            None => {}
-        }
-        let mut skip: Vec<_> = replay.suppressed.iter().chain(&replay.redo).copied().collect();
+        let mut skip: Vec<u32> = replay.suppressed.iter().chain(&replay.redo).map(|e| e.0).collect();
         skip.sort_unstable();
         if skip.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(vec![invalid()]);
         }
-        let mut skip = skip.into_iter().peekable();
-        let mut inputs = replay.actions.into_iter().peekable();
+        let mut skip = skip.into_iter().map(Edit).peekable();
+        save.journal.truncate(replay.input_bytes);
+        let mut inputs = save
+            .journal
+            .split_terminator('\n')
+            .map(|row| record(row).expect("journal records checked before stepping"))
+            .peekable();
         let cfg = SessionConfig { scene: Some(save.scene), script: save.script, seed: Some(save.seed) };
         let mut out = Self::load(vfs, &cfg, game)?;
+        out.journal.replaying = true;
         let mut omitted = Vec::new();
         for frame in 0..=save.frame {
             let mut live = LiveInput::default();
             while let Some((_, action)) = inputs.next_if(|(f, _)| *f == frame) {
                 match action {
-                    Input::Camera(m) => out.move_camera(&m),
-                    Input::Live(i) => live = i,
+                    Record::Camera(m) => out.apply_camera(&m),
+                    Record::Live(i) => live = i,
+                    Record::Marker { .. } => unreachable!("markers are after the input prefix"),
                 }
             }
             if frame == save.frame {
                 break;
             }
             omitted.clear();
-            while let Some((_, tap)) = skip.next_if(|(f, _)| *f == frame) {
-                omitted.push(tap);
+            while let Some(edit) = skip.next_if(|e| e.frame() == frame) {
+                omitted.push(edit.tap());
             }
             if !omitted.is_empty() {
                 out.world.skip_construction(&omitted);
@@ -418,16 +470,18 @@ impl Session {
                 break;
             }
         }
+        out.journal.replaying = false;
+        out.journal.inputs = save.journal;
         out.journal.suppressed = replay.suppressed;
         out.journal.redo = replay.redo;
         out.journal.check_bounds();
         out.valid_history().map_err(|e| vec![e])?;
-        if let (Some(&(active, _)), Some(&(next, _))) = (out.journal.undo.last(), out.journal.redo.last())
-            && active > next
+        if let (Some(active), Some(next)) = (out.journal.undo.last(), out.journal.redo.last())
+            && active.frame() > next.frame()
         {
             return Err(vec![diverged()]);
         }
-        if edit.is_none() && (out.state_hash() != save.state || out.camera_hash() != save.camera) {
+        if verify && (out.state_hash() != save.state || out.camera_hash() != save.camera) {
             return Err(vec![diverged()]);
         }
         Ok(out)

@@ -99,5 +99,7 @@ inherits = "web"
 [profile.city-web.package.rwgpuengine_render]
 opt-level = "s"
 
+# Optimize the core for size. Keep "s" on the city renderer, where "z"
+# made painting the 60-day town considerably slower.
 [profile.city-web.package.rwgpuengine_core]
-opt-level = "s"
+opt-level = "z"

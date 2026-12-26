@@ -128,7 +128,7 @@ fn live_and_scripted_inputs_and_trailing_camera_replay_exactly_once() {
     assert_eq!(plots(&s), 30);
     vfs.insert("Cargo.toml", "irrelevant native tool");
     let mut restored = roundtrip(&vfs, &s);
-    assert_eq!(restored.journal.undo, [(0, 0), (0, 1), (0, 2), (1, 0)]);
+    assert_eq!(restored.journal.undo, [Edit::new(0, 0), Edit::new(0, 1), Edit::new(0, 2), Edit::new(1, 0)]);
     s.step(&taps(&[6]));
     restored.step(&taps(&[6]));
     assert_eq!(s.save().unwrap(), restored.save().unwrap());
@@ -252,23 +252,140 @@ fn rejects_invalid_rows_even_with_a_recomputed_checksum() {
     }
 }
 
+/// Captured by running this test game in a clean archive of ca8dc35.
+/// The save contains a scripted tap, two subsequent branches, held input,
+/// the maximum seed and two camera gestures after the final step.
 #[test]
-fn exceeding_limits_disables_saving_but_never_stops_gameplay() {
+fn format_one_from_ca8dc35_resumes_and_redoes_the_same_game() {
+    use rwgpuengine_core::{ENGINE_VERSION, hash::hex};
+    let saved = include_str!("ca8dc35.rwsave");
+    let vfs = project();
+    let make = || game().with_version("1.0.0");
+    let original = Session::restore(&vfs, saved, make());
+    // New minor series must reject these original bytes, but the same
+    // journal can still test the replay rules under a test-only envelope.
+    let (header, rest) = saved.split_once("checksum ").unwrap();
+    let (checksum, body) = rest.split_once('\n').unwrap();
+    let digest = |h: &str| hex(Hasher64::new().bytes(h.as_bytes()).bytes(body.as_bytes()).finish());
+    assert_eq!(digest(header), checksum);
+    let header = header.replacen("engine 0.3.0\n", &format!("engine {ENGINE_VERSION}\n"), 1);
+    let wrapped = format!("{header}checksum {}\n{body}", digest(&header));
+    let loaded = if ENGINE_VERSION.starts_with("0.3.") {
+        original.unwrap()
+    } else {
+        assert_eq!(original.unwrap_err()[0].code, "E0317");
+        Session::restore(&vfs, &wrapped, make()).unwrap()
+    };
+    assert_eq!(loaded.frame(), 22);
+    assert_eq!(loaded.hash_hex(), "5256875c4c60217a");
+    assert_eq!(loaded.camera_hash(), 0xcafa30d3bff607d6);
+    assert_eq!(plots(&loaded), 46);
+    // A compatible patch migrates only the engine and checksum.
+    assert_eq!(loaded.save().unwrap(), wrapped);
+    let mut resumed = loaded.redo(&vfs, make()).unwrap();
+    assert_eq!(resumed.hash_hex(), "b413ac84b0eaebba");
+    assert_eq!(plots(&resumed), 110);
+    resumed.step(&taps(&[7]));
+    assert_eq!(resumed.hash_hex(), "b3fe06d7a3c8a337");
+    assert_eq!(plots(&resumed), 238);
+}
+
+#[test]
+fn final_frame_includes_trailing_camera_and_play_continues_past_it() {
+    let mut vfs = project();
+    vfs.insert("scenes/main.toml", "[scene]\nname=\"idle\"\n");
+    let mut s = start(&vfs, false);
+    s.run_to(SAVE_FRAMES.value);
+    s.move_camera(&CameraMove { view: None, zoom: 1.5, turn: 35., pan: [0., 0.] });
+    let mut loaded = roundtrip(&vfs, &s);
+    assert_eq!(loaded.camera.turn, 35.);
+    loaded.step(&LiveInput::default());
+    assert_eq!(loaded.frame(), SAVE_FRAMES.value + 1);
+    assert_eq!(loaded.save().unwrap_err().code, "E0318");
+}
+
+/// Fill a real recording exactly to a byte target. The pan bit patterns
+/// 0 and 10 differ by one digit, so no padding bytes or fabricated header
+/// are needed. They leave the camera stationary.
+fn filled(vfs: &Vfs, target: usize) -> Session {
+    let mut s = start(vfs, false);
+    s.step(&taps(&[1]));
+    let movement = CameraMove { view: None, zoom: 1., turn: 0., pan: [0., 0.] };
+    let before = s.save().unwrap().len();
+    s.move_camera(&movement);
+    let bytes = s.save().unwrap().len() - before;
+    let (rows, extra) = ((target - before) / bytes, (target - before) % bytes);
+    for i in 1..rows {
+        let x = if i <= extra { f32::from_bits(10) } else { 0. };
+        s.move_camera(&CameraMove { pan: [x, 0.], ..movement });
+    }
+    assert_eq!(s.save().unwrap().len(), target);
+    s
+}
+
+#[test]
+fn exact_byte_limit_round_trips_and_undo_cannot_leave_an_unsaveable_session() {
+    let vfs = project();
+    let full = filled(&vfs, SAVE_BYTES.get());
+    let mut loaded = roundtrip(&vfs, &full);
+    assert_eq!(loaded.undo(&vfs, game()).unwrap_err()[0].code, "E0318");
+    assert_eq!(loaded.save().unwrap(), full.save().unwrap());
+    loaded.step(&taps(&[2]));
+    assert_eq!(loaded.save().unwrap_err().code, "E0318");
+    assert_eq!(plots(&loaded), 6);
+
+    let just_enough = filled(&vfs, SAVE_BYTES.get() - "0 r 0\n".len());
+    let undone = just_enough.undo(&vfs, game()).unwrap();
+    assert_eq!(undone.save().unwrap().len(), SAVE_BYTES.get());
+    let restored = roundtrip(&vfs, &undone);
+    assert_eq!(restored.redo(&vfs, game()).unwrap().save().unwrap(), just_enough.save().unwrap());
+}
+
+#[test]
+fn many_short_valid_taps_fit_even_when_the_same_number_of_markers_would_not() {
+    struct Count;
+    impl System for Count {
+        const NAME: &'static str = "build";
+        const RUNS: Phase = Phase::AfterInput;
+        fn step(&self, w: &mut Step) {
+            let id = w.find("town").unwrap();
+            let mut count = w.int(id, "score").unwrap();
+            for tap in 0..w.input().taps.len() {
+                if w.construction_enabled(tap) {
+                    w.built(tap);
+                    count += 1;
+                }
+            }
+            w.set(id, "score", count);
+        }
+    }
+    let vfs = project();
+    let make = || Game::new("counter").system(Count);
+    let mut s = Session::load(&vfs, &SessionConfig::default(), make()).unwrap();
+    let taps = LiveInput { taps: vec![(0., 0.); TAPS_PER_STEP.get()], ..Default::default() };
+    let steps = SAVE_BYTES.get() / "0 s 0\n".len() / taps.taps.len() + 1;
+    for _ in 0..steps {
+        s.step(&taps);
+    }
+    let text = s.save().unwrap();
+    assert!(text.len() < SAVE_BYTES.get());
+    drop(s);
+    let loaded = Session::restore(&vfs, &text, make()).unwrap();
+    assert_eq!(loaded.journal.undo.len(), steps * taps.taps.len());
+    assert_eq!(loaded.save().unwrap(), text);
+}
+
+#[test]
+fn skipped_recording_and_invalid_input_never_produce_a_save() {
     let vfs = project();
     let mut s = start(&vfs, false);
-    s.journal.inputs = " ".repeat(SAVE_BYTES.get());
+    s.world.tick(&Default::default(), &mut rwgpuengine_sim::NoSystems);
+    assert_eq!(s.save().unwrap_err().code, "E0316");
     s.step(&taps(&[1]));
-    assert_eq!(s.save().unwrap_err().code, "E0318");
-    assert!(!s.can_undo());
-    let capped = s.journal.inputs.len();
-    s.step(&taps(&[2]));
-    assert_eq!(plots(&s), 6);
-    assert_eq!(s.journal.inputs.len(), capped);
+    assert_eq!(s.save().unwrap_err().code, "E0316");
     let mut s = start(&vfs, false);
-    s.world.frame = SAVE_FRAMES.value;
-    s.step(&taps(&[3]));
-    assert_eq!(plots(&s), 8);
-    assert_eq!(s.save().unwrap_err().code, "E0318");
+    s.move_camera(&CameraMove { view: None, zoom: 1., pan: [f32::NAN, 1.], turn: 0. });
+    assert_eq!(s.save().unwrap_err().code, "E0316");
     let mut s = start(&vfs, false);
     s.step(&LiveInput { taps: vec![(99., 0.); TAPS_PER_STEP.get() + 1], ..Default::default() });
     assert_eq!(s.save().unwrap_err().code, "E0305");

@@ -377,9 +377,11 @@ fn wasm_check() -> Result {
             None if template_of(example)? == "open-world" => (open_world.clone(), cli.clone()),
             None => (wasm.clone(), cli.clone()),
         };
+        let save_frames = rwgpuengine_core::limits::SAVE_FRAMES.value.to_string();
         let mut args = vec!["web/check.mjs", &wasm, example, "--native", &cli];
         if example == "examples/larkmoor" {
             args.push("--city-save");
+            args.push(&save_frames);
         }
         run("node", &args)?;
     }
