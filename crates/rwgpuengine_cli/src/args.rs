@@ -388,6 +388,7 @@ pub static COMMANDS: &[Command] = &[
         args: &[("[PATH]", "Project folder or a single playtest file (default: current folder).")],
         flags: &[
             flag("--filter", Some("TEXT"), "Only playtests whose name contains TEXT."),
+            flag("--coverage", None, "Report which [[connect]] rules fired, were only skipped, or were never reached."),
             flag("--update-refs", None, "Write reference images from the current output instead of comparing."),
             flag(
                 "--native",
@@ -399,10 +400,14 @@ pub static COMMANDS: &[Command] = &[
         details: "Runs every tests/*.toml. Failed expectations are E0401 with the entity's recent events; image \
                   mismatches are E0402 and write the actual and diff images under out/tests/. For a game with Rust \
                   code, every playtest is also run in its wasm32 web module to verify matching state hashes unless \
-                  `--native` is passed.",
+                  `--native` is passed. With `--coverage`, each connection counts once per signal that reaches it. \
+                  A false `when` counts as skipped. Attempting the first action counts as fired, even on refusal. \
+                  The whole suite includes scenes without tests. A playtest file or `--filter` limits the report to \
+                  the selected playtests and their scenes. Missed rules do not fail a test.",
         examples: &[
             "rwgpu test",
             "rwgpu test --filter walk --json",
+            "rwgpu test --coverage --json",
             "rwgpu test --update-refs",
             "rwgpu test --native --json",
         ],

@@ -203,15 +203,17 @@ Arguments:
 
 Flags:
   --filter TEXT      Only playtests whose name contains TEXT.
+  --coverage         Report which [[connect]] rules fired, were only skipped, or were never reached.
   --update-refs      Write reference images from the current output instead of comparing.
   --native           Run native playtests only, without comparing final states against the game's web module.
   --json             Print one JSON object on stdout instead of text.
 
-Runs every tests/*.toml. Failed expectations are E0401 with the entity's recent events; image mismatches are E0402 and write the actual and diff images under out/tests/. For a game with Rust code, every playtest is also run in its wasm32 web module to verify matching state hashes unless `--native` is passed.
+Runs every tests/*.toml. Failed expectations are E0401 with the entity's recent events; image mismatches are E0402 and write the actual and diff images under out/tests/. For a game with Rust code, every playtest is also run in its wasm32 web module to verify matching state hashes unless `--native` is passed. With `--coverage`, each connection counts once per signal that reaches it. A false `when` counts as skipped. Attempting the first action counts as fired, even on refusal. The whole suite includes scenes without tests. A playtest file or `--filter` limits the report to the selected playtests and their scenes. Missed rules do not fail a test.
 
 Examples:
   rwgpu test
   rwgpu test --filter walk --json
+  rwgpu test --coverage --json
   rwgpu test --update-refs
   rwgpu test --native --json
 ```

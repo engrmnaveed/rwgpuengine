@@ -1212,6 +1212,8 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
             Some(f)
         }
     };
+    let mut coverage =
+        p.has("--coverage").then(|| crate::coverage::Suite::new(&loc.vfs, one.is_some() || filter.is_some()));
     let mut paths: Vec<String> = match one {
         Some(one) => vec![one],
         None => loc.vfs.paths_under("tests", ".toml").map(str::to_string).collect(),
@@ -1237,7 +1239,11 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
     let mut hashes: Vec<(String, String)> = Vec::new();
     let mut targets = None;
     for path in &paths {
-        let run = match run_playtest(&loc.vfs, path, games()) {
+        let played = match &mut coverage {
+            Some(suite) => suite.run(&loc.vfs, path, games()),
+            None => run_playtest(&loc.vfs, path, games()),
+        };
+        let run = match played {
             Ok(r) => r,
             Err(diags) => {
                 failed += 1;
@@ -1371,12 +1377,15 @@ pub fn test(p: &Parsed, games: &GameFactory) -> Outcome {
         targets = Some(summary);
     }
     o.diagnostics.dedup();
+    o.data = Json::object().with("passed", passed).with("failed", failed).with("tests", results);
+    if let Some(suite) = coverage {
+        suite.report(&loc.vfs, &mut o);
+    }
     o.line(format!(
         "\ntest result: {}. {passed} passed; {failed} failed{}",
         if failed == 0 { "ok" } else { "FAILED" },
         if update { "; reference images updated" } else { "" }
     ));
-    o.data = Json::object().with("passed", passed).with("failed", failed).with("tests", results);
     if let Some(t) = targets {
         o.data.set("wasm32", t);
     }
