@@ -6,6 +6,7 @@
 //!                       output, oversized files (the first step of `ci`)
 //! cargo xtask dist      the release artifacts, with no path of this machine
 //!                       (`--agent`: only the rwgpu command and the web module)
+//! cargo xtask dist --game PATH --out DIR    package an external Rust game for native and web
 //! cargo xtask web       build rwgpuengine_web.wasm (web profile): the CPU player
 //! cargo xtask web-player  build the WebGPU web player into target/web-player
 //!                       (the players' half; installs the pinned wasm-bindgen
@@ -60,6 +61,7 @@ mod city_lots;
 mod city_population;
 mod cli_texts;
 mod dist;
+mod external;
 mod lantern_quarter;
 mod larkmoor;
 mod links;
@@ -122,7 +124,7 @@ fn main() -> ExitCode {
         "gpu" => gpu(rest),
         _ => {
             eprintln!(
-                "usage: cargo xtask <ci | repo-check | dist [--agent] | web | web-player | smoke | budgets | \
+                "usage: cargo xtask <ci | repo-check | dist [--agent | --game PATH --out DIR] | web | web-player | smoke | budgets | \
                  docs [--check] | links | site [--out DIR | --check] | handoff-pdf | wasm-check | export-check | \
                  release-check | release-pack [--out DIR] [--version V] [--agent] | release-notes | \
                  pages [--out DIR] [--base /PATH/] | \
@@ -980,8 +982,20 @@ fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>
 /// leaves out the players' programs (which compile wgpu, but need no GPU to
 /// build).
 fn dist_all(args: &[String]) -> Result {
+    if matches!(args, [arg] if arg == "--help" || arg == "-h") {
+        println!(
+            "cargo xtask dist [--agent]\n    Build the engine CLI and players. --agent leaves out GPU builds.\n\ncargo xtask dist --game PATH --out DIR\n    Package a trusted Rust game with a public game() factory. Choose a new folder.\n    The desktop player in DIR/native targets this host. Serve DIR/web as a static site.\n    See docs/shipping.md for prerequisites and verification."
+        );
+        return Ok(());
+    }
+    if let [flag, game, output, out] = args
+        && flag == "--game"
+        && output == "--out"
+    {
+        return external::package(Path::new(game), Path::new(out));
+    }
     if let Some(bad) = args.iter().find(|a| *a != "--agent") {
-        return Err(format!("unknown option `{bad}`: dist takes --agent"));
+        return Err(format!("unknown option `{bad}`: dist takes --agent or --game PATH --out DIR"));
     }
     step("dist: the rwgpu command");
     let cli = release_cli()?;
