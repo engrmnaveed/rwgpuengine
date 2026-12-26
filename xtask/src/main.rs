@@ -201,8 +201,8 @@ fn ci() -> Result {
     for example in EXAMPLES {
         let (package, bin) = game_of(example).unwrap_or(("rwgpuengine_cli", "rwgpu"));
         run("cargo", &["run", "--quiet", "-p", package, "--bin", bin, "--", "check", example])?;
-        if package == "larkmoor" {
-            // Ten game days. The full-index scans in debug builds are
+        if template_of(example)? == "city-builder" {
+            // Long city runs. The full-index scans in debug builds are
             // exercised by the city unit tests on smaller worlds.
             run("cargo", &["run", "--release", "--quiet", "-p", package, "--bin", bin, "--", "test", example])?;
         } else {
@@ -323,11 +323,11 @@ fn example_name(example: &str) -> &str {
 }
 
 /// A game's web module (the CPU web player with its code), built as a
-/// release with the `web` profile, as `cargo xtask web` builds the engine's,
+/// release with its template’s web profile, as `cargo xtask web` builds the engine's,
 /// and checked for paths of this machine.
-fn game_web(package: &str) -> Result<PathBuf> {
+fn game_web(package: &str, example: &str) -> Result<PathBuf> {
     let machine = dist::Machine::here(&root())?;
-    let profile = if package == "larkmoor" { "city-web" } else { "web" };
+    let profile = if template_of(example)? == "city-builder" { "city-web" } else { "web" };
     let args = [
         "rustc",
         "-p",
@@ -373,7 +373,7 @@ fn wasm_check() -> Result {
         // A game with code: its own module against its own command; an open world: its template's module.
         let (wasm, cli) = match game_of(example) {
             Some((package, bin)) => (
-                game_web(package)?.to_string_lossy().into_owned(),
+                game_web(package, example)?.to_string_lossy().into_owned(),
                 game_cli(package, bin)?.to_string_lossy().into_owned(),
             ),
             None if template_of(example)? == "open-world" => (open_world.clone(), cli.clone()),
@@ -769,7 +769,7 @@ impl Built {
     /// of its own with its own module next to it, under the name the lookup
     /// looks for (a game ships its command and its module together).
     fn game((package, bin): (&str, &str), example: &str) -> Result<Built> {
-        let wasm = game_web(package)?;
+        let wasm = game_web(package, example)?;
         let release = game_cli(package, bin)?;
         let dir = root().join("target/export-check").join(format!("bin-{package}"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -954,16 +954,6 @@ fn release_cli() -> Result<PathBuf> {
 /// The players' programs, built into `built` as a release. A list: each is
 /// checked for paths of this machine by the gate and by `cargo xtask dist`.
 /// The native player of each game with code (GAMES) is one of them.
-const PLAYER_PROGRAMS: [&str; 7] = [
-    "gpu_check",
-    "rwgpu-player",
-    "river-town-player",
-    "tiny-town-stroll-player",
-    "car-yard-player",
-    "lantern-quarter-player",
-    "larkmoor-player",
-];
-
 fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>> {
     let built_s = built.to_string_lossy();
     dist::cargo_release(
@@ -971,8 +961,9 @@ fn players_release(machine: &dist::Machine, built: &Path) -> Result<Vec<PathBuf>
         &root().join("players"),
         &["build", "--release", "--workspace", "--target-dir", &built_s],
     )?;
-    Ok(PLAYER_PROGRAMS
-        .iter()
+    Ok(["gpu_check", "rwgpu-player"]
+        .into_iter()
+        .chain(GAMES.iter().map(|g| g.player_program))
         .map(|p| built.join("release").join(format!("{p}{}", std::env::consts::EXE_SUFFIX)))
         .collect())
 }
@@ -1392,7 +1383,7 @@ fn budgets() -> Result {
     let mut city_bytes = file_size(&city)?;
     // A game with code ships its own module (ADR 0034): its template's row holds it too.
     for GameCode { example, package, .. } in &GAMES {
-        let game = game_web(package)?;
+        let game = game_web(package, example)?;
         let bytes = file_size(&game)?;
         cli_texts::check(&game)?;
         let template = template_of(example)?;
@@ -1742,55 +1733,18 @@ fn gpu(args: &[String]) -> Result {
     eprintln!("ok: no GPU or window crate in Cargo.lock");
 
     step("players: format");
-    run_in(
-        &players,
-        "cargo",
-        &[
-            "fmt",
-            "--check",
-            "-p",
-            "rwgpuengine_gpu",
-            "-p",
-            "rwgpuengine_player",
-            "-p",
-            "gpu_check",
-            "-p",
-            "river_town_player",
-            "-p",
-            "tiny_town_stroll_player",
-            "-p",
-            "car_yard_player",
-            "-p",
-            "lantern_quarter_player",
-            "-p",
-            "larkmoor_player",
-        ],
-    )?;
+    // Check every player named in GAMES. gpu_check itself is native.
+    let mut fmt = vec!["fmt", "--check", "-p", "gpu_check"];
+    let mut wasm = vec!["clippy"];
+    for package in ["rwgpuengine_gpu", "rwgpuengine_player"].into_iter().chain(GAMES.iter().map(|g| g.player)) {
+        fmt.extend(["-p", package]);
+        wasm.extend(["-p", package]);
+    }
+    run_in(&players, "cargo", &fmt)?;
     step("players: clippy (native)");
     run_in(&players, "cargo", &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])?;
     step("players: clippy (wasm): the renderer and the web player must build for the browser");
-    let wasm = [
-        "clippy",
-        "-p",
-        "rwgpuengine_gpu",
-        "-p",
-        "rwgpuengine_player",
-        "-p",
-        "river_town_player",
-        "-p",
-        "tiny_town_stroll_player",
-        "-p",
-        "car_yard_player",
-        "-p",
-        "lantern_quarter_player",
-        "-p",
-        "larkmoor_player",
-        "--target",
-        "wasm32-unknown-unknown",
-        "--",
-        "-D",
-        "warnings",
-    ];
+    wasm.extend(["--target", "wasm32-unknown-unknown", "--", "-D", "warnings"]);
     run_in(&players, "cargo", &wasm)?;
     step("players: tests");
     run_in(&players, "cargo", &["test", "--workspace"])?;
@@ -2031,7 +1985,7 @@ fn player_programs(
     step("players: the rwgpu-player program against `rwgpu test`");
     let bin = built.join("release");
     let player = bin.join(format!("rwgpu-player{}", std::env::consts::EXE_SUFFIX)).to_string_lossy().into_owned();
-    // Build all five commands in release in one parallel Cargo invocation so
+    // Build all commands in release in one parallel Cargo invocation so
     // `test` and `shot` on long open-world playtests (43,200 frames) run in
     // seconds instead of minutes; keep debug `rwgpu` only for `export_folders`'s
     // workspace-player lookup (`SOURCE_TREE`).
