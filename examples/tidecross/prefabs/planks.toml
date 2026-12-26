@@ -1,0 +1,9 @@
+doc = "Bound planks ready for dispatch."
+footprint = [2, 1]
+
+shape = [
+    { kind = "box", at = [0.073, 0.161, 0.016], size = [1.853, 0.689, 0.127], color = "#d4854a" },
+    { kind = "box", at = [0.106, 0.161, 0.162], size = [1.787, 0.689, 0.127], color = "#e6a563" },
+    { kind = "box", at = [0.139, 0.161, 0.308], size = [1.721, 0.689, 0.127], color = "#f4b776" },
+    { kind = "box", at = [0.44, 0.148, 0], size = [0.074, 0.711, 0.45], color = "#574234", repeat = 2, step = [1.016, 0, 0] },
+]

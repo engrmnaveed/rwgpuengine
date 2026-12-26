@@ -1,0 +1,8 @@
+doc = "Straw bales wrapped for a trip across the water."
+footprint = [1, 1]
+
+shape = [
+    { kind = "box", at = [0.01, 0.037, 0.013], size = [0.911, 0.42, 0.379], color = "#f4b029", repeat = 2, step = [0, 0.48, 0] },
+    { kind = "box", at = [0.046, 0.107, 0.396], size = [0.733, 0.48, 0.42], color = "#ffe575" },
+    { kind = "box", at = [0.194, 0.097, 0.409], size = [0.076, 0.5, 0.418], color = "#ae6928", repeat = 2, step = [0.396, 0, 0] },
+]

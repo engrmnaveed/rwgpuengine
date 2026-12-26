@@ -1,0 +1,23 @@
+doc = "Gabled warehouse with a corrugated roof, skylights and two roll-up loading bays."
+footprint = [3, 2]
+palettes = [["#256284", "#538a9d", "#ad4533"], ["#bf4331", "#e76640", "#226a79"], ["#347f8b", "#66afb8", "#c24f37"]]
+
+shape = [
+    { kind = "box", at = [0.001, 0.001, 0.004], size = [2.987, 1.979, 0.119], color = "#677466" },
+    { kind = "box", at = [0.105, 0.117, 0.114], size = [2.765, 1.741, 0.966], color = "#fad593" },
+    { kind = "roof", at = [0.02, 0.015, 1.084], size = [2.955, 1.927, 0.612], paint = 0 },
+    { kind = "roof", at = [0.164, 0.007, 1.085], size = [0.062, 1.952, 0.622], paint = 1, repeat = 7, step = [0.437, 0, 0] },
+    { kind = "box", at = [0.018, 0.949, 1.678], size = [2.961, 0.123, 0.114], paint = 1 },
+    { kind = "box", at = [0.268, 1.839, 0.123], size = [1.09, 0.084, 0.858], color = "#fff2cf" },
+    { kind = "box", at = [0.349, 1.931, 0.127], size = [0.937, 0.045, 0.718], color = "#284456" },
+    { kind = "box", at = [0.38, 1.972, 0.154], size = [0.871, 0.02, 0.644], paint = 2 },
+    { kind = "box", at = [0.382, 1.993, 0.313], size = [0.86, 0.006, 0.035], color = "#772e2a", repeat = 3, step = [0, 0, 0.153] },
+    { kind = "box", at = [0.411, 1.995, 0.608], size = [0.263, 0.002, 0.094], color = "#f8e099", repeat = 2, step = [0.44, 0, 0] },
+    { kind = "box", at = [1.512, 1.839, 0.123], size = [1.09, 0.084, 0.858], color = "#fff2cf" },
+    { kind = "box", at = [1.593, 1.931, 0.127], size = [0.937, 0.045, 0.718], color = "#284456" },
+    { kind = "box", at = [1.624, 1.972, 0.154], size = [0.871, 0.02, 0.644], paint = 2 },
+    { kind = "box", at = [1.626, 1.993, 0.313], size = [0.86, 0.006, 0.035], color = "#772e2a", repeat = 3, step = [0, 0, 0.153] },
+    { kind = "box", at = [1.655, 1.995, 0.608], size = [0.263, 0.002, 0.094], color = "#f8e099", repeat = 2, step = [0.44, 0, 0] },
+    { kind = "box", at = [0.126, 1.8, 0.984], size = [2.698, 0.173, 0.078], color = "#ffe7a1" },
+    { kind = "box", at = [0.201, 1.162, 1.433], size = [0.72, 0.456, 0.053], color = "#475e69", axis = "x", angle = -32, repeat = 2, step = [1.585, 0, 0] },
+]

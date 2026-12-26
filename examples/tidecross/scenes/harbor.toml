@@ -28,6 +28,44 @@ prefab = "cape"
 pos = [0, 9, 0]
 
 [[entity]]
+prefab = "mill"
+at = [43.12, 18.56, 1.92]
+
+[[entity]]
+prefab = "harvest"
+at = [44.0, 43.92, 1.92]
+
+[[entity]]
+prefab = "harvest"
+at = [22.08, 19.152, 1.92]
+
+[[entity]]
+prefab = "grain_store"
+at = [11.648, 31.848, 1.92]
+
+[[entity]]
+prefab = "bales"
+at = [21.664, 45.616, 1.92]
+
+[[entity]]
+prefab = "bales"
+heading = 90
+at = [29.312, 46.56, 1.92]
+
+[[entity]]
+prefab = "sawmill"
+at = [15.856, 85.344, 1.92]
+
+[[entity]]
+prefab = "lumber"
+at = [41.208, 83.12, 1.92]
+
+[[entity]]
+prefab = "lumber"
+heading = 56
+at = [38.56, 110.32, 1.92]
+
+[[entity]]
 prefab = "pine"
 at = [54.88, 14.32, 1.92]
 
@@ -102,6 +140,110 @@ at = [54.056, 107.6, 1.92]
 [[entity]]
 prefab = "pine"
 at = [59.712, 103.76, 1.92]
+
+[[entity]]
+prefab = "wharf"
+at = [136.728, 15.92]
+
+[[entity]]
+prefab = "wharf"
+at = [160.16, 19.112]
+
+[[entity]]
+prefab = "wharf"
+heading = 90
+at = [183.232, 33.624]
+
+[[entity]]
+prefab = "wharf"
+heading = 90
+at = [185.72, 57.616]
+
+[[entity]]
+prefab = "wharf"
+heading = 90
+at = [184.52, 81.52]
+
+[[entity]]
+prefab = "wharf"
+at = [178.784, 95.608]
+
+[[entity]]
+prefab = "wharf"
+at = [143.048, 105.392]
+
+[[entity]]
+prefab = "wharf"
+at = [167.0, 104.528]
+
+[[entity]]
+prefab = "portainer"
+at = [127.976, 17.224, 2.184]
+
+[[entity]]
+prefab = "warehouse"
+at = [154.408, 49.352, 1.92]
+
+[[entity]]
+prefab = "warehouse"
+at = [153.416, 83.472, 1.92]
+
+[[entity]]
+prefab = "warehouse"
+heading = 90
+at = [178.864, 81.4, 1.92]
+
+[[entity]]
+prefab = "containers"
+at = [183.872, 35.056, 2.2]
+
+[[entity]]
+prefab = "containers"
+at = [181.96, 43.792, 2.16]
+
+[[entity]]
+prefab = "containers"
+at = [181.616, 43.944, 7.832]
+
+[[entity]]
+prefab = "containers"
+at = [165.92, 23.16, 2.232]
+
+[[entity]]
+prefab = "containers"
+at = [162.8, 16.128, 2.32]
+
+[[entity]]
+prefab = "containers"
+at = [165.92, 23.152, 7.8]
+
+[[entity]]
+prefab = "containers"
+at = [140.368, 46.536, 2.008]
+
+[[entity]]
+prefab = "containers"
+at = [140.912, 52.696, 2.0]
+
+[[entity]]
+prefab = "containers"
+at = [181.544, 98.712, 2.16]
+
+[[entity]]
+prefab = "containers"
+at = [165.8, 106.008, 2.24]
+
+[[entity]]
+prefab = "containers"
+at = [150.424, 107.128, 2.608]
+
+[[entity]]
+prefab = "light"
+at = [188.432, 62.288, 2.216]
+
+[[entity]]
+prefab = "signal_house"
+at = [165.016, 65.256, 1.92]
 
 [[entity]]
 prefab = "pine"
@@ -358,6 +500,22 @@ at = [170.64, 77.312, 1.92]
 [[entity]]
 prefab = "heather"
 at = [138.432, 103.784, 1.92]
+
+[[entity]]
+prefab = "planks"
+at = [21.624, 106.52, 1.92]
+
+[[entity]]
+prefab = "planks"
+at = [23.168, 112.272, 1.92]
+
+[[entity]]
+prefab = "bollard"
+at = [58.032, 65.0, 1.92]
+
+[[entity]]
+prefab = "bollard"
+at = [133.912, 65.0, 1.92]
 
 [[entity]]
 prefab = "wake"

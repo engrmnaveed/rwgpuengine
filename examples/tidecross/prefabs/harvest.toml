@@ -1,0 +1,12 @@
+doc = "A harrowed plot. Rows of grain rise from the furrows."
+footprint = [3, 2]
+
+shape = [
+    { kind = "box", at = [0.04, 0.066, 0.008], size = [2.92, 1.87, 0.048], color = "#bd7235" },
+    { kind = "box", at = [0.111, 0.125, 0.061], size = [0.222, 1.744, 0.26], color = "#ffcd42", repeat = 5, step = [0.563, 0, 0] },
+    { kind = "box", at = [0.125, 0.21, 0.334], size = [0.037, 1.57, 0.012], color = "#fff2a5", repeat = 5, step = [0.563, 0, 0] },
+    { kind = "box", at = [0.374, 0.125, 0.061], size = [0.222, 1.744, 0.203], color = "#ffe772", repeat = 5, step = [0.563, 0, 0] },
+    { kind = "box", at = [0.388, 0.21, 0.277], size = [0.037, 1.57, 0.012], color = "#fff2a5", repeat = 5, step = [0.563, 0, 0] },
+    { kind = "box", at = [0.074, 1.894, 0.071], size = [2.85, 0.061, 0.076], color = "#b98040" },
+    { kind = "box", at = [0.085, 1.893, 0.05], size = [0.085, 0.086, 0.26], color = "#fff2bc", repeat = 6, step = [0.549, 0, 0] },
+]

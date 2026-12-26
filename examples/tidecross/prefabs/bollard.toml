@@ -1,0 +1,8 @@
+doc = "Loop of black iron on a painted plinth."
+
+shape = [
+    { kind = "cylinder", at = [0.11, 0.11, 0.01], size = [0.78, 0.78, 0.125], color = "#475d67" },
+    { kind = "cylinder", at = [0.199, 0.205, 0.135], size = [0.6, 0.58, 0.431], color = "#ef5d37" },
+    { kind = "cylinder", at = [0.212, 0.216, 0.566], size = [0.575, 0.561, 0.066], color = "#ffdb7b" },
+    { kind = "cylinder", at = [0.304, 0.328, 0.632], size = [0.398, 0.354, 0.15], color = "#2b4452" },
+]

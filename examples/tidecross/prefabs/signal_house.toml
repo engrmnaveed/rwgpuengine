@@ -1,0 +1,13 @@
+doc = "Blue signal house on stone foundations."
+footprint = [2, 2]
+
+shape = [
+    { kind = "box", at = [0.035, 0.037, 0.001], size = [1.926, 1.891, 0.116], color = "#738276" },
+    { kind = "box", at = [0.198, 0.286, 0.118], size = [1.575, 1.398, 0.975], color = "#ffebbc" },
+    { kind = "roof", at = [0.103, 0.122, 1.095], size = [1.787, 1.736, 0.597], color = "#146272" },
+    { kind = "box", at = [0.466, 1.709, 0.128], size = [0.41, 0.12, 0.714], color = "#ee653a" },
+    { kind = "box", at = [1.007, 1.694, 0.446], size = [0.553, 0.082, 0.399], color = "#28607c" },
+    { kind = "box", at = [1.267, 1.781, 0.427], size = [0.047, 0.021, 0.449], color = "#f6ce8e" },
+    { kind = "box", at = [0.204, 1.647, 0.847], size = [1.58, 0.263, 0.124], color = "#fbb735" },
+    { kind = "box", at = [1.297, 0.452, 1.44], size = [0.258, 0.255, 0.469], color = "#8e4535" },
+]

@@ -1,0 +1,20 @@
+doc = "Cedar grain elevator with a striped ventilator and loading door."
+footprint = [2, 2]
+
+shape = [
+    { kind = "box", at = [0.034, 0.2, 0.042], size = [1.93, 1.682, 0.078], color = "#937149" },
+    { kind = "box", at = [0.071, 0.316, 0.12], size = [1.296, 1.45, 0.87], color = "#da7241" },
+    { kind = "box", at = [0.081, 0.31, 0.998], size = [1.274, 1.47, 0.156], color = "#ffae4f" },
+    { kind = "roof", at = [0.014, 0.209, 1.16], size = [1.432, 1.65, 0.58], color = "#e85e32", turn = 90 },
+    { kind = "box", at = [0.704, 0.247, 1.737], size = [0.075, 1.524, 0.07], color = "#ffcc6a" },
+    { kind = "box", at = [0.361, 1.784, 0.139], size = [0.769, 0.082, 0.83], color = "#fcebb5" },
+    { kind = "box", at = [0.439, 1.868, 0.147], size = [0.607, 0.062, 0.71], color = "#6c3932" },
+    { kind = "box", at = [0.299, 1.93, 0.47], size = [0.8721, 0.045, 0.05], color = "#facc7f", axis = "y", angle = -49.1849 },
+    { kind = "box", at = [0.299, 1.934, 0.47], size = [0.8721, 0.045, 0.05], color = "#facc7f", axis = "y", angle = 49.1849 },
+    { kind = "box", at = [0.135, 1.788, 0.116], size = [0.094, 0.087, 1.061], color = "#ffeabe", repeat = 2, step = [1.05, 0, 0] },
+    { kind = "box", at = [0.575, 1.831, 1.085], size = [0.291, 0.087, 0.234], color = "#214965" },
+    { kind = "cylinder", at = [1.266, 0.312, 0.129], size = [0.679, 0.681, 1.329], color = "#f5cd75" },
+    { kind = "cylinder", at = [1.24, 0.287, 1.462], size = [0.73, 0.731, 0.118], color = "#fceed2" },
+    { kind = "cone", at = [1.228, 0.278, 1.583], size = [0.755, 0.75, 0.327], color = "#456478" },
+    { kind = "cylinder", at = [1.233, 0.278, 0.45], size = [0.755, 0.751, 0.09], color = "#fde2ac", repeat = 2, step = [0, 0, 0.67] },
+]

@@ -1,0 +1,12 @@
+doc = "Stackable ribbed freight boxes with white shipping marks."
+footprint = [2, 1]
+palettes = [["#e05f3b", "#ff8050"], ["#2476a2", "#4aaac0"], ["#f59c25", "#ffd368"], ["#106872", "#22958a"], ["#cc5243", "#ef6d64"]]
+
+shape = [
+    { kind = "box", at = [0.134, 0.152, 0.011], size = [1.736, 0.689, 0.634], paint = 0 },
+    { kind = "box", at = [0.114, 0.14, 0.645], size = [1.777, 0.721, 0.065], paint = 1 },
+    { kind = "box", at = [0.196, 0.849, 0.085], size = [0.068, 0.027, 0.518], paint = 1, repeat = 9, step = [0.192, 0, 0] },
+    { kind = "box", at = [0.128, 0.124, 0.036], size = [0.043, 0.801, 0.621], paint = 1, mirror = "x" },
+    { kind = "box", at = [0.343, 0.882, 0.307], size = [0.323, 0.022, 0.193], color = "#f4eaca" },
+    { kind = "box", at = [1.876, 0.192, 0.052], size = [0.039, 0.05, 0.54], color = "#46464e", repeat = 2, step = [0, 0.527, 0] },
+]
