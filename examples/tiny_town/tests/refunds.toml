@@ -1,0 +1,166 @@
+[test]
+doc = "A well and a house each cost one coin more than the town has. Clear a tree and a well to afford the house."
+frames = 16
+
+# Two houses, one tree and two wells spend eleven of the twelve coins.
+[[input]]
+frame = 0
+tap_cell = [4, 1]
+
+[[input]]
+frame = 1
+tap_cell = [2, 4]
+
+[[input]]
+frame = 2
+tap = [255, 442]          # Tree
+
+[[input]]
+frame = 3
+tap_cell = [8, 2]
+
+[[input]]
+frame = 4
+tap = [405, 442]          # Well
+
+[[input]]
+frame = 5
+tap_cell = [8, 3]
+
+[[input]]
+frame = 6
+tap_cell = [7, 5]
+
+[[expect]]
+frame = 7
+entity = "town"
+props = { coins = 1, tool = "well" }
+
+[[input]]
+frame = 7
+tap_cell = [8, 4]
+
+[[expect]]
+frame = 8
+entity = "hint"
+text = "A well needs 2 coins"
+
+[[expect]]
+frame = 8
+event = "blocked"
+prefab = "well"
+reason = "funds"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 8
+entity = "town"
+props = { coins = 1 }
+
+[[expect]]
+frame = 8
+entity = "job"
+props = { houses = 2, trees = 1, wells = 2 }
+
+# The tree refund leaves two coins, one short of a house.
+[[input]]
+frame = 8
+tap = [541, 441]          # Clear
+
+[[expect]]
+frame = 9
+entity = "hint"
+text = ""
+
+[[input]]
+frame = 9
+tap = [480, 253]          # Tree at (8, 2)
+
+[[expect]]
+frame = 10
+entity = "town"
+props = { coins = 2, tool = "clear" }
+
+[[expect]]
+frame = 10
+entity = "job"
+props = { trees = 0, wells = 2 }
+
+[[input]]
+frame = 10
+tap = [118, 441]          # House
+
+[[input]]
+frame = 11
+tap_cell = [4, 3]
+
+[[expect]]
+frame = 12
+entity = "hint"
+text = "A house needs 3 coins"
+
+[[expect]]
+frame = 12
+event = "blocked"
+prefab = "house"
+reason = "funds"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 12
+entity = "town"
+props = { coins = 2 }
+
+[[expect]]
+frame = 12
+prefab = "house"
+pos = [4, 3]
+count = 0
+
+# Clear a well for two coins and retry the very same site.
+[[input]]
+frame = 12
+tap = [541, 441]          # Clear
+
+[[input]]
+frame = 13
+tap = [352, 288]          # Well at (7, 5)
+
+[[expect]]
+frame = 14
+entity = "town"
+props = { coins = 4, tool = "clear" }
+
+[[expect]]
+frame = 14
+entity = "hint"
+text = ""
+
+[[expect]]
+frame = 14
+prefab = "well"
+pos = [7, 5]
+count = 0
+
+[[input]]
+frame = 14
+tap = [118, 441]          # House
+
+[[input]]
+frame = 15
+tap_cell = [4, 3]
+
+[[expect]]
+prefab = "house"
+pos = [4, 3]
+count = 1
+
+[[expect]]
+entity = "job"
+props = { houses = 3, trees = 0, wells = 1 }
+
+[[expect]]
+entity = "town"
+props = { coins = 1, tool = "house" }

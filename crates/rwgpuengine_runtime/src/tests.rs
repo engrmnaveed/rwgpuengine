@@ -225,11 +225,9 @@ fn a_presenter_shows_the_reference_pixels_and_repaints_only_on_change() {
             assert!(presenter.present(&session) && presenter.pixels() == once);
         }
     }
-    // 18 playtests, 3,524 frames (River Town's catalog has 3, `needs` 171, `hamlet` 72, `village`
-    // 179, `turn_and_clear` 227, `town` 350 and `charter` 801). A frame in six changes the picture
-    // (598): River Town's playtests tap every fourth frame, and nearly every tap changes what is
-    // shown; a presenter that repainted every frame would repaint 3,524 times.
-    assert_eq!(frames, 3524);
+    // Count frame zero too. The two coverage playtests add 17 frames
+    // for Tiny Town's refunds and seven for River Town's house sites.
+    assert_eq!(frames, 3548);
     assert!(repaints >= 9 && repaints * 5 < frames, "{repaints} repaints in {frames} frames");
 }
 
