@@ -1,0 +1,18 @@
+[project]
+name = "Tidecross"
+template = "city-builder"
+engine = "0.3.0"
+main_scene = "scenes/harbor.toml"
+
+[display]
+width = 1280
+height = 800
+background = "#155b78"
+
+[iso]
+tile_width = 62
+tile_height = 37
+z_height = 32
+
+[sim]
+tick_rate = 30

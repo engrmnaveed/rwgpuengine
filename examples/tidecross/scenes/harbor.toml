@@ -1,0 +1,1113 @@
+# Tidecross. The channel separates farm and forestry from the two quays.
+[scene]
+name = "Tidecross"
+cell = 8
+
+[camera]
+view = "iso"
+turn = 330
+center = [12, 8]
+
+[ground]
+size = [25, 17]
+color = "#155b78"
+alt_color = "#155b78"
+
+# Raised island contours. The channel floor and water are at z = 0.
+
+[[entity]]
+prefab = "west"
+pos = [0, 0, 0]
+
+[[entity]]
+prefab = "east"
+pos = [14, 0, 0]
+
+[[entity]]
+prefab = "cape"
+pos = [0, 9, 0]
+
+[[entity]]
+prefab = "pine"
+at = [54.88, 14.32, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [60.56, 21.84, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [21.6, 53.04, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [30.32, 54.8, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [38.608, 55.8, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [48.488, 55.872, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [55.472, 53.04, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [33.68, 60.768, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [42.536, 62.0, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [52.88, 61.56, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [46.224, 67.544, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [55.968, 70.56, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [27.68, 74.768, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [32.328, 70.8, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [36.552, 74.976, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [5.296, 101.576, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [11.12, 106.824, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [54.056, 107.6, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [59.712, 103.76, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [141.68, 61.28, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [148.744, 62.88, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [140.376, 72.952, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [172.04, 53.584, 1.92]
+
+[[entity]]
+prefab = "pine"
+at = [174.0, 67.688, 1.92]
+
+[[entity]]
+prefab = "feeder"
+heading = -19
+at = [84.24, 5.296]
+
+[[entity]]
+prefab = "tug"
+heading = 7
+at = [95.76, 125.2]
+
+[[entity]]
+prefab = "sloop"
+heading = -4
+at = [95.304, 51.568]
+
+[[entity]]
+prefab = "buoy"
+at = [80.136, 82.08]
+
+[[entity]]
+prefab = "buoy"
+at = [116.664, 42.984]
+
+[[entity]]
+prefab = "buoy"
+at = [114.712, 120.64]
+
+[[entity]]
+prefab = "buoy"
+at = [76.16, 21.984]
+
+[[entity]]
+prefab = "granite"
+heading = 54
+at = [2.64, 43.36, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 76
+at = [4.8, 25.44, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = -29
+at = [28.32, 60.08, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 35
+at = [60.8, 9.52, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = -45
+at = [63.12, 110.856, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 2
+at = [48.872, 118.16, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 7
+at = [17.288, 113.696, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 71
+at = [3.616, 102.552, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = -24
+at = [26.08, 71.92, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = -13
+at = [133.76, 10.768, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = -32
+at = [187.4, 103.88, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 11
+at = [128.904, 110.56, 0.472]
+
+[[entity]]
+prefab = "granite"
+heading = 21
+at = [183.008, 25.048, 0.472]
+
+[[entity]]
+prefab = "shingle"
+heading = 14
+at = [6.48, 18.24, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 16
+at = [12.104, 52.296, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 28
+at = [38.264, 121.776, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = -48
+at = [10.528, 73.528, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = -8
+at = [60.48, 116.336, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 88
+at = [67.368, 19.68, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 68
+at = [121.168, 83.472, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 93
+at = [71.28, 53.28, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 21
+at = [125.488, 107.16, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 14
+at = [163.0, 110.208, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = 100
+at = [188.952, 73.408, 0.576]
+
+[[entity]]
+prefab = "shingle"
+heading = -30
+at = [17.712, 8.864, 0.576]
+
+[[entity]]
+prefab = "heather"
+at = [57.28, 24.712, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [55.192, 41.712, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [56.992, 47.52, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [11.52, 46.048, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [15.76, 48.472, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [45.92, 73.872, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [55.76, 78.976, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [11.6, 107.816, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [14.288, 108.432, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [49.656, 113.696, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [51.072, 103.832, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [55.824, 89.272, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [58.52, 59.88, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [137.096, 66.336, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [155.488, 72.536, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [160.448, 73.744, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [137.528, 84.896, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [168.368, 55.768, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [170.64, 77.312, 1.92]
+
+[[entity]]
+prefab = "heather"
+at = [138.432, 103.784, 1.92]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [-16.4624, 13.7272]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [-23.3368, 31.0808]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [-10.092, 45.2592]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [-12.7536, 62.1176]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+at = [11.6032, 60.656]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 4
+at = [22.344, 61.26]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [13.1904, 137.7888]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [42.5464, 129.6056]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [67.4392, 130.8504]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [81.3816, 126.4808]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [19.8848, 142.3264]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [110.7848, 129.0488]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 4
+at = [132.7672, 118.7272]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [212.1896, 99.9784]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [202.344, 89.3208]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [210.9624, 72.1328]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [187.9176, -19.5096]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [177.5976, -0.9168]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [157.1008, -30.8792]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [142.8312, -8.6952]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [118.1504, -11.2624]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [54.9056, -4.7624]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [85.5816, -25.6448]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 1
+at = [87.4488, 22.9224]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 3
+at = [106.7304, 37.0664]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+at = [82.4712, 84.7192]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 4
+at = [96.9752, 69.7536]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+at = [91.3848, 91.1944]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [83.144, 126.0088]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+at = [75.2656, 48.6624]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 1
+at = [135.4256, 108.2016]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [130.9672, -34.64]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [179.4104, -27.9936]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [17.124, -11.1]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [-6.476, 103.1712]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [171.4856, -38.5328]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [-30.3552, 7.0032]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 1
+at = [7.2976, 117.208]
+
+[[entity]]
+prefab = "wake"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [164.7632, -7.924]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [-6.9408, 4.8448]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [-5.4808, -6.6264]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [10.0016, -6.6592]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [-22.9128, 12.9232]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [-19.0056, 23.2728]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+allow = ["W0202"]
+at = [-24.6744, 44.4184]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [-4.2896, 53.5184]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+at = [7.9696, 49.9168]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [13.4048, 52.576]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+at = [19.1752, 55.7784]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [11.3008, 65.1688]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+allow = ["W0202"]
+at = [-12.876, 75.7624]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [-14.5552, 85.7088]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [-0.1952, 122.3816]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [7.5024, 128.5496]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [20.5608, 130.7488]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [34.284, 124.8552]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+allow = ["W0202"]
+at = [41.8952, 143.3928]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [53.4176, 134.924]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [58.6872, 134.1448]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [77.8456, 130.9104]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [79.5432, 120.3256]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [75.7192, 103.9392]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+at = [79.1368, 75.7992]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+at = [94.3272, 76.7944]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+at = [101.1984, 81.284]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [110.572, 83.8376]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+at = [113.5904, 107.0872]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [128.724, 116.328]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+at = [107.4248, 117.92]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [121.3896, 122.092]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+at = [119.8928, 119.3272]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [143.6848, 119.284]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+at = [150.0768, 112.8224]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [177.4584, 106.4352]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+allow = ["W0202"]
+at = [200.7504, 102.4104]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [207.2864, 90.8456]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [208.4408, 59.1968]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [205.4688, 46.6968]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [189.3568, 7.012]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [181.76, 9.6808]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+at = [169.8496, 4.0088]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [155.6224, -18.7704]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [165.964, -28.8224]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [161.4536, -45.6576]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [178.4968, -17.3024]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [145.7552, -22.4576]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+allow = ["W0202"]
+at = [134.3672, -0.096]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+at = [117.4568, 0.9528]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [108.5176, -23.2432]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [102.4784, 14.1464]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+at = [97.6112, 3.7384]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [77.7584, 19.1872]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+at = [90.8776, 22.32]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+at = [63.7832, 2.9888]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+at = [69.96, 19.6944]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+allow = ["W0202"]
+at = [40.52, -12.6208]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [75.24, -15.5928]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [49.484, -17.2384]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+at = [79.1688, 34.3216]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+at = [82.2624, 48.6872]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [-7.0344, 29.8784]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [86.2048, 88.784]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+at = [91.752, 81.2832]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+at = [115.6768, 79.6208]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+at = [113.9392, 51.2792]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+at = [102.4424, 46.4456]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [67.6104, -17.98]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [75.8704, 117.1944]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 3
+allow = ["W0202"]
+at = [63.2016, 129.1368]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 4
+allow = ["W0202"]
+at = [55.3528, 140.7368]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 5
+allow = ["W0202"]
+at = [90.2016, 126.9664]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 0
+allow = ["W0202"]
+at = [10.6, 152.0944]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 1
+allow = ["W0202"]
+at = [204.124, 26.1648]
+
+[[entity]]
+prefab = "fleck"
+heading = -15
+palette = 2
+at = [165.8328, 112.4]

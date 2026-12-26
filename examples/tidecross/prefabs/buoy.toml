@@ -1,0 +1,8 @@
+doc = "A red channel marker with a white collar."
+
+shape = [
+    { kind = "cylinder", at = [0.039, 0.064, 0.005], size = [0.912, 0.881, 0.029], color = "#1f8195" },
+    { kind = "cylinder", at = [0.257, 0.273, 0.039], size = [0.478, 0.454, 0.169], color = "#ed5435" },
+    { kind = "cone", at = [0.336, 0.328, 0.207], size = [0.311, 0.323, 0.427], color = "#fe5c42", top = 0.4 },
+    { kind = "cylinder", at = [0.373, 0.367, 0.379], size = [0.241, 0.235, 0.119], color = "#fff4d0" },
+]

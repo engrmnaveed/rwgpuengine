@@ -1,0 +1,7 @@
+doc = "A glint on a wave."
+footprint = [1, 1]
+palettes = [["#287a91"], ["#3994ac"], ["#8acbd2"], ["#3e8da3"], ["#256c89"], ["#82bbc5"]]
+
+shape = [
+    { kind = "box", at = [0.274, 0.446, 0.02], size = [0.427, 0.087, 0.019], paint = 0 },
+]

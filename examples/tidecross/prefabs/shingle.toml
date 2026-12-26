@@ -1,0 +1,13 @@
+doc = "A broken line of granite at the high tide mark."
+footprint = [2, 1]
+palettes = [["#526974", "#819393", "#bbc0ae"], ["#546675", "#779298", "#adc5b4"], ["#5e635e", "#9d937c", "#c9bb95"]]
+
+shape = [
+    { kind = "cylinder", at = [0.102, 0.01, 0], size = [1.76, 0.958, 0.016], color = "#148692" },
+    { kind = "cone", at = [0.5751, 0.3399, 0.018], size = [0.4098, 0.3201, 0.2811], paint = 0, angle = -21, top = 0.73 },
+    { kind = "cone", at = [0.6284, 0.3816, 0.3001], size = [0.3032, 0.2369, 0.0927], paint = 1, angle = -21, top = 0.71 },
+    { kind = "cone", at = [0.3259, 0.6425, 0.018], size = [0.2283, 0.1749, 0.1111], paint = 1, angle = 16, top = 0.73 },
+    { kind = "cone", at = [0.3555, 0.6653, 0.1301], size = [0.1689, 0.1294, 0.0367], paint = 2, angle = 16, top = 0.71 },
+    { kind = "cone", at = [1.2122, 0.2792, 0.018], size = [0.3157, 0.2877, 0.1535], paint = 1, angle = 12, top = 0.73 },
+    { kind = "cone", at = [1.2532, 0.3166, 0.1725], size = [0.2336, 0.2129, 0.0506], paint = 2, angle = 12, top = 0.71 },
+]

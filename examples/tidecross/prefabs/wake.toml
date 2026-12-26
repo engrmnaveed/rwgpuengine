@@ -1,0 +1,9 @@
+doc = "Small white crests and trailing ripples."
+footprint = [2, 1]
+palettes = [["#2689a5", "#227594"], ["#479eb0", "#2687a4"], ["#83ced1", "#4296a8"], ["#3babc0", "#267d98"], ["#cee8dc", "#3593a4"]]
+
+shape = [
+    { kind = "box", at = [0.218, 0.248, 0.024], size = [0.763, 0.091, 0.016], paint = 0 },
+    { kind = "box", at = [1.131, 0.252, 0.022], size = [0.251, 0.082, 0.017], paint = 1 },
+    { kind = "box", at = [0.635, 0.517, 0.023], size = [0.562, 0.069, 0.015], paint = 1 },
+]
