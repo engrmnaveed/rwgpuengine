@@ -102,7 +102,7 @@ jobs:
           key: release-verify
       - name: Node version
         run: node --version
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-bundle-*
           path: target/release-downloads
@@ -138,7 +138,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: release-assembled
           path: target/release-assembled

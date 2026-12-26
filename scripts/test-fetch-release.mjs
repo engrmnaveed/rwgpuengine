@@ -69,6 +69,26 @@ function checkInstallation(report) {
     const version = Buffer.from(w.memory.buffer, w.rwgpu_out_ptr(), w.rwgpu_out_len()).toString('utf8');
     assert.equal(version, expectedVersion, `${file} version`);
   }
+  // A previously released 0.3.0 package predates checkpoints. Source
+  // builds of that series opt in via their command registry.
+  const [major, minor] = expectedVersion.split('.').map(Number);
+  const supportsSaves = execFileSync(report.rwgpu_path, ['help', 'run'], { encoding: 'utf8' }).includes('--save');
+  if (major > 0 || minor >= 4) assert.ok(supportsSaves, 'release must support saves');
+  if (supportsSaves) {
+    const game = join(work, 'resume');
+    const file = join(work, 'checkpoint.rwsave');
+    execFileSync(report.rwgpu_path, ['new', game], { cwd: work });
+    const run = (...args) => JSON.parse(execFileSync(report.rwgpu_path, ['run', game, ...args, '--json'],
+      { cwd: work, encoding: 'utf8' }));
+    const saved = run('--frames', '30', '--save', file);
+    const direct = run('--frames', '60');
+    const resumed = run('--load', file, '--frames', '60');
+    assert.equal(saved.frame, 30);
+    assert.equal(resumed.frame, 60);
+    assert.match(direct.state_hash, /^[0-9a-f]{16}$/);
+    assert.equal(resumed.state_hash, direct.state_hash, 'installed CLI continuation');
+    console.log('installed checkpoint at 30, resumed at 60', resumed.state_hash);
+  }
   if (shipsCity(expectedVersion)) {
     const city = join(work, 'city');
     execFileSync(report.rwgpu_path, ['new', city, '--template', 'city-builder', '--code'], { cwd: work });
