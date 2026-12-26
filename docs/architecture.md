@@ -364,6 +364,11 @@ is not in the log. A `Watch` is set before stepping: `--watch` on `run` and `ins
 NAME --events`, and a playtest watches what its `[[expect]]` tables name. What is written never changes the
 world: the oracle runs every world with everything written and by default, and both reach the same state.
 
+At rollover the log swaps its halves. A slice exposes the retained half in order immediately.
+Totals captured at the halfway point account for dropped events by kind. Retired entries release
+their strings and structured data one at a time as later writes reuse those slots. A log still owns
+at most 100,000 entries. A clone copies only its visible entries.
+
 ## Determinism
 
 ADR 0005 has the full contract. In short: fixed timestep; one PCG32 RNG drawn in a fixed order; f32, and

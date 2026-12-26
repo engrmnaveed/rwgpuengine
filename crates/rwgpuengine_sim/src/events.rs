@@ -360,15 +360,53 @@ impl Watch {
     }
 }
 
+/// The live prefix is always contiguous for `EventLog::all`. After a
+/// rollover the tail holds expired events. Replacing one slot per write
+/// spreads the cost of freeing their strings and JSON over the next half
+/// log. Storage never exceeds EVENT_LOG initialized events.
+#[derive(Default)]
+struct Entries {
+    slots: Vec<Event>,
+    live: usize,
+}
+
+impl Entries {
+    fn as_slice(&self) -> &[Event] {
+        &self.slots[..self.live]
+    }
+
+    fn push(&mut self, e: Event) {
+        if self.live == self.slots.len() {
+            self.slots.push(e);
+        } else {
+            self.slots[self.live] = e;
+        }
+        self.live += 1;
+    }
+}
+
+impl Clone for Entries {
+    fn clone(&self) -> Self {
+        Self { slots: self.as_slice().to_vec(), live: self.live }
+    }
+}
+
+impl std::fmt::Debug for Entries {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.as_slice().fmt(f)
+    }
+}
+
 /// The event log: what was written, in order, and a count of everything that
 /// happened. Bounded twice: per step, a budget for the per-actor kinds
 /// ([`EventLog::admit`]); and in all, [`EVENT_LOG`] events, beyond which the
 /// oldest half is dropped. Both are counted per kind.
 #[derive(Clone, Debug)]
 pub struct EventLog {
-    events: Vec<Event>,
+    events: Entries,
     dropped: u64,
-    cap: usize,
+    /// Cumulative written totals at the end of the next half to expire.
+    next_drop: [u64; KINDS],
     budget: u32,
     watch: Watch,
     /// Every event so far, written or not, per kind.
@@ -388,9 +426,9 @@ pub struct EventLog {
 impl Default for EventLog {
     fn default() -> Self {
         EventLog {
-            events: Vec::new(),
+            events: Entries::default(),
             dropped: 0,
-            cap: EVENT_LOG.get(),
+            next_drop: [0; KINDS],
             budget: EVENTS_PER_KIND_PER_STEP.value as u32,
             watch: Watch::default(),
             happened: [0; KINDS],
@@ -406,12 +444,19 @@ impl Default for EventLog {
 impl EventLog {
     /// Write an event (and count it).
     pub fn push(&mut self, e: Event) {
-        if self.events.len() >= self.cap {
-            let half = self.cap / 2;
-            for old in self.events.drain(..half) {
-                self.dropped_kinds[old.kind.index()] += 1;
-            }
+        const { assert!(EVENT_LOG.value >= 2 && EVENT_LOG.value.is_multiple_of(2)) };
+        let half = EVENT_LOG.get() / 2;
+        if self.events.live == EVENT_LOG.get() {
+            self.dropped_kinds = self.next_drop;
+            let (old, keep) = self.events.slots.split_at_mut(half);
+            old.swap_with_slice(keep);
+            self.events.live -= half;
             self.dropped += half as u64;
+        }
+        if self.events.live == half {
+            // Capture the first half once, then the surviving half on each
+            // rollover. Omitted events never occupied a slot.
+            self.next_drop = std::array::from_fn(|k| self.happened[k] - self.omitted[k]);
         }
         self.happened[e.kind.index()] += 1;
         self.events.push(e);
@@ -481,7 +526,7 @@ impl EventLog {
     }
 
     pub fn all(&self) -> &[Event] {
-        &self.events
+        self.events.as_slice()
     }
 
     /// Number of events dropped because the log was full.
@@ -490,16 +535,16 @@ impl EventLog {
     }
 
     pub fn len(&self) -> usize {
-        self.events.len()
+        self.events.live
     }
 
     pub fn is_empty(&self) -> bool {
-        self.events.is_empty()
+        self.events.live == 0
     }
 
     /// Events involving `id` (as subject or other party).
     pub fn about(&self, id: EntityId) -> impl Iterator<Item = &Event> {
-        self.events.iter().filter(move |e| e.entity == Some(id) || e.other == Some(id))
+        self.all().iter().filter(move |e| e.entity == Some(id) || e.other == Some(id))
     }
 
     /// How many events of each kind happened, written or not, in kind order,
@@ -526,5 +571,115 @@ impl EventLog {
 
     fn nonzero(counts: &[u64; KINDS]) -> Vec<(EventKind, u64)> {
         EventKind::ALL.into_iter().map(|k| (k, counts[k.index()])).filter(|(_, n)| *n > 0).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(frame: u64, kind: EventKind, entity: EntityId) -> Event {
+        Event { frame, kind, entity: Some(entity), other: None, signal: None, message: String::new(), data: Json::Null }
+    }
+
+    #[test]
+    fn a_rollover_expires_exactly_the_oldest_half_including_watches_and_omission_records() {
+        let mut log = EventLog { budget: 1, ..EventLog::default() };
+        let mut watch = Watch::default();
+        watch.entity(1);
+        log.set_watch(watch);
+        let half = EVENT_LOG.get() / 2;
+        let mut expected = std::collections::VecDeque::<Event>::new();
+        let mut dropped = [0; KINDS];
+        // Different kinds in every half catch accounting errors, even
+        // when a single kind was both written and omitted.
+        for (i, kind) in [EventKind::Moved, EventKind::Blocked, EventKind::Hit, EventKind::Trigger, EventKind::Custom]
+            .into_iter()
+            .enumerate()
+        {
+            let frame = i as u64;
+            for slot in 0..half - 1 {
+                if slot < 2 {
+                    assert!(log.admit(frame, kind, Some(slot as u32), None));
+                }
+                let mut e = event(frame, kind, slot as u32);
+                if slot == 0 {
+                    e.signal = Some(format!("first-{frame}"));
+                    e.message = format!("half {frame}");
+                    e.data = Json::object().with("id", frame);
+                }
+                if expected.len() == EVENT_LOG.get() {
+                    for old in expected.drain(..half) {
+                        dropped[old.kind.index()] += 1;
+                    }
+                }
+                expected.push_back(e.clone());
+                log.push(e);
+                if slot == 0 && i >= 2 {
+                    assert_eq!(log.len(), half + 1);
+                    assert_eq!(log.dropped(), ((i - 1) * half) as u64);
+                    assert_eq!(log.dropped_kinds(), EventLog::nonzero(&dropped));
+                    assert_eq!(log.all(), expected.make_contiguous());
+                    let ids = log.about(1).map(|e| e.frame).collect::<Vec<_>>();
+                    assert_eq!(ids, [frame - 1]);
+                }
+            }
+            assert!(!log.admit(frame, kind, None, None));
+            log.close_step();
+            let last = log.all().last().unwrap();
+            assert_eq!(last.kind, EventKind::Omitted);
+            assert_eq!(last.data.get("of").and_then(Json::as_str), Some(kind.name()));
+            expected.push_back(last.clone());
+            assert_eq!(log.all(), expected.make_contiguous());
+            assert_eq!(log.happened(), ((i + 1) * (half + 1)) as u64);
+            assert_eq!(log.omitted().len(), i + 1);
+            assert!(log.events.slots.len() <= EVENT_LOG.get());
+        }
+    }
+
+    #[test]
+    fn closing_a_step_can_roll_over_and_a_midway_clone_keeps_the_same_next_boundary() {
+        let mut log = EventLog { budget: 1, ..EventLog::default() };
+        log.watch.entity(42);
+        let half = EVENT_LOG.get() / 2;
+        for _ in 0..half {
+            log.push(event(0, EventKind::Input, 42));
+        }
+        for _ in 0..half - 2 {
+            log.push(event(0, EventKind::Action, 2));
+        }
+        // Watched as the other party. A subject matching both sides of
+        // about() must still appear just once.
+        let mut hit = event(0, EventKind::Hit, 1);
+        hit.other = Some(42);
+        assert!(log.admit(0, hit.kind, hit.entity, hit.other));
+        log.push(hit);
+        assert!(log.admit(0, EventKind::Hit, Some(2), None));
+        log.push(event(0, EventKind::Hit, 2));
+        assert!(!log.admit(0, EventKind::Hit, Some(3), None));
+        assert_eq!(log.dropped(), 0);
+        log.close_step();
+        assert_eq!(log.dropped_kinds(), [(EventKind::Input, half as u64)]);
+        assert_eq!(log.all()[half].kind, EventKind::Omitted);
+        assert_eq!(log.about(42).count(), 1);
+        for _ in 1..half / 2 {
+            log.push(event(1, EventKind::Signal, 2));
+        }
+        let mut copy = log.clone();
+        assert_eq!(copy.events.slots.len(), copy.len());
+        assert_eq!(copy.all(), log.all());
+        for l in [&mut copy, &mut log] {
+            for _ in 0..half - half / 2 {
+                l.push(event(1, EventKind::Action, 2));
+            }
+            let mut both = event(1, EventKind::Hit, 42);
+            both.other = Some(42);
+            l.push(both);
+            assert_eq!(l.about(42).count(), 1);
+            assert_eq!(l.all()[0].kind, EventKind::Omitted);
+            assert_eq!(l.dropped(), EVENT_LOG.value);
+        }
+        assert_eq!(copy.all(), log.all());
+        assert_eq!(copy.dropped_kinds(), log.dropped_kinds());
     }
 }
