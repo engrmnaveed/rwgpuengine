@@ -1,0 +1,68 @@
+Device: Apple M5 Pro. Microseconds per frame. Each row averages 50 frames.
+draws,pair,metal_submit,wgpu_submit,metal_complete,wgpu_complete
+1024,0,44.572,67.239,289.845,301.348
+1024,1,43.848,66.248,243.493,295.887
+1024,2,44.354,66.057,250.290,292.411
+1024,3,44.549,66.700,263.400,292.772
+1024,4,45.448,66.575,265.818,279.507
+1024,5,44.606,65.969,261.913,297.869
+1024,6,44.282,66.091,266.592,299.067
+1024,7,44.020,66.144,243.180,291.828
+1024,8,43.752,67.011,240.684,293.325
+1024,9,44.355,66.860,269.008,298.952
+1024,10,44.345,66.980,264.609,278.074
+1024,11,44.752,66.120,263.656,293.841
+1024,12,44.598,66.242,258.565,298.826
+1024,13,43.749,66.547,240.908,297.484
+1024,14,44.108,88.913,246.509,347.608
+1024,15,45.233,68.239,263.004,295.708
+1024,16,45.672,67.206,267.916,277.020
+1024,17,44.216,66.378,260.802,295.707
+1024,18,44.245,65.374,260.297,274.332
+1024,19,43.853,65.795,244.542,294.907
+1024 draws, medians [44.350, 66.462, 261.358, 295.307]
+draws,pair,metal_submit,wgpu_submit,metal_complete,wgpu_complete
+1,0,6.895,11.147,168.583,159.967
+1,1,7.399,11.353,139.185,156.925
+1,2,7.538,13.148,166.942,157.735
+1,3,7.492,12.361,145.180,174.136
+1,4,7.022,12.837,162.091,152.675
+1,5,7.070,12.569,143.085,155.907
+1,6,6.912,12.728,145.603,177.503
+1,7,7.002,12.432,137.891,155.174
+1,8,6.984,12.581,142.746,171.681
+1,9,6.852,12.353,142.581,152.126
+1,10,7.092,12.464,141.599,177.781
+1,11,6.918,12.317,166.483,155.994
+1,12,7.632,12.551,143.859,155.828
+1,13,7.061,12.592,139.365,174.897
+1,14,7.463,12.934,162.687,155.838
+1,15,6.834,12.415,143.672,175.537
+1,16,7.080,12.637,162.679,152.842
+1,17,7.047,12.424,142.692,174.955
+1,18,6.905,12.869,160.132,154.134
+1,19,7.827,12.346,141.758,174.357
+1 draws, medians [7.054, 12.507, 143.766, 157.330]
+verified solve | initial + 230 frames | 22 movement attempts, 21 moves | engine hash 847b98297f2eefd8, 63 recorded events
+verified step_off | initial + 240 frames | 22 movement attempts, 22 moves | engine hash 1bdd221ad64dbe1e, 66 recorded events
+verified two_coins | initial + 120 frames | 11 movement attempts, 10 moves | engine hash 066fc35a55e3acb8, 30 recorded events
+verified crate_not_pushed | initial + 200 frames | 19 movement attempts, 19 moves | engine hash 3fbf0e1f60ed2143, 53 recorded events
+Coin Vault | 790 steps per four-script suite | 256 suites per timed side per pair
+Both consume predecoded inputs. Only World::tick maintains general indexes, wiring and a diagnostic event log.
+Excluded: setup, teardown, parsing, scripting, checks, hashes, rendering and file I/O.
+Two unreported warm-up pairs, followed by 12 pairs with alternating order.
+pair 01 engine first | engine 244.74 ns/step | direct 0.70 ns/step | ratio 350.11x
+pair 02 direct first | engine 244.97 ns/step | direct 0.68 ns/step | ratio 358.58x
+pair 03 engine first | engine 242.72 ns/step | direct 0.66 ns/step | ratio 366.78x
+pair 04 direct first | engine 245.12 ns/step | direct 0.66 ns/step | ratio 370.53x
+pair 05 engine first | engine 253.90 ns/step | direct 0.70 ns/step | ratio 363.20x
+pair 06 direct first | engine 243.25 ns/step | direct 0.69 ns/step | ratio 353.29x
+pair 07 engine first | engine 249.79 ns/step | direct 0.72 ns/step | ratio 348.79x
+pair 08 direct first | engine 261.59 ns/step | direct 0.71 ns/step | ratio 368.68x
+pair 09 engine first | engine 252.45 ns/step | direct 0.71 ns/step | ratio 353.33x
+pair 10 direct first | engine 250.89 ns/step | direct 0.72 ns/step | ratio 350.73x
+pair 11 engine first | engine 243.22 ns/step | direct 0.68 ns/step | ratio 356.23x
+pair 12 direct first | engine 242.51 ns/step | direct 0.66 ns/step | ratio 368.29x
+engine median: 245.05 ns/step, 0.245047 us/step, 193.59 us/four-script suite
+direct median: 0.69 ns/step, 0.000694 us/step, 0.55 us/four-script suite
+Median paired engine/direct ratio: 357.40x

@@ -1,0 +1,30 @@
+[package]
+name = "direct-rust-study"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+rwgpuengine_core = { path = "../../../crates/rwgpuengine_core" }
+rwgpuengine_data = { path = "../../../crates/rwgpuengine_data" }
+rwgpuengine_sim = { path = "../../../crates/rwgpuengine_sim" }
+rwgpuengine_runtime = { path = "../../../crates/rwgpuengine_runtime" }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "metal", "wgsl"], optional = true }
+objc2 = { version = "=0.6.5", optional = true }
+objc2-metal = { version = "=0.3.2", optional = true }
+objc2-foundation = { version = "=0.3.2", optional = true }
+
+[features]
+graphics = ["dep:wgpu", "dep:objc2", "dep:objc2-metal", "dep:objc2-foundation"]
+
+[[bin]]
+name = "draw"
+path = "src/bin/draw.rs"
+required-features = ["graphics"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
