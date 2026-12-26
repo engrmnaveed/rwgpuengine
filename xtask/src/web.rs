@@ -28,8 +28,8 @@ pub fn out_dir() -> PathBuf {
 
 /// The version of the `wasm-bindgen` crate in the players' lockfile. The tool
 /// that writes the glue must be exactly this version.
-pub fn bindgen_version() -> Result<String> {
-    let path = root().join("players/Cargo.lock");
+pub fn bindgen_version_in(engine: &Path) -> Result<String> {
+    let path = engine.join("players/Cargo.lock");
     let lock = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut lines = lock.lines();
     while let Some(line) = lines.next() {
@@ -140,31 +140,51 @@ fn build_into(machine: &dist::Machine, package: &str, out: &Path) -> Result<Path
     )?;
     let built = start.elapsed().as_secs_f64();
     let wasm = target.join(format!("wasm32-unknown-unknown/web/{package}.wasm"));
-    let version = bindgen_version()?;
-    let tool = bindgen_tool(&version)?;
     let pkg = target.join("pkg");
     let _ = std::fs::remove_dir_all(&pkg);
+    assemble(machine, &root(), &wasm, &pkg, out, built)
+}
+
+/// Generate glue and copy the page from the exact engine used to build
+/// this module. A released game may use an older browser interface.
+pub fn assemble(
+    machine: &dist::Machine,
+    engine: &Path,
+    wasm: &Path,
+    pkg: &Path,
+    out: &Path,
+    built: f64,
+) -> Result<PathBuf> {
+    let version = bindgen_version_in(engine)?;
+    let tool = bindgen_tool(&version)?;
     let start = Instant::now();
     let status = Command::new(&tool)
         .args(["--target", "web", "--no-typescript", "--remove-name-section", "--remove-producers-section"])
         .args(["--out-name", "rwgpu_web", "--out-dir"])
-        .arg(&pkg)
-        .arg(&wasm)
+        .arg(pkg)
+        .arg(wasm)
         .status()
         .map_err(|e| tool_missing(format!("{}: {e}", tool.display()), &version))?;
     if !status.success() {
         return Err(format!("`{} {}` failed ({status})", tool.display(), wasm.display()));
     }
     let glued = start.elapsed().as_secs_f64();
+    // The caller passes a managed build folder or a private scratch
+    // directory. Preserve a previous build until bindgen succeeds.
     let out = out.to_path_buf();
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let page = players.join("rwgpuengine_player/web");
+    let page = engine.join("players/rwgpuengine_player/web");
     for name in WEB_PLAYER_FILES {
         let from = if name.starts_with("rwgpu_web") { pkg.join(name) } else { page.join(name) };
         if name == "player.js" {
             let script = std::fs::read_to_string(&from).map_err(|e| format!("{}: {e}", from.display()))?;
-            let combined = format!("{}\n{script}", rwgpuengine_cli::web::SAVE_JS);
+            let shared = engine.join("web/saves.js");
+            let combined = match std::fs::read_to_string(shared) {
+                Ok(saves) => format!("{saves}\n{script}"),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound && !script.contains("rwgpuSaves(") => script,
+                Err(e) => return Err(format!("web/saves.js: {e}")),
+            };
             std::fs::write(out.join(name), combined).map_err(|e| format!("{name}: {e}"))?;
         } else {
             std::fs::copy(&from, out.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
@@ -1026,7 +1046,7 @@ mod tests {
     /// the crate with `=`, and the lockfile agrees.
     #[test]
     fn the_wasm_bindgen_crate_is_pinned_to_the_tools_version() {
-        let version = bindgen_version().unwrap();
+        let version = bindgen_version_in(&root()).unwrap();
         let manifest = std::fs::read_to_string(root().join("players/Cargo.toml")).unwrap();
         let pin = format!("wasm-bindgen = {{ version = \"={version}\"");
         assert!(manifest.contains(&pin), "players/Cargo.toml should pin `{pin}`");
