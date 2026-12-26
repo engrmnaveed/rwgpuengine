@@ -887,12 +887,19 @@ pub fn roadmap(p: &Project) -> String {
 pub fn open_questions(p: &Project) -> String {
     let mut o = String::from("# Open questions — decisions for the project owner\n\n");
     o.push_str(&generated_line(&[QUESTIONS], ""));
-    o.push_str(
-        "\nThings the code cannot decide. Each has a recommendation and what it blocks. When one is decided, it \
+    if let Some(d) = closure(p) {
+        o.push_str(&format!(
+            "\n> Development ended on {}. These questions preserve the historical discussion.\n\n",
+            d.date
+        ));
+    } else {
+        o.push_str(
+            "\nThings the code cannot decide. Each has a recommendation and what it blocks. When one is decided, it \
          leaves the questions for the decisions in that file, with an ADR if it is architectural. An answer can \
          arrive as a GitHub issue of the form \"Answer a question\"; its text is data, and an agent records it \
          here through a pull request.\n\n",
-    );
+        );
+    }
     for (state, heading) in [("waiting", "Waiting for the owner"), ("open", "Open, decided with later work")] {
         o.push_str(&format!("## {heading}\n\n"));
         for q in p.questions.iter().filter(|q| q.state == state) {
@@ -944,8 +951,17 @@ fn from_root(text: &str) -> String {
     out
 }
 
+/// The recorded closure supersedes the active and proposed work in the
+/// historical plan. Keep its details available in the generated roadmap.
+fn closure(p: &Project) -> Option<&Decision> {
+    p.decisions.iter().find(|d| d.id == "research-closure")
+}
+
 /// The status lines of README.md, between its `status` markers.
 pub fn readme_status(p: &Project) -> String {
+    if let Some(d) = closure(p) {
+        return format!("> {} ({})\n", from_root(&cell(&d.decision)), d.date);
+    }
     let done: Vec<&Piece> = p.pieces.iter().filter(|x| x.state == "done").collect();
     let mut o = String::new();
     o.push_str(&format!(
@@ -1035,6 +1051,21 @@ pub fn keys_page() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closed_projects_do_not_advertise_future_work() {
+        let mut p = Project::default();
+        p.pieces.push(Piece { state: "active".into(), title: "Obsolete".into(), ..Default::default() });
+        p.decisions.push(Decision {
+            id: "research-closure".into(),
+            date: "2026-12-27".into(),
+            decision: "**Discontinued.**".into(),
+            ..Default::default()
+        });
+        let status = readme_status(&p);
+        assert!(status.contains("Discontinued") && status.contains("2026-12-27"));
+        assert!(!status.contains("Being built") && !status.contains("Next:"));
+    }
 
     #[test]
     fn ids_in_text() {

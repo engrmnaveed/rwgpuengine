@@ -11,17 +11,17 @@
 # Text is Markdown. Links are relative to docs/, as on a page there.
 
 [plan]
-title = "Plan"
+title = "Historical plan"
 intro = """
 Restructured on **2026-11-30** after the owner's direction update ([vision](vision.md)). The earlier order
 of work, with the record of its steps 1 to 6, is in
 [baselines/2026-11-30-roadmap.md](baselines/2026-11-30-roadmap.md), left as written.
 
-The maintainer coordinates the work under [AGENTS.md](../AGENTS.md). The owner decides the questions
-listed below. Each phase ends with a report to the owner before the next one starts.
+Development ended on 2026-12-27. The states, questions and order below preserve the plan at
+closure. Unfinished items are historical. See the [closing study](experiments/2026-12-27-direct-rust.md).
 """
 effects_title = "What the direction of 2026-11-30 does to the plan"
-order_note = "After the city builder, the owner selected release preparation, game developer tools and a logistics reference game."
+order_note = "This was the intended sequence before development ended. No further phases are scheduled."
 
 # ---------------------------------------------------------------------------
 # Tracks, in the order the plan shows them.

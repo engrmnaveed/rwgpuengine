@@ -1,9 +1,8 @@
 # Contributing to rwgpuengine
 
-Thank you for looking. The project is young and its direction has just changed to 3D
-([vision](docs/vision.md), [3D architecture proposal](docs/proposals/3d-architecture.md)), so the most useful
-contributions right now are small and well-aimed: a bug with a failing playtest, a diagnostic that could
-say more, a platform where the gate fails.
+Development has ended. The [closing study](docs/experiments/2026-12-27-direct-rust.md)
+explains the results. The original workflow below is preserved for researchers and forks.
+Please do not expect issue triage, pull request review or new releases.
 
 ## Before you write code
 

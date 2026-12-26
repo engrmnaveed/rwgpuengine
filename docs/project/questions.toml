@@ -1019,3 +1019,13 @@ approved phases 8 through 10 in that order, with a progress report before each n
 next public release and Pages deployment remain separate decisions.
 """
 record = "roadmap.md"
+
+[[decision]]
+id = "research-closure"
+date = "2026-12-27"
+by = "owner"
+decision = """
+**Development discontinued.** The project remains available as an Apache-2.0 research proof of concept.
+The research focus has shifted to purpose-built Rust for small games. No further maintenance or releases are planned.
+"""
+record = "experiments/2026-12-27-direct-rust.md"

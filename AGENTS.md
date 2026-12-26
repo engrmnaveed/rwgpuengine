@@ -1,5 +1,8 @@
 # AGENTS.md — working on rwgpuengine
 
+> Development ended on 2026-12-27. These instructions document the original workflow for
+> reproduction and forks. See the [closure notice](README.md#why-development-ended).
+
 This file is for agents (and people) changing **the engine itself**. Games made with rwgpuengine get their own
 AGENTS.md from `rwgpu new` (preview it with `cargo rwgpu docs --agents`).
 
