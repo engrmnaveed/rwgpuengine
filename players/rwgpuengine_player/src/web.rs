@@ -534,8 +534,24 @@ pub fn set_bundle(text: &str) -> bool {
 /// the problems when it returns false.
 #[wasm_bindgen]
 pub fn start(scene: &str, input: &str) -> bool {
+    start_with(scene, input, None)
+}
+
+/// Commit new project files only after the selected scene has loaded.
+#[wasm_bindgen]
+pub fn reload(text: &str, scene: &str, input: &str) -> bool {
+    match Vfs::from_bundle(text) {
+        Ok(vfs) => start_with(scene, input, Some(vfs)),
+        Err(e) => {
+            with(|w| w.out = Json::object().with("ok", false).with("error", e).to_compact());
+            false
+        }
+    }
+}
+
+fn start_with(scene: &str, input: &str, candidate: Option<Vfs>) -> bool {
     with(|w| {
-        let Some(vfs) = &w.vfs else {
+        let Some(vfs) = candidate.as_ref().or(w.vfs.as_ref()) else {
             w.out = Json::object().with("ok", false).with("error", "no bundle loaded").to_compact();
             return false;
         };
@@ -548,6 +564,9 @@ pub fn start(scene: &str, input: &str) -> bool {
         match Session::load(vfs, &cfg, game) {
             Ok(session) => {
                 w.out = problems(&session.warnings);
+                if let Some(vfs) = candidate {
+                    w.vfs = Some(vfs);
+                }
                 w.begin(session);
                 true
             }
@@ -557,6 +576,12 @@ pub fn start(scene: &str, input: &str) -> bool {
             }
         }
     })
+}
+
+/// Last frame that can be saved.
+#[wasm_bindgen]
+pub fn save_frame_limit() -> u32 {
+    rwgpuengine_core::limits::SAVE_FRAMES.get() as u32
 }
 
 /// Maximum UTF-8 bytes in a portable save.
@@ -784,7 +809,11 @@ pub fn shift(held: bool) {
 /// The page lost the keyboard: nothing is held any more.
 #[wasm_bindgen]
 pub fn blur() {
-    with(|w| w.input.lost_focus());
+    with(|w| {
+        w.input.lost_focus();
+        // No queued press or tap should arrive as the first input on wake.
+        w.input.take_step();
+    });
 }
 
 fn button_of(b: i16) -> Button {

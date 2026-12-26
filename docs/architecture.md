@@ -679,7 +679,10 @@ under the frame for the turns, the view and Home.
 
 Both players package `web/saves.js` at the start of `player.js`. The CLI includes it for the CPU
 player and `xtask/src/web.rs` prepends it when packaging WebGPU. The shared dialog handles browser
-storage, file transfer and autosave timing. The wasm modules handle replay and validation. Native
+storage, file transfer and autosave timing. On suspension it flushes armed progress and releases inputs.
+On return the player resumes its clock without simulating the time hidden. A live data reload builds
+the replacement files and session together. Failure keeps the active game and retries the edit.
+The wasm modules handle replay and validation. Native
 saves use `rwgpuengine_cli::checkpoint` to write a sibling temporary file before replacing a checkpoint.
 
 Both pages ask only for files next to them, by relative addresses, and one lookup in `rwgpuengine_cli/src/web.rs`

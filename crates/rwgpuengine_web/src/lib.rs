@@ -151,8 +151,38 @@ pub unsafe extern "C" fn rwgpu_start(
 ) -> u32 {
     // SAFETY: forwarded caller contract.
     let (scene, input) = unsafe { (read_str(scene_ptr, scene_len), read_str(input_ptr, input_len)) };
+    start(scene, input, None)
+}
+
+/// Validate a replacement project and its selected scene as one change.
+/// Failure leaves both the old session and the files needed to resume it.
+///
+/// # Safety
+/// Each string follows [`read_str`]'s caller contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rwgpu_reload(
+    ptr: *const u8,
+    len: usize,
+    scene_ptr: *const u8,
+    scene_len: usize,
+    input_ptr: *const u8,
+    input_len: usize,
+) -> u32 {
+    // SAFETY: forwarded caller contract for all three strings.
+    let (text, scene, input) =
+        unsafe { (read_str(ptr, len), read_str(scene_ptr, scene_len), read_str(input_ptr, input_len)) };
+    match Vfs::from_bundle(&text) {
+        Ok(vfs) => start(scene, input, Some(vfs)),
+        Err(e) => with(|s| {
+            set_out(s, Json::object().with("ok", false).with("error", e).to_compact());
+            1
+        }),
+    }
+}
+
+fn start(scene: String, input: String, candidate: Option<Vfs>) -> u32 {
     with(|s| {
-        let Some(vfs) = &s.vfs else {
+        let Some(vfs) = candidate.as_ref().or(s.vfs.as_ref()) else {
             set_out(s, Json::object().with("ok", false).with("error", "no bundle loaded").to_compact());
             return 1;
         };
@@ -161,11 +191,14 @@ pub unsafe extern "C" fn rwgpu_start(
             script: Some(input).filter(|x| !x.is_empty()),
             seed: None,
         };
-        s.presenter.reset();
         let game = s.game.map_or_else(Game::data_only, |f| f());
         match Session::load(vfs, &cfg, game) {
             Ok(session) => {
                 let warnings = diags_json(&session.warnings);
+                if let Some(vfs) = candidate {
+                    s.vfs = Some(vfs);
+                }
+                s.presenter.reset();
                 s.session = Some(session);
                 set_out(s, warnings);
                 0
@@ -173,11 +206,16 @@ pub unsafe extern "C" fn rwgpu_start(
             Err(diags) => {
                 let text = diags_json(&diags);
                 set_out(s, text);
-                s.session = None;
                 1
             }
         }
     })
+}
+
+/// Last frame that can be saved. Live play can continue beyond it.
+#[unsafe(no_mangle)]
+pub extern "C" fn rwgpu_save_frame_limit() -> u32 {
+    rwgpuengine_core::limits::SAVE_FRAMES.get() as u32
 }
 
 /// Maximum UTF-8 bytes in a portable save, for the page's file picker.

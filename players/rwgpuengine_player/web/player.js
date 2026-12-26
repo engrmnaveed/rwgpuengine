@@ -30,6 +30,8 @@ let pausedByError = false; // resume automatically once the files are fixed
 let lastEventFrame = 0;
 let bundleHash = '';
 let saves;
+let fromLink = true;
+$('save-menu').disabled = true;
 let finished = null;      // resolves a real-time replay of the checks
 
 // What the page did, for people and for `cargo xtask gpu`'s browser check.
@@ -247,25 +249,36 @@ function status() {
   lastEventFrame = events[events.length - 1].frame + 1;
 }
 
-async function loadBundle() {
-  const text = await (await fetch('bundle.txt', { cache: 'no-store' })).text();
-  if (!rw.set_bundle(text)) { showProblems(rw.out()); return false; }
-  return true;
+async function loadBundle(fromUrl) {
+  let text;
+  try {
+    const res = await fetch('bundle.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    text = await res.text();
+  } catch (e) {
+    showProblems(`Could not load the project (${e.message}).`);
+    return false;
+  }
+  return restart(fromUrl, text);
 }
 
 // A playtest plays on its own scene (its `[test] scene`), unless a scene was
 // chosen (`?scene=` or the list): an empty scene lets the engine pick (ADR 0031).
 let sceneChosen = false;
 
-function start(fromUrl = false) {
+function start(fromUrl = false, bundle) {
   const input = $('input').value;
-  saves.reset(!!input || (fromUrl && (params.has('input') || params.has('frames'))));
-  const ok = rw.start(sceneChosen || !input ? $('scene').value : '', input);
+  const scene = sceneChosen || !input ? $('scene').value : '';
+  const ok = bundle === undefined ? rw.start(scene, input) : rw.reload(bundle, scene, input);
   showProblems(rw.out());
+  if (!ok) {
+    if (!started) { pausedByError ||= !paused; setPaused(true); }
+    return false;
+  }
+  started = true;
+  saves.reset(!!input || (fromUrl && (params.has('input') || params.has('frames'))));
   $('events').innerHTML = '';
   lastEventFrame = 0;
-  started = ok;
-  if (!ok) { pausedByError = !paused; setPaused(true); return false; }
   if (pausedByError) { pausedByError = false; setPaused(false); }
   fitCanvas();
   rw.resume();
@@ -279,8 +292,9 @@ function setPaused(p) {
   $('play').textContent = paused ? 'Play' : 'Pause';
 }
 
-function restart(fromUrl) {
-  if (!start(fromUrl)) return;
+function restart(fromUrl, bundle) {
+  if (!start(fromUrl, bundle)) return false;
+  fromLink = fromUrl;
   const frames = fromUrl ? parseInt(params.get('frames') || '', 10) : NaN;
   if (Number.isFinite(frames)) {
     handle(rw.replay(frames));
@@ -290,6 +304,7 @@ function restart(fromUrl) {
     $('note').textContent = '';
   }
   status();
+  return true;
 }
 
 function fill(select, values, chosen) {
@@ -507,12 +522,14 @@ async function main() {
   fill($('scene'), project.scenes, params.get('scene') || project.main_scene);
   sceneChosen = !!params.get('scene');
   fill($('input'), project.tests, params.get('input') || '');
-  if (project.reload) bundleHash = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
+  const readHash = () => fetch('bundle-hash.txt', { cache: 'no-store' });
+  if (project.reload) bundleHash = await readHash().then((r) => r.ok ? r.text() : null).catch(() => null);
   saves = rwgpuSaves(project, {
     save: rw.save, restore: rw.restore, undo: rw.undo, redo: rw.redo, limit: rw.save_limit, history: rw.history, frame: rw.frame,
-    out: rw.out, problems: showProblems,
+    frameLimit: rw.save_frame_limit, out: rw.out, problems: showProblems,
     pause: () => { setPaused(true); rw.blur(); },
     restored() {
+      fromLink = false;
       sceneChosen = started = true;
       pausedByError = false;
       finished = null;
@@ -524,13 +541,14 @@ async function main() {
       status();
     },
   });
-  if (await loadBundle()) restart(true);
+  const sleeping = rwgpuLifecycle(saves, () => { rw.blur(); stopAudio(); }, rw.resume);
+  if (!await loadBundle(true)) bundleHash = null;
 
   $('scene').onchange = () => { sceneChosen = true; restart(false); };
   $('input').onchange = () => restart(false);
   $('play').onclick = () => setPaused(!paused);
   $('step').onclick = () => { setPaused(true); stepped(rw.step_once()); };
-  $('restart').onclick = () => restart(false);
+  $('restart').onclick = () => { saves.flush(); restart(false); };
 
   const typing = (e) => $('saves').open || ['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)
     || (e.target.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space'));
@@ -564,29 +582,20 @@ async function main() {
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => rw.key(code, false, false));
   }
 
-  // Data edits reload at once: poll the bundle hash (`rwgpu serve` only; an
-  // exported folder does not change).
   if (project.reload) {
-    setInterval(async () => {
-      try {
-        const h = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
-        if (h !== bundleHash) {
-          bundleHash = h;
-          if (await loadBundle()) { restart(false); $('note').textContent = 'reloaded'; }
-        }
-      } catch (_) { /* the server stopped */ }
-    }, 1000);
+    rwgpuWatch(bundleHash, readHash, () => loadBundle(fromLink));
   }
 
   // The module steps at the project's rate whatever the display does, and
   // draws only when the picture changed. A hidden tab gets no animation
-  // frames, so it costs nothing; on return at most five steps are caught up.
+  // frames. When it returns we restart the fixed-step clock.
   // A paused page steps nothing and draws nothing, but the module still sees
   // every animation frame: what it has to show again (a resized canvas, which
   // the browser clears; a texture the canvas did not give; a lost device) is
   // shown at the next one, as when it plays.
   page.frames = 0;
   const loop = (now) => {
+    if (sleeping()) { requestAnimationFrame(loop); return; }
     page.frames += 1;
     if (onFrame) onFrame();
     if (started && !paused) stepped(rw.tick(now));

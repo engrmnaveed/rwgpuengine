@@ -111,6 +111,11 @@ async function savesCheck() {
   click('save-menu');
   click('load-local');
   check(state() === first, 'browser save round-trip');
+  // A half-written edit during development must preserve the old files
+  // as well as the active session that was built from them.
+  const rw = await import('./rwgpu_web.js');
+  check(!rw.reload('rwgpu-bundle 1\n', '', ''), 'invalid reload accepted');
+  check(rw.state_hash() === first && rw.restore(save), 'failed reload lost the active game');
 }
 
 function historyCheck() {
@@ -174,8 +179,8 @@ async function launch(program, flags) {
       await send('Runtime.enable', {}, sessionId);
       await send('Log.enable', {}, sessionId);
       // The page's viewport in CSS pixels, at one device pixel each.
-      const viewport = ([width, height]) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
-      if (view) await viewport(view);
+      const viewport = ([width, height]) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: phone }, sessionId);
+      if (phone || view) await viewport(view || PHONE);
       if (style) {
         // CSS of the check's own, in the page's head before the page's script runs.
         const add = `const s = document.createElement('style'); s.textContent = ${JSON.stringify(style)}; document.head.appendChild(s);`;
@@ -185,7 +190,6 @@ async function launch(program, flags) {
       }
       if (phone) {
         // A small touch screen: the page is longer than the screen, so a touch the page let through would scroll it.
-        await send('Emulation.setDeviceMetricsOverride', { width: PHONE[0], height: PHONE[1], deviceScaleFactor: 1, mobile: true }, sessionId);
         await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
       }
       await send('Page.navigate', { url }, sessionId);
@@ -271,6 +275,67 @@ async function serveExported(example) {
 const QUERY = { webgpu: '', cpu: '?renderer=cpu', software: '?renderer=software' };
 // The whole frame shows on it, and the page is longer than it.
 const PHONE = [700, 700];
+
+// Use real touches, a real 20-second interval and a second foreground tab.
+// The backgrounded game must flush the second house on visibilitychange,
+// before the next periodic save. The replay tab should only read that slot.
+async function tabletResume(b, url) {
+  const live = await b.open(url, { phone: true, view: [1024, 768] });
+  const slot = `localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('rwgpu:') && k.endsWith(':auto')))`;
+  const tap = async (tab, x, y) => {
+    await tab.touch('touchStart', [{ x, y, id: 1 }]);
+    await tab.touch('touchEnd', []);
+  };
+  const geometry = await live.evaluate('window.rwgpu.touchStart()');
+  const house = async (x, y, count) => {
+    await tap(live, geometry.left + x * geometry.width / geometry.frame[0],
+      geometry.top + y * geometry.height / geometry.frame[1]);
+    const s = await live.evaluate('window.rwgpu.touchState()');
+    if (s.spawned !== count) throw new Error(`tablet build ${count} failed at ${x},${y}: ${JSON.stringify(s)}`);
+    return s.state;
+  };
+  if (await live.evaluate(slot)) throw new Error('fresh tablet page unexpectedly has an autosave');
+  // Measure on the same monotonic clock that arms the autosave. The
+  // host's wall clock can jump while a tablet is waiting for a frame.
+  const start = await live.evaluate(`(() => {
+    window.saveVisibility = [];
+    document.addEventListener('visibilitychange', () => window.saveVisibility.push(document.visibilityState));
+    return performance.now();
+  })()`);
+  const deadline = performance.now() + 35000;
+  await house(384, 192, 1);
+  let first;
+  do {
+    await new Promise((ok) => setTimeout(ok, 250));
+    first = await live.evaluate(slot);
+    if (performance.now() > deadline) throw new Error('tablet autosave never arrived');
+  } while (!first);
+  const elapsed = Math.round(await live.evaluate('performance.now()') - start);
+  if (elapsed < 19900) {
+    const visibility = await live.evaluate('window.saveVisibility');
+    throw new Error(`tablet saved early at ${elapsed} ms (visibility changes: ${visibility.join(', ')})`);
+  }
+  const expected = await house(224, 208, 2);
+  const replay = await b.open(url + (url.includes('?') ? '&' : '?') + 'frames=1', { phone: true, view: [768, 1024] });
+  if (!(await live.evaluate('document.hidden'))) throw new Error('tablet tab did not enter the background');
+  const second = await replay.evaluate(slot);
+  if (!second || first === second) throw new Error('hidden tablet did not save its latest edit');
+  for (const id of ['save-menu', 'resume-save']) {
+    const [x, y] = await replay.evaluate(`(() => {
+      const btn = document.getElementById('${id}');
+      const r = btn.getBoundingClientRect();
+      if (btn.disabled || !r.width || !r.height) throw new Error('unavailable: ${id}');
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    })()`);
+    await tap(replay, x, y);
+    await replay.evaluate('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))');
+  }
+  const restored = await replay.evaluate('window.rwgpu.touchState().state');
+  if (restored !== expected || second !== await replay.evaluate(slot)) throw new Error('tablet resume lost progress');
+  await replay.close();
+  await live.close();
+  log(`  tablet: saved after ${elapsed} ms, flushed when hidden, resumed both houses in portrait`);
+}
 
 // Every camera move by touch alone, on Tiny Town (ADR 0030), with taps that build between them: what the moved
 // camera shows decides what they build. The page plays live and paused, so each finger that comes down or goes up
@@ -622,6 +687,7 @@ async function main() {
           }
         }
         if (touching && name === 'tiny_town' && path === paths[0]) {
+          await tabletResume(b, server.url + QUERY[path]);
           result.touch = await touchCheck(b, server.url + QUERY[path]);
           for (const c of result.touch.checks) log(`  touch: ${c.ok ? 'ok' : 'FAILED'}: ${c.name}${c.ok ? '' : ': ' + c.detail}`);
         }

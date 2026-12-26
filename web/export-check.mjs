@@ -82,7 +82,7 @@ async function openPage(query) {
   let painted = null;
   const ctx2d = { putImageData(img) { painted = { data: Uint8Array.from(img.data), width: img.width, height: img.height }; } };
   const slots = new Map(), events = {};
-  let quota = false;
+  let quota = false, blocked = false, writes = 0, animate;
   const element = (tag) => ({
     tagName: tag.toUpperCase(), text: '', style: {}, children: [], value: '', dataset: {}, width: 640, height: 480,
     set textContent(v) { this.text = String(v); }, get textContent() { return this.text; },
@@ -98,19 +98,20 @@ async function openPage(query) {
   let ready;
   const loaded = new Promise((ok) => { ready = ok; });
   const intervals = [];
-  const document = { title: '', getElementById: (id) => byId.get(id) ?? null, createElement: element,
+  const document = { title: '', hidden: false, addEventListener(name, fn) { events[name] = fn; },
+    getElementById: (id) => byId.get(id) ?? null, createElement: element,
     createTextNode: (t) => ({ textContent: t }), querySelectorAll: () => [] };
   const context = vm.createContext({
     document, location: page, fetch: pageFetch,
     localStorage: {
-      getItem(key) { return slots.get(key) ?? null; },
-      setItem(key, value) { if (quota) throw new Error('quota'); slots.set(key, value); },
+      getItem(key) { if (blocked) throw new Error('blocked'); return slots.get(key) ?? null; },
+      setItem(key, value) { if (quota || blocked) throw new Error('quota'); writes++; slots.set(key, value); },
     },
     WebAssembly, TextEncoder, TextDecoder, URLSearchParams, URL, performance, console,
     ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
     addEventListener(name, listener) { events[name] = listener; }, setInterval: (_, ms) => { intervals.push(ms); return 0; },
     // The page asks for its first animation frame once it has loaded and drawn.
-    requestAnimationFrame: () => ready(),
+    requestAnimationFrame: (fn) => { animate = fn; ready(); },
   });
   for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
     vm.runInContext(await (await pageFetch(m[1])).text(), context, { filename: m[1] });
@@ -133,10 +134,22 @@ async function openPage(query) {
       byId.get('screen').listeners.pointerdown(pointer);
       byId.get('screen').listeners.pointerup(pointer);
       const house = text('hash');
+      document.hidden = true;
+      events.visibilitychange();
+      events.freeze();
       events.pagehide();
-      if (house === result.hash || slots.size !== 2) fail('a live build should autosave separately from Save here');
-      click('save-menu');
+      if (house === result.hash || slots.size !== 2 || writes !== 2) fail('suspension must flush live progress once');
+      const auto = [...slots.keys()].find((k) => k.endsWith(':auto'));
+      const saved = slots.get(auto);
+      document.hidden = false;
+      events.pageshow();
+      events.visibilitychange();
+      click('step');
       quota = true;
+      events.pagehide();
+      events.pageshow();
+      if (slots.get(auto) !== saved || !text('note').includes('Could not save')) fail('full storage lost the autosave');
+      click('save-menu');
       click('save-local');
       quota = false;
       if (!text('save-status').includes('Could not save')) fail('quota failure was silent');
@@ -147,9 +160,33 @@ async function openPage(query) {
       if (text('hash') !== house) fail('resume lost a live build');
       click('restart');
       events.pagehide();
+      events.pageshow();
+      blocked = true;
+      click('save-menu');
+      if (!byId.get('resume-save').disabled || !byId.get('save-local').disabled || byId.get('open-file').disabled)
+        fail('unavailable storage must leave portable files accessible');
+      click('close-saves');
+      blocked = false;
       click('save-menu');
       click('resume-save');
       if (text('hash') !== house) fail('restart overwrote the autosave');
+      // A parseable bundle with no project cannot replace the session or
+      // its VFS. Reopening a checkpoint also needs the previous VFS.
+      if (vm.runInContext("restart(false, 'rwgpu-bundle 1\\n')", context)) fail('accepted invalid reload');
+      vm.runInContext('draw()', context);
+      if (text('hash') !== house) fail('failed reload dropped the active game');
+      click('save-menu');
+      click('resume-save');
+      if (text('hash') !== house || problems()) fail('failed reload replaced the project files');
+      // Run the actual wasm to its final save window, then past it.
+      vm.runInContext('w.rwgpu_run_to(w.rwgpu_save_frame_limit() - 3)', context);
+      animate(performance.now());
+      const nearLimit = slots.get(auto);
+      if (nearLimit === saved || !text('note').includes('frame limit')) fail('missed the last save window');
+      vm.runInContext('w.rwgpu_run_to(w.rwgpu_save_frame_limit() + 1)', context);
+      animate(performance.now());
+      events.pagehide();
+      if (slots.get(auto) !== nearLimit || !text('note').includes('unchanged')) fail('save cap replaced good progress');
     }
   }
   return result;

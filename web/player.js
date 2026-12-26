@@ -34,6 +34,8 @@ let lastEventFrame = 0;
 let bundleHash = '';
 let stepMs = 1000 / 60;
 let saves;
+let fromLink = true;
+$('save-menu').disabled = true;
 
 // Zero-crate Web Audio engine driven by the simulation's sound list (ADR 0043).
 const AudioCtor = (typeof AudioContext !== 'undefined' && AudioContext) || (typeof webkitAudioContext !== 'undefined' && webkitAudioContext) || null;
@@ -134,26 +136,40 @@ function showProblems(text) {
   $('noerrors').style.display = lines.length ? 'none' : 'block';
 }
 
-async function loadBundle() {
-  const res = await fetch('bundle.txt', { cache: 'no-store' });
-  const text = await res.text();
-  const status = withStr(text, (p, n) => w.rwgpu_set_bundle(p, n));
-  if (status !== 0) { showProblems(out()); return false; }
-  return true;
+async function loadBundle(fromUrl) {
+  let text;
+  try {
+    const res = await fetch('bundle.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    text = await res.text();
+  } catch (e) {
+    showProblems(`Could not load the project (${e.message}).`);
+    return false;
+  }
+  return restart(fromUrl, text);
 }
 
 // A playtest plays on its own scene (its `[test] scene`), unless a scene was
 // chosen (`?scene=` or the list): an empty scene lets the engine pick (ADR 0031).
 let sceneChosen = false;
 
-function start() {
+function start(bundle) {
   const input = $('input').value;
   const scene = sceneChosen || !input ? $('scene').value : '';
-  const status = withStr(scene, (sp, sn) => withStr(input, (ip, il) => w.rwgpu_start(sp, sn, ip, il)));
+  const status = withStr(scene, (sp, sn) => withStr(input, (ip, il) => {
+    if (bundle !== undefined) {
+      if (w.rwgpu_reload) return withStr(bundle, (p, n) => w.rwgpu_reload(p, n, sp, sn, ip, il));
+      if (withStr(bundle, (p, n) => w.rwgpu_set_bundle(p, n))) return 1;
+    }
+    return w.rwgpu_start(sp, sn, ip, il);
+  }));
   showProblems(out());
+  if (status !== 0) {
+    if (!w.rwgpu_width()) { pausedByError ||= !paused; setPaused(true); }
+    return false;
+  }
   $('events').innerHTML = '';
   lastEventFrame = 0;
-  if (status !== 0) { pausedByError = !paused; setPaused(true); return false; }
   if (pausedByError) { pausedByError = false; setPaused(false); }
   fitCanvas();
   return true;
@@ -215,9 +231,10 @@ function setPaused(p) {
   $('play').textContent = paused ? 'Play' : 'Pause';
 }
 
-async function restart(fromUrl) {
+function restart(fromUrl, bundle) {
+  if (!start(bundle)) return false;
   saves.reset(!!$('input').value || (fromUrl && (params.has('input') || params.has('frames'))));
-  if (!start()) { draw(); return; }
+  fromLink = fromUrl;
   const frames = fromUrl ? parseInt(params.get('frames') || '', 10) : NaN;
   if (Number.isFinite(frames)) {
     w.rwgpu_run_to(frames);
@@ -227,6 +244,7 @@ async function restart(fromUrl) {
     $('note').textContent = '';
   }
   draw();
+  return true;
 }
 
 function fill(select, values, chosen) {
@@ -261,39 +279,48 @@ async function main() {
   fill($('scene'), project.scenes, params.get('scene') || project.main_scene);
   sceneChosen = !!params.get('scene');
   fill($('input'), project.tests, params.get('input') || '');
-  if (project.reload) bundleHash = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
+  const readHash = () => fetch('bundle-hash.txt', { cache: 'no-store' });
+  if (project.reload) bundleHash = await readHash().then((r) => r.ok ? r.text() : null).catch(() => null);
   const pointers = new Map();
   let start0 = null;
   let last = performance.now(), acc = 0;
+  const clearInput = () => {
+    pressed = 0;
+    pointers.clear();
+    start0 = heldTap = null;
+    held.clear();
+    taps.length = 0;
+  };
+  const resetClock = () => { last = performance.now(); acc = 0; };
   saves = rwgpuSaves(project, {
     save: () => !w.rwgpu_save(),
     restore: (text) => !withStr(text, (ptr, len) => w.rwgpu_restore(ptr, len)),
     undo: () => !w.rwgpu_undo(),
     redo: () => !w.rwgpu_redo(),
+    frameLimit: w.rwgpu_save_frame_limit,
     limit: w.rwgpu_save_limit, history: w.rwgpu_history, frame: w.rwgpu_frame, out, problems: showProblems,
     pause: () => setPaused(true),
     restored() {
+      fromLink = false;
       sceneChosen = true;
       pausedByError = false;
       setPaused(true);
-      last = performance.now();
-      acc = pressed = lastEventFrame = 0;
-      pointers.clear();
-      start0 = heldTap = null;
-      held.clear();
-      taps.length = 0;
+      clearInput();
+      resetClock();
+      lastEventFrame = 0;
       $('events').innerHTML = '';
       fitCanvas();
       draw();
     },
   });
-  if (await loadBundle()) await restart(true);
+  const sleeping = rwgpuLifecycle(saves, () => { clearInput(); stopAudio(); }, resetClock);
+  if (!await loadBundle(true)) bundleHash = null;
 
   $('scene').onchange = () => { sceneChosen = true; restart(false); };
   $('input').onchange = () => restart(false);
   $('play').onclick = () => setPaused(!paused);
   $('step').onclick = () => { setPaused(true); step(); draw(); };
-  $('restart').onclick = () => restart(false);
+  $('restart').onclick = () => { saves.flush(); restart(false); };
 
   addEventListener('keydown', (e) => {
     unlockAudio();
@@ -322,7 +349,7 @@ async function main() {
     const up = () => { b.classList.remove('down'); held.delete(a); };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
   }
-  addEventListener('blur', () => { held.clear(); heldTap = null; });
+  addEventListener('blur', clearInput);
 
   // Touch first: a short touch is a tap, a still held touch sends held_taps,
   // a drag is a swipe. Swipes map to the iso axes: up-right = up (-y),
@@ -398,19 +425,13 @@ async function main() {
     canvas.addEventListener(ev, (e) => { pointers.delete(e.pointerId); start0 = null; heldTap = null; });
   }
 
-  // Data edits reload instantly under `rwgpu serve`: poll the bundle hash.
-  if (project.reload) setInterval(async () => {
-    try {
-      const h = await (await fetch('bundle-hash.txt', { cache: 'no-store' })).text();
-      if (h !== bundleHash) {
-        bundleHash = h;
-        if (await loadBundle()) { await restart(false); $('note').textContent = 'reloaded'; }
-      }
-    } catch (_) { /* server stopped */ }
-  }, 1000);
+  if (project.reload) {
+    rwgpuWatch(bundleHash, readHash, () => loadBundle(fromLink));
+  }
 
   const loop = (now) => {
-    acc += Math.min(now - last, 250);
+    if (sleeping()) { requestAnimationFrame(loop); return; }
+    acc += Math.max(0, Math.min(now - last, 250));
     last = now;
     if (!paused && w.rwgpu_width()) {
       let n = 0;
