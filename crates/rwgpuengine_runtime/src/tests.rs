@@ -58,6 +58,23 @@ fn example_playtests_pass() {
 }
 
 #[test]
+fn playtest_coverage_is_scoped_to_the_run_and_preserves_the_result() {
+    use crate::{ConnectionCoverage, run_playtest_with_coverage};
+    let vfs = garden();
+    let path = "tests/walkthrough.toml";
+    let plain = run_playtest(&vfs, path, Game::data_only()).unwrap();
+    let (covered, rows) = run_playtest_with_coverage(&vfs, path, Game::data_only()).unwrap();
+    assert_eq!(rows, [ConnectionCoverage { evaluated: 1, fired: 1, skipped: 0 }; 2]);
+    assert_eq!(covered.state_hash, plain.state_hash);
+    assert_eq!(covered.expects_checked, plain.expects_checked);
+    assert_eq!(covered.failures, plain.failures);
+    assert_eq!(covered.warnings, plain.warnings);
+    assert_eq!(covered.shots[0].frame.image_hash(), plain.shots[0].frame.image_hash());
+    let (_, untouched) = run_playtest_with_coverage(&vfs, "tests/closed_gate.toml", Game::data_only()).unwrap();
+    assert_eq!(untouched, [ConnectionCoverage::default(); 2]);
+}
+
+#[test]
 fn coin_vault_playtests_pass_and_check_clean() {
     let vfs = example("coin_vault");
     let report = rwgpuengine_data::check_project(&vfs);

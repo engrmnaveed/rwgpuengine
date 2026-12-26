@@ -77,6 +77,18 @@ use wiring::Routes;
 /// given scene file, so they can be used in scripts and tests.
 pub type EntityId = u32;
 
+/// Optional playtest counts for one `[[connect]]` in scene file order.
+/// A signal reaching a list of actions counts once for the whole list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ConnectionCoverage {
+    /// Number of times dispatch evaluated the connection's conditions.
+    pub evaluated: u64,
+    /// The first action was attempted, even if refused or a no-op.
+    pub fired: u64,
+    /// At least one `when` condition failed.
+    pub skipped: u64,
+}
+
 /// Maximum signals dispatched in one step before it is treated as a loop
 /// ([`limits::SIGNALS_PER_STEP`]; the engine's limits are all there).
 pub const SIGNAL_LIMIT: usize = limits::SIGNALS_PER_STEP.value as usize;
@@ -232,6 +244,9 @@ pub struct World {
     /// The scene's `[[connect]]` tables, in file order ([`World::connections`]).
     /// Shared, so that dispatching a signal does not copy them.
     connections: Rc<[Connection]>,
+    /// Indexed by the same source indices as `routes`. Empty unless opted
+    /// in, independent of the event log, and excluded from the state hash.
+    connection_coverage: Vec<ConnectionCoverage>,
     pub events: EventLog,
     /// Prefabs that `spawn` actions place (their `prefab` is the name).
     pub templates: Vec<EntityDef>,
@@ -391,6 +406,7 @@ impl World {
             #[cfg(feature = "district")]
             traffic,
             connections: connections.into(),
+            connection_coverage: Vec::new(),
             events: EventLog::default(),
             templates,
             shapes,
@@ -626,6 +642,18 @@ impl World {
     /// The scene's `[[connect]]` tables with their names resolved, in file order.
     pub fn connections(&self) -> &[Connection] {
         &self.connections
+    }
+
+    /// Start a fresh measurement, including a zero row for each connection
+    /// that receives no signal. No per-step scan or reset is needed.
+    pub fn start_connection_coverage(&mut self) {
+        self.connection_coverage = vec![ConnectionCoverage::default(); self.connections.len()];
+    }
+
+    /// Stop measuring and return the counts in [`Self::connections`] order.
+    /// Returns an empty vector when measurement was off.
+    pub fn take_connection_coverage(&mut self) -> Vec<ConnectionCoverage> {
+        std::mem::take(&mut self.connection_coverage)
     }
 
     /// Lower the entity limit, for a test.

@@ -41,7 +41,8 @@ pub use world::routes::{CityRoute, DEFAULT_ROUTES_PER_STEP, PathResult, RouteOut
 #[cfg(feature = "district")]
 pub use world::traffic::{TrafficAudit, TrafficCar, TrafficPerson, TrafficStats, TrafficWorld};
 pub use world::{
-    CameraFollow, Condition, Connection, Entity, EntityId, Hit, LimitHit, NoSystems, Refusal, Systems, Way, World,
+    CameraFollow, Condition, Connection, ConnectionCoverage, Entity, EntityId, Hit, LimitHit, NoSystems, Refusal,
+    Systems, Way, World,
 };
 
 /// Rebuild probe for `cargo xtask budgets`: changing this env var makes
