@@ -1,0 +1,28 @@
+# Working notes. Keep the release tag and the public site on v0.3.0 until publication.
+format = 1
+version = "0.4.0"
+tag = "v0.4.0"
+date = "unreleased"
+summary = "Save and resume games across native and browser players. Compare alternative street layouts with construction undo and redo in Larkmoor."
+fixes = []
+limits_lifted = []
+adds = [
+  "Transfer a .rwsave checkpoint between the command line, native window and browser players. Inspect or capture a saved frame.",
+  "Use F5 and F9 for a native checkpoint, F7 and F8 to undo and redo construction. Keep a separate automatic slot with --autosave.",
+  "Resume a protected browser autosave after leaving the page. Download a file to move between devices or keep a backup.",
+  "Save format 1 records external inputs and camera gestures. It requires matching game files and supports up to 1048576 bytes and 216000 frames. Restoring a long session can take several seconds.",
+  "Use Game::with_version to pin a game's own save compatibility. Completed construction can be registered with Step::built.",
+  "The event log reclaims retired events gradually to shorten the slowest growth turn in large towns.",
+]
+changes_state_hashes = false
+hash_changes = []
+
+[[migration]]
+from = "0.3.0"
+to = "0.4.0"
+summary = "Back up projects and check the same playtests with the new engine before updating version pins."
+steps = [
+  "Existing game data keeps its format. Run rwgpu check and the project tests before changing the engine version in rwgpu.toml.",
+  "Update Rust game dependencies and rebuild the game and both players together. Register the same game version on each target.",
+  "The public v0.3.0 release predates saves. Keep the matching development build for any experimental 0.3.x checkpoints. A new engine series rejects those files with E0317.",
+]

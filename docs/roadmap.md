@@ -51,6 +51,9 @@ text, flat shading, pictures that are the same on every machine, budgets that fi
 | **E9** | **Levels of realism, with pictures and costs.** The owner asked for more realism than the open-world study's pictures. On the study's own street, in its spikes: photographed open-licence textures in place of textures made by rule; a fuller look (a night that is dark, shadow in corners, relief on surfaces, glass); models from files for cars and people. One picture per level from the same camera, by day and by night. | The owner can choose a level from pictures of one street, each with what it costs: bytes to download, memory on the GPU, frame time, an agent's time, the licences involved, and what stays exact. | Opus |  | done |
 | **E10** | **Realism beyond level 3.** The owner asked for more than level 3 of piece E9 (Q33). On the same street, in the study's spikes, a level 4 built on level 3 by rule, part by part: buildings that are not boxes, with detail by distance; trees with leaves; people who walk like people; the street reflected in glass and wet roads; wear by rule; light that fills shadows; smaller targets for memory. | The owner can choose from pictures which parts the reference game takes, each with what it costs (frame time, memory on the GPU, bytes, an agent's time, licences) and what stays exact. | Opus, in the session of E9 |  | done |
 | **E11** | **Portable saves and construction history.** Save and resume a game in the command line and the players. Keep checkpoints and autosaves, explain incompatible files and let a player undo or redo construction in [Larkmoor](games/larkmoor.md). | Save during a commute after a road edit, resume on a different target and finish the day with the same state and accounts as an uninterrupted game. | Maintainer and contributors |  | done |
+| **E12** | **Release preparation for portable saves.** Exercise long games and the file size boundary, protect progress on browser suspension, profile event-log rollover and prepare the next distribution. | An old save reopens, the last allowed save transfers between targets, and a failed save leaves a previous one playable. | Maintainer and contributors |  | done |
+| **E13** | **Shipping and testing a game outside the engine.** Give a Rust game its own native and WebGPU players. Show which connections a suite missed. Test the instructions in a new project. | A fresh external project runs the same game code natively and in a static browser export. A missing connection is reported at its source. | Maintainer and contributors |  | planned |
+| **E14** | **A strategy and logistics reference game.** Use two supply chains competing for the same road capacity to test how a player can repair a bottleneck. | Replays demonstrate congestion and recovery under player control. Both targets agree on the deliveries. | Maintainer and contributors |  | planned |
 
 What does not move with templates: determinism, the agent's loop without a GPU, formats in one registry,
 every problem a diagnostic with a code, and the limits on the work of one step
@@ -94,10 +97,10 @@ The two agents do not share a session: they meet on GitHub, in issues and releas
 
 ## Order
 
-The city builder follows the first maintenance pass. Further templates need an owner priority and a reference game.
+After the city builder, the owner selected release preparation, game developer tools and a logistics reference game.
 
 1. **E1** continues with playtest feedback. **E3** delivers the city builder with [v0.3.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.3.0).
-2. **E11** proves saves across targets with the city built for **E8**. Before extending the save format, measure restore times in longer games and test the controls on physical touch screens.
+2. **E12** checked the long sessions from **E11**. Follow with **E13** for game authors and **E14** for a second use of city routing.
 3. **E4** waits for the owner to set up the studio channel (Q22).
 
 ## Waiting for the owner
