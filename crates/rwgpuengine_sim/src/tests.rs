@@ -1188,6 +1188,89 @@ fn grouped() -> World {
 }
 
 #[test]
+fn coverage_counts_one_attempt_per_list_even_for_a_refusal_and_no_attempt_for_a_false_when() {
+    use crate::ConnectionCoverage;
+    let mut plain = grouped();
+    let mut measured = plain.clone();
+    measured.start_connection_coverage();
+    // Water refuses the spawn and stops two later actions. Grass accepts
+    // all three actions. Then the payment makes the whole list ineligible.
+    for cell in [[2, 0], [0, 0], [0, 2]] {
+        let input = ground_tap(cell);
+        plain.tick(&input, &mut NoSystems);
+        measured.tick(&input, &mut NoSystems);
+        assert_eq!(plain.state_hash(), measured.state_hash());
+        assert_eq!(plain.events.all(), measured.events.all());
+    }
+    assert!(plain.take_connection_coverage().is_empty());
+    assert_eq!(
+        measured.take_connection_coverage(),
+        [ConnectionCoverage { evaluated: 3, fired: 2, skipped: 1 }, ConnectionCoverage::default()]
+    );
+    measured.tick(&ground_tap([0, 0]), &mut NoSystems);
+    assert!(measured.take_connection_coverage().is_empty());
+}
+
+#[test]
+fn coverage_combines_prefab_copies_and_survives_omissions_and_log_rollover() {
+    use crate::ConnectionCoverage;
+    use rwgpuengine_core::json::Json;
+    use rwgpuengine_core::limits::{EVENT_LOG, EVENTS_PER_KIND_PER_STEP};
+    let mut w = town();
+    w.start_connection_coverage();
+    for house in [2, 3] {
+        w.tick(&ground_tap([0, 0]), &mut NoSystems);
+        w.emit(house, "tapped");
+        idle(&mut w, 1);
+        assert!(!w.entities[house as usize].enabled);
+    }
+    // Both houses were paid for. A third attempt now fails the guard.
+    w.tick(&ground_tap([0, 0]), &mut NoSystems);
+    for _ in 0..=EVENTS_PER_KIND_PER_STEP.get() {
+        w.log_with(EventKind::Custom, None, None, |_| (String::new(), Json::Null));
+    }
+    idle(&mut w, 1);
+    assert_eq!(w.events.omitted(), [(EventKind::Custom, 1)]);
+    for _ in 0..EVENT_LOG.get() {
+        w.log(EventKind::Input, None, None, String::new(), Json::Null);
+    }
+    assert!(w.events.dropped() > 0);
+    assert!(w.events.all().iter().all(|e| e.kind == EventKind::Input));
+    assert_eq!(
+        w.take_connection_coverage(),
+        [
+            ConnectionCoverage { evaluated: 3, fired: 2, skipped: 1 },
+            ConnectionCoverage { evaluated: 2, fired: 2, skipped: 0 },
+            ConnectionCoverage { evaluated: 2, fired: 2, skipped: 0 },
+        ]
+    );
+}
+
+#[test]
+fn coverage_distinguishes_duplicate_connections_and_a_cut_before_the_first_action() {
+    use rwgpuengine_core::limits::{ACTIONS_PER_STEP, SIGNALS_PER_STEP};
+    // Identical listeners all enable an already enabled entity. Send enough
+    // signals to reach the action limit partway through their dispatch.
+    let actions = ACTIONS_PER_STEP.get();
+    let listeners = actions / SIGNALS_PER_STEP.get() + 1;
+    let rule = "[[connect]]\nfrom = 'bell'\nsignal = 'tapped'\nto = 'bell'\naction = 'enable'\n";
+    let mut w = world(&format!("[[entity]]\nname = 'bell'\n{}", rule.repeat(listeners)), 1);
+    w.start_connection_coverage();
+    for _ in 0..=actions / listeners {
+        w.emit(0, "tapped");
+    }
+    idle(&mut w, 1);
+    assert_eq!(w.limits_hit()[0].limit, &ACTIONS_PER_STEP);
+    let rows = w.take_connection_coverage();
+    assert_eq!(rows.len(), listeners);
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row.evaluated, (actions / listeners + usize::from(i <= actions % listeners)) as u64);
+        assert_eq!(row.fired, (actions / listeners + usize::from(i < actions % listeners)) as u64);
+        assert_eq!(row.skipped, 0);
+    }
+}
+
+#[test]
 fn a_refused_spawn_stops_the_rest_of_its_actions() {
     let mut w = grouped();
     // (2, 0) reaches the water at (3, 0): nothing placed, nothing paid.

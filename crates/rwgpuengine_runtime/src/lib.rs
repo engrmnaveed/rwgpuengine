@@ -11,11 +11,11 @@ pub mod present;
 pub mod record;
 pub mod session;
 
-pub use playtest::{PlaytestRun, ShotCapture, run_playtest};
+pub use playtest::{PlaytestRun, ShotCapture, run_playtest, run_playtest_with_coverage};
 pub use present::Presenter;
 pub use record::Recorder;
 pub use rwgpuengine_sim::code::{Game, Phase, Step, System};
-pub use rwgpuengine_sim::{SoundItem, SoundList};
+pub use rwgpuengine_sim::{ConnectionCoverage, SoundItem, SoundList};
 pub use session::{InspectOptions, LiveInput, PlaceQuery, Script, Session, SessionConfig};
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use rwgpuengine_core::codes;
 use rwgpuengine_core::diag::Diagnostic;
 use rwgpuengine_data::{ExpectDef, PlaytestDef, ShotDef, Vfs};
 use rwgpuengine_render::{Frame, FrameReport};
-use rwgpuengine_sim::{EventKind, Watch};
+use rwgpuengine_sim::{ConnectionCoverage, EventKind, Watch};
 
 use crate::session::{Session, SessionConfig};
 use rwgpuengine_sim::Game;
@@ -38,12 +38,34 @@ pub struct PlaytestRun {
 }
 
 /// Run a playtest to its last frame. `Err` if it cannot be loaded.
-#[inline(never)]
 pub fn run_playtest(vfs: &Vfs, path: &str, game: Game) -> Result<PlaytestRun, Vec<Diagnostic>> {
+    run(vfs, path, game, false).map(|(result, _)| result)
+}
+
+/// Run the same playtest with one counter row per `[[connect]]` in the
+/// loaded scene's file order. Rows are present even for untouched rules.
+pub fn run_playtest_with_coverage(
+    vfs: &Vfs,
+    path: &str,
+    game: Game,
+) -> Result<(PlaytestRun, Vec<ConnectionCoverage>), Vec<Diagnostic>> {
+    run(vfs, path, game, true)
+}
+
+#[inline(never)]
+fn run(
+    vfs: &Vfs,
+    path: &str,
+    game: Game,
+    coverage: bool,
+) -> Result<(PlaytestRun, Vec<ConnectionCoverage>), Vec<Diagnostic>> {
     let cfg = SessionConfig { script: Some(path.to_string()), ..SessionConfig::default() };
     let mut session = Session::load(vfs, &cfg, game)?;
     let def = session.playtest.clone().expect("playtest session");
     session.world.events.set_watch(watched_by(&session, &def));
+    if coverage {
+        session.world.start_connection_coverage();
+    }
     let frames = def.frames;
     let mut failures = Vec::new();
     let mut shots = Vec::new();
@@ -75,7 +97,7 @@ pub fn run_playtest(vfs: &Vfs, path: &str, game: Game) -> Result<PlaytestRun, Ve
         session.step(&Default::default());
     }
     failures.extend(session.limit_diagnostics());
-    Ok(PlaytestRun {
+    let result = PlaytestRun {
         name: def.name.clone(),
         path: def.path.clone(),
         scene: session.scene.path.clone(),
@@ -86,7 +108,9 @@ pub fn run_playtest(vfs: &Vfs, path: &str, game: Game) -> Result<PlaytestRun, Ve
         failures,
         shots,
         warnings: session.warnings.clone(),
-    })
+    };
+    let counts = if coverage { session.world.take_connection_coverage() } else { Vec::new() };
+    Ok((result, counts))
 }
 
 /// What a playtest's expectations ask about, written in full whatever the

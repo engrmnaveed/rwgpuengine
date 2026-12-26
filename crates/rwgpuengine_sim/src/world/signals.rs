@@ -138,8 +138,7 @@ impl World {
             }
             // Shared, not copied: the connections never change.
             let connections = Rc::clone(&self.connections);
-            let targets: Vec<&Connection> =
-                self.listeners(emitter, &signal).iter().map(|i| &connections[*i as usize]).collect();
+            let targets = self.listeners(emitter, &signal);
             let source = self.source_name(emitter);
             let msg = if targets.is_empty() {
                 let hint = match emitter.and_then(|id| self.get(id)) {
@@ -168,11 +167,12 @@ impl World {
                 data.set("reason", r);
             }
             self.write(EventKind::Signal, emitter, None, msg, data);
-            for c in targets {
+            for index in targets {
                 if self.work.cut {
                     break;
                 }
-                self.run_connection(c, emitter, &signal, cell, (reason, rule));
+                let index = index as usize;
+                self.run_connection(index, &connections[index], emitter, &signal, cell, (reason, rule));
             }
         }
     }
@@ -181,6 +181,7 @@ impl World {
     /// (or log why not). A refused `spawn` stops the actions after it.
     fn run_connection(
         &mut self,
+        index: usize,
         c: &Connection,
         emitter: Option<EntityId>,
         signal: &str,
@@ -207,6 +208,10 @@ impl World {
         };
         let failed =
             results.iter().find(|(_, held, _)| !held).map(|(cond, _, seen)| format!("{cond} does not hold ({seen})"));
+        if let Some(row) = self.connection_coverage.get_mut(index) {
+            row.evaluated += 1;
+            row.skipped += u64::from(failed.is_some());
+        }
         let held: Vec<&str> = results.iter().map(|(cond, _, _)| cond.as_str()).collect();
         let n = c.actions.len();
         let mut stopped: Option<String> = None;
@@ -240,6 +245,13 @@ impl World {
                     self.skip_action(a, &ctx, &why, stopped.is_some() && failed.is_none());
                 }
                 None => {
+                    // Count only after the action limit check. A refused
+                    // spawn still fires this connection, exactly once.
+                    if i == 0
+                        && let Some(row) = self.connection_coverage.get_mut(index)
+                    {
+                        row.fired += 1;
+                    }
                     if !self.run_action(a, &ctx) {
                         let p = a.prefab.as_deref().unwrap_or_default();
                         stopped = Some(format!("the '{p}' spawn before it in this [[connect]] was refused"));
