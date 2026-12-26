@@ -1,0 +1,101 @@
+[test]
+doc = "Switching to House clears the mill hint. A house needs all four cells clear of river and road. Only a successful placement spends four coins."
+scene = "scenes/rules.toml"
+frames = 6
+
+# Select another tool first. House is the default.
+[[input]]
+frame = 0
+tap = [210, 506]          # Mill
+
+[[input]]
+frame = 1
+tap_cell = [6, 0]         # Beside the street, too far from the river for a mill.
+
+[[expect]]
+frame = 2
+entity = "town"
+props = { tool = "mill", coins = 40 }
+
+[[expect]]
+frame = 2
+entity = "hint"
+text = "The mill needs the river!"
+
+[[input]]
+frame = 2
+tap = [80, 506]           # House
+
+[[expect]]
+frame = 3
+entity = "town"
+props = { tool = "house" }
+
+[[expect]]
+frame = 3
+entity = "hint"
+text = ""
+
+# Both taps land on grass. The second row of the house would overlap
+# the river at y = 6 or the street at y = 2.
+[[input]]
+frame = 3
+tap_cell = [5, 5]
+
+[[expect]]
+frame = 4
+event = "blocked"
+prefab = "house"
+reason = "terrain"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 4
+entity = "hint"
+text = "Not on the river!"
+
+[[input]]
+frame = 4
+tap_cell = [6, 1]
+
+[[expect]]
+frame = 5
+event = "blocked"
+prefab = "house"
+reason = "occupied"
+at_least = 1
+at_most = 1
+
+[[expect]]
+frame = 5
+entity = "hint"
+text = "No room there!"
+
+[[expect]]
+frame = 5
+entity = "town"
+props = { coins = 40 }
+
+[[expect]]
+frame = 5
+event = "spawned"
+at_most = 0
+
+# Move one cell back to the site the mill could not use.
+[[input]]
+frame = 5
+tap_cell = [6, 0]
+
+[[expect]]
+prefab = "house"
+pos = [6, 0]
+count = 1
+
+[[expect]]
+entity = "town"
+props = { coins = 36 }
+
+[[expect]]
+entity = "hint"
+text = ""
