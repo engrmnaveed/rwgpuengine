@@ -1,0 +1,7 @@
+doc = "An open junction where bridges meet the coastal roads."
+road = { speed = 50 }
+
+shape = [
+    { kind = "box", at = [0, 0, 0.243], size = [1, 1, 0.037], color = "#536877" },
+    { kind = "box", at = [0.03, 0.03, 0.28], size = [0.14, 0.14, 0.015], color = "#fce4a8", mirror = "xy" },
+]

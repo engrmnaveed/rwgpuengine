@@ -1,0 +1,8 @@
+doc = "Slate asphalt, limestone gutters and short cream dashes."
+road = { speed = 50 }
+
+shape = [
+    { kind = "box", at = [0, 0.01, 0.243], size = [1, 0.98, 0.037], color = "#536877" },
+    { kind = "box", at = [0.004, 0.005, 0.28], size = [0.992, 0.071, 0.038], color = "#dbcda0", mirror = "y" },
+    { kind = "box", at = [0.28, 0.48, 0.28], size = [0.44, 0.04, 0.01], color = "#fff3ce" },
+]

@@ -1,0 +1,12 @@
+doc = "One bay of the steel crossing."
+road = { speed = 50 }
+
+shape = [
+    { kind = "cylinder", at = [0.3, 0.045, 0.004], size = [0.4, 0.91, 0.013], color = "#214b5d" },
+    { kind = "box", at = [0.402, 0.051, 0.018], size = [0.196, 0.178, 0.19], color = "#62402f", mirror = "y" },
+    { kind = "box", at = [0.003, 0.045, 0.12], size = [0.994, 0.91, 0.09], color = "#6f4732" },
+    { kind = "box", at = [0.01, 0.024, 0.211], size = [0.229, 0.952, 0.069], color = "#f58153", repeat = 4, step = [0.25, 0, 0] },
+    { kind = "box", at = [0.441, 0.018, 0.274], size = [0.118, 0.093, 0.236], color = "#384764", mirror = "y" },
+    { kind = "box", at = [0, 0.046, 0.37], size = [1, 0.055, 0.067], color = "#f58153", mirror = "y" },
+    { kind = "box", at = [0.434, 0.019, 0.509], size = [0.132, 0.106, 0.045], color = "#ffe5bb", mirror = "y" },
+]

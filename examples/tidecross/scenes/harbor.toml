@@ -27,6 +27,56 @@ pos = [14, 0, 0]
 prefab = "cape"
 pos = [0, 9, 0]
 
+# Two shore roads. The cross streets end at the three bridgeheads.
+
+[[entity]]
+prefab = "road"
+cells = [[3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [17, 4], [18, 4], [19, 4], [20, 4], [21, 4], [3, 12], [4, 12], [5, 12], [6, 12], [7, 12], [17, 12], [18, 12], [19, 12], [20, 12], [21, 12]]
+
+[[entity]]
+prefab = "road"
+turn = 90
+cells = [[8, 5], [8, 6], [8, 7], [8, 9], [8, 10], [8, 11], [16, 5], [16, 6], [16, 7], [16, 9], [16, 10], [16, 11]]
+
+[[entity]]
+prefab = "junction"
+cells = [[8, 4], [8, 8], [8, 12], [16, 4], [16, 8], [16, 12]]
+
+# The original wood trestle is open. The other two spans are built by dispatch.
+
+[[entity]]
+prefab = "old_link"
+enabled = true
+cells = [[9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [15, 8]]
+
+[[entity]]
+prefab = "north_link"
+enabled = false
+cells = [[9, 4], [10, 4], [11, 4], [12, 4], [13, 4], [14, 4], [15, 4]]
+
+[[entity]]
+prefab = "south_link"
+enabled = false
+cells = [[9, 12], [10, 12], [11, 12], [12, 12], [13, 12], [14, 12], [15, 12]]
+
+# Golden cabs move grain and vermilion cabs move timber. The wheel treads sit on the 0.28-cell deck.
+
+[[entity]]
+prefab = "grain_truck"
+name = "grain_truck"
+heading = 0
+props = { bridge = 0, via = "" }
+at = [24.0, 32.0]
+
+[[entity]]
+prefab = "timber_truck"
+name = "timber_truck"
+heading = 0
+props = { bridge = 0, via = "" }
+at = [24.0, 96.0]
+
+# Grain country. The mill shows its sails to the harbor.
+
 [[entity]]
 prefab = "mill"
 at = [43.12, 18.56, 1.92]
@@ -51,6 +101,8 @@ at = [21.664, 45.616, 1.92]
 prefab = "bales"
 heading = 90
 at = [29.312, 46.56, 1.92]
+
+# The pine camp cuts, stacks and bundles timber by the south road.
 
 [[entity]]
 prefab = "sawmill"
@@ -140,6 +192,8 @@ at = [54.056, 107.6, 1.92]
 [[entity]]
 prefab = "pine"
 at = [59.712, 103.76, 1.92]
+
+# Breakwater, quays and transit sheds. Containers identify the two cargo routes.
 
 [[entity]]
 prefab = "wharf"
@@ -265,6 +319,8 @@ at = [172.04, 53.584, 1.92]
 prefab = "pine"
 at = [174.0, 67.688, 1.92]
 
+# Small craft in the channel. Decks float just above rings of foam.
+
 [[entity]]
 prefab = "feeder"
 heading = -19
@@ -295,6 +351,18 @@ at = [114.712, 120.64]
 [[entity]]
 prefab = "buoy"
 at = [76.16, 21.984]
+
+# Guide lights mark the two proposed bridge spans.
+
+[[entity]]
+prefab = "north_guide"
+pos = [9, 4, 0]
+
+[[entity]]
+prefab = "south_guide"
+pos = [9, 12, 0]
+
+# Granite skerries and low vegetation break up the sand line.
 
 [[entity]]
 prefab = "granite"
@@ -501,6 +569,8 @@ at = [170.64, 77.312, 1.92]
 prefab = "heather"
 at = [138.432, 103.784, 1.92]
 
+# Newly sawn planks wait beside the mill.
+
 [[entity]]
 prefab = "planks"
 at = [21.624, 106.52, 1.92]
@@ -509,6 +579,8 @@ at = [21.624, 106.52, 1.92]
 prefab = "planks"
 at = [23.168, 112.272, 1.92]
 
+# Warm quayside bollards and mooring chains.
+
 [[entity]]
 prefab = "bollard"
 at = [58.032, 65.0, 1.92]
@@ -516,6 +588,8 @@ at = [58.032, 65.0, 1.92]
 [[entity]]
 prefab = "bollard"
 at = [133.912, 65.0, 1.92]
+
+# Ocean flecks sit outside the playable shore as well as inside the channel.
 
 [[entity]]
 prefab = "wake"

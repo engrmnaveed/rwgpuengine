@@ -1,0 +1,8 @@
+doc = "Survey floats below the deck of a future crossing."
+footprint = [7, 1]
+
+shape = [
+    { kind = "box", at = [0.172, 0.442, 0.058], size = [0.552, 0.113, 0.034], color = "#ffde69", repeat = 7, step = [1, 0, 0] },
+    { kind = "cylinder", at = [0.062, 0.258, 0.064], size = [0.459, 0.468, 0.075], color = "#173f52", mirror = "x" },
+    { kind = "cylinder", at = [0.127, 0.319, 0.141], size = [0.333, 0.344, 0.085], color = "#ffde69", mirror = "x" },
+]
