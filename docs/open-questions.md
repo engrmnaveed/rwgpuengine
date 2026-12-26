@@ -36,11 +36,10 @@ Its other requests: price and refund on the prefab, a label that reads another e
 `add`, a highlight for the chosen button, `[[expect]]` on the camera and on an entity's turn, a project
 setting for off-screen warnings.
 
-_Recommendation:_ **Add the rule coverage report next.** Larkmoor uses (a), `tap_cell`, with E0405 for an invisible target.
-For (b), have `rwgpu test` identify the `[[connect]]` tables no playtest fired. Consider (c) when a second
-template needs it. The remaining requests can wait for a second game.
+_Recommendation:_ **Consider (c) when a second template needs it.** Larkmoor uses (a), `tap_cell`, with E0405 for an invisible target.
+For (b), [rule coverage](shipping.md) is available in the source CLI. The remaining requests can wait for another game.
 
-**Blocks:** nothing; it sets what every later game's playtests cost. **Record:** [experiments/2026-11-30-cold-agent-10.md](experiments/2026-11-30-cold-agent-10.md).
+**Blocks:** nothing; it sets what every later game's playtests cost. **Record:** [experiments/2026-11-30-cold-agent-10.md](experiments/2026-11-30-cold-agent-10.md). **Decided so far:** connection-coverage (under Decided).
 
 ### Q34. Keep a few budget rows for the engine as a whole, beside each template's table?
 
@@ -87,13 +86,12 @@ _Recommendation:_ Part of the 3D direction study (Q16).
 
 ### Q7. Rust game code delivery
 
-Game binary embedding the CLI (`rwgpuengine_cli::main_with`) natively; for the web, compile the game crate
-to wasm. Hot-patching via subsecond. Simulation and car-building games make this central, not an escape
-hatch.
+Game crates have their own command, CPU browser module and [desktop and WebGPU packaging](shipping.md).
+Data reloads live. Changing Rust still requires rebuilding.
 
-_Recommendation:_ Designed in the 3D direction study, with the first game that needs it.
+_Recommendation:_ Measure the rebuild loop in a larger external game before deciding on Rust hot replacement.
 
-**Blocks:** every game with real simulation.
+**Blocks:** live replacement of compiled game code. **Decided so far:** external-players (under Decided).
 
 ### Q11. Web distribution: embed a player in `rwgpu`?
 
@@ -209,4 +207,6 @@ _Recommendation:_ Still open inside this question: Rust game code (step 7, Q7), 
 | Q44 | **Keep the name Larkmoor and publish it on GitHub Pages.** The owner confirms K6 and K7 of the game brief. Publish the game beside Tiny Town, River Town, Lantern Quarter and the project view. [record](games/larkmoor.md) | 2026-12-20 | owner |
 | release-030 | **Publish v0.3.0 with the city builder, then begin persistence.** Include the maintenance changes previously drafted for 0.2.1. Use the three-platform release workflow and verify a new external game against the public tag. [ADR 0045](decisions/0045-versions-and-releases.md) | 2026-12-20 | owner |
 | after-saves | **Continue through release preparation, game authoring tools and strategy logistics.** The owner approved phases 8 through 10 in that order, with a progress report before each new phase. The next public release and Pages deployment remain separate decisions. [record](roadmap.md) | 2026-12-27 | owner |
+| connection-coverage | **Add connection coverage to the test command.** The approved developer workflow includes a report of which rules playtests missed. [record](shipping.md) | 2026-12-27 | owner |
+| external-players | **Package an independent Rust game for native and WebGPU play.** The external game keeps its own repository and engine dependency. [ADR 0053](decisions/0053-external-game-players.md) | 2026-12-27 | owner |
 | research-closure | **Development discontinued.** The project remains available as an Apache-2.0 research proof of concept. The research focus has shifted to purpose-built Rust for small games. No further maintenance or releases are planned. [record](experiments/2026-12-27-direct-rust.md) | 2026-12-27 | owner |

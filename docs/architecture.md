@@ -305,6 +305,15 @@ panics where they differ.
 Then the step's `omitted` events are written (below) and `frame += 1`. Frame N is the state after N steps;
 input scheduled at frame N is applied by step N.
 
+### Connection coverage
+
+`run_playtest_with_coverage` opts in before the first step. The simulation keeps counters indexed
+by connection number and increments them during normal listener dispatch. An evaluation may fail a
+condition, reach its first action or be interrupted by a step limit. The CLI combines native counts
+by scene path and connection number and resolves the source lines for the report. Event retention,
+watch settings and the wasm32 comparison do not change these counts. Unmeasured sessions allocate
+no counter rows.
+
 ### Limits on work
 
 A game file must not be able to make one step do unbounded work, or the world grow without end
@@ -744,6 +753,13 @@ at `project/`, with mutual relative links) the same way, plus `web/site-check.mj
 - **New command**: add a `Command` to `args::COMMANDS` and dispatch it in `lib.rs`.
 - **New template**: a folder `templates/NAME` (its file and its starter), a `Template` in
   `rwgpuengine_cli::templates`, a table `[template.NAME]` in `budgets.toml`.
+
+### External player builds
+
+`cargo xtask dist --game PATH --out DIR` generates a separate Cargo adapter for a trusted game.
+The game and its players resolve the same engine sources. The native program loads the bundled
+game beside the executable. Static web files come from the matched player and the same data
+selection. See [ADR 0053](decisions/0053-external-game-players.md).
 
 ## The documents and the project view
 

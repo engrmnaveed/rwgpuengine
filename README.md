@@ -175,6 +175,10 @@ Use `--engine` to develop against a local checkout. Without it, the game depends
 The source build also supports [saving and resuming Larkmoor](docs/games/larkmoor.md#save-a-commute-from-source)
 across native and browser players. These controls require a source build newer than v0.3.0.
 
+For a Rust game in its own repository, [ship a native player and WebGPU site](docs/shipping.md)
+with `cargo xtask dist --game ../meadow --out target/meadow-build`. The source CLI also reports
+which connections your tests missed with `cargo rwgpu test examples/tiny_town --coverage`.
+
 ## Repository map
 
 | path | what |

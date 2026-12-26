@@ -55,9 +55,8 @@ Its other requests: price and refund on the prefab, a label that reads another e
 setting for off-screen warnings.
 """
 recommendation = """
-**Add the rule coverage report next.** Larkmoor uses (a), `tap_cell`, with E0405 for an invisible target.
-For (b), have `rwgpu test` identify the `[[connect]]` tables no playtest fired. Consider (c) when a second
-template needs it. The remaining requests can wait for a second game.
+**Consider (c) when a second template needs it.** Larkmoor uses (a), `tap_cell`, with E0405 for an invisible target.
+For (b), [rule coverage](shipping.md) is available in the source CLI. The remaining requests can wait for another game.
 """
 blocks = "nothing; it sets what every later game's playtests cost"
 record = "experiments/2026-11-30-cold-agent-10.md"
@@ -120,12 +119,11 @@ id = "Q7"
 state = "open"
 title = "Rust game code delivery"
 context = """
-Game binary embedding the CLI (`rwgpuengine_cli::main_with`) natively; for the web, compile the game crate
-to wasm. Hot-patching via subsecond. Simulation and car-building games make this central, not an escape
-hatch.
+Game crates have their own command, CPU browser module and [desktop and WebGPU packaging](shipping.md).
+Data reloads live. Changing Rust still requires rebuilding.
 """
-recommendation = "Designed in the 3D direction study, with the first game that needs it."
-blocks = "every game with real simulation"
+recommendation = "Measure the rebuild loop in a larger external game before deciding on Rust hot replacement."
+blocks = "live replacement of compiled game code"
 
 [[question]]
 id = "Q11"
@@ -1019,6 +1017,24 @@ approved phases 8 through 10 in that order, with a progress report before each n
 next public release and Pages deployment remain separate decisions.
 """
 record = "roadmap.md"
+
+[[decision]]
+id = "connection-coverage"
+date = "2026-12-27"
+answers = "Q18"
+part = true
+by = "owner"
+decision = "**Add connection coverage to the test command.** The approved developer workflow includes a report of which rules playtests missed."
+record = "shipping.md"
+
+[[decision]]
+id = "external-players"
+date = "2026-12-27"
+answers = "Q7"
+part = true
+by = "owner"
+decision = "**Package an independent Rust game for native and WebGPU play.** The external game keeps its own repository and engine dependency."
+record = "decisions/0053-external-game-players.md"
 
 [[decision]]
 id = "research-closure"

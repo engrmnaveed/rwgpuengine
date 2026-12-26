@@ -7,6 +7,8 @@ summary = "Save and resume games across native and browser players. Compare alte
 fixes = []
 limits_lifted = []
 adds = [
+  "Run rwgpu test --coverage to identify untested connections, failed conditions and interrupted rules.",
+  "From an engine checkout, use cargo xtask dist --game PATH --out DIR to build an external Rust game's native player and static WebGPU site.",
   "Transfer a .rwsave checkpoint between the command line, native window and browser players. Inspect or capture a saved frame.",
   "Use F5 and F9 for a native checkpoint, F7 and F8 to undo and redo construction. Keep a separate automatic slot with --autosave.",
   "Resume a protected browser autosave after leaving the page. Download a file to move between devices or keep a backup.",

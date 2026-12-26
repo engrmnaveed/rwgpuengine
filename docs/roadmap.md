@@ -52,7 +52,7 @@ text, flat shading, pictures that are the same on every machine, budgets that fi
 | **E10** | **Realism beyond level 3.** The owner asked for more than level 3 of piece E9 (Q33). On the same street, in the study's spikes, a level 4 built on level 3 by rule, part by part: buildings that are not boxes, with detail by distance; trees with leaves; people who walk like people; the street reflected in glass and wet roads; wear by rule; light that fills shadows; smaller targets for memory. | The owner can choose from pictures which parts the reference game takes, each with what it costs (frame time, memory on the GPU, bytes, an agent's time, licences) and what stays exact. | Opus, in the session of E9 |  | done |
 | **E11** | **Portable saves and construction history.** Save and resume a game in the command line and the players. Keep checkpoints and autosaves, explain incompatible files and let a player undo or redo construction in [Larkmoor](games/larkmoor.md). | Save during a commute after a road edit, resume on a different target and finish the day with the same state and accounts as an uninterrupted game. | Maintainer and contributors |  | done |
 | **E12** | **Release preparation for portable saves.** Exercise long games and the file size boundary, protect progress on browser suspension, profile event-log rollover and prepare the next distribution. | An old save reopens, the last allowed save transfers between targets, and a failed save leaves a previous one playable. | Maintainer and contributors |  | done |
-| **E13** | **Shipping and testing a game outside the engine.** Give a Rust game its own native and WebGPU players. Show which connections a suite missed. Test the instructions in a new project. | A fresh external project runs the same game code natively and in a static browser export. A missing connection is reported at its source. | Maintainer and contributors |  | planned |
+| **E13** | **Shipping and testing a game outside the engine.** Give a Rust game its own native and WebGPU players. Show which connections a suite missed. Test the instructions in a new project. | A fresh external project runs the same game code natively and in a static browser export. A missing connection is reported at its source. | Maintainer and contributors |  | done |
 | **E14** | **A strategy and logistics reference game.** Use two supply chains competing for the same road capacity to test how a player can repair a bottleneck. | Replays demonstrate congestion and recovery under player control. Both targets agree on the deliveries. | Maintainer and contributors |  | planned |
 
 What does not move with templates: determinism, the agent's loop without a GPU, formats in one registry,
@@ -100,7 +100,7 @@ The two agents do not share a session: they meet on GitHub, in issues and releas
 This was the intended sequence before development ended. No further phases are scheduled.
 
 1. **E1** continues with playtest feedback. **E3** delivers the city builder with [v0.3.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.3.0).
-2. **E12** checked the long sessions from **E11**. Follow with **E13** for game authors and **E14** for a second use of city routing.
+2. **E12** checked the long sessions from **E11**. **E13** supplies coverage and game packaging. **E14** follows with a second use of city routing.
 3. **E4** waits for the owner to set up the studio channel (Q22).
 
 ## Waiting for the owner
@@ -108,6 +108,6 @@ This was the intended sequence before development ended. No further phases are s
 | | question | recommendation |
 |---|---|---|
 | [Q22](open-questions.md#q22-how-a-report-from-the-studio-proves-the-channel-it-came-through) | How a report from the studio proves the channel it came through. | A GitHub App of the project, and reproduce before trust |
-| [Q18](open-questions.md#q18-what-river-towns-two-builders-asked-for-which-is-built-and-when) | What River Town's two builders asked for: which is built, and when? | Add the rule coverage report next. |
+| [Q18](open-questions.md#q18-what-river-towns-two-builders-asked-for-which-is-built-and-when) | What River Town's two builders asked for: which is built, and when? | Consider (c) when a second template needs it. |
 | [Q34](open-questions.md#q34-keep-a-few-budget-rows-for-the-engine-as-a-whole-beside-each-templates-table) | Keep a few budget rows for the engine as a whole, beside each template's table? | Yes. |
 | [Q35](open-questions.md#q35-people-and-carts-in-river-towns-valley-itself-and-the-bridge-job-checked-along-roads) | People and carts in River Town's valley itself, and the bridge job checked along roads? | Yes, as a separate change. |

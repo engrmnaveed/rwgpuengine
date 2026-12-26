@@ -40,4 +40,5 @@ their own task and prompt in their record):
 - [Cold-agent test #13 — 2026-12-11: Lantern Quarter from its spec again (E7.9b)](2026-12-11-cold-agent-13.md)
 - [Cold-agent test #14 — 2026-12-20. Larkmoor from the city-builder starter](2026-12-20-cold-agent-14.md)
 - [Direct Rust for a small game — 2026-12-27](2026-12-27-direct-rust.md)
+- [Market Day from a public release — 2026-12-27](2026-12-27-market-day.md)
 <!-- records: end -->

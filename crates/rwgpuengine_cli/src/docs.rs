@@ -470,7 +470,8 @@ and enable `features = ["city-builder"]` on the engine dependency. The generated
 Pass `--code --engine PATH_TO_ENGINE` to develop against a source checkout.
 
 - Make a road prefab with a tile and `road = { speed = 50 }` (km/h). Spawn or disable it in
-  `Phase::AfterInput`. The graph rebuilds before traffic. Map taps with `step.input().taps`. A city
+  `Phase::AfterInput` to affect traffic in that step. The starter handles taps in
+  `Phase::AfterMovement`, so its road edits reach traffic on the next step. Map taps with `step.input().taps`. A city
   drag sends both ends as taps. Use `tap_cell = [x, y]` in playtests. It needs a visible tile or ground.
 - `step.network()` has nodes, edges and directed lanes. Check the result with
   `cargo run --release -- inspect . --network --json`. Inspect a route with `--route 0,16:12,16`.
@@ -514,6 +515,10 @@ for rwgpu {v} (`rwgpu docs --agents` prints the version you have installed).
 
 ## Work loop
 
+For a Rust game (`--code`), use its own command from the project directory throughout this guide.
+Replace `rwgpu` with `cargo run --release --`, for example `cargo run --release -- test .` or
+`cargo run --release -- serve .`. The game command includes your systems.
+
 0. Before designing, read **Limits in this version** below (and `rwgpu explain limits` for the exact load and
    step numbers): some requirements need an approximation, and it is faster to know that up front.
 1. Edit text files: `scenes/*.toml` (levels), `prefabs/*.toml` (reusable entities), `tests/*.toml` (playtests).
@@ -522,6 +527,8 @@ for rwgpu {v} (`rwgpu docs --agents` prints the version you have installed).
    project with Rust game code, run long playtests (such as thousands of steps in an open-world district) with
    `cargo run --release -- test .`: debug builds check the cell index against full scans on every step by
    design (~19 ms/step), while `--release` runs a whole suite in seconds.
+   Use `test --coverage` on builds that list it in help. Look for connections never reached and
+   those skipped every time. Firing a rule means its first action was attempted. Assert the outcome too.
 4. Investigate instead of guessing:
    - `rwgpu inspect --input tests/X.toml --frame N --events --entity NAME` — world state and the event log
      (every move, refusal, trigger, signal and action, each with a reason). In a large world, a step writes
@@ -539,7 +546,9 @@ checks, 2 = bad command line. Commands run from anywhere inside the project.
 
 ## Put it on the web
 
-- `rwgpu serve` plays the project in a browser at <http://127.0.0.1:4410/> and reloads it when a file changes.
+- For a Rust game, start with `cargo run --release -- serve .`. Use the packaging steps under
+  **Game code in Rust** for a distributable desktop build and a WebGPU site.
+- For data-only games, `rwgpu serve` plays the project in a browser at <http://127.0.0.1:4410/> and reloads it when a file changes.
 - `rwgpu export web --out out/web` writes a folder that any static web host can serve: the page, the web player
   and the game, every address relative. For data-only projects, the player draws with WebGPU where the browser
   has it (on https or localhost) and with the CPU reference renderer where not, when `rwgpu` has the WebGPU
@@ -548,9 +557,8 @@ checks, 2 = bad command line. Commands run from anywhere inside the project.
   notes) and why.
 - **Games with Rust code outside the engine's repository** are checked with the CPU reference renderer
   (`cargo run --release -- test .` / `shot`) and played in browsers with the CPU web player
-  (`cargo run -- export web . --out out/web` / `serve`), using the game's own wasm32 module. Native and WebGPU
-  players that run a downloaded game's own code wait for owner decisions (Q7, Q25, Q36); `rwgpu play` runs
-  data-only games only.
+  (`cargo run --release -- export web . --out out/web`), using the game's own wasm32 module.
+  The generic native player runs data-only games.
 - The players move the camera, by keys, mouse and touch alone (`rwgpu help play`), and the WebGPU player's
   page has buttons under the frame that turn the view a quarter turn either way, switch between iso and
   perspective and go back to the scene's camera. A game needs no camera buttons of its own (a `[[connect]]`
@@ -914,9 +922,13 @@ each at a named place of the step. The project is then also a Rust crate, in the
   `cargo rustc --lib --profile web --target wasm32-unknown-unknown --crate-type cdylib` and pass
   `--wasm target/wasm32-unknown-unknown/web/<crate>.wasm`. Explicit overrides bypass the build. Plain `rwgpu`
   needs an explicit player for scenes with Rust systems. A CPU module without the game's code is
-  refused (E0210). Outside the engine's repository, a game with Rust code is checked with the CPU reference
-  renderer and played in browsers with the CPU web player; native and WebGPU players for downloaded games with
-  code wait for owner decisions (Q7, Q25, Q36).
+  refused (E0210).
+- **Package your Rust game.** Use a trusted project with a public `game()` factory. Run its tests first.
+  From an engine source checkout with the game packaging command, run
+  `cargo xtask dist --game PATH --out DIR` with the game's folder and a new output folder. The first
+  build downloads player dependencies. Keep `native/play` (`play.exe` on Windows) beside its `game`
+  folder. Serve `DIR/web` with `cargo rwgpu serve --site DIR/web` or copy it to a static host. The player
+  uses your local engine path or the public release tag pinned in the game's Cargo manifest.
 
 ## Tips
 
@@ -1350,7 +1362,7 @@ solid = true
         assert!(md.contains("target/wasm32-unknown-unknown/release/<crate>.wasm"), "test wasm path missing");
         assert!(md.contains("Plain `rwgpu check` validates a scene"), "E0210 check vs run distinction missing");
         assert!(md.contains("(-180, 180]"), "heading normalisation note missing");
-        assert!(md.contains("Q7, Q25, Q36"), "GPU player status for games with code missing");
+        assert!(md.contains("cargo xtask dist --game PATH --out DIR"), "game packaging recipe missing");
         assert!(md.contains("traffic_car_0"), "handed-over traffic expect names missing");
         assert!(md.contains("against"), "hit expect against filter missing");
     }
