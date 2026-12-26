@@ -815,3 +815,43 @@ fn every_copy_of_a_prefab_shares_its_shape_list() {
     assert!(!plain.contains("shapes") && plain.ends_with("} }"), "{plain}");
     assert!(format!("{:?}", def.entities[0]).contains("shapes: [ShapeDef { kind: Box"));
 }
+
+#[test]
+fn palette_order_is_local_to_a_model_even_when_allocations_are_reused() {
+    let model = r##"
+palettes = [["#f00"], ["#0f0"], ["#00f"]]
+shape = [{kind="box", size=[1,1,1], paint=0}]
+"##;
+    let mut scene = String::from("[ground]\nsize=[16,16]\n");
+    for n in 0..64 {
+        scene.push_str(&format!("[[entity]]\npos=[{},{}]\n{model}", n % 16, n / 16));
+    }
+    scene.push_str(&format!(
+        r#"
+[[entity]]
+prefab="car"
+cells=[[0,6],[1,6]]
+[[entity]]
+prefab="bus"
+pos=[2,6]
+[[entity]]
+prefab="car"
+pos=[3,6]
+{model}
+[[entity]]
+prefab="car"
+pos=[4,6]
+[[entity]]
+cells=[[5,6],[6,6]]
+{model}
+"#
+    ));
+    let files = project(&[("scenes/main.toml", &scene), ("prefabs/car.toml", model), ("prefabs/bus.toml", model)]);
+    let mut loader = crate::SceneLoader::new(&files);
+    for _ in 0..3 {
+        let def = loader.load_scene("scenes/main.toml").unwrap_or_else(|| panic!("{:?}", loader.diags));
+        let colors: Vec<_> = def.entities.iter().map(|e| e.shapes.as_ref().unwrap()[0].color.to_hex()).collect();
+        assert!(colors[..64].iter().all(|color| color == "#ff0000"));
+        assert_eq!(colors[64..], ["#ff0000", "#00ff00", "#ff0000", "#ff0000", "#0000ff", "#ff0000", "#00ff00"]);
+    }
+}

@@ -2,4 +2,5 @@
 #[rustfmt::skip]
 pub(super) const VERSIONS: &[(u32, u32, u32)] = &[
     (0, 3, 0),
+    (0, 4, 0),
 ];

@@ -16,8 +16,10 @@ adds = [
   "Use Game::with_version to pin a game's own save compatibility. Completed construction can be registered with Step::built.",
   "The event log reclaims retired events gradually to shorten the slowest growth turn in large towns.",
 ]
-changes_state_hashes = false
-hash_changes = []
+changes_state_hashes = true
+hash_changes = [
+  "Automatic palette selection now follows declaration order for each prefab. Previously an inline model could shift another model's colors if its memory address was reused. Check hashes and pictures in scenes that mix palettes with inline shapes.",
+]
 
 [[migration]]
 from = "0.3.0"

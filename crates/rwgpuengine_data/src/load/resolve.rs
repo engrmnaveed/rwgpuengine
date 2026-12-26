@@ -382,8 +382,10 @@ fn entities<'p>(
     let mut tables = Vec::new();
     let mut names: BTreeMap<String, usize> = BTreeMap::new();
     let mut sizes = Sizes::default();
-    // How many copies of each model have been painted so far (by the address of its lists).
-    let mut painted: Vec<(usize, usize)> = Vec::new();
+    // Only inherited models can be shared between declarations. An
+    // inline shape list can be freed before the next table is decoded,
+    // so its allocation address is never a model identity.
+    let mut painted = BTreeMap::<&str, usize>::new();
     for (item, node) in root.array("entity").unwrap_or(&[]).iter().enumerate() {
         let Some(t) = node.as_table() else { continue };
         let at = |step| At::Entity(item, step);
@@ -432,15 +434,20 @@ fn entities<'p>(
             None => inherited,
         };
         let palette = Fields::new(&merged, &schema::ENTITY).opt_int("palette");
+        let mut local = 0;
+        let copies = if !t.has("shape")
+            && lists.as_ref().is_some_and(|l| l.len() > 1)
+            && let Some(name) = t.str("prefab")
+        {
+            painted.entry(name).or_default()
+        } else {
+            &mut local
+        };
         let mut next_paint = || {
             lists.as_ref().map(|l| {
-                let key = Arc::as_ptr(l) as *const () as usize;
-                let at = painted.iter().position(|p| p.0 == key).unwrap_or_else(|| {
-                    painted.push((key, 0));
-                    painted.len() - 1
-                });
-                painted[at].1 += 1;
-                crate::shapes::painted(l, palette, painted[at].1 - 1)
+                let next = *copies;
+                *copies += 1;
+                crate::shapes::painted(l, palette, next)
             })
         };
         let origin = Origin { file: path.to_string(), line: src.locate(node.span.start).0, span: node.span };
