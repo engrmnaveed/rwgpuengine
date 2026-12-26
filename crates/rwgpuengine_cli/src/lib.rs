@@ -15,6 +15,7 @@ pub mod args;
 pub mod checkpoint;
 pub mod code;
 pub mod commands;
+mod coverage;
 pub mod docs;
 pub mod export;
 pub mod out;
