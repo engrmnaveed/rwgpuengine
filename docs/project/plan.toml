@@ -310,8 +310,10 @@ title = "Shipping and testing a game outside the engine"
 what = "Give a Rust game its own native and WebGPU players. Show which connections a suite missed. Test the instructions in a new project."
 done_when = "A fresh external project runs the same game code natively and in a static browser export. A missing connection is reported at its source."
 runs_on = "Maintainer and contributors"
-state = "planned"
-links = ["decisions/0034-game-code-in-rust.md"]
+state = "done"
+done = "2026-12-27"
+measured = "The [independent game](experiments/2026-12-27-market-day.md) built from the public tag reached `4cb6eb93376d4cb1` on native, WebGPU and CPU. [Rule coverage](shipping.md) found seven missed connections. Two new playtests now fire all 20 rules in Tiny Town and all 84 in River Town."
+links = ["decisions/0034-game-code-in-rust.md","decisions/0053-external-game-players.md","shipping.md","experiments/2026-12-27-market-day.md"]
 
 [[piece]]
 id = "E14"
@@ -371,7 +373,7 @@ links = ["architecture.md"]
 text = "**E1** continues with playtest feedback. **E3** delivers the city builder with [v0.3.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.3.0)."
 
 [[order]]
-text = "**E12** checked the long sessions from **E11**. Follow with **E13** for game authors and **E14** for a second use of city routing."
+text = "**E12** checked the long sessions from **E11**. **E13** supplies coverage and game packaging. **E14** follows with a second use of city routing."
 
 [[order]]
 text = "**E4** waits for the owner to set up the studio channel (Q22)."

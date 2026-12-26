@@ -28,6 +28,9 @@ Report results, remaining risks and decisions to the owner before starting anoth
 cargo xtask ci                       # the full gate: run before every commit
 cargo xtask repo-check               # its first step, fast: no home path, no build output, no huge file in git
 cargo xtask dist                     # release artifacts with no path of this machine (--agent: rwgpu + web module)
+cargo xtask dist --game PATH --out DIR # an external Rust game's native player and static WebGPU folder
+cargo test -p xtask external::tests::external_players_share_a_starters_state -- --ignored # GPU, Chrome and Node
+cargo rwgpu test examples/tiny_town --coverage # which [[connect]] rules fired or were skipped
 cargo xtask release-check            # validate releases/*.toml machine-readable release notes and test scripts/fetch-release.mjs
 cargo xtask release-pack             # dist + pack rwgpu-<version>-<platform>.(tar.gz|zip) + SHA-256 + unpacked `rwgpu version --json` check
 cargo test                           # all unit tests (fast)

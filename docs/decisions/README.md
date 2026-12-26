@@ -62,5 +62,6 @@ adding a new ADR that supersedes the old one (and marking the old one), never by
 | [0050](0050-zones-growth-and-park-coverage.md) | Indexed lots, growth by turns and park coverage measured along road cells | accepted, built |
 | [0051](0051-city-blocks-and-far-buildings.md) | Reusable city blocks and a fourth band of instanced buildings for distant views | accepted, built |
 | [0052](0052-portable-checkpoints.md) | Portable saves and construction history by replaying recorded inputs | accepted, built |
+| [0053](0053-external-game-players.md) | A separate Cargo adapter for a Rust game's native and WebGPU players | accepted, built |
 
 Template: copy any ADR; keep it under a page.
