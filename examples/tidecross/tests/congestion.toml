@@ -1,0 +1,212 @@
+[test]
+doc = "Use the same dispatch priorities as repairs but keep only the old bridge. Eight waves move one load each and two move none. Restart after losing and dispatch again."
+frames = 1100
+
+# Waves 1–3. Timber goes first twice, then grain.
+[[input]]
+frame = 10
+tap = [477, 731]
+
+[[expect]]
+frame = 55
+entity = "timber_truck"
+props = { bridge = 8 }
+
+[[expect]]
+frame = 55
+entity = "grain_truck"
+props = { bridge = 0 }
+
+[[expect]]
+frame = 99
+entity = "ledger"
+props = { turn = 1, moving = 1, credits = 0, grain_queue = 1, timber_queue = 1 }
+
+[[expect]]
+frame = 100
+entity = "ledger"
+props = { turn = 2, moving = 0, credits = 3, grain = 0, timber = 1, grain_queue = 1, timber_queue = 0 }
+
+[[expect]]
+frame = 100
+entity = "timber_truck"
+at = [168, 96]
+props = { bridge = 0, via = "" }
+
+[[expect]]
+frame = 100
+entity = "grain_truck"
+at = [24, 32]
+
+[[expect]]
+frame = 100
+sound = "delivery"
+count = 1
+
+[[expect]]
+frame = 100
+sound = "delivery"
+entity = "timber_truck"
+count = 1
+
+[[input]]
+frame = 110
+tap = [477, 731]
+
+[[input]]
+frame = 210
+tap = [157, 731]
+
+[[expect]]
+frame = 300
+entity = "ledger"
+props = { turn = 4, credits = 8, grain = 1, timber = 2, grain_queue = 2, timber_queue = 1 }
+
+# Wave 4. Eight credits would buy a bridge, but construction and
+# reprioritizing are locked once the timber truck has departed.
+[[input]]
+frame = 310
+tap = [477, 731]
+
+[[input]]
+frame = 330
+tap = [797, 731]
+
+[[input]]
+frame = 331
+tap = [157, 731]
+
+[[expect]]
+frame = 332
+entity = "ledger"
+props = { turn = 4, moving = 68, priority = "Timber", north = false, credits = 8, grain_queue = 3, timber_queue = 2 }
+
+[[expect]]
+frame = 400
+entity = "ledger"
+props = { turn = 5, old = false, credits = 11, grain = 1, timber = 3 }
+
+# Wave 5. There is no crossing, even for the priority cargo.
+[[input]]
+frame = 410
+tap = [157, 731]
+
+[[expect]]
+frame = 455
+entity = "grain_truck"
+props = { bridge = 0 }
+
+[[expect]]
+frame = 455
+entity = "timber_truck"
+props = { bridge = 0 }
+
+[[expect]]
+frame = 500
+entity = "ledger"
+props = { turn = 6, old = true, credits = 11, grain = 1, timber = 3, grain_queue = 4, timber_queue = 2 }
+
+[[expect]]
+frame = 500
+sound = "delivery"
+count = 0
+
+# Waves 6–8. One load per wave again.
+[[input]]
+frame = 510
+tap = [477, 731]
+
+[[input]]
+frame = 610
+tap = [157, 731]
+
+[[input]]
+frame = 710
+tap = [157, 731]
+
+[[expect]]
+frame = 800
+entity = "ledger"
+props = { turn = 9, old = false, credits = 18, grain = 3, timber = 4 }
+
+# Waves 9–10. The second closure costs another whole wave.
+[[input]]
+frame = 810
+tap = [477, 731]
+
+[[expect]]
+frame = 900
+entity = "ledger"
+props = { turn = 10, old = true, credits = 18, grain = 3, timber = 4, done = false }
+
+[[input]]
+frame = 910
+tap = [157, 731]
+
+[[expect]]
+frame = 1000
+entity = "ledger"
+props = { done = true, won = false, grain = 4, timber = 4, credits = 20, grain_queue = 6, timber_queue = 6 }
+
+[[expect]]
+frame = 1000
+entity = "result"
+enabled = true
+text = "CONTRACTS MISSED"
+
+# The result stays put until Again. Neither a late repair nor an
+# eleventh dispatch can change it.
+[[input]]
+frame = 1001
+tap = [797, 731]
+
+[[input]]
+frame = 1002
+tap = [157, 731]
+
+[[expect]]
+frame = 1003
+entity = "ledger"
+props = { turn = 10, moving = 0, done = true, won = false, north = false, credits = 20, grain = 4, timber = 4 }
+
+[[expect]]
+frame = 1003
+event = "custom"
+entity = "ledger"
+signal = "dispatched"
+at_least = 10
+at_most = 10
+
+[[expect]]
+frame = 1003
+event = "custom"
+entity = "ledger"
+signal = "bridge_built"
+at_most = 0
+
+[[input]]
+frame = 1005
+tap = [640, 570]          # Again
+
+[[expect]]
+frame = 1006
+entity = "ledger"
+props = { turn = 1, moving = 0, done = false, won = false, credits = 0, grain = 0, timber = 0, grain_queue = 0, timber_queue = 0, old = true, north = false, south = false, priority = "" }
+
+[[expect]]
+frame = 1006
+entity = "again"
+enabled = false
+
+[[expect]]
+frame = 1006
+entity = "grain_truck"
+at = [24, 32]
+
+[[input]]
+frame = 1010
+tap = [157, 731]
+
+[[expect]]
+entity = "ledger"
+props = { turn = 2, grain = 1, timber = 0, credits = 2, grain_queue = 0, timber_queue = 1, done = false }

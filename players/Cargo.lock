@@ -604,6 +604,7 @@ dependencies = [
  "rwgpuengine_render",
  "rwgpuengine_runtime",
  "rwgpuengine_sim",
+ "tidecross",
  "tiny_town_stroll",
  "wgpu",
 ]
@@ -1946,6 +1947,22 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "tidecross"
+version = "0.3.0"
+dependencies = [
+ "rwgpuengine",
+]
+
+[[package]]
+name = "tidecross_player"
+version = "0.3.0"
+dependencies = [
+ "rwgpuengine_player",
+ "tidecross",
+ "wasm-bindgen",
 ]
 
 [[package]]

@@ -2,6 +2,7 @@
 [scene]
 name = "Tidecross"
 cell = 8
+systems = ["dispatch"]
 
 [camera]
 view = "iso"
@@ -1343,3 +1344,435 @@ prefab = "fleck"
 heading = -15
 palette = 2
 at = [165.8328, 112.4]
+
+# Harbor office. The ledger is the only source of scores and turn state.
+
+[[entity]]
+name = "masthead"
+screen_pos = [0, 0]
+sprite = { shape = "rect", size = [1280, 87], color = "#0c2231" }
+label = { text = "TIDECROSS", scale = 4, offset = [91, 28], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [0, 87]
+sprite = { shape = "rect", size = [1280, 3], color = "#6ddfc5" }
+
+[[entity]]
+screen_pos = [20, 57]
+sprite = { shape = "rect", size = [59, 4], color = "#6ddfc5" }
+
+[[entity]]
+screen_pos = [29, 64]
+sprite = { shape = "rect", size = [40, 3], color = "#6ddfc5" }
+
+[[entity]]
+screen_pos = [26, 49]
+sprite = { shape = "rect", size = [49, 6], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [48, 16]
+sprite = { shape = "rect", size = [4, 33], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [43, 21]
+sprite = { shape = "rect", size = [4, 5], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [54, 26]
+sprite = { shape = "rect", size = [4, 4], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [39, 26]
+sprite = { shape = "rect", size = [8, 5], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [54, 30]
+sprite = { shape = "rect", size = [8, 4], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [35, 31]
+sprite = { shape = "rect", size = [12, 5], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [54, 34]
+sprite = { shape = "rect", size = [12, 4], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [31, 36]
+sprite = { shape = "rect", size = [16, 5], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [54, 38]
+sprite = { shape = "rect", size = [16, 4], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [27, 41]
+sprite = { shape = "rect", size = [20, 5], color = "#fff4db" }
+
+[[entity]]
+screen_pos = [54, 42]
+sprite = { shape = "rect", size = [20, 4], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [334, 17]
+sprite = { shape = "rect", size = [2, 52], color = "#294a56" }
+
+[[entity]]
+screen_pos = [552, 17]
+sprite = { shape = "rect", size = [2, 52], color = "#294a56" }
+
+[[entity]]
+screen_pos = [770, 17]
+sprite = { shape = "rect", size = [2, 52], color = "#294a56" }
+
+[[entity]]
+screen_pos = [909, 17]
+sprite = { shape = "rect", size = [2, 52], color = "#294a56" }
+
+[[entity]]
+screen_pos = [1075, 17]
+sprite = { shape = "rect", size = [2, 52], color = "#294a56" }
+
+[[entity]]
+screen_pos = [359, 18]
+label = { text = "GRAIN", scale = 2, offset = [0, 0], color = "#ffc553" }
+
+[[entity]]
+name = "grain"
+screen_pos = [453, 15]
+label = { text = "{caption}", scale = 3, offset = [0, 0], color = "#fff4db" }
+props = { caption = "0 / 8" }
+
+# The eight filled segments cover this track at quota.
+[[entity]]
+screen_pos = [359, 54]
+sprite = { shape = "rect", size = [172, 10], color = "#294a56" }
+allow = ["W0302"]
+
+[[entity]]
+name = "grain_1"
+screen_pos = [359, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [377, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_2"
+screen_pos = [381, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [399, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_3"
+screen_pos = [403, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [421, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_4"
+screen_pos = [425, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [443, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_5"
+screen_pos = [447, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [465, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_6"
+screen_pos = [469, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [487, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_7"
+screen_pos = [491, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [509, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "grain_8"
+screen_pos = [513, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ffc553" }
+
+[[entity]]
+screen_pos = [577, 18]
+label = { text = "TIMBER", scale = 2, offset = [0, 0], color = "#ff8864" }
+
+[[entity]]
+name = "timber"
+screen_pos = [671, 15]
+label = { text = "{caption}", scale = 3, offset = [0, 0], color = "#fff4db" }
+props = { caption = "0 / 8" }
+
+# The eight filled segments cover this track at quota.
+[[entity]]
+screen_pos = [577, 54]
+sprite = { shape = "rect", size = [172, 10], color = "#294a56" }
+allow = ["W0302"]
+
+[[entity]]
+name = "timber_1"
+screen_pos = [577, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [595, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_2"
+screen_pos = [599, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [617, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_3"
+screen_pos = [621, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [639, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_4"
+screen_pos = [643, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [661, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_5"
+screen_pos = [665, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [683, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_6"
+screen_pos = [687, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [705, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_7"
+screen_pos = [709, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [727, 54]
+sprite = { shape = "rect", size = [4, 10], color = "#0c2231" }
+
+[[entity]]
+name = "timber_8"
+screen_pos = [731, 54]
+enabled = false
+sprite = { shape = "rect", size = [18, 10], color = "#ff8864" }
+
+[[entity]]
+screen_pos = [797, 16]
+label = { text = "CREDITS", scale = 2, offset = [0, 0], color = "#9dccc8" }
+
+[[entity]]
+name = "funds"
+screen_pos = [797, 43]
+label = { text = "{caption}", scale = 3, offset = [0, 0], color = "#ffc553" }
+props = { caption = "0" }
+
+[[entity]]
+screen_pos = [935, 16]
+label = { text = "TURN", scale = 2, offset = [0, 0], color = "#9dccc8" }
+
+[[entity]]
+name = "wave"
+screen_pos = [935, 43]
+label = { text = "{caption}", scale = 3, offset = [0, 0], color = "#fff4db" }
+props = { caption = "01 / 10" }
+
+[[entity]]
+screen_pos = [1101, 16]
+label = { text = "OLD BRIDGE", scale = 2, offset = [0, 0], color = "#9dccc8" }
+
+[[entity]]
+name = "tide"
+screen_pos = [1101, 43]
+label = { text = "{caption}", scale = 3, offset = [0, 0], color = "#6ddfc5" }
+props = { caption = "OPEN" }
+
+# Dispatch choices and permanent bridges. Prices are per load.
+
+[[entity]]
+screen_pos = [0, 633]
+sprite = { shape = "rect", size = [1280, 51], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [0, 782]
+sprite = { shape = "rect", size = [1280, 18], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [0, 684]
+sprite = { shape = "rect", size = [16, 98], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [319, 684]
+sprite = { shape = "rect", size = [12, 98], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [634, 684]
+sprite = { shape = "rect", size = [12, 98], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [949, 684]
+sprite = { shape = "rect", size = [12, 98], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [1264, 684]
+sprite = { shape = "rect", size = [16, 98], color = "#0c2231" }
+
+[[entity]]
+screen_pos = [0, 633]
+sprite = { shape = "rect", size = [1280, 3], color = "#6ddfc5" }
+
+[[entity]]
+name = "ledger"
+screen_pos = [24, 650]
+label = { text = "{hint}", scale = 2, offset = [0, 0], color = "#fff4db" }
+props = { turn = 1, credits = 0, grain = 0, timber = 0, grain_queue = 0, timber_queue = 0, moving = 0, north = false, south = false, old = true, done = false, won = false, hint = "Deliver 8 of each. One truck per bridge per turn.", priority = "" }
+
+[[entity]]
+screen_pos = [822, 650]
+label = { text = "Old bridge lifts on turns 5 and 9.", scale = 2, offset = [0, 0], color = "#9dccc8" }
+
+[[entity]]
+screen_pos = [16, 776]
+sprite = { shape = "rect", size = [303, 6], color = "#bd7e2e" }
+
+[[entity]]
+name = "send_grain"
+screen_pos = [16, 684]
+sprite = { shape = "rect", size = [303, 92], color = "#ffc553" }
+label = { text = "{caption}", scale = 3, offset = [27, 20], color = "#0c2231" }
+props = { caption = "Grain first\n+2   Queue 0" }
+
+[[entity]]
+screen_pos = [331, 776]
+sprite = { shape = "rect", size = [303, 6], color = "#b94b36" }
+
+[[entity]]
+name = "send_timber"
+screen_pos = [331, 684]
+sprite = { shape = "rect", size = [303, 92], color = "#ff8864" }
+label = { text = "{caption}", scale = 3, offset = [27, 20], color = "#0c2231" }
+props = { caption = "Timber first\n+3   Queue 0" }
+
+[[entity]]
+screen_pos = [646, 776]
+sprite = { shape = "rect", size = [303, 6], color = "#0a1a27" }
+
+[[entity]]
+name = "build_north"
+screen_pos = [646, 684]
+sprite = { shape = "rect", size = [303, 92], color = "#204655" }
+label = { text = "{caption}", scale = 3, offset = [27, 20], color = "#fff4db" }
+props = { caption = "North bridge\nNeed 8 more" }
+
+[[entity]]
+screen_pos = [961, 776]
+sprite = { shape = "rect", size = [303, 6], color = "#0a1a27" }
+
+[[entity]]
+name = "build_south"
+screen_pos = [961, 684]
+sprite = { shape = "rect", size = [303, 92], color = "#204655" }
+label = { text = "{caption}", scale = 3, offset = [27, 20], color = "#fff4db" }
+props = { caption = "South bridge\nNeed 8 more" }
+
+# Debrief, enabled only when the last loads have arrived.
+
+[[entity]]
+name = "shade"
+screen_pos = [0, 90]
+enabled = false
+sprite = { shape = "rect", size = [1280, 543], color = "#03111f88" }
+
+[[entity]]
+name = "card"
+screen_pos = [321, 239]
+enabled = false
+sprite = { shape = "rect", size = [638, 285], color = "#0c2231" }
+label = { text = "HARBOR REPORT    /    10 TURNS", scale = 2, offset = [140, 37], color = "#9dccc8" }
+
+[[entity]]
+name = "stripe"
+screen_pos = [321, 239]
+enabled = false
+sprite = { shape = "rect", size = [638, 6], color = "#ffc553" }
+
+[[entity]]
+name = "result"
+screen_pos = [403, 330]
+enabled = false
+label = { text = "{caption}", scale = 5, offset = [0, 0], color = "#fff4db" }
+props = { caption = "CONTRACTS FILLED" }
+
+[[entity]]
+name = "summary"
+screen_pos = [406, 414]
+enabled = false
+label = { text = "{caption}", scale = 2, offset = [0, 0], color = "#6ddfc5" }
+props = { caption = "" }
+
+[[entity]]
+name = "again"
+screen_pos = [485, 537]
+enabled = false
+sprite = { shape = "rect", size = [310, 64], color = "#6ddfc5" }
+label = { text = "PLAY AGAIN", scale = 3, offset = [66, 21], color = "#0c2231" }

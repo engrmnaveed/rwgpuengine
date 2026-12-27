@@ -1,0 +1,33 @@
+# Determinism in a game's own code (ADR 0034). Written by `rwgpu new --code`.
+#
+# The game must reach the same state on every machine and in a browser: `rwgpu test`
+# (the game's own command) plays every playtest natively and in wasm32 and compares.
+# These are refused because they differ between machines or runs; each says what to
+# use instead. `cargo clippy` reads this file; Cargo.toml's [lints.clippy] denies them.
+
+disallowed-methods = [
+  { path = "f32::sin", reason = "the platform's sine differs between machines: use rwgpuengine::math::sin_cos_deg" },
+  { path = "f32::cos", reason = "the platform's cosine differs between machines: use rwgpuengine::math::sin_cos_deg" },
+  { path = "f32::sin_cos", reason = "the platform's sine differs between machines: use rwgpuengine::math::sin_cos_deg" },
+  { path = "f32::tan", reason = "the platform's tangent differs between machines: keep to + - * / and sqrt" },
+  { path = "f32::atan2", reason = "the platform's arc tangent differs between machines: use rwgpuengine::math::atan2_deg" },
+  { path = "f32::powf", reason = "the platform's powf differs between machines: multiply, or use powi" },
+  { path = "f32::exp", reason = "the platform's exp differs between machines: keep to + - * / and sqrt" },
+  { path = "f32::ln", reason = "the platform's logarithm differs between machines: keep to + - * / and sqrt" },
+  { path = "f64::sin", reason = "the platform's sine differs between machines: use rwgpuengine::math::sin_cos_deg64" },
+  { path = "f64::cos", reason = "the platform's cosine differs between machines: use rwgpuengine::math::sin_cos_deg64" },
+  { path = "f64::sin_cos", reason = "the platform's sine differs between machines: use rwgpuengine::math::sin_cos_deg64" },
+  { path = "f64::tan", reason = "the platform's tangent differs between machines: keep to + - * / and sqrt" },
+  { path = "f64::atan2", reason = "the platform's arc tangent differs between machines: use rwgpuengine::math::atan2_deg" },
+  { path = "f64::powf", reason = "the platform's powf differs between machines: multiply, or use powi" },
+  { path = "f64::exp", reason = "the platform's exp differs between machines: keep to + - * / and sqrt" },
+  { path = "f64::ln", reason = "the platform's logarithm differs between machines: keep to + - * / and sqrt" },
+  { path = "std::time::Instant::now", reason = "a clock differs every run: the game's time is world.frame(), steps at the project's tick_rate" },
+  { path = "std::time::SystemTime::now", reason = "a clock differs every run: the game's time is world.frame(), steps at the project's tick_rate" },
+]
+
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "a hash map iterates in a different order every run: use std::collections::BTreeMap" },
+  { path = "std::collections::HashSet", reason = "a hash set iterates in a different order every run: use std::collections::BTreeSet" },
+  { path = "std::hash::RandomState", reason = "chance from outside the world differs every run: use world.random(n), the world's one generator" },
+]

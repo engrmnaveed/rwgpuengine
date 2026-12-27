@@ -269,6 +269,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tidecross"
+version = "0.3.0"
+dependencies = [
+ "rwgpuengine",
+]
+
+[[package]]
 name = "tiny_town_stroll"
 version = "0.3.0"
 dependencies = [

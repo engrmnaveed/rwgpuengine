@@ -66,6 +66,7 @@ pub fn game_for(example: &str) -> rwgpuengine_runtime::Game {
         "car_yard" => car_yard::game(),
         "lantern_quarter" => lantern_quarter::game(),
         "larkmoor" => larkmoor::game(),
+        "tidecross" => tidecross::game(),
         _ => rwgpuengine_runtime::Game::data_only(),
     }
 }

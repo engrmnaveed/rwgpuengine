@@ -233,7 +233,7 @@ fn release_check() -> Result {
     Ok(())
 }
 
-const EXAMPLES: [&str; 11] = [
+const EXAMPLES: [&str; 12] = [
     "examples/iso_garden",
     "examples/coin_vault",
     "examples/tiny_town",
@@ -245,6 +245,7 @@ const EXAMPLES: [&str; 11] = [
     "examples/district",
     "examples/lantern_quarter",
     "examples/larkmoor",
+    "examples/tidecross",
 ];
 
 /// An example with game code in Rust (ADR 0034). Every gate plays it with
@@ -260,7 +261,7 @@ struct GameCode {
     player_program: &'static str,
 }
 
-const GAMES: [GameCode; 5] = [
+const GAMES: [GameCode; 6] = [
     GameCode {
         example: "examples/river_town",
         package: "river_town",
@@ -295,6 +296,13 @@ const GAMES: [GameCode; 5] = [
         command: "larkmoor",
         player: "larkmoor_player",
         player_program: "larkmoor-player",
+    },
+    GameCode {
+        example: "examples/tidecross",
+        package: "tidecross",
+        command: "tidecross",
+        player: "tidecross_player",
+        player_program: "tidecross-player",
     },
 ];
 
