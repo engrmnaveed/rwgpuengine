@@ -1247,6 +1247,19 @@ fn district_scenes(out: &mut Vec<Scene>, root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+// The first and third instances share a model. The second and third
+// overlap at equal height. Sorting just by model reverses the winner.
+const MODEL_TIES: &str = r##"
+[ground]
+size = [7, 7]
+
+[[entity]]
+cells = [[0, 0], [2, 2], [3, 3]]
+footprint = [2, 2]
+palettes = [["#36a4bd"], ["#e77b4a"]]
+shape = [{ kind = "box", at = [0.1, 0.1, 0], size = [1.8, 1.8, 0.3], paint = 0 }]
+"##;
+
 pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     let mut out = Vec::new();
     for name in [
@@ -1261,6 +1274,7 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
         "district",
         "lantern_quarter",
         "larkmoor",
+        "tidecross",
     ] {
         example(&mut out, root, name)?;
     }
@@ -1286,6 +1300,7 @@ pub fn all(root: &Path) -> Result<Vec<Scene>, String> {
     rule(&mut out, "see-through", SEE_THROUGH, &CAMERAS, false)?;
     rule(&mut out, "shapes", SHAPES, &CAMERAS, false)?;
     rule(&mut out, "models", MODELS, &CAMERAS, false)?;
+    rule(&mut out, "model ties", MODEL_TIES, &[CAMERAS[0], CAMERAS[6]], false)?;
     // The doll walking: each part turned, in every view.
     let walk =
         Pose(vec![("leg_l".into(), 30.0), ("leg_r".into(), -25.0), ("arm_l".into(), -40.0), ("arm_r".into(), 35.0)]);

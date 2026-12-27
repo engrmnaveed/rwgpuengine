@@ -1038,7 +1038,7 @@ impl Renderer {
             first.push(cmd(Pipe::Level, 0..12, solid.boxes.clone()));
             first.push(cmd(Pipe::Side, 0..24, solid.boxes.clone()));
         }
-        // Each model's instances in one draw of its level faces and one of the rest.
+        // One draw per ordered run of a model's level faces and one of the rest.
         for (model, instances) in &of_models.runs {
             let mesh = &meshes.meshes[*model as usize];
             for (pipe, vertices) in [(Pipe::ModelLevel, &mesh.levels), (Pipe::ModelSide, &mesh.sides)] {

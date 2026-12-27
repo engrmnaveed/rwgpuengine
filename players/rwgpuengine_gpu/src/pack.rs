@@ -176,6 +176,9 @@ pub(crate) struct ModelMesh {
     /// The x and y of each upright line a corner of the model is on, from
     /// the instance's place: a corner's column is its place here.
     pub columns: Vec<[f32; 2]>,
+    /// XY bounds of the actual baked vertices, including free headings
+    /// and any shapes that extend past their nominal footprint.
+    bounds: [[f32; 2]; 2],
     /// True when baked with per-vertex skin codes (drawn by `vs_model_skinned`).
     pub skinned: bool,
 }
@@ -270,6 +273,12 @@ pub(crate) fn models(list: &[Model], light: &Light) -> Models {
                 }
             }
         }
+        for &[x, y] in &mesh.columns {
+            for (axis, v) in [x, y].into_iter().enumerate() {
+                mesh.bounds[0][axis] = mesh.bounds[0][axis].min(v);
+                mesh.bounds[1][axis] = mesh.bounds[1][axis].max(v);
+            }
+        }
         out.meshes.push(mesh);
         out.baked.push(baked);
     }
@@ -321,8 +330,8 @@ pub(crate) fn chunk(mesh: &rwgpuengine_render::ChunkMesh) -> PackedChunk {
     PackedChunk { vertices, levels, sides }
 }
 
-/// The instances of models in a list, ready to upload: together by model,
-/// each model's in list order.
+/// Instances in draw order. A model can recur across ordered batches
+/// when drawing it earlier would reverse a depth tie.
 #[derive(Debug, Default)]
 pub(crate) struct ModelInstances {
     pub bytes: Vec<u8>,
@@ -336,22 +345,70 @@ pub(crate) struct ModelInstances {
     pub columns: u32,
 }
 
+// Equal-height, equal-rank faces belong to the first instance in the
+// reference list. Order overlapping models by (batch, model, list index).
+// A bucket remembers the last (batch, model) that touched it. Choose the
+// earliest batch that keeps every such key nondecreasing. Reusing buckets
+// across the world can only add ordering constraints, never lose a tie.
+struct ModelOrder {
+    cells: Vec<(u32, u32)>,
+    floor: u32,
+    highest: u32,
+}
+
+impl ModelOrder {
+    const SIDE: usize = 64;
+
+    fn batch(&mut self, mesh: &ModelMesh, pos: [f32; 3], model: u32) -> u32 {
+        let [[x0, y0], [x1, y1]] = mesh.bounds.map(|[x, y]| [(pos[0] + x).floor() as i32, (pos[1] + y).floor() as i32]);
+        // Large models are barriers. Never walk a map-sized rectangle.
+        if x1.abs_diff(x0) >= 8 || y1.abs_diff(y0) >= 8 {
+            self.highest += 1;
+            self.floor = self.highest + 1;
+            return self.highest;
+        }
+        let bins = || {
+            (y0..=y1)
+                .flat_map(|y| (x0..=x1).map(move |x| (y as usize % Self::SIDE) * Self::SIDE + x as usize % Self::SIDE))
+        };
+        let mut batch = self.floor;
+        for i in bins() {
+            let (previous, other) = self.cells[i];
+            batch = batch.max(previous + u32::from(other > model));
+        }
+        for i in bins() {
+            self.cells[i] = (batch, model);
+        }
+        self.highest = self.highest.max(batch);
+        batch
+    }
+}
+
 pub(crate) fn model_instances(list: &[Instance], models: &Models) -> ModelInstances {
     let mut out = ModelInstances::default();
-    let mut found: Vec<(bool, u32, u32)> = list
+    let mut order = ModelOrder {
+        cells: vec![(0, 0); if models.meshes.len() > 1 { ModelOrder::SIDE.pow(2) } else { 0 }],
+        floor: 0,
+        highest: 0,
+    };
+    let mut found: Vec<_> = list
         .iter()
         .enumerate()
         .filter_map(|(k, i)| match i.mesh {
             Mesh::Model(m) if i.enabled => {
                 let skinned = i.skin_base != u32::MAX && models.meshes[m as usize].skinned;
-                Some((skinned, m, k as u32))
+                let batch = if skinned || order.cells.is_empty() {
+                    0
+                } else {
+                    order.batch(&models.meshes[m as usize], i.pos, m)
+                };
+                Some((skinned, batch, m, k as u32))
             }
             _ => None,
         })
         .collect();
-    // Unskinned first, then skinned; within each, grouped by model in list order.
     found.sort_unstable();
-    for (n, (skinned, model, k)) in found.into_iter().enumerate() {
+    for (n, (skinned, _, model, k)) in found.into_iter().enumerate() {
         let inst = &list[k as usize];
         f32s(&mut out.bytes, &inst.pos);
         if skinned {
@@ -993,6 +1050,10 @@ mod tests {
             texture: 0,
             skin_base: u32::MAX,
         };
+        let overlap = [inst(0, [-90., -30., 0.], true), inst(1, [0., 0., 0.], true), inst(0, [-0.5, -0.5, 0.], true)];
+        let tied = model_instances(&overlap, &packed);
+        assert_eq!(tied.order, [0, 1, 2]);
+        assert_eq!(tied.runs, [(0, 0..1), (1, 1..2), (0, 2..3)]);
         let mut a_box = inst(0, [9.0, 9.0, 0.0], true);
         a_box.mesh = Mesh::Box;
         let list = [
