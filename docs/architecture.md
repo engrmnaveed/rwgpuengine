@@ -174,7 +174,9 @@ any shape at an angle about an axis, mirrors, repeats, named groups placed sever
 palette, glass, and parts that turn about pivots. The loader counts a model out into solids at load
 (`rwgpuengine_data::shapes`), one list for each palette, so the world, the hash and both renderers see only
 solids: a `ShapeDef` keeps ADR 0029's five fields and carries the rest in an optional `ShapeMore`, which the
-hash reads only when it is there. A copy takes the palette it names or the next in turn. A pose is not
+hash reads only when it is there. A copy takes the palette it names or the next in turn. The loader counts shared
+prefabs by name. Each inline shape list starts its own sequence, even if the allocator reused
+an earlier list's address. A pose is not
 state: `RenderList::pose` (and `Session::pose`, for `rwgpu shot --pose`) sets it on the models whose
 parts it names.
 
@@ -528,8 +530,10 @@ What decides a pixel comes from the reference renderer's own code; the GPU fills
 - **A face's color** is selected from a table of 6 × 256 levels filled by the reference's `shade`. The GPU
   does no color arithmetic and writes whole 8-bit levels.
 - **Models** (an entity's shapes) are meshes of the faces `model::bake` made, uploaded once per model, each
-  corner with its face's final color: the GPU computes no tone. The instances of a model are one instanced
-  draw for its level faces and one for the rest, through the same fragment stages as boxes.
+  corner with its face's final color. The GPU batches unskinned instances by model while preserving
+  list order where baked bounds overlap. A bounded grid orders the batches, so two equal-rank
+  level faces keep the reference's first visible color. Large models separate batches.
+  Each run draws level faces and sides through the same fragment stages as boxes.
 - **Level faces** write their depth per pixel from the plane's equation, the one the reference uses, two
   depth steps nearer per rank. Two faces in one plane then differ only in rank, on every adapter, and one
   depth test orders them.
@@ -662,6 +666,12 @@ frame's camera moves. A completely hidden target gives E0405.
 A compact `[[shot]]` stores a box-filtered preview with `downsample` from 2 to 4. A PNG text field
 records the full dimensions and full RGBA hash. The CLI checks both, requires exact comparison,
 and reports E0402 if the full hash is missing or differs even when the preview matches.
+
+[Tidecross](games/tidecross.md) is a second game on this template. Its game system requests a
+route per product, resolves competition for the same crossing and stores the selected route in
+each truck's properties. Crossing capacity and the price of each load belong to the game.
+The player checks derive their lists from `GAMES`. All city games use the same CPU module
+profile and count against the city template's download limits.
 
 ## The web player
 

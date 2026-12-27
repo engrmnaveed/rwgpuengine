@@ -40,6 +40,7 @@ cargo test                           # all unit tests (fast)
 cargo rwgpu <command> ...            # the CLI from source, e.g. cargo rwgpu check examples/iso_garden
 cargo run -p river_town -- test examples/river_town   # a game with code: its own command, natively and in wasm32
 cargo run --release -p larkmoor -- test examples/larkmoor  # city-builder, including a ten-day town and three views
+cargo run --release -p tidecross -- test examples/tidecross  # two cargo contracts with and without new crossings
 cargo run --release -p xtask -- sim-bench population  # 100,000 residents on 8 km
 cargo run --release -p xtask -- sim-bench lots  # growth and park coverage on 8 km
 cargo xtask gpu --fast -- --city-bench  # whole city and three Larkmoor views

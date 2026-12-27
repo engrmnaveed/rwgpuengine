@@ -322,8 +322,10 @@ title = "A strategy and logistics reference game"
 what = "Use two supply chains competing for the same road capacity to test how a player can repair a bottleneck."
 done_when = "Replays demonstrate congestion and recovery under player control. Both targets agree on the deliveries."
 runs_on = "Maintainer and contributors"
-state = "planned"
-links = ["decisions/0047-city-routes-astar-and-budget.md"]
+state = "done"
+done = "2026-12-27"
+measured = "[Tidecross](games/tidecross.md) runs ten dispatches with the city template. With identical priorities, the old bridge delivers four loads of each product. Two new crossings deliver eight each and finish with 24 credits. Both replays agree on native and wasm32."
+links = ["decisions/0047-city-routes-astar-and-budget.md","games/tidecross.md"]
 
 [[piece]]
 id = "D1"
@@ -373,7 +375,7 @@ links = ["architecture.md"]
 text = "**E1** continues with playtest feedback. **E3** delivers the city builder with [v0.3.0](https://github.com/engrmnaveed/rwgpuengine/releases/tag/v0.3.0)."
 
 [[order]]
-text = "**E12** checked the long sessions from **E11**. **E13** supplies coverage and game packaging. **E14** follows with a second use of city routing."
+text = "**E12** checked long sessions, **E13** added coverage and game packaging, and **E14** reused city routing in Tidecross. The [draft release](../releases/0.4.0.toml) remained unpublished."
 
 [[order]]
 text = "**E4** waits for the owner to set up the studio channel (Q22)."

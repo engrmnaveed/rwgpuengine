@@ -7,6 +7,7 @@ summary = "Save and resume games across native and browser players. Compare alte
 fixes = []
 limits_lifted = []
 adds = [
+  "Play Tidecross from source. Choose cargo priorities and build two harbor crossings in a ten-turn logistics game.",
   "Run rwgpu test --coverage to identify untested connections, failed conditions and interrupted rules.",
   "From an engine checkout, use cargo xtask dist --game PATH --out DIR to build an external Rust game's native player and static WebGPU site.",
   "Transfer a .rwsave checkpoint between the command line, native window and browser players. Inspect or capture a saved frame.",

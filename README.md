@@ -179,6 +179,20 @@ For a Rust game in its own repository, [ship a native player and WebGPU site](do
 with `cargo xtask dist --game ../meadow --out target/meadow-build`. The source CLI also reports
 which connections your tests missed with `cargo rwgpu test examples/tiny_town --coverage`.
 
+## Try Tidecross
+
+Can you move eight loads of grain and eight of timber in ten turns? Give one truck priority,
+earn credits and build new crossings before the old bridge lifts for shipping.
+
+![Tidecross with both trucks in motion](examples/tidecross/tests/refs/dual.png)
+
+```bash
+cargo run --release -p tidecross -- serve examples/tidecross
+cargo run --release -p tidecross -- test examples/tidecross
+```
+
+See [Tidecross](docs/games/tidecross.md) for the rules, desktop controls and paired replays.
+
 ## Repository map
 
 | path | what |
@@ -200,6 +214,7 @@ which connections your tests missed with `cargo rwgpu test examples/tiny_town --
 | `examples/tiny_town_stroll` | free places ([ADR 0035](docs/decisions/0035-free-places-off-the-grid.md)): Tiny Town's island and town (copied, so that Tiny Town keeps no code) with a walker who stands free, off the grid, and walks from stop to stop at any angle, moved by game code in Rust; 1 playtest with a picture, its own command (`cargo run -p tiny_town_stroll -- test examples/tiny_town_stroll`) |
 | `examples/lantern_quarter` | [Lantern Quarter](docs/games/lantern-quarter.md), the open-world courier game |
 | `examples/larkmoor` | [Larkmoor](docs/games/larkmoor.md), the city builder |
+| `examples/tidecross` | [Tidecross](docs/games/tidecross.md), a turn-based logistics game |
 | `examples/car_yard` | bodies on the ground plane ([ADR 0038](docs/decisions/0038-owned-physics-on-the-ground-plane.md)): a walled yard where a car (the model catalog's, with a `body` and a `drive`) is driven by the arrow keys and two people pace, all moved by owned physics and stopped by walls, bollards and each other; 2 playtests with pictures, one of which drives into a wall and checks the `hit` that names it; its own command (`cargo run -p car_yard -- test examples/car_yard`) |
 | `xtask` | dev automation: `cargo xtask` with no command lists them, and [AGENTS.md](AGENTS.md#commands) says what each does |
 | `web/` | the CPU player's page and glue; `check.mjs`, which holds its wasm module to the native command; `export-check.mjs` and `static-host.mjs`, which play an exported folder from a plain static host |
